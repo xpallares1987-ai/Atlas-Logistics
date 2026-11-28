@@ -17,6 +17,8 @@ import { ThetisMrvXmlService } from "./thetis-mrv-xml.service.js";
 import { PDFService } from "../../services/pdf.service.js";
 import { CarbonInsettingLedgerService } from "../carbon-insetting/carbon-insetting-ledger.service.js";
 import { EtsGreenBafSettlementService } from "./ets-green-baf-settlement.service.js";
+import { FuelEuPoolService } from "./fueleu-pool.service.js";
+import { FuelEuFlexibilityService } from "./fueleu-flexibility.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -764,6 +766,175 @@ export const fuelEuRoutes: FastifyPluginAsync = async (fastify) => {
         return reply
           .status(400)
           .send({ error: getErrorMessage(err, "Failed to settle Green BAF") });
+      }
+    },
+  );
+
+  // 16. POST /api/fueleu/pools - Register Fleet Compliance Pool (Art. 21)
+  fastify.post(
+    "/pools",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Register and evaluate a FuelEU Maritime Article 21 fleet compliance pool in SQLite WAL",
+        body: openApiObject({
+          poolCode: { type: "string" },
+          poolName: { type: "string" },
+          reportingYear: { type: "number" },
+          managingOperatorName: { type: "string" },
+          vesselIds: { type: "array", items: { type: "string" } },
+          remarks: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        poolCode: string;
+        poolName: string;
+        reportingYear: number;
+        managingOperatorName: string;
+        vesselIds: string[];
+        remarks?: string;
+      };
+
+      if (
+        !body?.poolCode ||
+        !body?.poolName ||
+        !body?.reportingYear ||
+        !Array.isArray(body?.vesselIds) ||
+        body.vesselIds.length === 0
+      ) {
+        return reply.status(400).send({
+          error:
+            "Missing required fields: poolCode, poolName, reportingYear, and non-empty vesselIds array",
+        });
+      }
+
+      try {
+        const result = await FuelEuPoolService.createPool({
+          poolCode: body.poolCode,
+          poolName: body.poolName,
+          reportingYear: Number(body.reportingYear),
+          managingOperatorName:
+            body.managingOperatorName || "Atlas Decarbonization Pool Operator",
+          vesselIds: body.vesselIds,
+          remarks: body.remarks,
+        });
+
+        return reply.send({ success: true, ...result });
+      } catch (err: unknown) {
+        return reply.status(400).send({
+          error: getErrorMessage(err, "Failed to register compliance pool"),
+        });
+      }
+    },
+  );
+
+  // 17. POST /api/fueleu/pools/:id/settle - Settle and Neutralize Fleet Pool Penalties (Art. 21)
+  fastify.post(
+    "/pools/:id/settle",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Settle multilateral fleet compliance pool and neutralize statutory penalties in SQLite WAL",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+
+      try {
+        const settlement = await FuelEuPoolService.settlePoolCompensation(id);
+        return reply.send({ success: true, settlement });
+      } catch (err: unknown) {
+        return reply.status(400).send({
+          error: getErrorMessage(err, "Failed to settle pool penalties"),
+        });
+      }
+    },
+  );
+
+  // 18. POST /api/fueleu/compliance/:id/bank - Bank Surplus Compliance Balance (Art. 20(1))
+  fastify.post(
+    "/compliance/:id/bank",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Bank surplus compliance balance (Art. 20(1)) to next reporting year with SQLite WAL persistence",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: openApiObject({
+          amountGco2eq: { type: "number" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = request.body as { amountGco2eq?: number } | undefined;
+
+      try {
+        const result = await FuelEuFlexibilityService.bankSurplus(
+          id,
+          body?.amountGco2eq,
+        );
+        return reply.send({ success: true, ...result });
+      } catch (err: unknown) {
+        return reply.status(400).send({
+          error: getErrorMessage(
+            err,
+            "Failed to bank surplus compliance balance",
+          ),
+        });
+      }
+    },
+  );
+
+  // 19. POST /api/fueleu/compliance/:id/borrow - Borrow Deficit Compliance Balance (Art. 20(2))
+  fastify.post(
+    "/compliance/:id/borrow",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Borrow compliance deficit from next reporting year (Art. 20(2)) with 1.10 statutory penalty surcharge",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: openApiObject({
+          amountGco2eq: { type: "number" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = request.body as { amountGco2eq?: number } | undefined;
+
+      try {
+        const result = await FuelEuFlexibilityService.borrowDeficit(
+          id,
+          body?.amountGco2eq,
+        );
+        return reply.send({ success: true, ...result });
+      } catch (err: unknown) {
+        return reply.status(400).send({
+          error: getErrorMessage(err, "Failed to borrow compliance deficit"),
+        });
       }
     },
   );

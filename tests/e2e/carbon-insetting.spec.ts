@@ -55,7 +55,10 @@ test.describe("Supply Chain Digital Twin & Scope 3 Carbon Insetting (/carbon-ins
 
     // Tab 2: Allocation & Mass Balance Studio
     await page
-      .locator("button:has-text('Asignación & Mass Balance Studio')")
+      .locator("button:has-text('Asignación Studio')")
+      .or(page.locator("button:has-text('Asignación & Mass Balance Studio')"))
+      .or(page.locator("button:has-text('Emisión BDN & Asignación Studio')"))
+      .first()
       .click();
     await expect(
       page.locator("text=Asignación de Combustible Verde & Mass Balance"),
@@ -101,7 +104,10 @@ test.describe("Supply Chain Digital Twin & Scope 3 Carbon Insetting (/carbon-ins
 
     // 1. Go to Allocation Studio
     await page
-      .locator("button:has-text('Asignación & Mass Balance Studio')")
+      .locator("button:has-text('Asignación Studio')")
+      .or(page.locator("button:has-text('Asignación & Mass Balance Studio')"))
+      .or(page.locator("button:has-text('Emisión BDN & Asignación Studio')"))
+      .first()
       .click();
     await expect(
       page.locator("text=Asignación de Combustible Verde & Mass Balance"),
