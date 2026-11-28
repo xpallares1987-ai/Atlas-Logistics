@@ -14,6 +14,7 @@ import {
   FileCode2,
   Download,
   ArrowRightLeft,
+  Truck,
 } from "lucide-react";
 import { Input } from "@atlas/ui";
 import type {
@@ -51,6 +52,7 @@ export interface ConsignmentsProps {
   currentConsignment: RailConsignment | null;
   trains: RailTrainConsist[];
   onOpenStatusModal: (status: RailConsignmentStatus, remarks: string) => void;
+  onOpenConvertToEcmrModal?: () => void;
 }
 
 export const Consignments: React.FC<ConsignmentsProps> = ({
@@ -65,6 +67,7 @@ export const Consignments: React.FC<ConsignmentsProps> = ({
   currentConsignment,
   trains,
   onOpenStatusModal,
+  onOpenConvertToEcmrModal,
 }) => {
   return (
     <div className="flex-1 px-4 md:px-8 pb-8 flex flex-col lg:flex-row gap-6 min-h-0 z-10 relative overflow-y-auto lg:overflow-hidden">
@@ -216,6 +219,15 @@ export const Consignments: React.FC<ConsignmentsProps> = ({
                   <ShieldCheck size={14} className="text-blue-400" />
                   Actualizar Estado
                 </button>
+                {onOpenConvertToEcmrModal && (
+                  <button
+                    onClick={onOpenConvertToEcmrModal}
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 transition-colors flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Truck size={14} />
+                    Handoff a Carretera (e-CMR)
+                  </button>
+                )}
                 {trains.length > 0 && (
                   <a
                     href={`/api/rail/trains/${trains[0].id}/taf-tsi-xml`}
