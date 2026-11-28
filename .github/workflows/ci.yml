@@ -87,10 +87,29 @@ jobs:
       - name: Build monorepo
         run: pnpm run build
 
+      - name: Fetch Secrets from Bitwarden Secrets Manager
+        uses: bitwarden/sm-action@v2
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: eu
+          secrets: |
+            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
+            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
+            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
+            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
+
       - name: Prepare database for tests
         run: |
           mkdir -p data
-          touch .env.local
+          cat <<EOF > .env.local
+          NODE_ENV=test
+          DATABASE_URL=file:./data/dev.db
+          JWT_SECRET=${JWT_SECRET}
+          COOKIE_SECRET=${COOKIE_SECRET}
+          GEMINI_API_KEY=${GEMINI_API_KEY}
+          CARTO_API_KEY=${CARTO_API_KEY}
+          USE_REDIS_MOCK=true
+          EOF
           pnpm run db:migrate
           pnpm run db:seed
 
@@ -284,18 +303,37 @@ jobs:
       - name: Build project
         run: pnpm run build
 
+      - name: Fetch Secrets from Bitwarden Secrets Manager for E2E
+        uses: bitwarden/sm-action@v2
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: eu
+          secrets: |
+            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
+            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
+            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
+            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
+
       - name: Prepare database for E2E
         run: |
           mkdir -p data
-          touch .env.local
+          cat <<EOF > .env.local
+          NODE_ENV=test
+          DATABASE_URL=file:./data/dev.db
+          JWT_SECRET=${JWT_SECRET}
+          COOKIE_SECRET=${COOKIE_SECRET}
+          GEMINI_API_KEY=${GEMINI_API_KEY}
+          CARTO_API_KEY=${CARTO_API_KEY}
+          USE_REDIS_MOCK=true
+          EOF
           pnpm run db:migrate
           pnpm run db:seed
 
       - name: Run Playwright E2E tests
         run: pnpm run test:e2e
         env:
-          JWT_SECRET: test-jwt-secret-key-super-secure-32chars
-          COOKIE_SECRET: test-cookie-secret-key-super-secure-32chars
+          JWT_SECRET: ${{ env.JWT_SECRET }}
+          COOKIE_SECRET: ${{ env.COOKIE_SECRET }}
           USE_REDIS_MOCK: "true"
 
       - name: Upload Playwright report on failure
