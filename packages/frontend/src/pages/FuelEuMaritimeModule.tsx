@@ -92,6 +92,9 @@ export default function FuelEuMaritimeModule() {
             setSimFueleuImpact={vm.setSimFueleuImpact}
             etsSimResult={vm.etsSimResult}
             onRunEtsCalc={vm.handleRunEtsCalc}
+            surcharges={vm.surcharges}
+            onSettleShipmentGreenBaf={vm.handleSettleShipmentGreenBaf}
+            onAttachInvoice={vm.handleAttachInvoice}
           />
         )}
 

@@ -153,29 +153,72 @@ export class EtsGreenBafSettlementService {
   }
 
   /**
-   * Settle and attribute Green BAF specifically to a shipment (e.g. sh_demo_01)
+   * Settle and attribute Green BAF specifically to a shipment (e.g. sh_demo_01),
+   * persisting the settlement into green_baf_surcharges.
    */
   public static async settleGreenBafForShipment(params: {
     shipmentId: string;
     voyageId: string;
     teuCount: number;
+    containerCount40Ft?: number;
     customEuaPrice?: number;
+    invoiceId?: string;
   }) {
     const voyageSettlement = await this.settleVoyageGreenBaf(
       params.voyageId,
       params.customEuaPrice,
     );
 
+    const containerCount40Ft = params.containerCount40Ft ?? params.teuCount / 2;
     const shipmentTotalGreenBafEur = Number(
       (
         voyageSettlement.totalGreenBafSurchargePerTeuEur * params.teuCount
       ).toFixed(2),
     );
 
-    return {
+    const auditRef = `ETS-SETTLE-${new Date().getFullYear()}-${params.shipmentId.slice(-6).toUpperCase()}-${Date.now().toString().slice(-4)}`;
+    const settledTimestamp = new Date().toISOString();
+    const surchargeId = `gbaf_${params.shipmentId}_${Date.now()}`;
+
+    // Look up shipment tracking/B/L if available
+    const [shipment] = await db
+      .select({ trackingNumber: schema.shipments.trackingNumber })
+      .from(schema.shipments)
+      .where(eq(schema.shipments.id, params.shipmentId));
+
+    const bblNumber = shipment?.trackingNumber || "BK-2026-67116";
+
+    await db.insert(schema.greenBafSurcharges).values({
+      id: surchargeId,
       shipmentId: params.shipmentId,
       voyageId: params.voyageId,
+      bblNumber,
       teuCount: params.teuCount,
+      containerCount40Ft,
+      etsPhaseInRate: voyageSettlement.phaseInRate,
+      euaPriceEurPerTonne: voyageSettlement.euaPriceEurPerTonne,
+      etsImpactPerTeuEur: voyageSettlement.etsImpactPerTeuEur,
+      fueleuImpactPerTeuEur: voyageSettlement.fueleuImpactPerTeuEur,
+      totalGreenBafPerTeuEur: voyageSettlement.totalGreenBafSurchargePerTeuEur,
+      totalSurchargeEur: shipmentTotalGreenBafEur,
+      invoiceId: params.invoiceId || null,
+      invoiceItemId: null,
+      settlementStatus: params.invoiceId
+        ? "INVOICED_SETTLED"
+        : "CALCULATED_PENDING",
+      auditReference: auditRef,
+      settledAt: settledTimestamp,
+      createdAt: settledTimestamp,
+      updatedAt: settledTimestamp,
+    });
+
+    return {
+      id: surchargeId,
+      shipmentId: params.shipmentId,
+      voyageId: params.voyageId,
+      bblNumber,
+      teuCount: params.teuCount,
+      containerCount40Ft,
       greenBafPerTeuEur: voyageSettlement.totalGreenBafSurchargePerTeuEur,
       shipmentTotalGreenBafEur,
       breakdown: {
@@ -186,8 +229,90 @@ export class EtsGreenBafSettlementService {
           (voyageSettlement.etsImpactPerTeuEur * params.teuCount).toFixed(2),
         ),
       },
-      auditReference: `ETS-SETTLE-${new Date().getFullYear()}-${params.shipmentId.slice(-6).toUpperCase()}`,
-      settledAt: new Date().toISOString(),
+      auditReference: auditRef,
+      settledAt: settledTimestamp,
     };
+  }
+
+  /**
+   * Links an existing Green BAF surcharge record to an AR customer invoice line item.
+   */
+  public static async attachGreenBafToInvoice(params: {
+    surchargeId: string;
+    invoiceId: string;
+  }) {
+    const [surcharge] = await db
+      .select()
+      .from(schema.greenBafSurcharges)
+      .where(eq(schema.greenBafSurcharges.id, params.surchargeId));
+
+    if (!surcharge) {
+      throw new Error(`Green BAF surcharge '${params.surchargeId}' not found`);
+    }
+
+    const [targetInvoice] = await db
+      .select()
+      .from(schema.invoices)
+      .where(eq(schema.invoices.id, params.invoiceId));
+
+    if (!targetInvoice) {
+      throw new Error(`Invoice '${params.invoiceId}' not found`);
+    }
+
+    const itemId = `item_gbaf_${params.surchargeId.slice(-8)}`;
+
+    // Create a structured line item on the invoice
+    await db.insert(schema.invoiceItems).values({
+      id: itemId,
+      invoiceId: params.invoiceId,
+      description: `Recargo Ecológico Marítimo (Green BAF / EU ETS) - ${surcharge.bblNumber || "FCL"} (${surcharge.teuCount} TEUs @ ${surcharge.totalGreenBafPerTeuEur} €/TEU)`,
+      quantity: surcharge.teuCount,
+      unitPrice: surcharge.totalGreenBafPerTeuEur,
+      total: surcharge.totalSurchargeEur,
+    });
+
+    // Update invoice total amount
+    const newTotal = Number(
+      (targetInvoice.amount + surcharge.totalSurchargeEur).toFixed(2),
+    );
+    await db
+      .update(schema.invoices)
+      .set({
+        amount: newTotal,
+        updatedAt: new Date(),
+      })
+      .where(eq(schema.invoices.id, params.invoiceId));
+
+    // Update Green BAF surcharge status to INVOICED_SETTLED
+    await db
+      .update(schema.greenBafSurcharges)
+      .set({
+        invoiceId: params.invoiceId,
+        invoiceItemId: itemId,
+        settlementStatus: "INVOICED_SETTLED",
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(schema.greenBafSurcharges.id, params.surchargeId));
+
+    return {
+      success: true,
+      surchargeId: params.surchargeId,
+      invoiceId: params.invoiceId,
+      invoiceItemId: itemId,
+      updatedInvoiceAmountEur: newTotal,
+    };
+  }
+
+  /**
+   * Retrieves all settled Green BAF records for a shipment or all records
+   */
+  public static async getGreenBafSurcharges(shipmentId?: string) {
+    if (shipmentId) {
+      return db
+        .select()
+        .from(schema.greenBafSurcharges)
+        .where(eq(schema.greenBafSurcharges.shipmentId, shipmentId));
+    }
+    return db.select().from(schema.greenBafSurcharges);
   }
 }

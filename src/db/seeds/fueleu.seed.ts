@@ -435,8 +435,36 @@ export async function seedFuelEu(): Promise<void> {
     ])
     .onConflictDoNothing();
 
+  // 6. Recargos Dinámicos Green BAF por Contenedor (B/L BK-2026-67116 & sh_demo_01)
+  await db
+    .insert(schema.greenBafSurcharges)
+    .values([
+      {
+        id: "gbaf_sh_demo_01",
+        shipmentId: "sh_demo_01",
+        voyageId: "voy_2026_01",
+        bblNumber: "BK-2026-67116",
+        teuCount: 2.0, // 1 contenedor FEU (40ft High Cube) = 2 TEUs
+        containerCount40Ft: 1.0,
+        etsPhaseInRate: 1.0, // 100% para año 2026
+        euaPriceEurPerTonne: 75.0,
+        etsImpactPerTeuEur: 4.79,
+        fueleuImpactPerTeuEur: 0.0,
+        totalGreenBafPerTeuEur: 4.79,
+        totalSurchargeEur: 9.58, // 4.79 € * 2 TEUs
+        invoiceId: null,
+        invoiceItemId: null,
+        settlementStatus: "CALCULATED_PENDING",
+        auditReference: "ETS-SETTLE-2026-DEMO01",
+        settledAt: "2026-08-04T10:30:00Z",
+        createdAt: "2026-08-04T10:30:00Z",
+        updatedAt: "2026-08-04T10:30:00Z",
+      },
+    ])
+    .onConflictDoNothing();
+
   console.log(
-    "✅ Creados Combustibles Marítimos WtW, Buques, Travesías, Cuentas FuelEU y Pools de Flota.",
+    "✅ Creados Combustibles Marítimos WtW, Buques, Travesías, Cuentas FuelEU, Pools de Flota y Recargos Green BAF.",
   );
 
   // ----------------------------------------------------

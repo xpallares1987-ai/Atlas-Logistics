@@ -2,6 +2,7 @@ import { sqliteTable, text, real, integer } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { shipments } from "./operations.js";
 import { companies } from "./core.js";
+import { invoices, invoiceItems } from "./finance.js";
 
 // 1. Catálogo de Combustibles Marítimos & Factores Well-to-Wake (Reg. UE 2023/1805 Anexo II)
 export const marineFuels = sqliteTable("marine_fuels", {
@@ -331,6 +332,41 @@ export const fuelEuPenaltiesLedger = sqliteTable("fuel_eu_penalties_ledger", {
     .default(sql`CURRENT_TIMESTAMP`),
 });
 
+// 9. Recargos Dinámicos Green BAF (Bunker Adjustment Factor & EU ETS Container Surcharges)
+export const greenBafSurcharges = sqliteTable("green_baf_surcharges", {
+  id: text("id").primaryKey(),
+  shipmentId: text("shipment_id")
+    .notNull()
+    .references(() => shipments.id),
+  voyageId: text("voyage_id")
+    .notNull()
+    .references(() => marineVoyages.id),
+  bblNumber: text("bbl_number"), // ej. BK-2026-67116
+  teuCount: real("teu_count").notNull().default(1.0),
+  containerCount40Ft: real("container_count_40ft").notNull().default(0.0),
+  etsPhaseInRate: real("ets_phase_in_rate").notNull().default(1.0),
+  euaPriceEurPerTonne: real("eua_price_eur_per_tonne").notNull().default(75.0),
+  etsImpactPerTeuEur: real("ets_impact_per_teu_eur").notNull(),
+  fueleuImpactPerTeuEur: real("fueleu_impact_per_teu_eur").notNull(),
+  totalGreenBafPerTeuEur: real("total_green_baf_per_teu_eur").notNull(),
+  totalSurchargeEur: real("total_surcharge_eur").notNull(),
+  invoiceId: text("invoice_id").references(() => invoices.id),
+  invoiceItemId: text("invoice_item_id").references(() => invoiceItems.id),
+  settlementStatus: text("settlement_status", {
+    enum: ["CALCULATED_PENDING", "INVOICED_SETTLED", "DISPUTED", "CANCELLED"],
+  })
+    .notNull()
+    .default("CALCULATED_PENDING"),
+  auditReference: text("audit_reference").notNull().unique(), // ej. ETS-SETTLE-2026-DEMO01
+  settledAt: text("settled_at"),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
+
 export type CarbonInsettingToken = typeof carbonInsettingTokens.$inferSelect;
 export type InsertCarbonInsettingToken =
   typeof carbonInsettingTokens.$inferInsert;
@@ -341,3 +377,5 @@ export type InsertCarbonInsettingAllocation =
 export type FuelEuPenaltyLedger = typeof fuelEuPenaltiesLedger.$inferSelect;
 export type InsertFuelEuPenaltyLedger =
   typeof fuelEuPenaltiesLedger.$inferInsert;
+export type GreenBafSurcharge = typeof greenBafSurcharges.$inferSelect;
+export type InsertGreenBafSurcharge = typeof greenBafSurcharges.$inferInsert;

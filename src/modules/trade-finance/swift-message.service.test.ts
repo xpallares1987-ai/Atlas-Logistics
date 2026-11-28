@@ -134,6 +134,44 @@ describe("SwiftMessageService", () => {
     }
   });
 
+  it("should parse an incoming SWIFT MT700 message with usance tenor days and prevent ReDoS", () => {
+    const rawMt700Usance = `{1:F01DBSSSGSGXXXX0000000000}{2:I700BSCHESMMXXXXN}{4:
+:27:1/1
+:40A:IRREVOCABLE
+:20:LC-2026-USANCE-01
+:31C:260715
+:31D:261115MADRID COUNTERS
+:50:IBERIAN STEEL TRADING SL
+:59:SINGAPORE METALS CORP
+:32B:USD420000,50
+:42C:90 DAYS AFTER BILL OF LADING DATE
+:45A:HOT ROLLED STEEL COILS GRADE A
+-}`;
+
+    const parsed = SwiftMessageService.parseMtMessage(rawMt700Usance);
+    expect(parsed.messageType).toBe("MT700");
+    if (parsed.messageType === "MT700") {
+      expect(parsed.paymentTerms).toBe("ACCEPTANCE_USANCE");
+      expect(parsed.tenorDays).toBe(90);
+    }
+
+    // Pathological repetition test to ensure linear time execution and zero ReDoS
+    const pathologicalClause = "0".repeat(500) + " DAYS";
+    const pathologicalRaw = `{1:F01DBSSSGSGXXXX0000000000}{2:I700BSCHESMMXXXXN}{4:
+:20:LC-PATHOLOGICAL
+:31C:260715
+:31D:261115MADRID
+:32B:EUR1000,00
+:42C:${pathologicalClause}
+-}`;
+    const start = performance.now();
+    const parsedPathological =
+      SwiftMessageService.parseMtMessage(pathologicalRaw);
+    const durationMs = performance.now() - start;
+    expect(durationMs).toBeLessThan(50);
+    expect(parsedPathological.messageType).toBe("MT700");
+  });
+
   it("should parse an incoming SWIFT MT760 demand guarantee into structured domain data", () => {
     const rawMt760 = `{1:F01BSCHESMMXXXX0000000000}{2:I760DBSSSGSGXXXXN}{4:
 :27:1/1

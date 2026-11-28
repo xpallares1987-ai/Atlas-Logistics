@@ -17,6 +17,7 @@ import type {
   PoolRecord,
   EtsSimResult,
   FuelSimResult,
+  GreenBafSurchargeRecord,
 } from "../../../types/fueleu.types";
 
 /**
@@ -101,6 +102,12 @@ export function useFuelEuMaritime() {
     ["fueleu-pools"],
     "/fueleu/pools",
   );
+  const { data: surchargesData, refetch: refetchSurcharges } = useApiQuery<{
+    success: boolean;
+    surcharges: GreenBafSurchargeRecord[];
+  }>(["fueleu-green-baf-surcharges"], "/fueleu/green-baf/surcharges");
+
+  const surcharges = surchargesData?.surcharges || [];
   const { data: voyageDetails } = useApiQuery<FuelEuVoyage>(
     ["fueleu-voyage-details", selectedVoyage?.id],
     selectedVoyage?.id ? `/fueleu/voyages/${selectedVoyage.id}` : "",
@@ -304,6 +311,48 @@ export function useFuelEuMaritime() {
     }
   };
 
+  const handleSettleShipmentGreenBaf = async (params: {
+    shipmentId: string;
+    voyageId: string;
+    teuCount: number;
+    containerCount40Ft?: number;
+    invoiceId?: string;
+  }) => {
+    try {
+      const res = await fetch(resolveApiUrl("/api/fueleu/ets/settle"), {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(params),
+      });
+      if (res.ok) {
+        await refetchSurcharges();
+      }
+    } catch (err) {
+      console.error("Error settling Green BAF for shipment:", err);
+    }
+  };
+
+  const handleAttachInvoice = async (
+    surchargeId: string,
+    invoiceId: string,
+  ) => {
+    try {
+      const res = await fetch(
+        resolveApiUrl("/api/fueleu/green-baf/attach-invoice"),
+        {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ surchargeId, invoiceId }),
+        },
+      );
+      if (res.ok) {
+        await refetchSurcharges();
+      }
+    } catch (err) {
+      console.error("Error attaching Green BAF to invoice:", err);
+    }
+  };
+
   return {
     activeTab,
     setActiveTab,
@@ -363,5 +412,8 @@ export function useFuelEuMaritime() {
     handleSettlePool,
     handleBankSurplus,
     handleBorrowDeficit,
+    surcharges,
+    handleSettleShipmentGreenBaf,
+    handleAttachInvoice,
   };
 }

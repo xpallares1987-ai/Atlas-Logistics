@@ -402,8 +402,9 @@ export class SwiftMessageService {
     else if (ruleField.includes("ISP")) rules = "ISP98";
     else if (ruleField.includes("URDG")) rules = "URDG758";
 
-    // Payment terms :42C:
-    const paymentClause = (fields["42C"] || "").toUpperCase();
+    // Payment terms :42C: (bounded length and bounded regex to avoid ReDoS)
+    const rawPaymentClause = (fields["42C"] || "").toUpperCase();
+    const paymentClause = rawPaymentClause.slice(0, 256);
     let paymentTerms:
       "SIGHT" | "DEFERRED_PAYMENT" | "ACCEPTANCE_USANCE" | "NEGOTIATION" =
       "SIGHT";
@@ -415,7 +416,7 @@ export class SwiftMessageService {
       paymentClause.includes("DAYS")
     ) {
       paymentTerms = "ACCEPTANCE_USANCE";
-      const tenorMatch = paymentClause.match(/([0-9]+)\s*DAYS/);
+      const tenorMatch = paymentClause.match(/\b([0-9]{1,4})\s{0,10}DAYS\b/);
       if (tenorMatch) tenorDays = parseInt(tenorMatch[1], 10);
     }
 

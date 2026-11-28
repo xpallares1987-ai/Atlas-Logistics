@@ -730,7 +730,9 @@ export const fuelEuRoutes: FastifyPluginAsync = async (fastify) => {
           shipmentId: { type: "string" },
           voyageId: { type: "string" },
           teuCount: { type: "number" },
+          containerCount40Ft: { type: "number" },
           customEuaPrice: { type: "number" },
+          invoiceId: { type: "string" },
         }),
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -743,7 +745,9 @@ export const fuelEuRoutes: FastifyPluginAsync = async (fastify) => {
         shipmentId?: string;
         voyageId: string;
         teuCount?: number;
+        containerCount40Ft?: number;
         customEuaPrice?: number;
+        invoiceId?: string;
       };
 
       if (!body?.voyageId) {
@@ -758,7 +762,9 @@ export const fuelEuRoutes: FastifyPluginAsync = async (fastify) => {
             shipmentId: body.shipmentId || "sh_demo_01",
             voyageId: body.voyageId,
             teuCount: Number(body.teuCount || 1),
+            containerCount40Ft: body.containerCount40Ft,
             customEuaPrice: body.customEuaPrice,
+            invoiceId: body.invoiceId,
           });
 
         return reply.send({ success: true, settlement });
@@ -766,6 +772,87 @@ export const fuelEuRoutes: FastifyPluginAsync = async (fastify) => {
         return reply
           .status(400)
           .send({ error: getErrorMessage(err, "Failed to settle Green BAF") });
+      }
+    },
+  );
+
+  // 15b. GET /api/fueleu/green-baf/surcharges - List Settled Green BAF Surcharges
+  fastify.get(
+    "/green-baf/surcharges",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary: "List settled Green BAF surcharges across shipments",
+        querystring: openApiObject({
+          shipmentId: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const query = request.query as { shipmentId?: string };
+        const surcharges =
+          await EtsGreenBafSettlementService.getGreenBafSurcharges(
+            query.shipmentId,
+          );
+        return reply.send({ success: true, surcharges });
+      } catch (err: unknown) {
+        return reply.status(500).send({
+          error: getErrorMessage(
+            err,
+            "Failed to retrieve Green BAF surcharges",
+          ),
+        });
+      }
+    },
+  );
+
+  // 15c. POST /api/fueleu/green-baf/attach-invoice - Attach Green BAF to AR Invoice
+  fastify.post(
+    "/green-baf/attach-invoice",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Attach a settled Green BAF surcharge as a line item to an AR customer invoice",
+        body: openApiObject({
+          surchargeId: { type: "string" },
+          invoiceId: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        surchargeId: string;
+        invoiceId: string;
+      };
+
+      if (!body?.surchargeId || !body?.invoiceId) {
+        return reply.status(400).send({
+          error: "Missing required parameters 'surchargeId' and 'invoiceId'",
+        });
+      }
+
+      try {
+        const result =
+          await EtsGreenBafSettlementService.attachGreenBafToInvoice({
+            surchargeId: body.surchargeId,
+            invoiceId: body.invoiceId,
+          });
+
+        return reply.send(result);
+      } catch (err: unknown) {
+        return reply.status(400).send({
+          error: getErrorMessage(err, "Failed to attach Green BAF to invoice"),
+        });
       }
     },
   );

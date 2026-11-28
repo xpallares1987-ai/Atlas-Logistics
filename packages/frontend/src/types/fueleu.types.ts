@@ -168,6 +168,28 @@ export interface VoyagesGhgTabProps {
   onOpenVerifyModal: (voyage: FuelEuVoyage) => void;
 }
 
+export interface GreenBafSurchargeRecord {
+  id: string;
+  shipmentId: string;
+  voyageId: string;
+  bblNumber?: string | null;
+  teuCount: number;
+  containerCount40Ft: number;
+  etsPhaseInRate: number;
+  euaPriceEurPerTonne: number;
+  etsImpactPerTeuEur: number;
+  fueleuImpactPerTeuEur: number;
+  totalGreenBafPerTeuEur: number;
+  totalSurchargeEur: number;
+  invoiceId?: string | null;
+  invoiceItemId?: string | null;
+  settlementStatus:
+    "CALCULATED_PENDING" | "INVOICED_SETTLED" | "DISPUTED" | "CANCELLED";
+  auditReference: string;
+  settledAt?: string | null;
+  createdAt: string;
+}
+
 export interface EtsGreenBafTabProps {
   simScope: FuelEuGeographicScope;
   setSimScope: (scope: FuelEuGeographicScope) => void;
@@ -185,6 +207,16 @@ export interface EtsGreenBafTabProps {
   setSimFueleuImpact: (v: number) => void;
   etsSimResult: EtsSimResult | null;
   onRunEtsCalc: () => void;
+  // Green BAF Shipment Settlement & Invoicing
+  surcharges?: GreenBafSurchargeRecord[];
+  onSettleShipmentGreenBaf?: (params: {
+    shipmentId: string;
+    voyageId: string;
+    teuCount: number;
+    containerCount40Ft?: number;
+    invoiceId?: string;
+  }) => Promise<void>;
+  onAttachInvoice?: (surchargeId: string, invoiceId: string) => Promise<void>;
 }
 
 export interface PoolingFuelsTabProps {
