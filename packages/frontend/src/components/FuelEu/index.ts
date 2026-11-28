@@ -9,6 +9,7 @@ export { Header } from "./Header";
 export { VoyagesGhg } from "./Tab/VoyagesGhg";
 export { EtsGreenBaf } from "./Tab/EtsGreenBaf";
 export { PoolingFuels } from "./Tab/PoolingFuels";
+export { UnionRegistry } from "./Tab/UnionRegistry";
 export { StatusVerification } from "./Modal/StatusVerification";
 export {
   useFuelEuMaritime,

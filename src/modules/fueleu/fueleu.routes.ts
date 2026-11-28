@@ -19,6 +19,7 @@ import { CarbonInsettingLedgerService } from "../carbon-insetting/carbon-insetti
 import { EtsGreenBafSettlementService } from "./ets-green-baf-settlement.service.js";
 import { FuelEuPoolService } from "./fueleu-pool.service.js";
 import { FuelEuFlexibilityService } from "./fueleu-flexibility.service.js";
+import { UnionRegistrySurrenderService } from "./union-registry-surrender.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -1021,6 +1022,293 @@ export const fuelEuRoutes: FastifyPluginAsync = async (fastify) => {
       } catch (err: unknown) {
         return reply.status(400).send({
           error: getErrorMessage(err, "Failed to borrow compliance deficit"),
+        });
+      }
+    },
+  );
+
+  // 20. GET /api/fueleu/registry/accounts - List Union Registry (MOHA) Accounts
+  fastify.get(
+    "/registry/accounts",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "List Maritime Operator Holding Accounts (MOHA) in Union Registry",
+        querystring: openApiObject({
+          companyId: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const query = request.query as { companyId?: string };
+        const accounts = await UnionRegistrySurrenderService.getAccounts(
+          query.companyId,
+        );
+        return reply.send(accounts);
+      } catch (err: unknown) {
+        return reply.status(500).send({
+          error: getErrorMessage(
+            err,
+            "Failed to retrieve Union Registry accounts",
+          ),
+        });
+      }
+    },
+  );
+
+  // 21. GET /api/fueleu/registry/accounts/:id - Get MOHA Account Details
+  fastify.get(
+    "/registry/accounts/:id",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary: "Retrieve specific MOHA Union Registry account by ID",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        const account = await UnionRegistrySurrenderService.getAccountById(id);
+        if (!account) {
+          return reply
+            .status(404)
+            .send({ error: `Registry account '${id}' not found` });
+        }
+        return reply.send(account);
+      } catch (err: unknown) {
+        return reply.status(500).send({
+          error: getErrorMessage(err, "Failed to fetch registry account"),
+        });
+      }
+    },
+  );
+
+  // 22. POST /api/fueleu/registry/accounts/:id/deposit - Ingest EUAs into MOHA Account
+  fastify.post(
+    "/registry/accounts/:id/deposit",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Deposit or purchase European Union Allowances (EUA) into a MOHA account",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: openApiObject({
+          amountTonnes: { type: "number" },
+          unitPriceEur: { type: "number" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = request.body as {
+        amountTonnes: number;
+        unitPriceEur?: number;
+      };
+
+      if (!body?.amountTonnes || body.amountTonnes <= 0) {
+        return reply
+          .status(400)
+          .send({ error: "Invalid deposit amountTonnes" });
+      }
+
+      try {
+        const result = await UnionRegistrySurrenderService.depositEua({
+          accountId: id,
+          amountTonnes: body.amountTonnes,
+          unitPriceEur: body.unitPriceEur,
+        });
+        return reply.send(result);
+      } catch (err: unknown) {
+        return reply.status(400).send({
+          error: getErrorMessage(
+            err,
+            "Failed to deposit EUAs into registry account",
+          ),
+        });
+      }
+    },
+  );
+
+  // 23. POST /api/fueleu/registry/surrender/preflight - Preflight Voyage Surrender
+  fastify.post(
+    "/registry/surrender/preflight",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Preflight verified voyage emissions against MOHA active balance",
+        body: openApiObject({
+          voyageId: { type: "string" },
+          sourceAccountId: { type: "string" },
+          customEuaPrice: { type: "number" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        voyageId: string;
+        sourceAccountId?: string;
+        customEuaPrice?: number;
+      };
+
+      if (!body?.voyageId) {
+        return reply
+          .status(400)
+          .send({ error: "Missing required parameter 'voyageId'" });
+      }
+
+      try {
+        const preflight =
+          await UnionRegistrySurrenderService.preflightVoyageSurrender({
+            voyageId: body.voyageId,
+            sourceAccountId: body.sourceAccountId,
+            customEuaPrice: body.customEuaPrice,
+          });
+        return reply.send(preflight);
+      } catch (err: unknown) {
+        return reply.status(400).send({
+          error: getErrorMessage(err, "Failed to preflight voyage surrender"),
+        });
+      }
+    },
+  );
+
+  // 24. POST /api/fueleu/registry/surrender - Execute Official EUA Surrender
+  fastify.post(
+    "/registry/surrender",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Execute two-phase atomic EUA surrender for a verified voyage in SQLite WAL",
+        body: openApiObject({
+          voyageId: { type: "string" },
+          sourceAccountId: { type: "string" },
+          customEuaPrice: { type: "number" },
+          destinationAccountIdentifier: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        voyageId: string;
+        sourceAccountId?: string;
+        customEuaPrice?: number;
+        destinationAccountIdentifier?: string;
+      };
+
+      if (!body?.voyageId) {
+        return reply
+          .status(400)
+          .send({ error: "Missing required parameter 'voyageId'" });
+      }
+
+      try {
+        const result = await UnionRegistrySurrenderService.executeSurrender({
+          voyageId: body.voyageId,
+          sourceAccountId: body.sourceAccountId,
+          customEuaPrice: body.customEuaPrice,
+          destinationAccountIdentifier: body.destinationAccountIdentifier,
+        });
+        return reply.send(result);
+      } catch (err: unknown) {
+        return reply.status(400).send({
+          error: getErrorMessage(err, "Failed to execute EUA surrender"),
+        });
+      }
+    },
+  );
+
+  // 25. GET /api/fueleu/registry/transactions - List Union Registry Transactions
+  fastify.get(
+    "/registry/transactions",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary: "List all Union Registry transactions in URTI ledger",
+        querystring: openApiObject({
+          accountId: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const query = request.query as { accountId?: string };
+        const transactions =
+          await UnionRegistrySurrenderService.getTransactions(query.accountId);
+        return reply.send(transactions);
+      } catch (err: unknown) {
+        return reply.status(500).send({
+          error: getErrorMessage(
+            err,
+            "Failed to retrieve registry transactions",
+          ),
+        });
+      }
+    },
+  );
+
+  // 26. GET /api/fueleu/registry/transactions/:id/xml - Download Transaction XML
+  fastify.get(
+    "/registry/transactions/:id/xml",
+    {
+      schema: {
+        tags: [...FUELEU_TAG],
+        summary:
+          "Download official Commission Delegated Reg. 2019/1122 Union Registry XML",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        const tx = await UnionRegistrySurrenderService.getTransactionById(id);
+        if (!tx || !tx.xmlPayloadContent) {
+          return reply
+            .status(404)
+            .send({ error: "Transaction XML document not found" });
+        }
+
+        return reply
+          .header("Content-Type", "application/xml; charset=utf-8")
+          .header(
+            "Content-Disposition",
+            `attachment; filename="${tx.transactionReference}.xml"`,
+          )
+          .send(tx.xmlPayloadContent);
+      } catch (err: unknown) {
+        return reply.status(500).send({
+          error: getErrorMessage(err, "Failed to stream transaction XML"),
         });
       }
     },

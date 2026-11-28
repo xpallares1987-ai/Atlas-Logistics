@@ -22,6 +22,11 @@ const PoolingFuels = React.lazy(() =>
     default: m.PoolingFuels,
   })),
 );
+const UnionRegistry = React.lazy(() =>
+  import("../components/FuelEu/Tab/UnionRegistry").then((m) => ({
+    default: m.UnionRegistry,
+  })),
+);
 const StatusVerification = React.lazy(() =>
   import("../components/FuelEu/Modal/StatusVerification").then((m) => ({
     default: m.StatusVerification,
@@ -116,6 +121,17 @@ export default function FuelEuMaritimeModule() {
             onCreatePool={vm.handleCreatePool}
             onBankSurplus={vm.handleBankSurplus}
             onBorrowDeficit={vm.handleBorrowDeficit}
+          />
+        )}
+
+        {vm.activeTab === "UNION_REGISTRY" && (
+          <UnionRegistry
+            accounts={vm.registryAccounts}
+            transactions={vm.registryTransactions}
+            voyages={vm.voyages}
+            onExecuteSurrender={vm.handleExecuteSurrender}
+            onDepositEua={vm.handleDepositEua}
+            onDownloadXml={vm.handleDownloadRegistryXml}
           />
         )}
 

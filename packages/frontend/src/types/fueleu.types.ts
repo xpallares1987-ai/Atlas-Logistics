@@ -5,7 +5,8 @@
  * @see {@link docs/adr/0020-modular-decomposition-guardrails.md}
  */
 
-export type FuelEuTab = "VOYAGES_GHG" | "ETS_GREEN_BAF" | "POOLING_FUELS";
+export type FuelEuTab =
+  "VOYAGES_GHG" | "ETS_GREEN_BAF" | "POOLING_FUELS" | "UNION_REGISTRY";
 
 export type FuelEuGeographicScope =
   "INTRA_EU_100" | "EXTRA_EU_50" | "BERTH_PORT_EU_100";
@@ -243,6 +244,69 @@ export interface PoolingFuelsTabProps {
   }) => Promise<void>;
   onBankSurplus?: (accountId: string, amountGco2eq?: number) => Promise<void>;
   onBorrowDeficit?: (accountId: string, amountGco2eq?: number) => Promise<void>;
+}
+
+export interface UnionRegistryAccountRecord {
+  id: string;
+  accountIdentifier: string;
+  accountType:
+    | "MARITIME_OPERATOR_HOLDING_ACCOUNT"
+    | "NATIONAL_HOLDING_ACCOUNT"
+    | "SURRENDER_ACCOUNT";
+  operatorCompanyId: string;
+  administeringMemberState: string;
+  administeringAuthorityName: string;
+  authorizedRepresentativeName: string;
+  authorizedRepresentativeEmail: string;
+  euaActiveBalanceTonnes: number;
+  euaReservedBalanceTonnes: number;
+  euaSurrenderedTotalTonnes: number;
+  complianceStatus:
+    "COMPLIANT" | "SURRENDER_PENDING" | "DEFICIT_PENALTY_WARNING";
+  registryStatus: "ACTIVE_OPEN" | "SUSPENDED" | "BLOCKED";
+  createdAt: string;
+}
+
+export interface UnionRegistryTransactionRecord {
+  id: string;
+  transactionReference: string;
+  transactionType:
+    | "ALLOCATION_PURCHASE"
+    | "INTERNAL_TRANSFER"
+    | "SURRENDER_COMPLIANCE"
+    | "SURPLUS_SALE";
+  sourceAccountId: string;
+  destinationAccountId: string;
+  voyageId?: string | null;
+  reportingYear: number;
+  euaAmountTonnes: number;
+  euaUnitPriceEur: number;
+  totalFinancialValueEur: number;
+  executionStatus:
+    | "REQUESTED_VALIDATED"
+    | "EXECUTED_SETTLED"
+    | "REJECTED_INSUFFICIENT_FUNDS"
+    | "REVERSED";
+  xmlAuditDigestSha256: string;
+  settledAt: string;
+  createdAt: string;
+}
+
+export interface UnionRegistryTabProps {
+  accounts: UnionRegistryAccountRecord[];
+  transactions: UnionRegistryTransactionRecord[];
+  voyages: FuelEuVoyage[];
+  onExecuteSurrender: (params: {
+    voyageId: string;
+    sourceAccountId?: string;
+    customEuaPrice?: number;
+  }) => Promise<void>;
+  onDepositEua: (params: {
+    accountId: string;
+    amountTonnes: number;
+    unitPriceEur?: number;
+  }) => Promise<void>;
+  onDownloadXml: (transactionId: string, reference: string) => void;
 }
 
 export interface StatusVerificationModalProps {
