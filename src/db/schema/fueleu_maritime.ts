@@ -2,6 +2,7 @@ import { sqliteTable, text, real, integer } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { shipments } from "./operations.js";
 import { companies } from "./core.js";
+import { invoices, invoiceItems } from "./finance.js";
 
 // 1. Catálogo de Combustibles Marítimos & Factores Well-to-Wake (Reg. UE 2023/1805 Anexo II)
 export const marineFuels = sqliteTable("marine_fuels", {
@@ -331,6 +332,139 @@ export const fuelEuPenaltiesLedger = sqliteTable("fuel_eu_penalties_ledger", {
     .default(sql`CURRENT_TIMESTAMP`),
 });
 
+// 9. Recargos Dinámicos Green BAF (Bunker Adjustment Factor & EU ETS Container Surcharges)
+export const greenBafSurcharges = sqliteTable("green_baf_surcharges", {
+  id: text("id").primaryKey(),
+  shipmentId: text("shipment_id")
+    .notNull()
+    .references(() => shipments.id),
+  voyageId: text("voyage_id")
+    .notNull()
+    .references(() => marineVoyages.id),
+  bblNumber: text("bbl_number"), // ej. BK-2026-67116
+  teuCount: real("teu_count").notNull().default(1.0),
+  containerCount40Ft: real("container_count_40ft").notNull().default(0.0),
+  etsPhaseInRate: real("ets_phase_in_rate").notNull().default(1.0),
+  euaPriceEurPerTonne: real("eua_price_eur_per_tonne").notNull().default(75.0),
+  etsImpactPerTeuEur: real("ets_impact_per_teu_eur").notNull(),
+  fueleuImpactPerTeuEur: real("fueleu_impact_per_teu_eur").notNull(),
+  totalGreenBafPerTeuEur: real("total_green_baf_per_teu_eur").notNull(),
+  totalSurchargeEur: real("total_surcharge_eur").notNull(),
+  invoiceId: text("invoice_id").references(() => invoices.id),
+  invoiceItemId: text("invoice_item_id").references(() => invoiceItems.id),
+  settlementStatus: text("settlement_status", {
+    enum: ["CALCULATED_PENDING", "INVOICED_SETTLED", "DISPUTED", "CANCELLED"],
+  })
+    .notNull()
+    .default("CALCULATED_PENDING"),
+  auditReference: text("audit_reference").notNull().unique(), // ej. ETS-SETTLE-2026-DEMO01
+  settledAt: text("settled_at"),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
+
+// 10. Cuentas del Registro de la Unión (MOHA - Maritime Operator Holding Accounts)
+export const unionRegistryAccounts = sqliteTable("union_registry_accounts", {
+  id: text("id").primaryKey(),
+  accountIdentifier: text("account_identifier").notNull().unique(), // ej. EU-100-7412-0-88-MOHA-ES
+  accountType: text("account_type", {
+    enum: [
+      "MARITIME_OPERATOR_HOLDING_ACCOUNT",
+      "NATIONAL_HOLDING_ACCOUNT",
+      "SURRENDER_ACCOUNT",
+    ],
+  })
+    .notNull()
+    .default("MARITIME_OPERATOR_HOLDING_ACCOUNT"),
+  operatorCompanyId: text("operator_company_id")
+    .notNull()
+    .references(() => companies.id),
+  administeringMemberState: text("administering_member_state").notNull(), // ej. ES, FR, DE
+  administeringAuthorityName: text("administering_authority_name")
+    .notNull()
+    .default("Oficina Española del Cambio Climático (MITECO)"),
+  authorizedRepresentativeName: text(
+    "authorized_representative_name",
+  ).notNull(),
+  authorizedRepresentativeEmail: text(
+    "authorized_representative_email",
+  ).notNull(),
+  euaActiveBalanceTonnes: real("eua_active_balance_tonnes")
+    .notNull()
+    .default(0.0),
+  euaReservedBalanceTonnes: real("eua_reserved_balance_tonnes")
+    .notNull()
+    .default(0.0),
+  euaSurrenderedTotalTonnes: real("eua_surrendered_total_tonnes")
+    .notNull()
+    .default(0.0),
+  complianceStatus: text("compliance_status", {
+    enum: ["COMPLIANT", "SURRENDER_PENDING", "DEFICIT_PENALTY_WARNING"],
+  })
+    .notNull()
+    .default("COMPLIANT"),
+  registryStatus: text("registry_status", {
+    enum: ["ACTIVE_OPEN", "SUSPENDED", "BLOCKED"],
+  })
+    .notNull()
+    .default("ACTIVE_OPEN"),
+  createdAt: text("created_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+  updatedAt: text("updated_at")
+    .notNull()
+    .default(sql`CURRENT_TIMESTAMP`),
+});
+
+// 11. Libro de Transacciones y Liquidaciones de Entrega EUA (URTI Ledger)
+export const unionRegistryTransactions = sqliteTable(
+  "union_registry_transactions",
+  {
+    id: text("id").primaryKey(),
+    transactionReference: text("transaction_reference").notNull().unique(), // URTI (Unique Registry Transaction Identifier)
+    transactionType: text("transaction_type", {
+      enum: [
+        "ALLOCATION_PURCHASE",
+        "INTERNAL_TRANSFER",
+        "SURRENDER_COMPLIANCE",
+        "SURPLUS_SALE",
+      ],
+    }).notNull(),
+    sourceAccountId: text("source_account_id")
+      .notNull()
+      .references(() => unionRegistryAccounts.id),
+    destinationAccountId: text("destination_account_id").notNull(), // ej. EU-SURRENDER-ACCOUNT-ES
+    voyageId: text("voyage_id").references(() => marineVoyages.id),
+    reportingYear: integer("reporting_year").notNull(),
+    euaAmountTonnes: real("eua_amount_tonnes").notNull(),
+    euaUnitPriceEur: real("eua_unit_price_eur").notNull().default(75.0),
+    totalFinancialValueEur: real("total_financial_value_eur").notNull(),
+    executionStatus: text("execution_status", {
+      enum: [
+        "REQUESTED_VALIDATED",
+        "EXECUTED_SETTLED",
+        "REJECTED_INSUFFICIENT_FUNDS",
+        "REVERSED",
+      ],
+    })
+      .notNull()
+      .default("EXECUTED_SETTLED"),
+    xmlAuditDigestSha256: text("xml_audit_digest_sha256").notNull(),
+    xmlPayloadContent: text("xml_payload_content"),
+    settledAt: text("settled_at").notNull(),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`CURRENT_TIMESTAMP`),
+  },
+);
+
 export type CarbonInsettingToken = typeof carbonInsettingTokens.$inferSelect;
 export type InsertCarbonInsettingToken =
   typeof carbonInsettingTokens.$inferInsert;
@@ -341,3 +475,12 @@ export type InsertCarbonInsettingAllocation =
 export type FuelEuPenaltyLedger = typeof fuelEuPenaltiesLedger.$inferSelect;
 export type InsertFuelEuPenaltyLedger =
   typeof fuelEuPenaltiesLedger.$inferInsert;
+export type GreenBafSurcharge = typeof greenBafSurcharges.$inferSelect;
+export type InsertGreenBafSurcharge = typeof greenBafSurcharges.$inferInsert;
+export type UnionRegistryAccount = typeof unionRegistryAccounts.$inferSelect;
+export type InsertUnionRegistryAccount =
+  typeof unionRegistryAccounts.$inferInsert;
+export type UnionRegistryTransaction =
+  typeof unionRegistryTransactions.$inferSelect;
+export type InsertUnionRegistryTransaction =
+  typeof unionRegistryTransactions.$inferInsert;

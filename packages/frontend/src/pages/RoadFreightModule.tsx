@@ -15,6 +15,7 @@ import {
 import { useApiQuery } from "../hooks/useApiQuery";
 import { Input } from "@atlas/ui";
 import { UneceTransportBenchmarkWidget } from "../components/Analytics";
+import { SignEcmrDialog } from "../components/RoadFreight/Modal/SignEcmrDialog";
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -114,11 +115,14 @@ export default function RoadFreightModule() {
     null,
   );
   const [isSimulating, setIsSimulating] = useState(false);
+  const [showSignModal, setShowSignModal] = useState(false);
 
   // Fetch Consignments
-  const { data: consignments = [], isLoading } = useApiQuery<
-    RoadConsignmentRecord[]
-  >(
+  const {
+    data: consignments = [],
+    isLoading,
+    refetch,
+  } = useApiQuery<RoadConsignmentRecord[]>(
     ["road-consignments", activeFilter, searchQuery],
     `/road-freight/consignments?type=${activeFilter}&q=${encodeURIComponent(searchQuery)}`,
   );
@@ -476,6 +480,12 @@ export default function RoadFreightModule() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    onClick={() => setShowSignModal(true)}
+                    className="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 transition-colors flex items-center gap-1.5 shadow-sm"
+                  >
+                    Firma eIDAS (e-CMR)
+                  </button>
                   <a
                     href={`/api/road-freight/consignments/${selectedConsignment.id}/cmr-pdf`}
                     target="_blank"
@@ -950,6 +960,19 @@ export default function RoadFreightModule() {
       <div className="px-4 md:px-8 pb-8 shrink-0 z-10 relative">
         <UneceTransportBenchmarkWidget variant="ROAD" defaultCountry="ES" />
       </div>
+
+      {selectedConsignment && (
+        <SignEcmrDialog
+          show={showSignModal}
+          onClose={() => setShowSignModal(false)}
+          consignmentId={selectedConsignment.id}
+          consignmentNumber={selectedConsignment.consignmentNumber}
+          currentStatus={selectedConsignment.status || "PLANNED"}
+          onSigned={() => {
+            refetch();
+          }}
+        />
+      )}
     </div>
   );
 }

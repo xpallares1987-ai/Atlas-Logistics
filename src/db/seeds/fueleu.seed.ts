@@ -435,8 +435,104 @@ export async function seedFuelEu(): Promise<void> {
     ])
     .onConflictDoNothing();
 
+  // 6. Recargos Dinámicos Green BAF por Contenedor (B/L BK-2026-67116 & sh_demo_01)
+  await db
+    .insert(schema.greenBafSurcharges)
+    .values([
+      {
+        id: "gbaf_sh_demo_01",
+        shipmentId: "sh_demo_01",
+        voyageId: "voy_2026_01",
+        bblNumber: "BK-2026-67116",
+        teuCount: 2.0, // 1 contenedor FEU (40ft High Cube) = 2 TEUs
+        containerCount40Ft: 1.0,
+        etsPhaseInRate: 1.0, // 100% para año 2026
+        euaPriceEurPerTonne: 75.0,
+        etsImpactPerTeuEur: 4.79,
+        fueleuImpactPerTeuEur: 0.0,
+        totalGreenBafPerTeuEur: 4.79,
+        totalSurchargeEur: 9.58, // 4.79 € * 2 TEUs
+        invoiceId: null,
+        invoiceItemId: null,
+        settlementStatus: "CALCULATED_PENDING",
+        auditReference: "ETS-SETTLE-2026-DEMO01",
+        settledAt: "2026-08-04T10:30:00Z",
+        createdAt: "2026-08-04T10:30:00Z",
+        updatedAt: "2026-08-04T10:30:00Z",
+      },
+    ])
+    .onConflictDoNothing();
+
+  // 7. Cuentas de Registro de la Unión (MOHA) & Transacciones EUA (Dir. 2023/959)
+  await db
+    .insert(schema.unionRegistryAccounts)
+    .values([
+      {
+        id: "moha_es_atlas_med",
+        accountIdentifier: "EU-100-7412-0-88-MOHA-ES",
+        accountType: "MARITIME_OPERATOR_HOLDING_ACCOUNT",
+        operatorCompanyId: "c-1",
+        administeringMemberState: "ES",
+        administeringAuthorityName:
+          "Oficina Española del Cambio Climático (MITECO)",
+        authorizedRepresentativeName: "Guillermo Navarro Ramos",
+        authorizedRepresentativeEmail: "guillermo.navarro@atlas-medline.com",
+        euaActiveBalanceTonnes: 5000.0, // 5.000 EUA disponibles para entrega
+        euaReservedBalanceTonnes: 0.0,
+        euaSurrenderedTotalTonnes: 12500.0, // Histórico entregado
+        complianceStatus: "COMPLIANT",
+        registryStatus: "ACTIVE_OPEN",
+        createdAt: "2026-01-10T09:00:00Z",
+        updatedAt: new Date().toISOString(),
+      },
+      {
+        id: "moha_es_surrender_pool",
+        accountIdentifier: "EU-SURRENDER-ACCOUNT-ES",
+        accountType: "SURRENDER_ACCOUNT",
+        operatorCompanyId: "c-1",
+        administeringMemberState: "ES",
+        administeringAuthorityName: "Comisión Europea - Union Registry Central",
+        authorizedRepresentativeName: "European Union Registry Administrator",
+        authorizedRepresentativeEmail: "union-registry@ec.europa.eu",
+        euaActiveBalanceTonnes: 0.0,
+        euaReservedBalanceTonnes: 0.0,
+        euaSurrenderedTotalTonnes: 12500.0,
+        complianceStatus: "COMPLIANT",
+        registryStatus: "ACTIVE_OPEN",
+        createdAt: "2026-01-01T00:00:00Z",
+        updatedAt: new Date().toISOString(),
+      },
+    ])
+    .onConflictDoNothing();
+
+  await db
+    .insert(schema.unionRegistryTransactions)
+    .values([
+      {
+        id: "ur_tx_seed_01",
+        transactionReference: "URTI-ES-2026-SURR-889104",
+        transactionType: "SURRENDER_COMPLIANCE",
+        sourceAccountId: "moha_es_atlas_med",
+        destinationAccountId: "EU-SURRENDER-ACCOUNT-ES",
+        voyageId: "voy_2026_01",
+        reportingYear: 2026,
+        euaAmountTonnes: 268.09, // Equivalente a emisiones de voy_2026_01
+        euaUnitPriceEur: 75.0,
+        totalFinancialValueEur: 20106.75,
+        executionStatus: "EXECUTED_SETTLED",
+        xmlAuditDigestSha256:
+          "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        xmlPayloadContent:
+          "<UnionRegistryTransaction><URTI>URTI-ES-2026-SURR-889104</URTI><EUA>268.09</EUA></UnionRegistryTransaction>",
+        settledAt: "2026-08-04T12:00:00Z",
+        createdAt: "2026-08-04T12:00:00Z",
+        updatedAt: "2026-08-04T12:00:00Z",
+      },
+    ])
+    .onConflictDoNothing();
+
   console.log(
-    "✅ Creados Combustibles Marítimos WtW, Buques, Travesías, Cuentas FuelEU y Pools de Flota.",
+    "✅ Creados Combustibles Marítimos WtW, Buques, Travesías, Cuentas FuelEU, Pools de Flota, Recargos Green BAF y Cuentas MOHA de Registro de la Unión.",
   );
 
   // ----------------------------------------------------

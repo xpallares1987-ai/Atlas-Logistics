@@ -17,6 +17,9 @@ import type {
   PoolRecord,
   EtsSimResult,
   FuelSimResult,
+  GreenBafSurchargeRecord,
+  UnionRegistryAccountRecord,
+  UnionRegistryTransactionRecord,
 } from "../../../types/fueleu.types";
 
 /**
@@ -100,6 +103,26 @@ export function useFuelEuMaritime() {
   const { data: pools = [], refetch: refetchPools } = useApiQuery<PoolRecord[]>(
     ["fueleu-pools"],
     "/fueleu/pools",
+  );
+  const { data: surchargesData, refetch: refetchSurcharges } = useApiQuery<{
+    success: boolean;
+    surcharges: GreenBafSurchargeRecord[];
+  }>(["fueleu-green-baf-surcharges"], "/fueleu/green-baf/surcharges");
+
+  const surcharges = surchargesData?.surcharges || [];
+
+  const { data: registryAccounts = [], refetch: refetchRegistryAccounts } =
+    useApiQuery<UnionRegistryAccountRecord[]>(
+      ["fueleu-registry-accounts"],
+      "/fueleu/registry/accounts",
+    );
+
+  const {
+    data: registryTransactions = [],
+    refetch: refetchRegistryTransactions,
+  } = useApiQuery<UnionRegistryTransactionRecord[]>(
+    ["fueleu-registry-transactions"],
+    "/fueleu/registry/transactions",
   );
   const { data: voyageDetails } = useApiQuery<FuelEuVoyage>(
     ["fueleu-voyage-details", selectedVoyage?.id],
@@ -304,6 +327,124 @@ export function useFuelEuMaritime() {
     }
   };
 
+  const handleSettleShipmentGreenBaf = async (params: {
+    shipmentId: string;
+    voyageId: string;
+    teuCount: number;
+    containerCount40Ft?: number;
+    invoiceId?: string;
+  }) => {
+    try {
+      const res = await fetch(resolveApiUrl("/api/fueleu/ets/settle"), {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(params),
+      });
+      if (res.ok) {
+        await refetchSurcharges();
+      }
+    } catch (err) {
+      console.error("Error settling Green BAF for shipment:", err);
+    }
+  };
+
+  const handleAttachInvoice = async (
+    surchargeId: string,
+    invoiceId: string,
+  ) => {
+    try {
+      const res = await fetch(
+        resolveApiUrl("/api/fueleu/green-baf/attach-invoice"),
+        {
+          method: "POST",
+          headers: getAuthHeaders(),
+          body: JSON.stringify({ surchargeId, invoiceId }),
+        },
+      );
+      if (res.ok) {
+        await refetchSurcharges();
+      }
+    } catch (err) {
+      console.error("Error attaching Green BAF to invoice:", err);
+    }
+  };
+
+  const handleExecuteSurrender = async (params: {
+    voyageId: string;
+    sourceAccountId?: string;
+    customEuaPrice?: number;
+  }) => {
+    const res = await fetch(resolveApiUrl("/api/fueleu/registry/surrender"), {
+      method: "POST",
+      headers: getAuthHeaders(),
+      body: JSON.stringify(params),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to execute EUA surrender");
+    }
+    await Promise.all([
+      refetchRegistryAccounts(),
+      refetchRegistryTransactions(),
+    ]);
+  };
+
+  const handleDepositEua = async (params: {
+    accountId: string;
+    amountTonnes: number;
+    unitPriceEur?: number;
+  }) => {
+    const res = await fetch(
+      resolveApiUrl(
+        `/api/fueleu/registry/accounts/${params.accountId}/deposit`,
+      ),
+      {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          amountTonnes: params.amountTonnes,
+          unitPriceEur: params.unitPriceEur,
+        }),
+      },
+    );
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error || "Failed to deposit EUAs");
+    }
+    await Promise.all([
+      refetchRegistryAccounts(),
+      refetchRegistryTransactions(),
+    ]);
+  };
+
+  const handleDownloadRegistryXml = (
+    transactionId: string,
+    reference: string,
+  ) => {
+    const token =
+      typeof window !== "undefined"
+        ? localStorage.getItem("atlas_token") || localStorage.getItem("token")
+        : null;
+    const url = resolveApiUrl(
+      `/api/fueleu/registry/transactions/${transactionId}/xml`,
+    );
+    fetch(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to download XML");
+        return res.blob();
+      })
+      .then((blob) => {
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `${reference}.xml`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+      })
+      .catch((err) => console.error("Error downloading XML:", err));
+  };
+
   return {
     activeTab,
     setActiveTab,
@@ -363,5 +504,13 @@ export function useFuelEuMaritime() {
     handleSettlePool,
     handleBankSurplus,
     handleBorrowDeficit,
+    surcharges,
+    handleSettleShipmentGreenBaf,
+    handleAttachInvoice,
+    registryAccounts,
+    registryTransactions,
+    handleExecuteSurrender,
+    handleDepositEua,
+    handleDownloadRegistryXml,
   };
 }

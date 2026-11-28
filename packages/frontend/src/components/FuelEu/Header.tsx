@@ -28,6 +28,10 @@ const TABS: { id: FuelEuTab; label: string }[] = [
     id: "POOLING_FUELS",
     label: "Pooling de Flota (Art. 21) & Balance Multicombustible",
   },
+  {
+    id: "UNION_REGISTRY",
+    label: "Registro de la Unión UE & Entrega de Derechos (EUA)",
+  },
 ];
 
 export function Header({

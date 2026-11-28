@@ -274,31 +274,53 @@ export class SwiftMessageService {
   // INTERNAL PARSING HELPERS
   // ============================================================================
 
+  private static trimTrailingX(bic: string): string {
+    let end = bic.length;
+    while (end > 0 && bic[end - 1] === "X") {
+      end--;
+    }
+    return bic.slice(0, end);
+  }
+
   private static parseHeaders(rawText: string): ParsedSwiftMtHeader {
     const header: ParsedSwiftMtHeader = {};
 
-    // Block 1: {1:F01SENDERBIC0000000000}
-    const block1Match = rawText.match(
-      /\{1:([A-Z0-9]{3})([A-Z0-9]{8,12})([0-9]{4})([0-9]{6})\}/,
-    );
-    if (block1Match) {
-      header.applicationId = block1Match[1];
-      header.senderBic = block1Match[2].replace(/X+$/, "");
-      header.sessionNumber = block1Match[3];
-      header.sequenceNumber = block1Match[4];
-    } else {
-      const b1Simple = rawText.match(/\{1:[^}]*?([A-Z0-9]{8,12})/);
-      if (b1Simple) header.senderBic = b1Simple[1].replace(/X+$/, "");
+    // Block 1: {1:F01SENDERBIC0000000000} - extract block 1 safely using index slicing
+    const b1Start = rawText.indexOf("{1:");
+    if (b1Start !== -1) {
+      const b1End = rawText.indexOf("}", b1Start);
+      if (b1End !== -1 && b1End - b1Start <= 64) {
+        const b1Content = rawText.slice(b1Start + 3, b1End);
+        const block1Match = b1Content.match(
+          /^([A-Z0-9]{3})([A-Z0-9]{8,12})([0-9]{4})([0-9]{6})$/,
+        );
+        if (block1Match) {
+          header.applicationId = block1Match[1];
+          header.senderBic = this.trimTrailingX(block1Match[2]);
+          header.sessionNumber = block1Match[3];
+          header.sequenceNumber = block1Match[4];
+        } else {
+          const b1Simple = b1Content.match(/([A-Z0-9]{8,12})/);
+          if (b1Simple) header.senderBic = this.trimTrailingX(b1Simple[1]);
+        }
+      }
     }
 
-    // Block 2: {2:I700RECEIVERBICN} or {2:O700...}
-    const block2Match = rawText.match(
-      /\{2:([IO])([0-9]{3})([A-Z0-9]{8,12})([A-Z0-9]?)\}/,
-    );
-    if (block2Match) {
-      header.messageType = `MT${block2Match[2]}`;
-      header.receiverBic = block2Match[3].replace(/X+$/, "");
-      header.messagePriority = block2Match[4] || "N";
+    // Block 2: {2:I700RECEIVERBICN} or {2:O700...} - extract block 2 safely using index slicing
+    const b2Start = rawText.indexOf("{2:");
+    if (b2Start !== -1) {
+      const b2End = rawText.indexOf("}", b2Start);
+      if (b2End !== -1 && b2End - b2Start <= 64) {
+        const b2Content = rawText.slice(b2Start + 3, b2End);
+        const block2Match = b2Content.match(
+          /^([IO])([0-9]{3})([A-Z0-9]{8,12})([A-Z0-9]?)$/,
+        );
+        if (block2Match) {
+          header.messageType = `MT${block2Match[2]}`;
+          header.receiverBic = this.trimTrailingX(block2Match[3]);
+          header.messagePriority = block2Match[4] || "N";
+        }
+      }
     }
 
     return header;
@@ -307,11 +329,27 @@ export class SwiftMessageService {
   private static extractFields(rawText: string): Record<string, string> {
     const fields: Record<string, string> = {};
 
-    // Isolate Block 4 if present: {4:...-}
+    // Isolate Block 4 if present: {4:...-} or {4:...} using indexOf rather than regex
     let content = rawText;
-    const block4Match = rawText.match(/\{4:\s*([\s\S]*?)(?:-\}|\}$)/);
-    if (block4Match) {
-      content = block4Match[1];
+    const b4Start = rawText.indexOf("{4:");
+    if (b4Start !== -1) {
+      let b4ContentStart = b4Start + 3;
+      // Skip leading spaces or newlines without backtracking regex
+      while (
+        b4ContentStart < rawText.length &&
+        /\s/.test(rawText[b4ContentStart])
+      ) {
+        b4ContentStart++;
+      }
+      const b4ClosingHyphen = rawText.indexOf("-}", b4ContentStart);
+      const b4ClosingBrace = rawText.indexOf("}", b4ContentStart);
+      const b4End =
+        b4ClosingHyphen !== -1
+          ? b4ClosingHyphen
+          : b4ClosingBrace !== -1
+            ? b4ClosingBrace
+            : rawText.length;
+      content = rawText.slice(b4ContentStart, b4End);
     }
 
     const lines = content.split(/\r?\n/);
@@ -402,8 +440,9 @@ export class SwiftMessageService {
     else if (ruleField.includes("ISP")) rules = "ISP98";
     else if (ruleField.includes("URDG")) rules = "URDG758";
 
-    // Payment terms :42C:
-    const paymentClause = (fields["42C"] || "").toUpperCase();
+    // Payment terms :42C: (bounded length and bounded regex to avoid ReDoS)
+    const rawPaymentClause = (fields["42C"] || "").toUpperCase();
+    const paymentClause = rawPaymentClause.slice(0, 256);
     let paymentTerms:
       "SIGHT" | "DEFERRED_PAYMENT" | "ACCEPTANCE_USANCE" | "NEGOTIATION" =
       "SIGHT";
@@ -415,7 +454,7 @@ export class SwiftMessageService {
       paymentClause.includes("DAYS")
     ) {
       paymentTerms = "ACCEPTANCE_USANCE";
-      const tenorMatch = paymentClause.match(/([0-9]+)\s*DAYS/);
+      const tenorMatch = paymentClause.match(/\b([0-9]{1,4})\s{0,10}DAYS\b/);
       if (tenorMatch) tenorDays = parseInt(tenorMatch[1], 10);
     }
 

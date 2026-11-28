@@ -8,6 +8,7 @@ import { FastifyPluginAsync } from "fastify";
 import { AdrComplianceService } from "./adr-compliance.service.js";
 import { RoadRouteOptimizerService } from "./route-optimizer.service.js";
 import { RoadWaybillService } from "./road-waybill.service.js";
+import { RoadEcmrSignatureService } from "./road-ecmr-signature.service.js";
 import { PDFService } from "../../services/pdf.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -426,6 +427,91 @@ export const roadFreightRoutes: FastifyPluginAsync = async (fastify) => {
         return reply
           .code(500)
           .send({ error: "Failed to generate Carta de Porte PDF" });
+      }
+    },
+  );
+
+  // 8. POST /api/road-freight/consignments/:id/sign-ecmr - Append eIDAS sequential digital signature
+  fastify.post(
+    "/consignments/:id/sign-ecmr",
+    {
+      schema: {
+        tags: [...ROAD_FREIGHT_TAG],
+        summary:
+          "Sign UNECE e-CMR note sequentially under eIDAS (Consignor -> Carrier -> Consignee)",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: {
+          type: "object",
+          description: "eIDAS e-CMR signature payload",
+          additionalProperties: true,
+          required: ["role", "signatoryName"],
+          properties: {
+            role: { type: "string" }, // CONSIGNOR, CARRIER, CONSIGNEE
+            signatoryName: { type: "string" },
+            certificateThumbprint: { type: "string" },
+            gpsCoordinates: {
+              type: "object",
+              additionalProperties: true,
+              properties: {
+                latitude: { type: "number" },
+                longitude: { type: "number" },
+              },
+            },
+            carrierReservations: { type: "string" },
+            consigneeRemarks: { type: "string" },
+          },
+        },
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = request.body as Parameters<
+        typeof RoadEcmrSignatureService.signConsignment
+      >[1];
+      try {
+        const result = await RoadEcmrSignatureService.signConsignment(id, body);
+        return reply.send(result);
+      } catch (err: unknown) {
+        request.log.error(err);
+        return reply.code(400).send({
+          error: "e-CMR Signature Failed",
+          message: getErrorMessage(err),
+        });
+      }
+    },
+  );
+
+  // 9. GET /api/road-freight/consignments/:id/ecmr-signatures - Verify eIDAS signature chain & inspection token
+  fastify.get(
+    "/consignments/:id/ecmr-signatures",
+    {
+      schema: {
+        tags: [...ROAD_FREIGHT_TAG],
+        summary:
+          "Verify e-CMR eIDAS signature chain integrity and roadside inspection QR payload",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      try {
+        const result =
+          await RoadEcmrSignatureService.verifyConsignmentSignatures(id);
+        return reply.send(result);
+      } catch (err: unknown) {
+        request.log.error(err);
+        return reply.code(404).send({
+          error: "Consignment not found or verification error",
+          message: getErrorMessage(err),
+        });
       }
     },
   );

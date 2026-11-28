@@ -144,23 +144,37 @@ export async function seedCore(): Promise<CoreSeedContext> {
     userIds.push(u.id);
     const userHashedPassword =
       u.email === "admin@atlas.com" ? hashedAdminPassword : hashedDemoPassword;
-    await db
-      .insert(schema.users)
-      .values({
-        id: u.id,
-        companyId: u.companyId,
-        email: u.email,
-        role: u.role,
-        hashedPassword: userHashedPassword,
-      })
-      .onConflictDoUpdate({
-        target: schema.users.id,
-        set: {
+    // For the master administrator, do NOT overwrite their customized password or profile if already existing
+    if (u.id === "admin_user_id") {
+      await db
+        .insert(schema.users)
+        .values({
+          id: u.id,
           companyId: u.companyId,
+          email: u.email,
           role: u.role,
           hashedPassword: userHashedPassword,
-        },
-      });
+        })
+        .onConflictDoNothing();
+    } else {
+      await db
+        .insert(schema.users)
+        .values({
+          id: u.id,
+          companyId: u.companyId,
+          email: u.email,
+          role: u.role,
+          hashedPassword: userHashedPassword,
+        })
+        .onConflictDoUpdate({
+          target: schema.users.id,
+          set: {
+            companyId: u.companyId,
+            role: u.role,
+            hashedPassword: userHashedPassword,
+          },
+        });
+    }
 
     await db
       .insert(schema.contacts)

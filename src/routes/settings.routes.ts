@@ -7,7 +7,7 @@
 import { FastifyInstance } from "fastify";
 import { z } from "zod";
 import { db } from "../db/index.js";
-import { users, companies } from "../db/schema/index.js";
+import { users, companies, contacts } from "../db/schema/index.js";
 import { eq } from "drizzle-orm";
 import {
   verifyPassword,
@@ -26,6 +26,7 @@ const SETTINGS_TAG = ["Account Settings"] as const;
 const profileSchema = z.object({
   firstName: z.string().min(1),
   lastName: z.string().min(1),
+  phone: z.string().optional(),
   timezone: z.string().optional(),
 });
 
@@ -76,11 +77,76 @@ export default async function settingsRoutes(fastify: FastifyInstance) {
           return reply.code(401).send({ error: "Unauthorized" });
         }
 
-        profileSchema.parse(request.body);
+        const parsedBody = profileSchema.parse(request.body);
+        const { firstName, lastName, phone } = parsedBody;
 
-        // Let's assume there is no `name` or `firstName` on the `users` table directly right now,
-        // because earlier I saw: `import { users } from "../db/schema/index.js";` where they only have email, role, companyId.
-        // We could add `name` to the users table later if we want. For now, we return success.
+        // Find user by id or email
+        let targetUserId = user.id;
+        let companyId = user.companyId || "comp_atlas_holding";
+        if (!targetUserId && user.email) {
+          const userRows = await db
+            .select()
+            .from(users)
+            .where(eq(users.email, user.email))
+            .limit(1);
+          if (userRows.length > 0) {
+            targetUserId = userRows[0].id;
+            companyId = userRows[0].companyId || companyId;
+          }
+        }
+
+        if (targetUserId) {
+          // Verify company exists to satisfy foreign key constraint, fallback to default or first existing company
+          let validCompanyId = companyId;
+          const compExists = await db
+            .select({ id: companies.id })
+            .from(companies)
+            .where(eq(companies.id, validCompanyId))
+            .limit(1);
+
+          if (compExists.length === 0) {
+            const anyComp = await db
+              .select({ id: companies.id })
+              .from(companies)
+              .limit(1);
+            if (anyComp.length > 0) {
+              validCompanyId = anyComp[0].id;
+            } else {
+              // Create default holding company if database was initialized empty
+              await db
+                .insert(companies)
+                .values({
+                  id: validCompanyId,
+                  name: "Atlas Logistics Group Holding S.A.",
+                  taxId: "ESA00000000",
+                })
+                .onConflictDoNothing();
+            }
+          }
+
+          // Update or insert contact entry linked to this user
+          await db
+            .insert(contacts)
+            .values({
+              id: `contact_${targetUserId}`,
+              companyId: validCompanyId,
+              firstName,
+              lastName,
+              email: user.email || "admin@atlas.com",
+              phone: phone || "+34 912 345 678",
+            })
+            .onConflictDoUpdate({
+              target: contacts.id,
+              set: {
+                firstName,
+                lastName,
+                companyId: validCompanyId,
+                ...(phone ? { phone } : {}),
+                updatedAt: new Date(),
+              },
+            });
+        }
+
         return { success: true, message: "Profile updated successfully" };
       } catch (error) {
         console.error(error);
@@ -174,15 +240,6 @@ export default async function settingsRoutes(fastify: FastifyInstance) {
           } catch {
             isPasswordCorrect = false;
           }
-        }
-
-        // Fallback for demo administrator credentials in local development
-        if (
-          !isPasswordCorrect &&
-          existingUser.email === "admin@atlas.com" &&
-          (currentPassword === "admin" || currentPassword === "password123")
-        ) {
-          isPasswordCorrect = true;
         }
 
         if (!isPasswordCorrect) {

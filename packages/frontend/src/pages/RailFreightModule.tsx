@@ -10,6 +10,7 @@ import {
   Consignments,
   TrainConsist,
   AxleAudit,
+  TerminalSlots,
   UpdateConsignmentStatus,
   useRailFreight,
 } from "../components/RailFreight";
@@ -32,6 +33,9 @@ export default function RailFreightModule() {
     terminals,
     wagons,
     trains,
+    terminalSlots,
+    loadingTerminalSlots,
+    refetchTerminalSlots,
     totalGrossMassSum,
     totalTeuSum,
     inTransitCount,
@@ -143,6 +147,15 @@ export default function RailFreightModule() {
           setCalcLineCategory={setCalcLineCategory}
           axleResult={axleResult}
           onRunAxleCalc={handleRunAxleCalc}
+        />
+      )}
+
+      {activeTab === "TERMINAL_SLOTS" && (
+        <TerminalSlots
+          slots={terminalSlots}
+          terminals={terminals}
+          loading={loadingTerminalSlots}
+          onRefresh={refetchTerminalSlots}
         />
       )}
 

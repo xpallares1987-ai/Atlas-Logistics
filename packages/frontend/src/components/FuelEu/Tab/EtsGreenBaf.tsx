@@ -5,8 +5,16 @@
  * @see {@link docs/adr/0020-modular-decomposition-guardrails.md}
  */
 
-import { Calculator, Scale, Zap } from "lucide-react";
+import {
+  Calculator,
+  Scale,
+  Zap,
+  FileText,
+  CheckCircle2,
+  DollarSign,
+} from "lucide-react";
 import { Input } from "@atlas/ui";
+import { useState } from "react";
 import type {
   EtsGreenBafTabProps,
   FuelEuGeographicScope,
@@ -29,7 +37,39 @@ export function EtsGreenBaf({
   setSimFueleuImpact,
   etsSimResult,
   onRunEtsCalc,
+  surcharges = [],
+  onSettleShipmentGreenBaf,
+  onAttachInvoice,
 }: EtsGreenBafTabProps) {
+  const [selectedShipment, setSelectedShipment] = useState("sh_demo_01");
+  const [selectedVoyage, setSelectedVoyage] = useState("voy_2026_01");
+  const [settleTeus, setSettleTeus] = useState(2);
+  const [isSettling, setIsSettling] = useState(false);
+  const [attachInvoiceId, setAttachInvoiceId] = useState("");
+  const [selectedSurchargeId, setSelectedSurchargeId] = useState<string | null>(
+    null,
+  );
+
+  const handleSettle = async () => {
+    if (!onSettleShipmentGreenBaf) return;
+    setIsSettling(true);
+    try {
+      await onSettleShipmentGreenBaf({
+        shipmentId: selectedShipment,
+        voyageId: selectedVoyage,
+        teuCount: settleTeus,
+      });
+    } finally {
+      setIsSettling(false);
+    }
+  };
+
+  const handleAttach = async (surchargeId: string) => {
+    if (!onAttachInvoice || !attachInvoiceId) return;
+    await onAttachInvoice(surchargeId, attachInvoiceId);
+    setAttachInvoiceId("");
+    setSelectedSurchargeId(null);
+  };
   return (
     <div className="flex-1 px-4 md:px-8 pb-8 space-y-6 overflow-y-auto z-10 relative">
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -298,6 +338,164 @@ export function EtsGreenBaf({
               visualizar la liquidación EU ETS y los recargos por TEU.
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Settle Green BAF to Shipment & Invoicing Table */}
+      <div className="p-6 rounded-3xl bg-white/5 backdrop-blur-xl border border-white/10 space-y-4">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-white/10 pb-4">
+          <div>
+            <h3 className="text-base font-black text-white flex items-center gap-2">
+              <DollarSign size={18} className="text-emerald-400" />
+              Liquidación Directa de Recargos Green BAF por Embarque (B/L)
+            </h3>
+            <p className="text-xs text-slate-400">
+              Imputa y repercute las obligaciones EU ETS y FuelEU como recargos
+              en factura comercial o conocimiento de embarque.
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <select
+              value={selectedShipment}
+              onChange={(e) => setSelectedShipment(e.target.value)}
+              className="bg-slate-800 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white"
+            >
+              <option value="sh_demo_01">sh_demo_01 (BK-2026-67116)</option>
+            </select>
+            <select
+              value={selectedVoyage}
+              onChange={(e) => setSelectedVoyage(e.target.value)}
+              className="bg-slate-800 border border-white/10 rounded-xl px-3 py-1.5 text-xs text-white"
+            >
+              <option value="voy_2026_01">
+                voy_2026_01 (Valencia - Génova)
+              </option>
+            </select>
+            <div className="w-20">
+              <Input
+                type="number"
+                min={1}
+                value={settleTeus}
+                onChange={(e) => setSettleTeus(Number(e.target.value))}
+                className="py-1 text-xs"
+              />
+            </div>
+            <button
+              onClick={handleSettle}
+              disabled={isSettling}
+              className="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs rounded-xl transition-all shadow-md shadow-emerald-600/20 disabled:opacity-50"
+            >
+              {isSettling ? "Liquidando..." : "Liquidar Green BAF"}
+            </button>
+          </div>
+        </div>
+
+        {/* Existing Surcharges List */}
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead>
+              <tr className="border-b border-white/10 text-slate-400 font-semibold">
+                <th className="py-2 px-3">Referencia Auditoría</th>
+                <th className="py-2 px-3">Embarque / B/L</th>
+                <th className="py-2 px-3">Travesía</th>
+                <th className="py-2 px-3 text-center">TEUs</th>
+                <th className="py-2 px-3 text-right">Recargo / TEU</th>
+                <th className="py-2 px-3 text-right">Total Recargo</th>
+                <th className="py-2 px-3 text-center">Estado</th>
+                <th className="py-2 px-3 text-center">Facturación AR</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-white/5">
+              {surcharges.length > 0 ? (
+                surcharges.map((s) => (
+                  <tr key={s.id} className="hover:bg-white/5">
+                    <td className="py-2.5 px-3 font-mono text-[11px] text-cyan-400">
+                      {s.auditReference}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <span className="font-bold text-white block">
+                        {s.shipmentId}
+                      </span>
+                      <span className="text-[10px] text-slate-400">
+                        {s.bblNumber || "N/A"}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-300">{s.voyageId}</td>
+                    <td className="py-2.5 px-3 text-center font-bold text-white">
+                      {s.teuCount}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-medium text-slate-200">
+                      {s.totalGreenBafPerTeuEur.toFixed(2)} €
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-black text-emerald-400">
+                      {s.totalSurchargeEur.toFixed(2)} €
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          s.settlementStatus === "INVOICED_SETTLED"
+                            ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                            : "bg-amber-500/20 text-amber-300 border border-amber-500/30"
+                        }`}
+                      >
+                        {s.settlementStatus}
+                      </span>
+                    </td>
+                    <td className="py-2.5 px-3 text-center">
+                      {s.invoiceId ? (
+                        <span className="inline-flex items-center gap-1 text-[11px] text-cyan-300 font-mono">
+                          <CheckCircle2
+                            size={12}
+                            className="text-emerald-400"
+                          />
+                          {s.invoiceId}
+                        </span>
+                      ) : (
+                        <div className="flex items-center justify-center gap-2">
+                          {selectedSurchargeId === s.id ? (
+                            <div className="flex items-center gap-1">
+                              <input
+                                type="text"
+                                placeholder="ID Factura (ej. inv_demo_01)"
+                                value={attachInvoiceId}
+                                onChange={(e) =>
+                                  setAttachInvoiceId(e.target.value)
+                                }
+                                className="bg-slate-800 border border-white/20 rounded px-2 py-0.5 text-[10px] text-white w-28"
+                              />
+                              <button
+                                onClick={() => handleAttach(s.id)}
+                                className="px-2 py-0.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-[10px] font-bold"
+                              >
+                                Imputar
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setSelectedSurchargeId(s.id);
+                                setAttachInvoiceId("inv_demo_01");
+                              }}
+                              className="inline-flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300"
+                            >
+                              <FileText size={12} /> Imputar Factura
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={8} className="text-center py-6 text-slate-500">
+                    No hay liquidaciones Green BAF registradas todavía.
+                    Seleccione una travesía y ejecute la liquidación.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

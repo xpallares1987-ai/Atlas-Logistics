@@ -1,4 +1,7 @@
 import { describe, it, expect } from "vitest";
+import { eq } from "drizzle-orm";
+import { db } from "../src/db/index.js";
+import * as schema from "../src/db/schema/index.js";
 import { EtsGreenBafSettlementService } from "../src/modules/fueleu/ets-green-baf-settlement.service.js";
 
 describe("EU ETS Maritime Phase-In & Green BAF Settlement", () => {
@@ -84,5 +87,75 @@ describe("EU ETS Maritime Phase-In & Green BAF Settlement", () => {
       Number((settlement.greenBafPerTeuEur * 2).toFixed(2)),
     );
     expect(settlement.auditReference).toContain("ETS-SETTLE-");
+
+    // Verify it was persisted to database
+    const surcharges =
+      await EtsGreenBafSettlementService.getGreenBafSurcharges("sh_demo_01");
+    expect(surcharges.length).toBeGreaterThan(0);
+    const persisted = surcharges.find((s) => s.id === settlement.id);
+    expect(persisted).toBeDefined();
+    expect(persisted?.totalSurchargeEur).toBe(
+      settlement.shipmentTotalGreenBafEur,
+    );
+  });
+
+  it("should attach Green BAF surcharge to an AR invoice and update totals", async () => {
+    // 1. Create a test invoice
+    const testInvoiceId = `inv_test_gbaf_${Date.now()}`;
+    const initialAmount = 1500.0;
+
+    await db.insert(schema.invoices).values({
+      id: testInvoiceId,
+      invoiceNumber: `INV-TEST-GBAF-${Date.now().toString().slice(-4)}`,
+      type: "AR",
+      shipmentId: "sh_demo_01",
+      companyId: "c-1",
+      amount: initialAmount,
+      currency: "EUR",
+      status: "ISSUED",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    // 2. Settle Green BAF for shipment
+    const settlement =
+      await EtsGreenBafSettlementService.settleGreenBafForShipment({
+        shipmentId: "sh_demo_01",
+        voyageId: "voy_2026_01",
+        teuCount: 2,
+        customEuaPrice: 75.0,
+      });
+
+    // 3. Attach surcharge to invoice
+    const result = await EtsGreenBafSettlementService.attachGreenBafToInvoice({
+      surchargeId: settlement.id,
+      invoiceId: testInvoiceId,
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.invoiceId).toBe(testInvoiceId);
+    expect(result.updatedInvoiceAmountEur).toBe(
+      Number((initialAmount + settlement.shipmentTotalGreenBafEur).toFixed(2)),
+    );
+
+    // 4. Verify invoice in DB has updated amount
+    const [updatedInvoice] = await db
+      .select()
+      .from(schema.invoices)
+      .where(eq(schema.invoices.id, testInvoiceId));
+
+    expect(updatedInvoice.amount).toBe(result.updatedInvoiceAmountEur);
+
+    // 5. Cleanup test records in correct FK dependency order:
+    // green_baf_surcharges references invoice_items(id) and invoices(id), so delete surcharge first!
+    await db
+      .delete(schema.greenBafSurcharges)
+      .where(eq(schema.greenBafSurcharges.id, settlement.id));
+    await db
+      .delete(schema.invoiceItems)
+      .where(eq(schema.invoiceItems.id, result.invoiceItemId));
+    await db
+      .delete(schema.invoices)
+      .where(eq(schema.invoices.id, testInvoiceId));
   });
 });

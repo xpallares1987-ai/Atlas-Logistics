@@ -17,6 +17,9 @@ export type { TrainConsistProps } from "./Tab/TrainConsist";
 export { AxleAudit } from "./Tab/AxleAudit";
 export type { AxleAuditProps } from "./Tab/AxleAudit";
 
+export { TerminalSlots } from "./Tab/TerminalSlots";
+export type { TerminalSlotsProps } from "./Tab/TerminalSlots";
+
 export { UpdateConsignmentStatus } from "./Modal/UpdateConsignmentStatus";
 export type { UpdateConsignmentStatusProps } from "./Modal/UpdateConsignmentStatus";
 

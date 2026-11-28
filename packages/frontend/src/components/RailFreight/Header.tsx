@@ -164,6 +164,10 @@ export const Header: React.FC<HeaderProps> = ({
               id: "AXLE_AUDIT",
               label: "Auditoría de Cargas por Eje UIC & Gálibo P400",
             },
+            {
+              id: "TERMINAL_SLOTS",
+              label: "Slots Terminales & Gate In/Out Intermodal",
+            },
           ] as const
         ).map((tab) => (
           <button

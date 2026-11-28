@@ -1,0 +1,64 @@
+name: Test Bitwarden Secrets Manager Integration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-bws:
+    name: Verify Bitwarden Secrets Injection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Fetch Secrets from Bitwarden Secrets Manager
+        uses: bitwarden/sm-action@v2
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: eu
+          secrets: |
+            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
+            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
+            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
+            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
+            4d65cd40-32f9-4abf-8863-b510013557f5 > VERCEL_PAT
+            984f7537-ad8d-4d2d-a9a5-b5100135b6a6 > GITHUB_TOKEN_BWS
+
+      - name: Verify Secrets Were Securely Injected
+        run: |
+          echo "=================================================="
+          echo " BITWARDEN SECRETS MANAGER (.EU) VERIFICATION"
+          echo "=================================================="
+          
+          check_secret() {
+            local name="$1"
+            local value="$2"
+            if [ -z "$value" ]; then
+              echo "❌ ERROR: $name is empty!"
+              return 1
+            else
+              echo "✅ SUCCESS: $name successfully fetched! (Length: ${#value} chars)"
+              return 0
+            fi
+          }
+          
+          FAIL=0
+          check_secret "JWT_SECRET" "$JWT_SECRET" || FAIL=1
+          check_secret "COOKIE_SECRET" "$COOKIE_SECRET" || FAIL=1
+          check_secret "GEMINI_API_KEY" "$GEMINI_API_KEY" || FAIL=1
+          check_secret "CARTO_API_KEY" "$CARTO_API_KEY" || FAIL=1
+          check_secret "VERCEL_PAT" "$VERCEL_PAT" || FAIL=1
+          check_secret "GITHUB_TOKEN_BWS" "$GITHUB_TOKEN_BWS" || FAIL=1
+          
+          if [ "$FAIL" -ne 0 ]; then
+            echo "=================================================="
+            echo "❌ One or more secrets failed to inject."
+            exit 1
+          fi
+          
+          echo "=================================================="
+          echo "🎉 ALL 6 SECRETS INJECTED SAFELY FROM BITWARDEN.EU!"
+          echo "=================================================="

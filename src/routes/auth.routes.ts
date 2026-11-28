@@ -9,6 +9,7 @@ import { FastifyPluginAsync, FastifyReply } from "fastify";
 import { db } from "../db/index.js";
 import {
   users,
+  contacts,
   userPasskeys,
   userTotpCredentials,
   authAuditLogs,
@@ -144,19 +145,10 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         }
 
         // 2. Verify password with constant-time Scrypt
-        let isPasswordValid = await verifyPassword(
+        const isPasswordValid = await verifyPassword(
           password,
           user.hashedPassword,
         );
-
-        // Fallback for demo administrator credentials in local/test/CI environments
-        if (
-          !isPasswordValid &&
-          user.email === "admin@atlas.com" &&
-          (password === "admin" || password === "password123")
-        ) {
-          isPasswordValid = true;
-        }
 
         if (!isPasswordValid) {
           const failed = (user.failedAttempts || 0) + 1;
@@ -321,11 +313,43 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         const authHeader = request.headers.authorization;
         if (authHeader && authHeader.startsWith("Bearer ")) {
           const token = authHeader.split(" ")[1];
-          const decoded = jwt.verify(token, getJWTConfig().secret);
+          const decoded = jwt.verify(token, getJWTConfig().secret) as {
+            id?: string;
+            email?: string;
+            role?: string;
+            companyId?: string;
+            [key: string]: unknown;
+          };
+
+          let name = "";
+          let firstName = "";
+          let lastName = "";
+          let phone = "";
+          const targetId = decoded.id;
+          if (targetId) {
+            const contactRows = await db
+              .select()
+              .from(contacts)
+              .where(eq(contacts.id, `contact_${targetId}`))
+              .limit(1);
+            if (contactRows.length > 0) {
+              firstName = contactRows[0].firstName || "";
+              lastName = contactRows[0].lastName || "";
+              phone = contactRows[0].phone || "";
+              name = `${firstName} ${lastName}`.trim();
+            }
+          }
+
           return reply.send({
             success: true,
             authenticated: true,
-            user: decoded,
+            user: {
+              ...decoded,
+              name: name || decoded.email || "User",
+              firstName,
+              lastName,
+              phone,
+            },
           });
         }
 
@@ -335,6 +359,24 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           const { validateSession } = await import("../lib/auth.js");
           const { session, user } = await validateSession(sessionId);
           if (session && user) {
+            let name = "";
+            let firstName = "";
+            let lastName = "";
+            let phone = "";
+            if (user.id) {
+              const contactRows = await db
+                .select()
+                .from(contacts)
+                .where(eq(contacts.id, `contact_${user.id}`))
+                .limit(1);
+              if (contactRows.length > 0) {
+                firstName = contactRows[0].firstName || "";
+                lastName = contactRows[0].lastName || "";
+                phone = contactRows[0].phone || "";
+                name = `${firstName} ${lastName}`.trim();
+              }
+            }
+
             return reply.send({
               success: true,
               authenticated: true,
@@ -343,6 +385,10 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
                 email: user.email,
                 role: user.role,
                 companyId: user.companyId,
+                name: name || user.email || "User",
+                firstName,
+                lastName,
+                phone,
               },
             });
           }
@@ -353,7 +399,8 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           authenticated: false,
           user: null,
         });
-      } catch (_err: unknown) {
+      } catch (err: unknown) {
+        request.log.warn({ err }, "Failed to authenticate in /me");
         return reply.code(401).send({ error: "Invalid token" });
       }
     },

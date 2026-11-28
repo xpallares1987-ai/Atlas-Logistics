@@ -21,9 +21,12 @@ export function canManageCorporateGroups(role?: string | null): boolean {
   );
 }
 
-interface User {
+export interface User {
   id: string;
   name: string;
+  firstName?: string;
+  lastName?: string;
+  phone?: string;
   email: string;
   role: Role;
   avatarInitials: string;
@@ -104,10 +107,23 @@ export const useAppStore = create<AppState>((set) => ({
       const response = await fetch("/api/auth/me");
       if (response.ok) {
         const data = await response.json();
+        const u = data.user;
+        const initials =
+          u.avatarInitials ||
+          (u.name
+            ? u.name
+                .split(" ")
+                .map((n: string) => n[0])
+                .join("")
+                .substring(0, 2)
+                .toUpperCase()
+            : u.email
+              ? u.email.substring(0, 2).toUpperCase()
+              : "U");
         set({
           user: {
-            ...data.user,
-            avatarInitials: data.user.email.substring(0, 2).toUpperCase(),
+            ...u,
+            avatarInitials: initials,
           },
           isAuthLoading: false,
         });
