@@ -170,6 +170,30 @@ describe("SwiftMessageService", () => {
     const durationMs = performance.now() - start;
     expect(durationMs).toBeLessThan(50);
     expect(parsedPathological.messageType).toBe("MT700");
+
+    // Pathological headers and block 4 tests ensuring zero ReDoS across alerts 120-124
+    const longXs = "X".repeat(5000);
+    const pathologicalHeadersRaw = `{1:F01${longXs}0000000000}{2:I700DBSSSGSGXXXXN}{4:   
+:20:LC-PATHOLOGICAL-HEADERS
+:31C:260715
+-}`;
+    const startH = performance.now();
+    const parsedHeaders = SwiftMessageService.parseMtMessage(
+      pathologicalHeadersRaw,
+    );
+    const durationH = performance.now() - startH;
+    expect(durationH).toBeLessThan(50);
+    expect(parsedHeaders.messageType).toBe("MT700");
+
+    const pathologicalB4Prefix =
+      "{1:F01DBSSSGSGXXXX0000000000}{2:I700BSCHESMMXXXXN}{4:" +
+      " ".repeat(5000) +
+      "\n:20:LC-SPACE-STRESS\n:31C:260715\n-}";
+    const startB4 = performance.now();
+    const parsedB4 = SwiftMessageService.parseMtMessage(pathologicalB4Prefix);
+    const durationB4 = performance.now() - startB4;
+    expect(durationB4).toBeLessThan(50);
+    expect(parsedB4.messageType).toBe("MT700");
   });
 
   it("should parse an incoming SWIFT MT760 demand guarantee into structured domain data", () => {
