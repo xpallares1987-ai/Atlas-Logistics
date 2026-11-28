@@ -23,6 +23,7 @@ import {
 } from "./rail-physics.service.js";
 import { TafTsiXmlService } from "./taf-tsi-xml.service.js";
 import { RailTerminalSlotService } from "./rail-terminal-slot.service.js";
+import { IntermodalHandoffService } from "./intermodal-handoff.service.js";
 import { PDFService } from "../../services/pdf.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -779,6 +780,97 @@ export const railRoutes: FastifyPluginAsync = async (fastify) => {
         req.log.error(err);
         return reply.status(400).send({
           error: "Failed to update terminal slot status",
+          message: getErrorMessage(err),
+        });
+      }
+    },
+  );
+
+  /**
+   * POST /api/rail/consignments/:id/convert-to-ecmr
+   * Intermodal Rail-to-Road Handoff: converts a CIM Rail Consignment into an e-CMR / Carta de Porte road consignment.
+   */
+  fastify.post(
+    "/consignments/:id/convert-to-ecmr",
+    {
+      schema: {
+        tags: RAIL_TAG,
+        summary:
+          "Convert a CIM Rail Consignment into an e-CMR / Carta de Porte road drayage order",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: {
+          type: "object",
+          description: "Intermodal handoff road order parameters",
+          additionalProperties: true,
+          required: [
+            "carrierName",
+            "carrierVat",
+            "tractorPlate",
+            "trailerPlate",
+            "driverName",
+            "driverLicense",
+            "destinationCity",
+          ],
+          properties: {
+            consignmentType: { type: "string" },
+            carrierName: { type: "string" },
+            carrierVat: { type: "string" },
+            tractorPlate: { type: "string" },
+            trailerPlate: { type: "string" },
+            driverName: { type: "string" },
+            driverLicense: { type: "string" },
+            driverPhone: { type: "string" },
+            destinationCity: { type: "string" },
+            destinationAddress: { type: "string" },
+            totalDistanceKm: { type: "number" },
+            pickupDate: { type: "string" },
+            deliveryDate: { type: "string" },
+            terminalSlotId: { type: "string" },
+          },
+        },
+        response: {
+          201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const body = req.body as Record<string, unknown>;
+      try {
+        const result =
+          await IntermodalHandoffService.convertCimToRoadConsignment({
+            railConsignmentId: id,
+            consignmentType: body.consignmentType as
+              "INTERNATIONAL_CMR" | "NATIONAL_CARTA_PORTE" | undefined,
+            carrierName: String(body.carrierName),
+            carrierVat: String(body.carrierVat),
+            tractorPlate: String(body.tractorPlate),
+            trailerPlate: String(body.trailerPlate),
+            driverName: String(body.driverName),
+            driverLicense: String(body.driverLicense),
+            driverPhone: body.driverPhone
+              ? String(body.driverPhone)
+              : undefined,
+            destinationCity: String(body.destinationCity),
+            destinationAddress: body.destinationAddress
+              ? String(body.destinationAddress)
+              : undefined,
+            totalDistanceKm: Number(body.totalDistanceKm) || 50,
+            pickupDate: body.pickupDate ? String(body.pickupDate) : undefined,
+            deliveryDate: body.deliveryDate
+              ? String(body.deliveryDate)
+              : undefined,
+            terminalSlotId: body.terminalSlotId
+              ? String(body.terminalSlotId)
+              : undefined,
+          });
+
+        return reply.status(201).send(result);
+      } catch (err: unknown) {
+        req.log.error(err);
+        return reply.status(400).send({
+          error: "Failed to convert rail consignment to e-CMR road order",
           message: getErrorMessage(err),
         });
       }
