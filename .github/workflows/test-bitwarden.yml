@@ -1,0 +1,44 @@
+name: Test Bitwarden Secrets Manager Integration
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-bws:
+    name: Verify Bitwarden Secrets Injection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Fetch Secrets from Bitwarden Secrets Manager
+        uses: bitwarden/sm-action@v2
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          secrets: |
+            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
+
+      - name: Verify Secret Was Securely Injected
+        run: |
+          echo "=================================================="
+          echo " BITWARDEN SECRETS MANAGER VERIFICATION"
+          echo "=================================================="
+          if [ -z "$JWT_SECRET" ]; then
+            echo "❌ ERROR: JWT_SECRET was not injected or is empty!"
+            exit 1
+          fi
+          
+          # Compute character length without exposing actual value in logs
+          SECRET_LEN=${#JWT_SECRET}
+          echo "✅ SUCCESS: JWT_SECRET successfully fetched from Bitwarden!"
+          echo "ℹ️ Secret character length: $SECRET_LEN characters."
+          
+          if [ "$SECRET_LEN" -ge 20 ]; then
+            echo "✅ Length check passed: Secret meets minimum security length requirement."
+          else
+            echo "⚠️ Warning: Secret length is shorter than expected."
+          fi
+          echo "=================================================="
