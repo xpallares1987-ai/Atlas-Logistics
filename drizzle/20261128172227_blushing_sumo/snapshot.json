@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "2f79308e-0962-4a2c-9a14-3b5a426f0882",
+  "id": "8dd00dc1-6759-4571-b477-d659ed4f996c",
   "prevIds": [
-    "16938a78-ae24-4b1d-a427-bc78b6e05be1"
+    "2f79308e-0962-4a2c-9a14-3b5a426f0882"
   ],
   "ddl": [
     {
@@ -388,6 +388,10 @@
     },
     {
       "name": "fuel_eu_pools",
+      "entityType": "tables"
+    },
+    {
+      "name": "green_baf_surcharges",
       "entityType": "tables"
     },
     {
@@ -15447,6 +15451,196 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "shipment_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "voyage_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "bbl_number",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "teu_count",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "container_count_40ft",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "0",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "ets_phase_in_rate",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "1",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "eua_price_eur_per_tonne",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "75",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "ets_impact_per_teu_eur",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "fueleu_impact_per_teu_eur",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "total_green_baf_per_teu_eur",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "total_surcharge_eur",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "invoice_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "invoice_item_id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "settlement_status",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "'CALCULATED_PENDING'",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "audit_reference",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "settled_at",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "created_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "CURRENT_TIMESTAMP",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "updated_at",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "CURRENT_TIMESTAMP",
       "generated": null,
       "entityType": "columns"
     },
@@ -50222,6 +50416,66 @@
       "entityType": "fks"
     },
     {
+      "table": "green_baf_surcharges",
+      "name": "fk_green_baf_surcharges_shipment_id_shipments_id_fk",
+      "columns": [
+        "shipment_id"
+      ],
+      "tableTo": "shipments",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "fk_green_baf_surcharges_voyage_id_marine_voyages_id_fk",
+      "columns": [
+        "voyage_id"
+      ],
+      "tableTo": "marine_voyages",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "fk_green_baf_surcharges_invoice_id_invoices_id_fk",
+      "columns": [
+        "invoice_id"
+      ],
+      "tableTo": "invoices",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "fk_green_baf_surcharges_invoice_item_id_invoice_items_id_fk",
+      "columns": [
+        "invoice_item_id"
+      ],
+      "tableTo": "invoice_items",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "NO ACTION",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "marine_voyages",
       "name": "marine_voyages_vessel_id_marine_vessels_id_fk",
       "columns": [
@@ -53726,6 +53980,15 @@
       "entityType": "pks"
     },
     {
+      "table": "green_baf_surcharges",
+      "name": "green_baf_surcharges_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "marine_fuels",
       "name": "marine_fuels_pk",
       "columns": [
@@ -55701,6 +55964,15 @@
       "name": "fuel_eu_pools_pool_code_unique",
       "columns": [
         "pool_code"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "green_baf_surcharges",
+      "name": "green_baf_surcharges_audit_reference_unique",
+      "columns": [
+        "audit_reference"
       ],
       "nameExplicit": false,
       "entityType": "uniques"
