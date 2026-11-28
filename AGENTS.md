@@ -7,6 +7,11 @@
   - The canonical shipment `sh_demo_01` (`BK-2026-67116`, company `c-1`, container `MSKU9284712`) must be generated deterministically in Phase 1 (`seedPhase1` or `operations.seed.ts`).
   - Any seeder depending on base entities must implement defensive check/initialization of the parent record if it does not exist.
   - For upserts in seeds, always use `.onConflictDoUpdate()` with binding fields rather than `.onConflictDoNothing()`, preventing null or stale references on existing records.
+  - **Master Admin Account Sovereignty**:
+    - The master administration account (`admin_user_id` / `admin@atlas.com`) belongs uniquely to the system owner and MUST use `.onConflictDoNothing()` in seeders.
+    - Never execute `.onConflictDoUpdate()` on `admin_user_id` credentials or personal profile fields during seed execution (`pnpm run db:seed`), ensuring custom user passwords and profile contact details persist permanently across resets.
+  - **Zero Hardcoded Credential Backdoors**:
+    - Strictly prohibited from introducing or retaining fallback password checks in auth handlers (e.g., `if (password === 'admin' || password === 'password123')`). Password verification must evaluate strictly against the Scrypt cryptographic hash in `users.hashedPassword`.
   - **Drizzle Schema Boundaries**: When defining relational foreign keys (`references(() => table.id)`), import the parent table from its exact canonical submodule in `src/db/schema/` (e.g. `documents` resides in `./support.js`, not `./core.js`), avoiding `undefined` type errors during `drizzle-kit generate`.
   - **Drizzle v1.0.0-rc.5 Migration Hierarchy**: Migrations under `drizzle/` must strictly use folder-based snapshots (`drizzle/<timestamp>_<tag>/migration.sql` accompanied by `drizzle/meta/_journal.json` or snapshot). Flat `.sql` migration files placed directly in `drizzle/` are rejected by Drizzle migrator with `No migration found`. Schema evolutions must be applied via `pnpm run db:migrate`, never via `drizzle-kit push` which breaks on SQLite views.
   - **Scoped Test Teardown & Seed Fixture Preservation**: Integration tests that insert records into persistent SQLite WAL tables must track their created entity IDs or use namespaced test prefixes (`test_*`), and clean up strictly those records in `afterAll()`. Never execute unconstrained table wipes (`delete(table)` without `where`), which destroys canonical seed entities (`sh_demo_01`, `ves_atlas_med`, canonical accounts).
@@ -37,6 +42,8 @@
   - Never commit reserved real-world customer or partner identifiers.
   - When provided live credentials or tokens, store them exclusively in gitignored `.env.local` and GitHub Actions Secrets (`gh secret set`), referencing `${VAR:-default}` in tracked configuration files.
   - Before every commit, verify that `pnpm run audit:leaks:staged` (or the guardrail script) exits with code 0 without alerts.
+  - **Leak Prevention Guardrail in Test Fixtures**:
+    - Never use personal real names, surnames, or developer usernames in test assertions or seed fixtures (e.g., in `expect(...).toBe(...)`). Always use generic system aliases (`Master Administrator`, `TEST_USER`, `Atlas Operator`) to prevent Husky pre-commit `[PERSONAL_NAME]` blocks.
 - **Isolation of C:\PowerShell**: Strictly prohibited from creating git repositories or modifying remotes in `C:\PowerShell`.
 
 ## 3. Architecture & Verification
