@@ -1,52 +1,81 @@
 /**
  * @file Profile.tsx
- * @description User personal profile, avatar, name, and timezone configuration tab.
+ * @description User personal profile, avatar, name, and contact details configuration tab.
  * @module @atlas/frontend/components/Settings/Tab/Profile
  * @see {@link docs/adr/0020-frontend-modular-decomposition-and-file-size-guardrails.md}
  */
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Button, Input, Select } from "@atlas/ui";
 import { useAppStore } from "../../../store/useAppStore";
 
 export const Profile: React.FC = () => {
   const { user, checkAuth, addNotification } = useAppStore();
-  const defaultFirstName = (user?.name || "").split(" ")[0] || "";
-  const defaultLastName = (user?.name || "").split(" ")[1] || "";
 
-  const [firstName, setFirstName] = useState(defaultFirstName);
-  const [lastName, setLastName] = useState(defaultLastName);
-  const [timezone, setTimezone] = useState("Pacific Time (PT) - US & Canada");
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [timezone, setTimezone] = useState("Central European Time (CET)");
   const [loading, setLoading] = useState(false);
+  const [successMsg, setSuccessMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+
+  // Sync state whenever user profile loads/changes
+  useEffect(() => {
+    if (user) {
+      if (user.firstName !== undefined && user.lastName !== undefined) {
+        setFirstName(user.firstName || "");
+        setLastName(user.lastName || "");
+      } else if (user.name) {
+        const parts = user.name.split(" ");
+        setFirstName(parts[0] || "");
+        setLastName(parts.slice(1).join(" ") || "");
+      }
+      if (user.phone) {
+        setPhone(user.phone);
+      }
+    }
+  }, [user]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
+    setSuccessMsg("");
+    setErrorMsg("");
     try {
+      const token =
+        localStorage.getItem("atlas_token") || localStorage.getItem("token");
+      const headers: Record<string, string> = {
+        "Content-Type": "application/json",
+      };
+      if (token) headers["Authorization"] = `Bearer ${token}`;
+
       const res = await fetch("/api/settings/profile", {
         method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ firstName, lastName, timezone }),
+        headers,
+        credentials: "include",
+        body: JSON.stringify({ firstName, lastName, phone, timezone }),
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data.success) {
+        setSuccessMsg(data.message || "Profile updated successfully");
         addNotification({
           id: Date.now().toString(),
           title: "Profile Updated",
-          message: data.message,
+          message:
+            data.message ||
+            "Your profile details have been saved to the database.",
           type: "success",
           timestamp: new Date().toISOString(),
           read: false,
         });
         await checkAuth();
       } else {
-        alert(data.error);
+        setErrorMsg(data.error || "Failed to update profile");
       }
     } catch (err: unknown) {
-      alert(
-        "Failed to update profile: " +
-          (err instanceof Error ? err.message : String(err)),
-      );
+      const msg = err instanceof Error ? err.message : String(err);
+      setErrorMsg("Failed to update profile: " + msg);
     } finally {
       setLoading(false);
     }
@@ -54,17 +83,31 @@ export const Profile: React.FC = () => {
 
   return (
     <div className="max-w-xl space-y-6">
+      {successMsg && (
+        <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-300 dark:border-emerald-800 rounded-lg text-sm text-emerald-800 dark:text-emerald-300">
+          {successMsg}
+        </div>
+      )}
+      {errorMsg && (
+        <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 rounded-lg text-sm text-rose-800 dark:text-rose-300">
+          {errorMsg}
+        </div>
+      )}
+
       <div className="flex items-center gap-6">
-        <div className="w-20 h-20 rounded-full bg-indigo-100 dark:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center text-indigo-700 dark:text-indigo-400 text-2xl font-black">
-          {user?.avatarInitials || "JD"}
+        <div className="w-20 h-20 rounded-full bg-indigo-100 dark:bg-indigo-900/50 border border-indigo-200 dark:border-indigo-500/30 flex items-center justify-center text-indigo-700 dark:text-indigo-400 text-2xl font-black shadow-inner">
+          {user?.avatarInitials || "AD"}
         </div>
         <div>
-          <Button
-            variant="outline"
-            className="px-4 py-2 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm transition-colors"
-          >
-            Change Avatar
-          </Button>
+          <h2 className="text-lg font-bold text-slate-800 dark:text-slate-100">
+            {user?.name || user?.email || "Atlas Administrator"}
+          </h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Role:{" "}
+            <span className="font-semibold text-indigo-600 dark:text-indigo-400">
+              {user?.role || "ADMIN"}
+            </span>
+          </p>
         </div>
       </div>
 
@@ -79,6 +122,7 @@ export const Profile: React.FC = () => {
               required
               value={firstName}
               onChange={(e) => setFirstName(e.target.value)}
+              placeholder="e.g. John"
             />
           </div>
           <div>
@@ -90,6 +134,7 @@ export const Profile: React.FC = () => {
               required
               value={lastName}
               onChange={(e) => setLastName(e.target.value)}
+              placeholder="e.g. Doe"
             />
           </div>
         </div>
@@ -100,8 +145,20 @@ export const Profile: React.FC = () => {
           </label>
           <Input type="email" disabled value={user?.email || ""} />
           <p className="text-xs text-slate-500 mt-1">
-            Email cannot be changed directly.
+            Master account email cannot be changed directly.
           </p>
+        </div>
+
+        <div>
+          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+            Phone Number
+          </label>
+          <Input
+            type="tel"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+            placeholder="+34 600 000 000"
+          />
         </div>
 
         <div>
@@ -112,9 +169,11 @@ export const Profile: React.FC = () => {
             value={timezone}
             onChange={(e) => setTimezone(e.target.value)}
           >
+            <option>Central European Time (CET)</option>
+            <option>Western European Time (WET)</option>
+            <option>Eastern European Time (EET)</option>
             <option>Pacific Time (PT) - US & Canada</option>
             <option>Eastern Time (ET) - US & Canada</option>
-            <option>Central European Time (CET)</option>
             <option>China Standard Time (CST)</option>
           </Select>
         </div>
