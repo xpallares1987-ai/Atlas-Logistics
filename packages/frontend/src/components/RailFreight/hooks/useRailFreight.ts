@@ -16,6 +16,7 @@ import type {
   RailTerminal,
   RailWagon,
   RailTrainConsist,
+  RailTerminalSlot,
   TrainPhysicsResult,
   AxleLoadResult,
 } from "../../../types/rail-freight.types";
@@ -81,6 +82,15 @@ export function useRailFreight() {
   const { data: trains = [] } = useApiQuery<RailTrainConsist[]>(
     ["rail-trains"],
     "/rail/trains",
+  );
+
+  const {
+    data: terminalSlots = [],
+    isLoading: loadingTerminalSlots,
+    refetch: refetchTerminalSlots,
+  } = useApiQuery<RailTerminalSlot[]>(
+    ["rail-terminal-slots"],
+    "/rail/terminal-slots",
   );
 
   const { data: consignmentDetails } = useApiQuery<RailConsignment>(
@@ -219,6 +229,9 @@ export function useRailFreight() {
     terminals,
     wagons,
     trains,
+    terminalSlots,
+    loadingTerminalSlots,
+    refetchTerminalSlots,
     totalGrossMassSum,
     totalTeuSum,
     inTransitCount,

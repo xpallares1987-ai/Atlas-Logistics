@@ -13,6 +13,7 @@ import {
   railConsignments,
   railTrainConsists,
   railTrainWagonAllocations,
+  railTerminalSlots,
 } from "../../db/schema/index.js";
 import { eq, desc } from "drizzle-orm";
 import {
@@ -21,6 +22,7 @@ import {
   UicLineCategory,
 } from "./rail-physics.service.js";
 import { TafTsiXmlService } from "./taf-tsi-xml.service.js";
+import { RailTerminalSlotService } from "./rail-terminal-slot.service.js";
 import { PDFService } from "../../services/pdf.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -635,6 +637,148 @@ export const railRoutes: FastifyPluginAsync = async (fastify) => {
         req.log.error(err);
         return reply.status(500).send({
           error: "XML Generation Error",
+          message: getErrorMessage(err),
+        });
+      }
+    },
+  );
+
+  // 14. GET /api/rail/terminal-slots
+  fastify.get(
+    "/terminal-slots",
+    {
+      schema: {
+        tags: [...RAIL_TAG],
+        summary: "List intermodal rail terminal gate slots and appointments",
+        querystring: openApiObject({
+          terminalId: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
+      },
+    },
+    async (req, reply) => {
+      try {
+        const { terminalId } = req.query as { terminalId?: string };
+        const slots = await RailTerminalSlotService.listSlots(terminalId);
+        return reply.send(slots);
+      } catch (err: unknown) {
+        req.log.error(err);
+        return reply.status(500).send({
+          error: "Failed to list terminal slots",
+          message: getErrorMessage(err),
+        });
+      }
+    },
+  );
+
+  // 15. POST /api/rail/terminal-slots
+  fastify.post(
+    "/terminal-slots",
+    {
+      schema: {
+        tags: [...RAIL_TAG],
+        summary: "Reserve an intermodal rail terminal slot",
+        body: {
+          type: "object",
+          description:
+            "Intermodal rail terminal slot reservation request payload",
+          additionalProperties: true,
+          required: [
+            "terminalId",
+            "slotTime",
+            "containerIsoCode",
+            "bookingReference",
+          ],
+          properties: {
+            terminalId: { type: "string" },
+            trainConsistId: { type: "string" },
+            transportMode: { type: "string" },
+            direction: { type: "string" },
+            slotTime: { type: "string" },
+            containerIsoCode: { type: "string" },
+            bookingReference: { type: "string" },
+            drayageHaulier: { type: "string" },
+            tractorPlate: { type: "string" },
+            trailerPlate: { type: "string" },
+            driverName: { type: "string" },
+            driverLicense: { type: "string" },
+            assignedTrackOrLane: { type: "string" },
+            grossMassKg: { type: "number" },
+            sealNumber: { type: "string" },
+            remarks: { type: "string" },
+          },
+        },
+        response: {
+          201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (req, reply) => {
+      try {
+        const input = req.body as Parameters<
+          typeof RailTerminalSlotService.reserveSlot
+        >[0];
+        const slot = await RailTerminalSlotService.reserveSlot(input);
+        return reply.status(201).send(slot);
+      } catch (err: unknown) {
+        req.log.error(err);
+        return reply.status(400).send({
+          error: "Failed to reserve terminal slot",
+          message: getErrorMessage(err),
+        });
+      }
+    },
+  );
+
+  // 16. PATCH /api/rail/terminal-slots/:id/status
+  fastify.patch(
+    "/terminal-slots/:id/status",
+    {
+      schema: {
+        tags: [...RAIL_TAG],
+        summary:
+          "Update intermodal rail terminal slot lifecycle status (GATE_IN/GATE_OUT)",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: {
+          type: "object",
+          description: "Update terminal slot status payload",
+          additionalProperties: true,
+          required: ["status"],
+          properties: {
+            status: { type: "string" },
+            assignedTrackOrLane: { type: "string" },
+            sealNumber: { type: "string" },
+            remarks: { type: "string" },
+          },
+        },
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params as { id: string };
+      try {
+        const input = req.body as Parameters<
+          typeof RailTerminalSlotService.updateSlotStatus
+        >[1];
+        const updated = await RailTerminalSlotService.updateSlotStatus(
+          id,
+          input,
+        );
+        if (!updated) {
+          return reply.status(404).send({ error: "Terminal slot not found" });
+        }
+        return reply.send(updated);
+      } catch (err: unknown) {
+        req.log.error(err);
+        return reply.status(400).send({
+          error: "Failed to update terminal slot status",
           message: getErrorMessage(err),
         });
       }

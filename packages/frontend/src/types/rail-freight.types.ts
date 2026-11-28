@@ -5,7 +5,40 @@
  * @see {@link docs/adr/0020-modular-file-size-guardrails.md}
  */
 
-export type RailFreightTab = "CONSIGNMENTS" | "TRAIN_CONSIST" | "AXLE_AUDIT";
+export type RailFreightTab =
+  "CONSIGNMENTS" | "TRAIN_CONSIST" | "AXLE_AUDIT" | "TERMINAL_SLOTS";
+
+export interface RailTerminalSlot {
+  id: string;
+  slotReference: string;
+  terminalId: string;
+  trainConsistId?: string | null;
+  transportMode: string;
+  direction: string;
+  slotTime: string;
+  status:
+    | "RESERVED"
+    | "CONFIRMED"
+    | "GATE_IN"
+    | "LOADING_UNLOADING"
+    | "GATE_OUT"
+    | "CANCELLED";
+  containerIsoCode: string;
+  bookingReference: string;
+  drayageHaulier?: string | null;
+  tractorPlate?: string | null;
+  trailerPlate?: string | null;
+  driverName?: string | null;
+  driverLicense?: string | null;
+  assignedTrackOrLane?: string | null;
+  grossMassKg: number;
+  sealNumber?: string | null;
+  actualGateInTime?: string | null;
+  actualGateOutTime?: string | null;
+  remarks?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+}
 
 export type RailLineCategory = "A" | "B" | "C" | "D";
 

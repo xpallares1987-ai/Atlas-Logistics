@@ -1,0 +1,14 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "id": "e44d5cf3-6f81-4ba2-8ef9-8b0101ad47a8",
+  "prevIds": [
+    "8dd00dc1-6759-4571-b477-d659ed4f996c"
+  ],
+  "ddl": [
+    {
+      "name": "rail_terminal_slots",
+      "entityType": "tables"
+    }
+  ]
+}

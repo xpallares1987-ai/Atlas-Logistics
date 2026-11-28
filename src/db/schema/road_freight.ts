@@ -65,5 +65,12 @@ export const roadConsignments = sqliteTable("road_consignments", {
   specialInstructions: text("special_instructions"),
   cargoItemsData: text("cargo_items_data", { mode: "json" }),
   routeStopsData: text("route_stops_data", { mode: "json" }),
+
+  // eIDAS e-CMR Digital Signatures & Roadside Inspection Token (UNECE Protocol 2008)
+  ecmrSignaturesData: text("ecmr_signatures_data", { mode: "json" }), // Array of EidasSignature
+  signatureChainSha256: text("signature_chain_sha256"),
+  inspectionQrToken: text("inspection_qr_token"),
+  carrierReservations: text("carrier_reservations"), // Box 18 reservations
+  consigneeRemarks: text("consignee_remarks"), // Box 24 delivery remarks
   ...commonAuditFields,
 });

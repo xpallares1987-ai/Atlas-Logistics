@@ -187,3 +187,36 @@ export const railTrainWagonAllocations = sqliteTable(
     createdAt: text("created_at").notNull(),
   },
 );
+
+/**
+ * Rail Terminal Slots & Intermodal Gate In/Out Appointments
+ */
+export const railTerminalSlots = sqliteTable("rail_terminal_slots", {
+  id: text("id").primaryKey(),
+  slotReference: text("slot_reference").notNull().unique(), // e.g. SLOT-2026-TMZ-001
+  terminalId: text("terminal_id")
+    .notNull()
+    .references(() => railTerminals.id),
+  trainConsistId: text("train_consist_id").references(
+    () => railTrainConsists.id,
+  ),
+  transportMode: text("transport_mode").default("DRAYAGE_TRUCK").notNull(), // DRAYAGE_TRUCK, RAIL_WAGON, FEEDER_BARGE
+  direction: text("direction").default("GATE_IN").notNull(), // GATE_IN, GATE_OUT, TRANSSHIPMENT
+  slotTime: text("slot_time").notNull(), // ISO datetime or timestamp string
+  status: text("status").default("RESERVED").notNull(), // RESERVED, CONFIRMED, GATE_IN, LOADING_UNLOADING, GATE_OUT, CANCELLED
+  containerIsoCode: text("container_iso_code").notNull(), // e.g. MSKU9284712
+  bookingReference: text("booking_reference").notNull(), // e.g. BK-2026-67116
+  drayageHaulier: text("drayage_haulier"), // Haulier company name or code
+  tractorPlate: text("tractor_plate"),
+  trailerPlate: text("trailer_plate"),
+  driverName: text("driver_name"),
+  driverLicense: text("driver_license"),
+  assignedTrackOrLane: text("assigned_track_or_lane"), // e.g. Track 4 / Gate Lane 2
+  grossMassKg: real("gross_mass_kg").default(0).notNull(),
+  sealNumber: text("seal_number"),
+  actualGateInTime: text("actual_gate_in_time"),
+  actualGateOutTime: text("actual_gate_out_time"),
+  remarks: text("remarks"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at"),
+});
