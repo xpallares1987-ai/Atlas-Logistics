@@ -15,12 +15,13 @@ import {
   CustomsClearanceDeclarationDetail,
   CustomsClearanceCalculatorModal,
   CustomsClearanceNctsTransitTab,
+  CustomsClearanceValuationTransferPricingTab,
 } from "../components/CustomsClearance";
 
 export default function CustomsClearanceModule() {
-  const [mainTab, setMainTab] = useState<"declarations" | "transit">(
-    "declarations",
-  );
+  const [mainTab, setMainTab] = useState<
+    "declarations" | "transit" | "valuation"
+  >("declarations");
   const {
     declarations,
     isLoading,
@@ -100,8 +101,14 @@ export default function CustomsClearanceModule() {
         )}
       </div>
 
-      {/* Main Split Pane or NCTS Transit Cockpit */}
-      {mainTab === "transit" ? (
+      {/* Main Split Pane, NCTS Transit Cockpit, or Valuation & Transfer Pricing Reconciler */}
+      {mainTab === "valuation" ? (
+        <div className="flex-1 px-4 md:px-8 pb-8 min-h-0 z-10 relative overflow-hidden flex flex-col">
+          <div className="flex-1 bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+            <CustomsClearanceValuationTransferPricingTab />
+          </div>
+        </div>
+      ) : mainTab === "transit" ? (
         <div className="flex-1 px-4 md:px-8 pb-8 min-h-0 z-10 relative overflow-hidden flex flex-col">
           <div className="flex-1 bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col">
             <CustomsClearanceNctsTransitTab />

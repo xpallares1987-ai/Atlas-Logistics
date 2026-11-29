@@ -8,8 +8,8 @@ import { ShieldCheck, Calculator } from "lucide-react";
 
 interface HeaderProps {
   onOpenCalculator: () => void;
-  activeMainTab?: "declarations" | "transit";
-  onTabChange?: (tab: "declarations" | "transit") => void;
+  activeMainTab?: "declarations" | "transit" | "valuation";
+  onTabChange?: (tab: "declarations" | "transit" | "valuation") => void;
 }
 
 export function Header({
@@ -50,6 +50,16 @@ export function Header({
               }`}
             >
               NCTS Phase 5 Tránsitos T1/T2 & Avales
+            </button>
+            <button
+              onClick={() => onTabChange("valuation")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeMainTab === "valuation"
+                  ? "bg-emerald-600 text-white shadow-md shadow-emerald-600/30"
+                  : "bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Valoración OMC & Precios Transferencia
             </button>
           </div>
         )}
