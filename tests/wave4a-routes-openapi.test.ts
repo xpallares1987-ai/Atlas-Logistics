@@ -52,7 +52,7 @@ const WAVE4A_T24_ROUTE_FILES: readonly Wave4ARouteSpec[] = [
   },
   {
     relativePath: "src/routes/warehouse.routes.ts",
-    expectedEndpoints: 9,
+    expectedEndpoints: 12,
     expectedTag: "Warehouse Management",
   },
   {
@@ -418,8 +418,8 @@ describe("P1-A Wave 4A — Unlocked Route OpenAPI Contracts & AST Gates", () => 
       }
     }
 
-    expect(totalT24).toBe(141);
-    expect(totalAll).toBe(154);
+    expect(totalT24).toBe(144);
+    expect(totalAll).toBe(157);
   });
 
   it("intentionally omits 200 JSON schemas on binary PDF, SSE, and WebSocket routes to prevent fast-json-stringify corruption", () => {

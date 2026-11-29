@@ -72,8 +72,8 @@ describe("Database Integrity, DDL Parity & Migration Reproducibility Contract", 
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name;",
     );
     const tables = res.rows.map((r: any) => String(r.name));
-    // 282 operational domain tables (+ 1 __drizzle_migrations table = 283 total physical tables)
-    expect(tables.length).toBe(282);
+    // 285 operational domain tables (+ 1 __drizzle_migrations table = 286 total physical tables)
+    expect(tables.length).toBe(285);
 
     // Assert canonical core bounded context tables exist
     expect(tables).toContain("companies");
@@ -146,7 +146,7 @@ describe("Database Integrity, DDL Parity & Migration Reproducibility Contract", 
     const tablesRes = await scratchClient.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name;",
     );
-    expect(tablesRes.rows.length).toBe(282);
+    expect(tablesRes.rows.length).toBe(285);
   }, 30000);
 
   it("proves forward migration upgrade continuity and data preservation from an earlier baseline snapshot (E4 verification)", async () => {
@@ -254,11 +254,11 @@ describe("Database Integrity, DDL Parity & Migration Reproducibility Contract", 
     const fkRes = await upgradeClient.execute("PRAGMA foreign_key_check;");
     expect(fkRes.rows.length).toBe(0);
 
-    // 7. Verify all 282 domain tables exist after forward upgrade
+    // 7. Verify all 285 domain tables exist after forward upgrade
     const tablesRes = await upgradeClient.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name;",
     );
-    expect(tablesRes.rows.length).toBe(282);
+    expect(tablesRes.rows.length).toBe(285);
 
     // 8. Verify all Drizzle migrations are recorded in __drizzle_migrations
     const migCount = await upgradeClient.execute(
