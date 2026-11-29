@@ -12,6 +12,7 @@ import {
   TrainConsist,
   AxleAudit,
   TerminalSlots,
+  IntermodalDispatch,
   UpdateConsignmentStatus,
   ConvertToEcmrDialog,
   useRailFreight,
@@ -162,6 +163,8 @@ export default function RailFreightModule() {
           onRefresh={refetchTerminalSlots}
         />
       )}
+
+      {activeTab === "INTERMODAL_DISPATCH" && <IntermodalDispatch />}
 
       <UpdateConsignmentStatus
         show={showStatusModal}

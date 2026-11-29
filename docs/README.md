@@ -129,6 +129,7 @@ docs/
 | [**0043**](adr/0043-eu-ets-union-registry-surrender-gateway-and-allowance-ledger.md) | EU ETS Maritime Union Registry Surrender Gateway & Allowance Ledger | `Accepted` | 2026-11-28 | Maritime Decarbonization / EU ETS / Compliance | Directive (EU) 2023/959 MOHA account ledger, Delegated Reg 2019/1122 XML generation, URTI reference generator & pre-flight voyage verification |
 | [**0044**](adr/0044-ncts-phase-5-transit-gateway-and-guarantee-ledger.md) | Sovereign NCTS Phase 5 Transit Gateway & Comprehensive Guarantee Ledger | `Accepted` | 2026-11-29 | Customs / NCTS / Common Transit | UCC & CTC T1/T2 transit operations, DTI XML envelope generator (CC015C/CC007A/CC029C/CC025A), MRN destination presentation & customs guarantee balance ledger |
 | [**0045**](adr/0045-freight-invoice-ocr-extraction-and-3way-match-reconciler.md) | Freight Invoice OCR Extraction, Line-Item Normalization & 3-Way Match Reconciler | `Accepted` | 2026-11-29 | Finance / Accounts Payable / 3-Way Match | Layout-aware invoice OCR, 25-code charge normalization, 3-way reconciliation (Quote vs Demurrage vs Invoice) & discrepancy isolation |
+| [**0046**](adr/0046-intermodal-rail-and-barge-corridor-dispatch-engine.md) | Intermodal Rail & Barge Corridor Dispatch & Capacity Allocation Engine | `Accepted` | 2026-11-29 | Intermodal / Rail / Inland Waterway / ESG | Multi-modal route evaluation (Road vs Rail vs Barge), GLEC Scope 3 carbon calculator, river gauge draught restrictions & terminal slot dispatch |
 
 ---
 

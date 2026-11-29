@@ -72,8 +72,8 @@ describe("Database Integrity, DDL Parity & Migration Reproducibility Contract", 
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name;",
     );
     const tables = res.rows.map((r: any) => String(r.name));
-    // 290 operational domain tables (+ 1 __drizzle_migrations table = 291 total physical tables)
-    expect(tables.length).toBe(290);
+    // 294 operational domain tables (+ 1 __drizzle_migrations table = 295 total physical tables)
+    expect(tables.length).toBe(294);
 
     // Assert canonical core bounded context tables exist
     expect(tables).toContain("companies");
@@ -142,11 +142,11 @@ describe("Database Integrity, DDL Parity & Migration Reproducibility Contract", 
     const fkRes = await scratchClient.execute("PRAGMA foreign_key_check;");
     expect(fkRes.rows.length).toBe(0);
 
-    // Verify tables were created (290 domain tables)
+    // Verify tables were created (294 domain tables)
     const tablesRes = await scratchClient.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name;",
     );
-    expect(tablesRes.rows.length).toBe(290);
+    expect(tablesRes.rows.length).toBe(294);
   }, 30000);
 
   it("proves forward migration upgrade continuity and data preservation from an earlier baseline snapshot (E4 verification)", async () => {
@@ -254,11 +254,11 @@ describe("Database Integrity, DDL Parity & Migration Reproducibility Contract", 
     const fkRes = await upgradeClient.execute("PRAGMA foreign_key_check;");
     expect(fkRes.rows.length).toBe(0);
 
-    // 7. Verify all 290 domain tables exist after forward upgrade
+    // 7. Verify all 294 domain tables exist after forward upgrade
     const tablesRes = await upgradeClient.execute(
       "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name;",
     );
-    expect(tablesRes.rows.length).toBe(290);
+    expect(tablesRes.rows.length).toBe(294);
 
     // 8. Verify all Drizzle migrations are recorded in __drizzle_migrations
     const migCount = await upgradeClient.execute(

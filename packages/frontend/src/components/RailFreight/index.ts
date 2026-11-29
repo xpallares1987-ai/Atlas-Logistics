@@ -20,6 +20,8 @@ export type { AxleAuditProps } from "./Tab/AxleAudit";
 export { TerminalSlots } from "./Tab/TerminalSlots";
 export type { TerminalSlotsProps } from "./Tab/TerminalSlots";
 
+export { IntermodalDispatch } from "./Tab/IntermodalDispatch";
+
 export { UpdateConsignmentStatus } from "./Modal/UpdateConsignmentStatus";
 export type { UpdateConsignmentStatusProps } from "./Modal/UpdateConsignmentStatus";
 

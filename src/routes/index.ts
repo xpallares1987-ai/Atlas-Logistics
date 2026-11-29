@@ -77,6 +77,7 @@ import { marineTelemetryRoutes } from "./marine-telemetry.routes.js";
 import { iso20022Routes } from "./financial/iso20022.routes.js";
 import { nctsRoutes } from "./customs/ncts.routes.js";
 import { freightMatchingRoutes } from "./financial/freight-matching.routes.js";
+import { intermodalRoutes } from "./operations/intermodal.routes.js";
 
 export {
   shipmentsRoutes,
@@ -316,6 +317,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(freightMatchingRoutes, {
     prefix: "/api/financial/freight-matching",
+  });
+  await fastify.register(intermodalRoutes, {
+    prefix: "/api/operations/intermodal",
   });
 };
 

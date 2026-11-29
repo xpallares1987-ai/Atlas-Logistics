@@ -6,7 +6,11 @@
  */
 
 export type RailFreightTab =
-  "CONSIGNMENTS" | "TRAIN_CONSIST" | "AXLE_AUDIT" | "TERMINAL_SLOTS";
+  | "CONSIGNMENTS"
+  | "TRAIN_CONSIST"
+  | "AXLE_AUDIT"
+  | "TERMINAL_SLOTS"
+  | "INTERMODAL_DISPATCH";
 
 export interface RailTerminalSlot {
   id: string;

@@ -168,6 +168,10 @@ export const Header: React.FC<HeaderProps> = ({
               id: "TERMINAL_SLOTS",
               label: "Slots Terminales & Gate In/Out Intermodal",
             },
+            {
+              id: "INTERMODAL_DISPATCH",
+              label: "Despacho Multimodal & Barcazas Fluviales",
+            },
           ] as const
         ).map((tab) => (
           <button
