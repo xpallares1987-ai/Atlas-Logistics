@@ -11,6 +11,7 @@ import {
   coldChainProfiles,
   coldChainShipments,
   temperatureReadings,
+  cargoClaims,
 } from "../../db/schema/index.js";
 import { eq, desc } from "drizzle-orm";
 import {
@@ -22,6 +23,11 @@ import {
   DryIceSimulationInput,
   ReeferPowerSimulationInput,
 } from "./thermal-physics.service.js";
+import {
+  ColdChainExcursionEngine,
+  ColdChainProfileCode,
+  DataloggerReading,
+} from "../../scm/engines/cold-chain-excursion.engine.js";
 import { PDFService } from "../../services/pdf.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -459,6 +465,306 @@ export const coldChainRoutes: FastifyPluginAsync = async (fastify) => {
         req.log.error(err);
         return reply.status(500).send({
           error: "PDF Generation Error",
+          message: getErrorMessage(err),
+        });
+      }
+    },
+  );
+
+  // 9. POST /api/cold-chain/telemetry/ingest
+  // Sovereign batch ingestion of IoT datalogger readings (EN 12830 / Sensitech / Elpro)
+  fastify.post(
+    "/telemetry/ingest",
+    {
+      schema: {
+        tags: [...COLD_CHAIN_TAG],
+        summary:
+          "Ingest batch datalogger telemetry probe readings and recompute MKT / excursion",
+        body: openApiObject({
+          coldChainShipmentId: { type: "string" },
+          readings: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                recordedAt: { type: "string" },
+                celsius: { type: "number" },
+                ambientCelsius: { type: "number" },
+                relativeHumidityPct: { type: "number" },
+                powerSupplyMode: { type: "string" },
+              },
+              required: ["recordedAt", "celsius"],
+            },
+          },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 404, 500]),
+        },
+      },
+    },
+    async (req, reply) => {
+      const { coldChainShipmentId, readings } = req.body as {
+        coldChainShipmentId: string;
+        readings: Array<{
+          recordedAt: string;
+          celsius: number;
+          ambientCelsius?: number;
+          relativeHumidityPct?: number;
+          powerSupplyMode?:
+            "GENSET_DIESEL" | "MAINS_ELECTRIC" | "BATTERY_PASSIVE";
+        }>;
+      };
+
+      if (
+        !coldChainShipmentId ||
+        !Array.isArray(readings) ||
+        readings.length === 0
+      ) {
+        return reply
+          .status(400)
+          .send({ error: "Missing coldChainShipmentId or readings array" });
+      }
+
+      try {
+        const shipment = await db
+          .select()
+          .from(coldChainShipments)
+          .where(eq(coldChainShipments.id, coldChainShipmentId))
+          .get();
+
+        if (!shipment) {
+          return reply
+            .status(404)
+            .send({ error: "Cold chain shipment not found" });
+        }
+
+        const profile = await db
+          .select()
+          .from(coldChainProfiles)
+          .where(eq(coldChainProfiles.id, shipment.profileId))
+          .get();
+
+        // 1. Persist telemetry readings
+        const rowsToInsert = readings.map((r) => {
+          const isExcursion = profile
+            ? r.celsius < profile.minTempCelsius ||
+              r.celsius > profile.maxTempCelsius
+            : false;
+          return {
+            id: `temp_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
+            coldChainShipmentId,
+            recordedAt: r.recordedAt,
+            probeTemperatureCelsius: r.celsius,
+            ambientTemperatureCelsius: r.ambientCelsius ?? null,
+            relativeHumidityPct: r.relativeHumidityPct ?? null,
+            isExcursion,
+            powerSupplyMode: r.powerSupplyMode ?? "BATTERY_PASSIVE",
+          };
+        });
+
+        await db.insert(temperatureReadings).values(rowsToInsert);
+
+        // 2. Fetch all historical readings for comprehensive Arrhenius analysis
+        const allReadings = await db
+          .select()
+          .from(temperatureReadings)
+          .where(
+            eq(temperatureReadings.coldChainShipmentId, coldChainShipmentId),
+          )
+          .orderBy(desc(temperatureReadings.recordedAt));
+
+        const seriesForEngine: DataloggerReading[] = allReadings.map((r) => ({
+          celsius: r.probeTemperatureCelsius,
+          recordedAt: r.recordedAt,
+          ambientCelsius: r.ambientTemperatureCelsius ?? undefined,
+          relativeHumidityPct: r.relativeHumidityPct ?? undefined,
+        }));
+
+        const profileCode = (profile?.code ||
+          "PHARMA_COLD_2_8") as ColdChainProfileCode;
+        const analysis = ColdChainExcursionEngine.evaluateDataloggerSeries(
+          profileCode,
+          seriesForEngine,
+        );
+
+        // 3. Update shipment metrics
+        await db
+          .update(coldChainShipments)
+          .set({
+            mktCalculatedCelsius: analysis.mktCelsius,
+            excursionDurationMinutes: analysis.cumulativeExcursionMinutes,
+            excursionStatus: analysis.excursionStatus,
+            gdpReleaseVerdict: analysis.gdpVerdict,
+            qualityAuditNotes: analysis.auditNotes,
+            updatedAt: new Date().toISOString(),
+          })
+          .where(eq(coldChainShipments.id, coldChainShipmentId));
+
+        return reply.send({
+          success: true,
+          ingestedCount: readings.length,
+          totalReadings: allReadings.length,
+          analysis,
+        });
+      } catch (err: unknown) {
+        req.log.error(err);
+        return reply.status(500).send({
+          error: "Ingestion error",
+          message: getErrorMessage(err),
+        });
+      }
+    },
+  );
+
+  // 10. POST /api/cold-chain/shipments/:id/auto-claim
+  // Synthesizes and files a sovereign cargo insurance claim on thermal rupture
+  fastify.post(
+    "/shipments/:id/auto-claim",
+    {
+      schema: {
+        tags: [...COLD_CHAIN_TAG],
+        summary:
+          "Evaluate thermal breach and automatically file cargo damage insurance claim",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: openApiObject({
+          commercialValueEur: { type: "number" },
+          grossWeightKg: { type: "number" },
+          transportMode: { type: "string" },
+          transportDocNumber: { type: "string" },
+          carrierName: { type: "string" },
+          deductibleEur: { type: "number" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 404, 500]),
+        },
+      },
+    },
+    async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const body = (req.body || {}) as {
+        commercialValueEur?: number;
+        grossWeightKg?: number;
+        transportMode?: "OCEAN" | "AIR" | "ROAD" | "RAIL" | "MULTIMODAL";
+        transportDocNumber?: string;
+        carrierName?: string;
+        deductibleEur?: number;
+      };
+
+      try {
+        const shipment = await db
+          .select()
+          .from(coldChainShipments)
+          .where(eq(coldChainShipments.id, id))
+          .get();
+
+        if (!shipment) {
+          return reply
+            .status(404)
+            .send({ error: "Cold chain shipment not found" });
+        }
+
+        const profile = await db
+          .select()
+          .from(coldChainProfiles)
+          .where(eq(coldChainProfiles.id, shipment.profileId))
+          .get();
+
+        const readings = await db
+          .select()
+          .from(temperatureReadings)
+          .where(eq(temperatureReadings.coldChainShipmentId, id));
+
+        const seriesForEngine: DataloggerReading[] = readings.map((r) => ({
+          celsius: r.probeTemperatureCelsius,
+          recordedAt: r.recordedAt,
+        }));
+
+        const profileCode = (profile?.code ||
+          "PHARMA_COLD_2_8") as ColdChainProfileCode;
+        const analysis = ColdChainExcursionEngine.evaluateDataloggerSeries(
+          profileCode,
+          seriesForEngine,
+        );
+
+        const claimDossier = ColdChainExcursionEngine.evaluateCargoClaim({
+          shipmentId: shipment.id,
+          trackingNumber: shipment.trackingNumber,
+          batchNumber: shipment.batchNumber,
+          productDescription: shipment.productDescription,
+          carrierName: body.carrierName || "Atlas Designated Carrier",
+          transportMode: body.transportMode || "AIR",
+          transportDocNumber:
+            body.transportDocNumber || shipment.trackingNumber,
+          grossWeightKg: body.grossWeightKg ?? 500,
+          commercialValueEur: body.commercialValueEur ?? 150000,
+          deductibleEur: body.deductibleEur ?? 500,
+          excursion: analysis,
+        });
+
+        if (!claimDossier.shouldFileClaim) {
+          return reply.send({
+            claimFiled: false,
+            message:
+              "No critical excursion detected. Shipment does not meet insurance loss threshold.",
+            analysis,
+          });
+        }
+
+        // Persist into cargo_claims table
+        const claimId = `clm_cc_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+        await db.insert(cargoClaims).values({
+          id: claimId,
+          claimNumber: claimDossier.claimNumber,
+          shipmentId: shipment.shipmentId || shipment.id,
+          transportDocNumber:
+            body.transportDocNumber || shipment.trackingNumber,
+          transportMode: body.transportMode || "AIR",
+          governingConvention: claimDossier.governingConvention,
+          incidentType: "TEMPERATURE_EXCURSION",
+          incidentDate: new Date(),
+          noticeDate: new Date(),
+          claimantName:
+            shipment.responsiblePersonName || "Atlas GDP Operations",
+          carrierName: body.carrierName || "Atlas Logistics Partner",
+          packagesDamaged: 1,
+          damagedWeightKg: body.grossWeightKg ?? 500,
+          claimedAmount: claimDossier.claimedAmountEur,
+          claimedCurrency: "EUR",
+          statutorySdrRate: claimDossier.statutorySdrPerKg,
+          statutoryLimitEur: claimDossier.statutoryLimitEur,
+          insuranceInsuredValue: body.commercialValueEur ?? 150000,
+          insurancePolicyDeductible: body.deductibleEur ?? 500,
+          insurancePayoutAmount: claimDossier.insurancePayoutAmountEur,
+          status: "OPEN",
+          protestIssued: true,
+          incidentDescription: claimDossier.incidentDescription,
+          surveyorData: claimDossier.surveyorDossier,
+          recoveryNotes: `Automated claim triggered by Sovereign Cold Chain Telemetry Engine. MKT: ${analysis.mktCelsius}°C, cumulative excursion: ${analysis.cumulativeExcursionMinutes} min.`,
+        });
+
+        // Publish outbox event
+        void domainEventBus.publish("cold-chain:excursion-detected", claimId, {
+          shipmentId: shipment.id,
+          sensorId: shipment.loggerSerialNumber || "datalogger_iot",
+          temperatureCelsius: analysis.maxTempCelsius,
+          thresholdMaxCelsius: profile?.maxTempCelsius ?? 8.0,
+          durationMinutes: analysis.cumulativeExcursionMinutes,
+          meanKineticTempCelsius: analysis.mktCelsius,
+        });
+
+        return reply.send({
+          claimFiled: true,
+          claimId,
+          claimNumber: claimDossier.claimNumber,
+          dossier: claimDossier,
+          analysis,
+        });
+      } catch (err: unknown) {
+        req.log.error(err);
+        return reply.status(500).send({
+          error: "Auto-claim filing error",
           message: getErrorMessage(err),
         });
       }

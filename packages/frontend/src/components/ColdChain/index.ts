@@ -17,6 +17,9 @@ export type { CalculatorProps } from "./Tab/Calculator";
 export { AuditGdp } from "./Tab/AuditGdp";
 export type { AuditGdpProps } from "./Tab/AuditGdp";
 
+export { ExcursionClaims } from "./Tab/ExcursionClaims";
+export type { ExcursionClaimsProps } from "./Tab/ExcursionClaims";
+
 export { GdpRelease } from "./Modal/GdpRelease";
 export type { GdpReleaseProps } from "./Modal/GdpRelease";
 

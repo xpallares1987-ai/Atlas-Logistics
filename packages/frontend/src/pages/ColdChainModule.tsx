@@ -10,6 +10,7 @@ import {
   Monitor,
   Calculator,
   AuditGdp,
+  ExcursionClaims,
   GdpRelease,
   useColdChain,
 } from "../components/ColdChain";
@@ -137,6 +138,18 @@ export default function ColdChainModule() {
       )}
 
       {activeTab === "AUDIT_GDP" && <AuditGdp shipments={shipments} />}
+
+      {activeTab === "EXCURSION_CLAIMS" && (
+        <ExcursionClaims
+          shipments={shipments}
+          selectedShipment={selectedShipment}
+          onSelectShipment={setSelectedShipment}
+          onRefresh={() => {
+            // Refetches data
+            setActiveTab("EXCURSION_CLAIMS");
+          }}
+        />
+      )}
 
       <GdpRelease
         show={showReleaseModal}

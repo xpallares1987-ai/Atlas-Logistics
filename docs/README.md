@@ -132,6 +132,7 @@ docs/
 | [**0046**](adr/0046-intermodal-rail-and-barge-corridor-dispatch-engine.md) | Intermodal Rail & Barge Corridor Dispatch & Capacity Allocation Engine | `Accepted` | 2026-11-29 | Intermodal / Rail / Inland Waterway / ESG | Multi-modal route evaluation (Road vs Rail vs Barge), GLEC Scope 3 carbon calculator, river gauge draught restrictions & terminal slot dispatch |
 | [**0047**](adr/0047-dcsa-ebl-title-transfer-and-decentralized-trust-engine.md) | DCSA Electronic Bill of Lading (eBL) Title Transfer & Decentralized Trust Engine | `Accepted` | 2026-11-29 | DCSA / eBL / MLETR / Smart Contracts | DCSA eBL v3.0 state machine, UNCITRAL MLETR hash-linked endorsement chains, W3C DIDs & zero-cost cryptographic title verification |
 | [**0048**](adr/0048-iata-cargo-xml-gateway-and-cass-billing-settlement-engine.md) | IATA Cargo-XML Gateway & CASS Billing Settlement Engine | `Accepted` | 2026-11-29 | Air Freight / Cargo-XML / CASS / Finance | IATA Res 670 Cargo-XML (XFWB/XFHL/XFSU), Modulo-7 AWB check-digit rules, automated CASS 3-way variance reconciler & billing settlement |
+| [**0049**](adr/0049-cold-chain-telemetry-iot-and-temperature-excursion-auto-claims-engine.md) | Cold Chain Telemetry IoT & Temperature Excursion Auto-Claims Engine | `Accepted` | 2026-11-29 | Cold Chain / IoT / Arrhenius MKT / Claims | EN 12830 datalogger ingestion, Arrhenius Mean Kinetic Temperature (MKT) degradation math, EU GDP release verdicts & automated cargo damage insurance claims |
 
 ---
 

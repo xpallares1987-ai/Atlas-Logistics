@@ -168,6 +168,10 @@ export const Header: React.FC<HeaderProps> = ({
               id: "AUDIT_GDP",
               label: "Auditoría de Calidad GDP & Liberación de Lotes",
             },
+            {
+              id: "EXCURSION_CLAIMS",
+              label: "IoT Datalogger Ingest & Auto-Claims (ADR 0049)",
+            },
           ] as const
         ).map((tab) => (
           <button

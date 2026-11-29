@@ -5,7 +5,8 @@
  * @see {@link docs/adr/0020-modular-frontend-architecture.md}
  */
 
-export type ColdChainTabId = "MONITOR" | "CALCULATOR" | "AUDIT_GDP";
+export type ColdChainTabId =
+  "MONITOR" | "CALCULATOR" | "AUDIT_GDP" | "EXCURSION_CLAIMS";
 
 export type GdpReleaseVerdict =
   | "RELEASED_FOR_DISTRIBUTION"
