@@ -86,7 +86,14 @@ export const mletrTransferableRecords = sqliteTable(
       .default("ELECTRONIC_BILL_OF_LADING"),
     documentReference: text("document_reference").notNull(), // e.g. HBL-BK-2026-67116 or 075-88192031
     status: text("status", {
-      enum: ["ISSUED", "PLEDGED", "ENDORSED", "SURRENDERED", "VOIDED"],
+      enum: [
+        "ISSUED",
+        "PLEDGED",
+        "ENDORSED",
+        "SURRENDERED",
+        "ACCOMPLISHED",
+        "VOIDED",
+      ],
     })
       .notNull()
       .default("ISSUED"),
@@ -133,6 +140,7 @@ export const mletrEndorsementsLedger = sqliteTable(
         "PLEDGE_TO_BANK",
         "SPECIAL_ENDORSEMENT",
         "SURRENDER_FOR_RELEASE",
+        "ACCOMPLISH_CARGO_RELEASE",
         "VOID_RECORD",
       ],
     }).notNull(),

@@ -12,6 +12,7 @@ export { EblMletrTracker } from "./Panel/EblMletrTracker";
 export { DltLedgerVisualizer } from "./Panel/DltLedgerVisualizer";
 export { EndorseTitle } from "./Modal/EndorseTitle";
 export { TriggerDispute } from "./Modal/TriggerDispute";
+export { EblTitleTransfer } from "./Tab/EblTitleTransfer";
 export {
   useSmartContracts,
   filterLedgerBlocks,
