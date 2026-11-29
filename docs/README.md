@@ -15,7 +15,7 @@ Structured strictly according to the 4 quadrants of the **Diátaxis Documentatio
 docs/
 ├── README.md                  # Master documentation index and navigation hub
 ├── architecture/              # [Explanation] SCM domain aggregates, outbox runtime, event blueprints
-├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0042)
+├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0043)
 ├── setup-guides/              # [How-To Guides] Development, container verification, DDL migrations, security
 ├── runbooks/                  # [Runbooks] Operational procedures, branch governance, incident response
 ├── deployment/                # [How-To Guides] Production deployment, Docker Compose, runner matrices
@@ -126,6 +126,7 @@ docs/
 | [**0040**](adr/0040-financial-settlement-automated-clearing-and-outbox-event-bus.md) | Autonomous Financial Settlement, Automated Clearing & Outbox Event Bus | `Accepted` | 2026-11-23 | Financial / Intercompany Clearing / Outbox | Scaled-integer micro-cents, multi-currency bilateral netting, automated IATA CASS reconciliation & transactional outbox |
 | [**0041**](adr/0041-intelligent-document-processing-and-ruggedized-wms.md) | Intelligent Document Processing (IDP) & Ruggedized Mobile WMS Architecture | `Accepted` | 2026-11-23 | WMS / Mobile / Hardware Scanners / IDP | Rugged Zebra Android UI, >=48px glove touch targets, hardware barcode wedge listeners, cross-docking & wave picking |
 | [**0042**](adr/0042-maritime-decarbonization-and-cbam-financial-ledger.md) | Maritime Decarbonization, CBAM Financial Ledger & ISO 20022 Settlement | `Accepted` | 2026-11-23 | Maritime Decarbonization / ESG / ISO 20022 | FuelEU Maritime compliance balance, CBAM definitive registry & EEX auction pricing, ISO 20022 pain.001/camt.053 settlement |
+| [**0043**](adr/0043-eu-ets-union-registry-surrender-gateway-and-allowance-ledger.md) | EU ETS Maritime Union Registry Surrender Gateway & Allowance Ledger | `Accepted` | 2026-11-28 | Maritime Decarbonization / EU ETS / Compliance | Directive (EU) 2023/959 MOHA account ledger, Delegated Reg 2019/1122 XML generation, URTI reference generator & pre-flight voyage verification |
 
 ---
 
