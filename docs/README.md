@@ -133,6 +133,7 @@ docs/
 | [**0047**](adr/0047-dcsa-ebl-title-transfer-and-decentralized-trust-engine.md) | DCSA Electronic Bill of Lading (eBL) Title Transfer & Decentralized Trust Engine | `Accepted` | 2026-11-29 | DCSA / eBL / MLETR / Smart Contracts | DCSA eBL v3.0 state machine, UNCITRAL MLETR hash-linked endorsement chains, W3C DIDs & zero-cost cryptographic title verification |
 | [**0048**](adr/0048-iata-cargo-xml-gateway-and-cass-billing-settlement-engine.md) | IATA Cargo-XML Gateway & CASS Billing Settlement Engine | `Accepted` | 2026-11-29 | Air Freight / Cargo-XML / CASS / Finance | IATA Res 670 Cargo-XML (XFWB/XFHL/XFSU), Modulo-7 AWB check-digit rules, automated CASS 3-way variance reconciler & billing settlement |
 | [**0049**](adr/0049-cold-chain-telemetry-iot-and-temperature-excursion-auto-claims-engine.md) | Cold Chain Telemetry IoT & Temperature Excursion Auto-Claims Engine | `Accepted` | 2026-11-29 | Cold Chain / IoT / Arrhenius MKT / Claims | EN 12830 datalogger ingestion, Arrhenius Mean Kinetic Temperature (MKT) degradation math, EU GDP release verdicts & automated cargo damage insurance claims |
+| [**0050**](adr/0050-dangerous-goods-adr-imdg-iata-segregation-and-auto-stowage-checker.md) | Dangerous Goods (ADR / IMDG / IATA DGR) Segregation & Auto-Stowage Checker | `Accepted` | 2026-11-29 | Dangerous Goods / IMDG / ADR / IATA DGR | IMO IMDG 7.2.4 segregation table, vessel Stowage Categories A-E, ADR 1.1.3.6 1,000-point exemption & IATA CAO validation |
 
 ---
 

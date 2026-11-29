@@ -10,6 +10,12 @@ import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
 import { DgCatalogSegregationService } from "./dg-catalog-segregation.service.js";
 import { DgPackagingExemptionService } from "./dg-packaging-exemption.service.js";
+import {
+  DangerousGoodsSegregationEngine,
+  DangerousGoodsItemInput,
+  VesselType,
+  StowagePosition,
+} from "../../scm/engines/dangerous-goods-segregation.engine.js";
 import { PDFService } from "../../services/pdf.service.js";
 import crypto from "crypto";
 import {
@@ -640,6 +646,222 @@ export const dangerousGoodsRoutes: FastifyPluginAsync = async (
           `attachment; filename="Packing_Cert_${shipment.shipmentReference}.pdf"`,
         );
         return reply.send(pdfBuffer);
+      } catch (err: unknown) {
+        request.log.error(err);
+        return reply
+          .status(500)
+          .send({ success: false, error: getErrorMessage(err) });
+      }
+    },
+  );
+
+  // 17. POST /api/dangerous-goods/audit-stowage-segregation
+  // Sovereign multimodal dangerous goods segregation, vessel stowage & exemption checker (ADR 0050)
+  fastify.post(
+    "/audit-stowage-segregation",
+    {
+      schema: {
+        tags: ["Dangerous Goods"],
+        summary:
+          "Audit dangerous goods items against IMDG 7.2.4 segregation, vessel stowage and ADR 1.1.3.6 points",
+        body: {
+          type: "object",
+          properties: {
+            items: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: {
+                  id: { type: "string" },
+                  unNumber: { type: "string" },
+                  properShippingName: { type: "string" },
+                  primaryHazardClass: { type: "string" },
+                  subsidiaryHazardClasses: {
+                    type: "array",
+                    items: { type: "string" },
+                  },
+                  packingGroup: { type: "string" },
+                  netQuantity: { type: "number" },
+                  unitOfMeasure: { type: "string" },
+                  stowageCategory: { type: "string" },
+                  adrTransportCategory: { type: "number" },
+                  iataPassengerAircraftLimitKgOrL: { type: "number" },
+                  iataCargoAircraftOnlyLimitKgOrL: { type: "number" },
+                  isLithiumBattery: { type: "boolean" },
+                  stateOfChargePct: { type: "number" },
+                },
+                required: [
+                  "id",
+                  "unNumber",
+                  "properShippingName",
+                  "primaryHazardClass",
+                  "packingGroup",
+                  "netQuantity",
+                  "unitOfMeasure",
+                ],
+              },
+            },
+            vesselContext: {
+              type: "object",
+              properties: {
+                vesselType: {
+                  type: "string",
+                  enum: ["CARGO_SHIP", "PASSENGER_SHIP"],
+                },
+                stowagePosition: {
+                  type: "string",
+                  enum: ["ON_DECK", "UNDER_DECK"],
+                },
+              },
+            },
+          },
+          required: ["items"],
+        },
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const body = request.body as {
+        items: DangerousGoodsItemInput[];
+        vesselContext?: {
+          vesselType: VesselType;
+          stowagePosition: StowagePosition;
+        };
+      };
+
+      if (
+        !body.items ||
+        !Array.isArray(body.items) ||
+        body.items.length === 0
+      ) {
+        return reply
+          .status(400)
+          .send({ success: false, error: "Items array is required" });
+      }
+
+      try {
+        const audit = DangerousGoodsSegregationEngine.auditConsignment(
+          body.items,
+          body.vesselContext,
+        );
+        return reply.send({
+          success: true,
+          audit,
+        });
+      } catch (err: unknown) {
+        request.log.error(err);
+        return reply
+          .status(500)
+          .send({ success: false, error: getErrorMessage(err) });
+      }
+    },
+  );
+
+  // 18. POST /api/dangerous-goods/shipments/:id/verify-compliance
+  // End-to-end verification of an existing persisted DG shipment
+  fastify.post(
+    "/shipments/:id/verify-compliance",
+    {
+      schema: {
+        tags: ["Dangerous Goods"],
+        summary:
+          "Verify existing DG shipment against IMDG segregation and update status",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: {
+          type: "object",
+          properties: {
+            vesselType: {
+              type: "string",
+              enum: ["CARGO_SHIP", "PASSENGER_SHIP"],
+            },
+            stowagePosition: {
+              type: "string",
+              enum: ["ON_DECK", "UNDER_DECK"],
+            },
+          },
+        },
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = (request.body || {}) as {
+        vesselType?: VesselType;
+        stowagePosition?: StowagePosition;
+      };
+
+      try {
+        const [shipment] = await db
+          .select()
+          .from(schema.dgShipments)
+          .where(eq(schema.dgShipments.id, id));
+
+        if (!shipment) {
+          return reply
+            .status(404)
+            .send({
+              success: false,
+              error: "Dangerous goods shipment not found",
+            });
+        }
+
+        const items = await db
+          .select()
+          .from(schema.dgConsignmentItems)
+          .where(eq(schema.dgConsignmentItems.dgShipmentId, id));
+
+        const mappedItems: DangerousGoodsItemInput[] = items.map((it) => ({
+          id: it.id,
+          unNumber: it.unNumber,
+          properShippingName: it.properShippingName,
+          primaryHazardClass: it.primaryHazardClass,
+          packingGroup: it.packingGroup as "PG_I" | "PG_II" | "PG_III" | "NONE",
+          netQuantity: it.totalNetQuantity,
+          unitOfMeasure:
+            it.unitOfMeasure === "KILOGRAMS" ? "KILOGRAMS" : "LITERS",
+          flashPointCelsius: it.flashPointCelsius ?? undefined,
+          isMarinePollutant: Boolean(it.isMarinePollutant),
+          adrTransportCategory: it.adrTransportCategory,
+          stowageCategory: "A",
+          isLithiumBattery: it.lithiumBatterySection !== "NOT_APPLICABLE",
+          stateOfChargePct: it.lithiumStateOfChargePercentage ?? undefined,
+        }));
+
+        const vesselContext =
+          body.vesselType && body.stowagePosition
+            ? {
+                vesselType: body.vesselType,
+                stowagePosition: body.stowagePosition,
+              }
+            : undefined;
+
+        const audit = DangerousGoodsSegregationEngine.auditConsignment(
+          mappedItems,
+          vesselContext,
+        );
+
+        // Update shipment segregationStatus in SQLite
+        await db
+          .update(schema.dgShipments)
+          .set({
+            segregationStatus: audit.overallStatus,
+            status: audit.isFullyCompliant ? "SEGREGATION_VERIFIED" : "DRAFT",
+            declarationRemarks: audit.auditSummary,
+            updatedAt: new Date().toISOString(),
+          })
+          .where(eq(schema.dgShipments.id, id));
+
+        return reply.send({
+          success: true,
+          shipmentId: id,
+          audit,
+        });
       } catch (err: unknown) {
         request.log.error(err);
         return reply

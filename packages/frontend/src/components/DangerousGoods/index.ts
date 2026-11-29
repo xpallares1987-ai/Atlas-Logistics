@@ -1,0 +1,8 @@
+/**
+ * @file index.ts
+ * @description Barrel exports for Dangerous Goods components.
+ * @module @atlas/frontend/components/DangerousGoods
+ * @see {@link docs/adr/0020-modular-frontend-architecture.md}
+ */
+
+export { SegregationStowage } from "./Tab/SegregationStowage";
