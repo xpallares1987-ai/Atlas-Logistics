@@ -51,3 +51,25 @@ export const CreateTrafficSchema = z.object({
   expectedQuantity: z.number().optional().default(1),
   type: z.enum(["INBOUND", "OUTBOUND"]).optional().default("INBOUND"),
 });
+
+export const TerminalScanModeEnum = z.enum([
+  "CROSS_DOCK",
+  "PUTAWAY",
+  "PICKING",
+]);
+
+export const TerminalScanSchema = z.object({
+  mode: TerminalScanModeEnum,
+  barcode: z.string().min(1, "Barcode is required"),
+  taskId: z.string().optional(),
+});
+
+export const TerminalGateInSchema = z.object({
+  containerNumber: z.string().min(1, "Container number is required"),
+  sealNumber: z.string().min(1, "Seal number is required"),
+  shipmentId: z.string().optional().default("sh_demo_01"),
+  inspectionPassed: z.boolean().default(true),
+  driverName: z.string().optional(),
+  tractorPlate: z.string().optional(),
+  remarks: z.string().optional(),
+});

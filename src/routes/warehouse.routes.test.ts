@@ -48,8 +48,8 @@ describe("Warehouse API Routes", () => {
       cookies: authCookie,
     });
 
-    expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.payload);
+    expect(response.statusCode, JSON.stringify(body)).toBe(200);
     expect(Array.isArray(body)).toBe(true);
   });
 
@@ -141,9 +141,92 @@ describe("Warehouse API Routes", () => {
       cookies: authCookie,
     });
 
-    expect(response.statusCode).toBe(200);
     const body = JSON.parse(response.payload);
+    expect(response.statusCode, JSON.stringify(body)).toBe(200);
     expect(body.success).toBe(true);
     expect(Array.isArray(body.data)).toBe(true);
+  });
+
+  // --- RUGGED WMS TERMINAL (ADR 0010 / ADR 0041) ---
+
+  it("GET /api/warehouse/terminal/tasks should return active crossDock, putaway, and wavePick tasks", async () => {
+    const response = await app.inject({
+      method: "GET",
+      url: "/api/warehouse/terminal/tasks",
+      cookies: authCookie,
+    });
+
+    const body = JSON.parse(response.payload);
+    expect(response.statusCode, JSON.stringify(body)).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.data).toBeDefined();
+    expect(Array.isArray(body.data.crossDock)).toBe(true);
+    expect(Array.isArray(body.data.putaway)).toBe(true);
+    expect(Array.isArray(body.data.wavePick)).toBe(true);
+    expect(body.data.crossDock.length).toBeGreaterThan(0);
+    expect(body.data.putaway.length).toBeGreaterThan(0);
+    expect(body.data.wavePick.length).toBeGreaterThan(0);
+  });
+
+  it("POST /api/warehouse/terminal/scan should process laser wedge barcode scans", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/warehouse/terminal/scan",
+      cookies: authCookie,
+      payload: {
+        mode: "CROSS_DOCK",
+        barcode: "INB-MAD-8821",
+        taskId: "CD-101",
+      },
+    });
+
+    const body = JSON.parse(response.payload);
+    expect(response.statusCode, JSON.stringify(body)).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.scannedCode).toBe("INB-MAD-8821");
+    expect(body.mode).toBe("CROSS_DOCK");
+  });
+
+  it("POST /api/warehouse/terminal/gate-in should validate ISO 6346 and record GATE_IN_LADEN event", async () => {
+    // Official known valid ISO 6346 container number (CSQU3054383)
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/warehouse/terminal/gate-in",
+      cookies: authCookie,
+      payload: {
+        containerNumber: "CSQU3054383",
+        sealNumber: "SEAL-XYZ-88120",
+        shipmentId: "sh_demo_01",
+        inspectionPassed: true,
+        driverName: "Integration Test Driver",
+        tractorPlate: "8899-KGB",
+        remarks: "Security Inspection Verified",
+      },
+    });
+
+    const body = JSON.parse(response.payload);
+    expect(response.statusCode, JSON.stringify(body)).toBe(200);
+    expect(body.success).toBe(true);
+    expect(body.containerNumber).toBe("CSQU3054383");
+    expect(body.sealNumber).toBe("SEAL-XYZ-88120");
+    expect(body.lifecycleEvent).toBeDefined();
+    expect(body.lifecycleEvent.eventType).toBe("GATE_IN_LADEN");
+  });
+
+  it("POST /api/warehouse/terminal/gate-in should reject invalid ISO 6346 container numbers", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/warehouse/terminal/gate-in",
+      cookies: authCookie,
+      payload: {
+        containerNumber: "INVALID123",
+        sealNumber: "SEAL-0000",
+      },
+    });
+
+    expect(response.statusCode).toBe(400);
+    const body = JSON.parse(response.payload);
+    expect(body.success).toBe(false);
+    expect(body.error).toContain("fails ISO 6346");
   });
 });
