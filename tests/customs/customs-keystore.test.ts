@@ -40,10 +40,10 @@ describe("CustomsKeystoreService (Cryptographic Vault)", () => {
   it("fails decryption if the ciphertext is tampered with", () => {
     const encrypted = customsKeystoreService.encryptPkcs12(samplePkcs12Buffer);
 
-    // Tamper with ciphertext by corrupting last character
-    const tamperedBlob =
-      encrypted.encryptedBlob.slice(0, -2) +
-      (encrypted.encryptedBlob.endsWith("A") ? "B" : "A");
+    // Tamper with ciphertext by corrupting actual bytes in ciphertext buffer
+    const rawCiphertext = Buffer.from(encrypted.encryptedBlob, "base64");
+    rawCiphertext[0] ^= 0xff; // Invert first byte to ensure corrupted ciphertext
+    const tamperedBlob = rawCiphertext.toString("base64");
 
     expect(() =>
       customsKeystoreService.decryptPkcs12(
