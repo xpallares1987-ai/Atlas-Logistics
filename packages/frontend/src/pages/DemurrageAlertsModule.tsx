@@ -22,6 +22,9 @@ import type { DemurrageTabKey } from "../types/demurrage.types";
 // ============================================================================
 const AuditTab = lazy(() => import("../components/Demurrage/Tab/Audit"));
 const DossierTab = lazy(() => import("../components/Demurrage/Tab/Dossier"));
+const FmcArbitratorTab = lazy(
+  () => import("../components/Demurrage/Tab/FmcArbitrator"),
+);
 
 function TabSkeleton() {
   return (
@@ -164,6 +167,15 @@ export default function DemurrageAlertsModule() {
               isDispatchingEmail={isDispatchingEmail}
               dispatchReceipt={dispatchReceipt}
               onDispatchEmail={handleDispatchEmail}
+            />
+          </Suspense>
+        )}
+
+        {activeTab === "FMC_ARBITRATOR" && (
+          <Suspense fallback={<TabSkeleton />}>
+            <FmcArbitratorTab
+              currentInvoice={currentInvoice}
+              activeShipmentId={selectedShipmentId}
             />
           </Suspense>
         )}

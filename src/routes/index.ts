@@ -78,6 +78,7 @@ import { iso20022Routes } from "./financial/iso20022.routes.js";
 import { nctsRoutes } from "./customs/ncts.routes.js";
 import { freightMatchingRoutes } from "./financial/freight-matching.routes.js";
 import { intermodalRoutes } from "./operations/intermodal.routes.js";
+import { fmcDemurrageRoutes } from "../modules/demurrage-dispute/fmc-demurrage.routes.js";
 
 export {
   shipmentsRoutes,
@@ -320,6 +321,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(intermodalRoutes, {
     prefix: "/api/operations/intermodal",
+  });
+  await fastify.register(fmcDemurrageRoutes, {
+    prefix: "/api/demurrage/fmc",
   });
 };
 

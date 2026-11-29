@@ -13,6 +13,7 @@ export { Radar } from "./Tab/Radar";
 export { Suspensions } from "./Tab/Suspensions";
 export { Audit } from "./Tab/Audit";
 export { Dossier } from "./Tab/Dossier";
+export { FmcArbitrator } from "./Tab/FmcArbitrator";
 
 export * from "./utils/helpers";
 export * from "./utils/pdfExporter";

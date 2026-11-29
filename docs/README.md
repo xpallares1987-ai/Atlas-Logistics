@@ -134,6 +134,7 @@ docs/
 | [**0048**](adr/0048-iata-cargo-xml-gateway-and-cass-billing-settlement-engine.md) | IATA Cargo-XML Gateway & CASS Billing Settlement Engine | `Accepted` | 2026-11-29 | Air Freight / Cargo-XML / CASS / Finance | IATA Res 670 Cargo-XML (XFWB/XFHL/XFSU), Modulo-7 AWB check-digit rules, automated CASS 3-way variance reconciler & billing settlement |
 | [**0049**](adr/0049-cold-chain-telemetry-iot-and-temperature-excursion-auto-claims-engine.md) | Cold Chain Telemetry IoT & Temperature Excursion Auto-Claims Engine | `Accepted` | 2026-11-29 | Cold Chain / IoT / Arrhenius MKT / Claims | EN 12830 datalogger ingestion, Arrhenius Mean Kinetic Temperature (MKT) degradation math, EU GDP release verdicts & automated cargo damage insurance claims |
 | [**0050**](adr/0050-dangerous-goods-adr-imdg-iata-segregation-and-auto-stowage-checker.md) | Dangerous Goods (ADR / IMDG / IATA DGR) Segregation & Auto-Stowage Checker | `Accepted` | 2026-11-29 | Dangerous Goods / IMDG / ADR / IATA DGR | IMO IMDG 7.2.4 segregation table, vessel Stowage Categories A-E, ADR 1.1.3.6 1,000-point exemption & IATA CAO validation |
+| [**0051**](adr/0051-fmc-ocean-demurrage-and-detention-dispute-arbitrator.md) | FMC Ocean Demurrage & Detention Dispute Arbitrator | `Accepted` | 2026-11-29 | Maritime / FMC / OSRA-22 / Demurrage | 13 mandatory statutory invoice elements (46 CFR § 541), 30-day issuance rule, terminal clock-stopping ingestion & FMC Part 502 dispute packet generation |
 
 ---
 

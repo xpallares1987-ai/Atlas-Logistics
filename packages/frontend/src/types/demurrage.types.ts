@@ -7,7 +7,8 @@
 
 import type { SuspensionReasonCode } from "@atlas/shared";
 
-export type DemurrageTabKey = "RADAR" | "SUSPENSIONS" | "AUDIT" | "DOSSIER";
+export type DemurrageTabKey =
+  "RADAR" | "SUSPENSIONS" | "AUDIT" | "DOSSIER" | "FMC_ARBITRATOR";
 
 export interface GeminiFmcDraftResult {
   draftText: string;
