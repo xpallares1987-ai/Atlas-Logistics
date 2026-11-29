@@ -1,10 +1,13 @@
 // src/Dashboard.tsx
 import React from "react";
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 export default function Dashboard() {
   return (
-    <div className="space-y-6">
+    <>
+      <SpeedInsights />
+      <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         {/* Active Shipments */}
         <div className="bg-[#16161A] border border-gray-800 rounded-xl p-6">
@@ -37,6 +40,7 @@ export default function Dashboard() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

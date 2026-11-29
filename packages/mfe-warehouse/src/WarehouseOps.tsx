@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import KanbanBoard from "./components/KanbanBoard";
 import { motion, AnimatePresence } from "framer-motion";
+import { SpeedInsights } from "@vercel/speed-insights/react";
 
 const API_URL = import.meta.env.VITE_API_URL || "";
 
@@ -143,7 +144,9 @@ export default function WarehouseOpsModule() {
   );
 
   return (
-    <div className="flex flex-col h-full bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500/30 overflow-auto">
+    <>
+      <SpeedInsights />
+      <div className="flex flex-col h-full bg-slate-950 text-slate-100 font-sans selection:bg-indigo-500/30 overflow-auto">
       {/* Background glow effects */}
       <div className="fixed top-0 right-0 w-[800px] h-[800px] bg-indigo-600/5 blur-[120px] rounded-full pointer-events-none" />
       <div className="fixed bottom-0 left-0 w-[600px] h-[600px] bg-emerald-500/5 blur-[100px] rounded-full pointer-events-none" />
@@ -498,5 +501,6 @@ export default function WarehouseOpsModule() {
         </div>
       </div>
     </div>
+    </>
   );
 }
