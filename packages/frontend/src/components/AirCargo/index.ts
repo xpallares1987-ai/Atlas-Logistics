@@ -11,3 +11,4 @@ export * from "./Header";
 export * from "./Panel/AwbList";
 export * from "./Panel/AwbDetail";
 export * from "./Modal/Simulator";
+export { CassAndCargoXml } from "./Tab/CassAndCargoXml";

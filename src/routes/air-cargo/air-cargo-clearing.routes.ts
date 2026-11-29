@@ -9,6 +9,23 @@ import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { AirCargoMessagingService } from "../../services/air-cargo/air-cargo-messaging.service.js";
 import { AgentNetworkClearingService } from "../../services/clearing/agent-network-clearing.service.js";
+import {
+  synthesizeFwbXml,
+  parseIataCargoXml,
+  reconcileCassStatementLines,
+  validateIataAwbNumber,
+  type IataFwbPayload,
+  type CassBillingLineItem,
+  type ExpectedAwbAccrual,
+} from "../../scm/engines/air-cargo-xml.engine.js";
+import { db } from "../../db/index.js";
+import {
+  cassReconciliationBatches,
+  cassReconciliationItems,
+  airCargoMessages,
+} from "../../db/schema/index.js";
+import { desc } from "drizzle-orm";
+import crypto from "node:crypto";
 import { logger } from "../../config/logger.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -432,6 +449,262 @@ export const airCargoClearingRoutes: FastifyPluginAsync = async (fastify) => {
         logger.error({ err: error }, "Error fetching agent clearing balance");
         return reply.status(500).send({
           error: "Failed to fetch agent clearing balance",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+  );
+
+  // ============================================================================
+  // 9. IATA CARGO-XML (XFWB / XFHL / XFSU) ENDPOINTS (ADR 0048)
+  // ============================================================================
+
+  // Dispatch / Generate IATA Cargo-XML XFWB v3.0
+  fastify.post(
+    "/messaging/cargo-xml/xfwb",
+    {
+      schema: {
+        tags: [...AIR_CARGO_CLEARING_TAG],
+        summary:
+          "Generate and enqueue an official IATA Cargo-XML XFWB v3.0 message",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const payload = request.body as IataFwbPayload & {
+          tenantId?: string;
+        };
+        const xml = synthesizeFwbXml(payload);
+        const validation = validateIataAwbNumber(payload.awbNumber);
+
+        const msgId = `msg_xml_fwb_${crypto.randomUUID()}`;
+        await db.insert(airCargoMessages).values({
+          id: msgId,
+          messageType: "FWB",
+          messageStandard: "CARGO_XML",
+          messageVersion: "3.0",
+          awbNumber: validation.isValid
+            ? validation.formatted
+            : payload.awbNumber,
+          flightNumber: payload.flights?.[0]?.flightNumber || null,
+          flightDate: payload.flights?.[0]?.departureDate || null,
+          originAirport: payload.originAirport.toUpperCase(),
+          destinationAirport: payload.destinationAirport.toUpperCase(),
+          direction: "OUTBOUND_AIRLINE",
+          payloadRaw: xml,
+          piecesCount: payload.piecesCount || 1,
+          grossWeightKg: payload.grossWeightKg || 0,
+          chargeableWeightKg:
+            payload.chargeableWeightKg || payload.grossWeightKg || 0,
+          transmissionStatus: "QUEUED",
+          tenantId: payload.tenantId || "tenant-default",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+
+        return reply.status(201).send({
+          success: true,
+          messageId: msgId,
+          awbNumber: validation.isValid
+            ? validation.formatted
+            : payload.awbNumber,
+          xml,
+        });
+      } catch (error: unknown) {
+        logger.error({ err: error }, "Error generating IATA Cargo-XML XFWB");
+        return reply.status(400).send({
+          error: "Failed to generate Cargo-XML XFWB",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+  );
+
+  // Ingest IATA Cargo-XML XFSU Status Update
+  fastify.post(
+    "/messaging/cargo-xml/xfsu",
+    {
+      schema: {
+        tags: [...AIR_CARGO_CLEARING_TAG],
+        summary: "Ingest an inbound IATA Cargo-XML XFSU v3.0 status update",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const body = request.body as { xmlPayload: string; tenantId?: string };
+        const parsed = parseIataCargoXml(body.xmlPayload);
+
+        const msgId = `msg_xml_fsu_${crypto.randomUUID()}`;
+        await db.insert(airCargoMessages).values({
+          id: msgId,
+          messageType: "FSU",
+          messageStandard: "CARGO_XML",
+          messageVersion: "3.0",
+          awbNumber: parsed.awbNumber,
+          originAirport: parsed.originAirport,
+          destinationAirport: parsed.destinationAirport,
+          milestoneCode: parsed.milestoneCode,
+          direction: "INBOUND_AIRLINE",
+          payloadRaw: body.xmlPayload,
+          piecesCount: parsed.piecesCount,
+          grossWeightKg: parsed.grossWeightKg,
+          chargeableWeightKg: parsed.grossWeightKg,
+          transmissionStatus: "PROCESSED",
+          tenantId: body.tenantId || "tenant-default",
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        });
+
+        return reply.status(200).send({
+          success: true,
+          messageId: msgId,
+          parsed,
+        });
+      } catch (error: unknown) {
+        logger.error({ err: error }, "Error ingesting Cargo-XML XFSU");
+        return reply.status(400).send({
+          error: "Failed to ingest Cargo-XML XFSU",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+  );
+
+  // ============================================================================
+  // 10. IATA CASS BILLING SETTLEMENT & RECONCILIATION ENDPOINTS (ADR 0048)
+  // ============================================================================
+
+  // Reconcile CASS statement batch
+  fastify.post(
+    "/clearing/cass/reconcile",
+    {
+      schema: {
+        tags: [...AIR_CARGO_CLEARING_TAG],
+        summary:
+          "Reconcile airline CASS billing statement against operational AWB accruals",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const body = request.body as {
+          airlineCode: string;
+          airlineName: string;
+          billingPeriod: string;
+          cassLines: CassBillingLineItem[];
+          accruals: ExpectedAwbAccrual[];
+          toleranceEur?: number;
+          tenantId?: string;
+        };
+
+        const report = reconcileCassStatementLines(
+          body.cassLines,
+          body.accruals,
+          body.toleranceEur ?? 1.0,
+        );
+
+        const batchId = `cass_batch_${crypto.randomUUID()}`;
+        const tenantId = body.tenantId || "tenant-default";
+
+        await db.insert(cassReconciliationBatches).values({
+          id: batchId,
+          tenantId,
+          airlineCode: body.airlineCode,
+          airlineName: body.airlineName,
+          billingPeriod: body.billingPeriod,
+          currency: "EUR",
+          totalAwbsCount: report.totalLines,
+          exactMatchCount: report.matchedLines,
+          toleranceMatchCount: 0,
+          discrepancyCount: report.discrepancyLines,
+          totalForwarderAmount: report.totalExpectedEur,
+          totalAirlineAmount: report.totalBilledEur,
+          totalNetVariance: report.totalVarianceEur,
+          status: report.discrepancyLines > 0 ? "DISPUTED" : "RECONCILED",
+        });
+
+        for (const r of report.results) {
+          await db.insert(cassReconciliationItems).values({
+            id: `cass_item_${crypto.randomUUID()}`,
+            tenantId,
+            batchId,
+            awbNumber: r.awbNumber,
+            status:
+              r.status === "EXACT_MATCH"
+                ? "EXACT_MATCH"
+                : r.status === "ACCEPTABLE_TOLERANCE"
+                  ? "ACCEPTABLE_TOLERANCE"
+                  : "OVERBILLING_DISPUTE",
+            forwarderTotal: 0,
+            airlineTotal: 0,
+            varianceAmount: r.amountVarianceEur,
+            weightVarianceKg: r.weightVarianceKg,
+            rateVariance: r.rateVariance,
+            surchargeVariance: 0,
+            autoAccepted: r.isMatched,
+            disputeRequired: !r.isMatched,
+            notes: r.discrepancies.join("; ") || null,
+          });
+        }
+
+        return reply.status(200).send({
+          success: true,
+          batchId,
+          report,
+        });
+      } catch (error: unknown) {
+        logger.error({ err: error }, "Error reconciling CASS statement");
+        return reply.status(400).send({
+          error: "Failed to reconcile CASS statement",
+          message: error instanceof Error ? error.message : String(error),
+        });
+      }
+    },
+  );
+
+  // List CASS statement batches
+  fastify.get(
+    "/clearing/cass/statements",
+    {
+      schema: {
+        tags: [...AIR_CARGO_CLEARING_TAG],
+        summary: "List historical IATA CASS reconciliation batches",
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const batches = await db
+          .select()
+          .from(cassReconciliationBatches)
+          .orderBy(desc(cassReconciliationBatches.createdAt))
+          .limit(20);
+
+        return reply.status(200).send({
+          success: true,
+          data: batches,
+        });
+      } catch (error: unknown) {
+        logger.error({ err: error }, "Error fetching CASS statements");
+        return reply.status(500).send({
+          error: "Failed to fetch CASS statements",
           message: error instanceof Error ? error.message : String(error),
         });
       }

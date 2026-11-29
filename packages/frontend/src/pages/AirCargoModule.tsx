@@ -5,13 +5,16 @@
  * @see {@link docs/adr/0020-frontend-modular-decomposition.md}
  */
 
+import { useState } from "react";
 import { Variants } from "framer-motion";
+import { Plane, Receipt } from "lucide-react";
 import {
   useAirCargo,
   Header,
   AwbList,
   AwbDetail,
   SimulatorModal,
+  CassAndCargoXml,
 } from "../components/AirCargo";
 
 const containerVariants: Variants = {
@@ -34,6 +37,10 @@ const itemVariants: Variants = {
 };
 
 export default function AirCargoModule() {
+  const [activeModuleTab, setActiveModuleTab] = useState<
+    "awb_operations" | "cass_xml"
+  >("awb_operations");
+
   const {
     activeFilter,
     setActiveFilter,
@@ -91,25 +98,57 @@ export default function AirCargoModule() {
         dgrSpecialCount={dgrSpecialCount}
       />
 
-      {/* Main Split Pane */}
-      <div className="flex-1 px-4 md:px-8 pb-8 flex flex-col lg:flex-row gap-6 min-h-0 z-10 relative overflow-y-auto lg:overflow-hidden">
-        <AwbList
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
-          airwayBills={airwayBills}
-          isLoading={isLoading}
-          selectedAwb={selectedAwb}
-          onSelectAwb={setSelectedAwb}
-          expandedMawbs={expandedMawbs}
-          onToggleMawbExpand={toggleMawbExpand}
-          containerVariants={containerVariants}
-          itemVariants={itemVariants}
-        />
-
-        <AwbDetail selectedAwb={selectedAwb} />
+      {/* Navigation Sub-Tabs */}
+      <div className="px-4 md:px-8 pb-3 flex items-center gap-2 z-10 relative">
+        <button
+          onClick={() => setActiveModuleTab("awb_operations")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
+            activeModuleTab === "awb_operations"
+              ? "bg-sky-600 text-white shadow-md shadow-sky-500/20"
+              : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
+          }`}
+        >
+          <Plane className="w-4 h-4" />
+          e-AWB Operations & Consolidation
+        </button>
+        <button
+          onClick={() => setActiveModuleTab("cass_xml")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
+            activeModuleTab === "cass_xml"
+              ? "bg-indigo-600 text-white shadow-md shadow-indigo-500/20"
+              : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
+          }`}
+        >
+          <Receipt className="w-4 h-4" />
+          CASS 3-Way Reconciler & Cargo-XML (ADR 0048)
+        </button>
       </div>
+
+      {activeModuleTab === "cass_xml" ? (
+        <div className="flex-1 px-4 md:px-8 pb-8 z-10 relative overflow-y-auto">
+          <CassAndCargoXml />
+        </div>
+      ) : (
+        /* Main Split Pane */
+        <div className="flex-1 px-4 md:px-8 pb-8 flex flex-col lg:flex-row gap-6 min-h-0 z-10 relative overflow-y-auto lg:overflow-hidden">
+          <AwbList
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            activeFilter={activeFilter}
+            onFilterChange={setActiveFilter}
+            airwayBills={airwayBills}
+            isLoading={isLoading}
+            selectedAwb={selectedAwb}
+            onSelectAwb={setSelectedAwb}
+            expandedMawbs={expandedMawbs}
+            onToggleMawbExpand={toggleMawbExpand}
+            containerVariants={containerVariants}
+            itemVariants={itemVariants}
+          />
+
+          <AwbDetail selectedAwb={selectedAwb} />
+        </div>
+      )}
 
       {/* Simulator Modal */}
       <SimulatorModal

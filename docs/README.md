@@ -131,6 +131,7 @@ docs/
 | [**0045**](adr/0045-freight-invoice-ocr-extraction-and-3way-match-reconciler.md) | Freight Invoice OCR Extraction, Line-Item Normalization & 3-Way Match Reconciler | `Accepted` | 2026-11-29 | Finance / Accounts Payable / 3-Way Match | Layout-aware invoice OCR, 25-code charge normalization, 3-way reconciliation (Quote vs Demurrage vs Invoice) & discrepancy isolation |
 | [**0046**](adr/0046-intermodal-rail-and-barge-corridor-dispatch-engine.md) | Intermodal Rail & Barge Corridor Dispatch & Capacity Allocation Engine | `Accepted` | 2026-11-29 | Intermodal / Rail / Inland Waterway / ESG | Multi-modal route evaluation (Road vs Rail vs Barge), GLEC Scope 3 carbon calculator, river gauge draught restrictions & terminal slot dispatch |
 | [**0047**](adr/0047-dcsa-ebl-title-transfer-and-decentralized-trust-engine.md) | DCSA Electronic Bill of Lading (eBL) Title Transfer & Decentralized Trust Engine | `Accepted` | 2026-11-29 | DCSA / eBL / MLETR / Smart Contracts | DCSA eBL v3.0 state machine, UNCITRAL MLETR hash-linked endorsement chains, W3C DIDs & zero-cost cryptographic title verification |
+| [**0048**](adr/0048-iata-cargo-xml-gateway-and-cass-billing-settlement-engine.md) | IATA Cargo-XML Gateway & CASS Billing Settlement Engine | `Accepted` | 2026-11-29 | Air Freight / Cargo-XML / CASS / Finance | IATA Res 670 Cargo-XML (XFWB/XFHL/XFSU), Modulo-7 AWB check-digit rules, automated CASS 3-way variance reconciler & billing settlement |
 
 ---
 

@@ -64,6 +64,61 @@ export interface IataFwbPayload {
   flights: IataFlightBooking[];
   chargeCode?: "PP" | "CC"; // Prepaid / Collect
   currencyCode?: string; // default "EUR"
+  ratePerKg?: number;
+}
+
+export interface AirChargeableWeightResult {
+  grossWeightKg: number;
+  volumeCbm: number;
+  volumetricWeightKg: number;
+  chargeableWeightKg: number;
+  billedBasis: "GROSS_WEIGHT" | "VOLUMETRIC_WEIGHT";
+}
+
+export interface CassBillingLineItem {
+  awbNumber: string;
+  billedChargeableWeightKg: number;
+  billedRatePerKg: number;
+  billedFreightEur: number;
+  billedFuelSurchargeEur: number;
+  billedSecuritySurchargeEur: number;
+  billedTotalEur: number;
+  airlineCode?: string;
+}
+
+export interface ExpectedAwbAccrual {
+  awbNumber: string;
+  chargeableWeightKg: number;
+  ratePerKg: number;
+  baseFreightEur: number;
+  fuelSurchargeEur: number;
+  securitySurchargeEur: number;
+  totalNetEur: number;
+}
+
+export interface CassLineReconciliationResult {
+  awbNumber: string;
+  weightVarianceKg: number;
+  rateVariance: number;
+  amountVarianceEur: number;
+  status:
+    | "EXACT_MATCH"
+    | "ACCEPTABLE_TOLERANCE"
+    | "DISCREPANCY_FLAGGED"
+    | "UNMATCHED_AIRLINE";
+  isMatched: boolean;
+  discrepancies: string[];
+}
+
+export interface CassReconciliationReport {
+  totalLines: number;
+  matchedLines: number;
+  discrepancyLines: number;
+  totalBilledEur: number;
+  totalExpectedEur: number;
+  totalVarianceEur: number;
+  results: CassLineReconciliationResult[];
+  reconciledAt: string;
 }
 
 export interface IataHouseWaybillItem {
@@ -404,5 +459,152 @@ export function parseIataCargoXml(xmlString: string): ParsedIataMessage {
     grossWeightKg,
     milestoneCode: milestoneCode || undefined,
     parsedAt: new Date().toISOString(),
+  };
+}
+
+// ============================================================================
+// 5. TACT VOLUMETRIC WEIGHT & CASS RECONCILIATION
+// ============================================================================
+
+/**
+ * Calculates standard IATA TACT volumetric chargeable weight ($1 \text{ CBM} \equiv 166.6667 \text{ kg}$).
+ */
+export function calculateAirChargeableWeight(
+  grossWeightKg: number,
+  volumeCbm: number,
+): AirChargeableWeightResult {
+  const volumetricWeightKg = Math.round(volumeCbm * 166.666667 * 100) / 100;
+  const chargeableWeightKg =
+    Math.round(Math.max(grossWeightKg, volumetricWeightKg) * 100) / 100;
+  const billedBasis =
+    volumetricWeightKg > grossWeightKg ? "VOLUMETRIC_WEIGHT" : "GROSS_WEIGHT";
+
+  return {
+    grossWeightKg,
+    volumeCbm,
+    volumetricWeightKg,
+    chargeableWeightKg,
+    billedBasis,
+  };
+}
+
+/**
+ * Reconciles an airline CASS statement batch against expected AWB operational accruals.
+ * Evaluates line-by-line weight, rate, and surcharge variances.
+ */
+export function reconcileCassStatementLines(
+  cassLines: CassBillingLineItem[],
+  accruals: ExpectedAwbAccrual[],
+  toleranceEur = 1.0,
+): CassReconciliationReport {
+  const accrualMap = new Map<string, ExpectedAwbAccrual>();
+  for (const acc of accruals) {
+    const cleanKey = acc.awbNumber.replace(/[\s-]/g, "");
+    accrualMap.set(cleanKey, acc);
+  }
+
+  let totalBilledEur = 0;
+  let totalExpectedEur = 0;
+  let matchedLines = 0;
+  let discrepancyLines = 0;
+
+  const results: CassLineReconciliationResult[] = [];
+
+  for (const line of cassLines) {
+    totalBilledEur =
+      Math.round((totalBilledEur + line.billedTotalEur) * 100) / 100;
+
+    const cleanKey = line.awbNumber.replace(/[\s-]/g, "");
+    const expected = accrualMap.get(cleanKey);
+
+    if (!expected) {
+      discrepancyLines++;
+      results.push({
+        awbNumber: line.awbNumber,
+        weightVarianceKg: line.billedChargeableWeightKg,
+        rateVariance: line.billedRatePerKg,
+        amountVarianceEur: line.billedTotalEur,
+        status: "UNMATCHED_AIRLINE",
+        isMatched: false,
+        discrepancies: [
+          `AWB ${line.awbNumber} not found in internal operational accruals database.`,
+        ],
+      });
+      continue;
+    }
+
+    totalExpectedEur =
+      Math.round((totalExpectedEur + expected.totalNetEur) * 100) / 100;
+
+    const weightVarianceKg =
+      Math.round(
+        (line.billedChargeableWeightKg - expected.chargeableWeightKg) * 100,
+      ) / 100;
+    const rateVariance =
+      Math.round((line.billedRatePerKg - expected.ratePerKg) * 1000) / 1000;
+    const amountVarianceEur =
+      Math.round((line.billedTotalEur - expected.totalNetEur) * 100) / 100;
+
+    const discrepancies: string[] = [];
+
+    if (Math.abs(weightVarianceKg) > 0.5) {
+      discrepancies.push(
+        `Chargeable weight mismatch: billed ${line.billedChargeableWeightKg}kg vs accrued ${expected.chargeableWeightKg}kg (${weightVarianceKg > 0 ? "+" : ""}${weightVarianceKg}kg)`,
+      );
+    }
+
+    if (Math.abs(rateVariance) > 0.01) {
+      discrepancies.push(
+        `Rate mismatch: billed €${line.billedRatePerKg}/kg vs contracted €${expected.ratePerKg}/kg`,
+      );
+    }
+
+    if (Math.abs(amountVarianceEur) > toleranceEur) {
+      discrepancies.push(
+        `Net billing variance of €${amountVarianceEur.toFixed(2)} exceeds €${toleranceEur.toFixed(2)} tolerance`,
+      );
+    }
+
+    const isExact =
+      Math.abs(amountVarianceEur) === 0 && discrepancies.length === 0;
+    const isTolerance =
+      Math.abs(amountVarianceEur) <= toleranceEur && discrepancies.length === 0;
+
+    let status: "EXACT_MATCH" | "ACCEPTABLE_TOLERANCE" | "DISCREPANCY_FLAGGED" =
+      "DISCREPANCY_FLAGGED";
+
+    if (isExact) {
+      status = "EXACT_MATCH";
+      matchedLines++;
+    } else if (isTolerance) {
+      status = "ACCEPTABLE_TOLERANCE";
+      matchedLines++;
+    } else {
+      discrepancyLines++;
+    }
+
+    results.push({
+      awbNumber: line.awbNumber,
+      weightVarianceKg,
+      rateVariance,
+      amountVarianceEur,
+      status,
+      isMatched: isExact || isTolerance,
+      discrepancies,
+    });
+  }
+
+  const totalVarianceEur =
+    Math.round((totalBilledEur - totalExpectedEur) * 100) / 100;
+
+  return {
+    totalLines: cassLines.length,
+    matchedLines,
+    discrepancyLines,
+    totalBilledEur,
+    totalExpectedEur,
+    totalVarianceEur,
+    results,
+    reconciledAt: new Date().toISOString(),
   };
 }
