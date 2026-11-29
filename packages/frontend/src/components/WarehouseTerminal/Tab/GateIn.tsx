@@ -15,6 +15,7 @@ interface GateInProps {
   gateInInspectionPassed: boolean;
   setGateInInspectionPassed: (val: boolean) => void;
   onConfirmGateIn: () => void;
+  isSubmitting?: boolean;
 }
 
 export function GateIn({
@@ -25,10 +26,14 @@ export function GateIn({
   gateInInspectionPassed,
   setGateInInspectionPassed,
   onConfirmGateIn,
+  isSubmitting = false,
 }: GateInProps) {
   const isIsoValid = isValidIso6346(gateInContainer);
   const isReady =
-    isIsoValid && gateInSeal.trim().length > 0 && gateInInspectionPassed;
+    isIsoValid &&
+    gateInSeal.trim().length > 0 &&
+    gateInInspectionPassed &&
+    !isSubmitting;
 
   return (
     <div className="p-3 bg-zinc-900 border-2 border-zinc-800 rounded-xl space-y-4">
@@ -100,7 +105,7 @@ export function GateIn({
           }`}
         >
           <ShieldCheck className="w-5 h-5" />
-          CONFIRM GATE-IN ENTRY
+          {isSubmitting ? "RECORDING GATE-IN..." : "CONFIRM GATE-IN ENTRY"}
         </button>
       </div>
     </div>

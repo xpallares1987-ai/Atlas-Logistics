@@ -23,4 +23,7 @@ export type { TerminalSlotsProps } from "./Tab/TerminalSlots";
 export { UpdateConsignmentStatus } from "./Modal/UpdateConsignmentStatus";
 export type { UpdateConsignmentStatusProps } from "./Modal/UpdateConsignmentStatus";
 
+export { ConvertToEcmrDialog } from "./Modal/ConvertToEcmrDialog";
+export type { ConvertToEcmrDialogProps } from "./Modal/ConvertToEcmrDialog";
+
 export { useRailFreight } from "./hooks/useRailFreight";

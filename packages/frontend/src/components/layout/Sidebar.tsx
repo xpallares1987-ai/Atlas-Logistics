@@ -41,6 +41,7 @@ import {
   CheckCircle2,
   Database,
   ClipboardList,
+  Barcode,
 } from "lucide-react";
 
 import { useAuth } from "../../contexts/AuthContext";
@@ -319,6 +320,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </NavLink>
                   <NavLink onClick={closeMobile} to="/warehouse" icon={Boxes}>
                     Warehouse 3D
+                  </NavLink>
+                  <NavLink
+                    onClick={closeMobile}
+                    to="/warehouse-terminal"
+                    icon={Barcode}
+                    badge="Laser"
+                  >
+                    WMS Rugged Terminal
                   </NavLink>
                   <NavLink onClick={closeMobile} to="/tasks" icon={ListTodo}>
                     Tasklist
@@ -860,6 +869,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   </NavLink>
                   <NavLink onClick={closeMobile} to="/warehouse" icon={Boxes}>
                     Warehouse 3D
+                  </NavLink>
+                  <NavLink
+                    onClick={closeMobile}
+                    to="/warehouse-terminal"
+                    icon={Barcode}
+                    badge="Laser"
+                  >
+                    WMS Rugged Terminal
                   </NavLink>
                   <NavLink
                     onClick={closeMobile}

@@ -77,7 +77,8 @@ const TASK_SCHEDULE = {
   "T-70": { start: "2027-03-21", end: "2027-03-30" },
 };
 
-const BOARD_PATH = "C:\\Users\\xpall\\.gemini\\antigravity-cli\\ipc-shared\\shared-board.json";
+const BOARD_PATH = "C:\\Users\\xpall\\.gemini\\antigravity-cli\\ipc-shared\\shared-board-Atlas-Logistics.json";
+const FALLBACK_BOARD_PATH = "C:\\Users\\xpall\\.gemini\\antigravity-cli\\ipc-shared\\shared-board.json";
 
 function runGh(args, maxRetries = 3) {
   let attempt = 0;
@@ -129,12 +130,13 @@ function setIssueDateField(issueId, fieldId, dateValue) {
 
 async function main() {
   console.log("=== Syncing Antigravity SharedBoard with Atlas Project (#4) ===");
-  if (!fs.existsSync(BOARD_PATH)) {
-    console.error("Board path does not exist:", BOARD_PATH);
+  const targetBoardPath = fs.existsSync(BOARD_PATH) ? BOARD_PATH : FALLBACK_BOARD_PATH;
+  if (!fs.existsSync(targetBoardPath)) {
+    console.error("Board path does not exist:", targetBoardPath);
     process.exit(1);
   }
 
-  const board = JSON.parse(fs.readFileSync(BOARD_PATH, "utf8"));
+  const board = JSON.parse(fs.readFileSync(targetBoardPath, "utf8"));
   const tasks = board.tasks.filter((t) => t.id && t.id.startsWith("T-"));
 
   // 1. Get existing issues with their GraphQL IDs

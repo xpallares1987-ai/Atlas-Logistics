@@ -45,7 +45,7 @@ const WAVE3_ROUTE_MODULES: readonly Wave3RouteModuleSpec[] = [
   },
   {
     relativePath: "src/modules/rail/rail.routes.ts",
-    expectedEndpoints: 16,
+    expectedEndpoints: 17,
     expectedTag: "Intermodal Rail Freight",
   },
   {
@@ -238,7 +238,7 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
       wave3TotalEndpoints += schemaCount;
     }
 
-    expect(wave3TotalEndpoints).toBe(212);
+    expect(wave3TotalEndpoints).toBe(213);
   });
 
   it("enforces 100% OpenAPI schema coverage across all 30 domain route modules in src/modules/ (309 endpoints)", () => {
@@ -269,8 +269,8 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
     }
 
     expect(mismatches).toEqual([]);
-    expect(totalRoutes).toBe(330);
-    expect(totalSchemas).toBe(330);
+    expect(totalRoutes).toBe(331);
+    expect(totalSchemas).toBe(331);
   });
 
   it("boots Fastify app and compiles a valid OpenAPI 3.x document containing Wave 3 domain tags", async () => {

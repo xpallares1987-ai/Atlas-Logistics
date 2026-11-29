@@ -22,8 +22,10 @@ import {
   WifiOff,
   BatteryCharging,
   Box,
+  RefreshCw,
 } from "lucide-react";
 import { isValidIso6346 } from "@atlas/shared";
+import { authFetch } from "../lib/api";
 import {
   CrossDock,
   type CrossDockTask,
@@ -36,97 +38,24 @@ import {
 
 type TerminalMode = "CROSS_DOCK" | "PUTAWAY" | "PICKING" | "GATE_IN";
 
-// Initial deterministic state
-const INITIAL_CROSSDOCK: CrossDockTask[] = [
-  {
-    id: "CD-101",
-    inboundRef: "INB-MAD-8821",
-    outboundShipmentId: "BK-2026-67116",
-    destinationHub: "JFK - New York Air Cargo CFS",
-    palletCount: 4,
-    priority: "HIGH",
-    scannedCount: 2,
-  },
-  {
-    id: "CD-102",
-    inboundRef: "INB-MAD-8829",
-    outboundShipmentId: "BK-2026-90412",
-    destinationHub: "HAM - Hamburg Port Terminal",
-    palletCount: 2,
-    priority: "NORMAL",
-    scannedCount: 0,
-  },
-];
-
-const INITIAL_PUTAWAY: PutawayTask[] = [
-  {
-    id: "PW-01",
-    sscc: "001843700000192841",
-    sku: "MED-TEMP-2026",
-    description: "Cold-chain Pharma Vials (-20°C)",
-    recommendedBin: "COLD-R02-B-04",
-    quantity: 48,
-    status: "PENDING",
-  },
-  {
-    id: "PW-02",
-    sscc: "001843700000192842",
-    sku: "ELEC-LITH-440",
-    description: "Lithium Ion Battery Packs UN3480",
-    recommendedBin: "HAZ-BAY-01-A",
-    quantity: 24,
-    status: "PENDING",
-  },
-];
-
-const INITIAL_WAVE: WavePickItem[] = [
-  {
-    id: "WP-01",
-    waveId: "WV-2026-089",
-    sku: "AUTO-FILT-09",
-    binLocation: "A-04-12",
-    requiredQty: 10,
-    pickedQty: 10,
-    isComplete: true,
-  },
-  {
-    id: "WP-02",
-    waveId: "WV-2026-089",
-    sku: "AUTO-SPRK-44",
-    binLocation: "B-01-08",
-    requiredQty: 25,
-    pickedQty: 15,
-    isComplete: false,
-  },
-  {
-    id: "WP-03",
-    waveId: "WV-2026-089",
-    sku: "MED-TEST-KIT",
-    binLocation: "COLD-R01-A",
-    requiredQty: 50,
-    pickedQty: 0,
-    isComplete: false,
-  },
-];
-
 export default function WarehouseTerminalModule() {
   const [mode, setMode] = useState<TerminalMode>("CROSS_DOCK");
   const [highContrast, setHighContrast] = useState<boolean>(true);
   const [audioEnabled, setAudioEnabled] = useState<boolean>(true);
   const [isOnline] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(false);
 
-  // Workflow state
-  const [crossDockTasks, setCrossDockTasks] =
-    useState<CrossDockTask[]>(INITIAL_CROSSDOCK);
-  const [putawayTasks, setPutawayTasks] =
-    useState<PutawayTask[]>(INITIAL_PUTAWAY);
-  const [waveItems, setWaveItems] = useState<WavePickItem[]>(INITIAL_WAVE);
+  // Workflow state from live API
+  const [crossDockTasks, setCrossDockTasks] = useState<CrossDockTask[]>([]);
+  const [putawayTasks, setPutawayTasks] = useState<PutawayTask[]>([]);
+  const [waveItems, setWaveItems] = useState<WavePickItem[]>([]);
 
   // Gate-In state
   const [gateInContainer, setGateInContainer] = useState<string>("MSCU9876543");
   const [gateInSeal, setGateInSeal] = useState<string>("SEAL-USC-99014");
   const [gateInInspectionPassed, setGateInInspectionPassed] =
     useState<boolean>(false);
+  const [isSubmittingGateIn, setIsSubmittingGateIn] = useState<boolean>(false);
 
   // Scanner state
   const [barcodeInput, setBarcodeInput] = useState<string>("");
@@ -138,6 +67,33 @@ export default function WarehouseTerminalModule() {
     text: "Scanner Ready (Laser Wedge Active)",
     type: "INFO",
   });
+
+  // Load live tasks from Fastify SQLite WAL backend (ADR 0010 Zero Mocks)
+  const fetchTerminalTasks = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await authFetch("/api/warehouse/terminal/tasks");
+      if (res.ok) {
+        const payload = await res.json();
+        if (payload?.data) {
+          if (Array.isArray(payload.data.crossDock))
+            setCrossDockTasks(payload.data.crossDock);
+          if (Array.isArray(payload.data.putaway))
+            setPutawayTasks(payload.data.putaway);
+          if (Array.isArray(payload.data.wavePick))
+            setWaveItems(payload.data.wavePick);
+        }
+      }
+    } catch (err) {
+      console.error("Failed to fetch warehouse terminal tasks:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchTerminalTasks();
+  }, [fetchTerminalTasks]);
 
   // Web Audio Context synthesizer for acoustic feedback on warehouse floor
   const audioCtxRef = useRef<AudioContext | null>(null);
@@ -188,7 +144,53 @@ export default function WarehouseTerminalModule() {
     }
   }, []);
 
-  // Process barcode input
+  // Confirm Gate-In entry and record live equipment lifecycle milestone in SQLite WAL
+  const handleConfirmGateIn = async () => {
+    if (!gateInInspectionPassed || !isValidIso6346(gateInContainer)) return;
+    setIsSubmittingGateIn(true);
+    try {
+      const res = await authFetch("/api/warehouse/terminal/gate-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          containerNumber: gateInContainer,
+          sealNumber: gateInSeal,
+          shipmentId: "sh_demo_01",
+          inspectionPassed: true,
+          driverName: "Zebra Terminal Operator",
+          remarks: "Physical Inspection Verified via Handheld Terminal",
+        }),
+      });
+
+      if (res.ok) {
+        playTone(1050, 0.25, "sine");
+        triggerHaptic([50, 50, 50]);
+        setScanStatusMessage({
+          text: `Gate-In Authorized for Container ${gateInContainer} (SQLite WAL Synced)`,
+          type: "SUCCESS",
+        });
+        // Refresh terminal tasks
+        fetchTerminalTasks();
+      } else {
+        const errorData = await res.json();
+        playTone(220, 0.35, "sawtooth");
+        triggerHaptic([100, 50, 100]);
+        setScanStatusMessage({
+          text: errorData?.error || "Failed to confirm Gate-In entry",
+          type: "ERROR",
+        });
+      }
+    } catch (err) {
+      console.error("Gate-In submission error:", err);
+      playTone(220, 0.35, "sawtooth");
+      setScanStatusMessage({
+        text: "Network or Gateway error during Gate-In",
+        type: "ERROR",
+      });
+    } finally {
+      setIsSubmittingGateIn(false);
+    }
+  };
   const handleProcessBarcode = useCallback(
     (rawCode: string) => {
       const code = rawCode.trim().toUpperCase();
@@ -381,6 +383,16 @@ export default function WarehouseTerminalModule() {
             <BatteryCharging className="w-3.5 h-3.5" /> 84%
           </span>
           <button
+            onClick={() => fetchTerminalTasks()}
+            disabled={isLoading}
+            className="p-1 rounded text-zinc-400 hover:text-white"
+            title="Refresh Live Data"
+          >
+            <RefreshCw
+              className={`w-4 h-4 text-cyan-400 ${isLoading ? "animate-spin" : ""}`}
+            />
+          </button>
+          <button
             onClick={() => setAudioEnabled(!audioEnabled)}
             className="p-1 rounded text-zinc-400 hover:text-white"
             title="Toggle Audio Feedback"
@@ -523,14 +535,8 @@ export default function WarehouseTerminalModule() {
             setGateInSeal={setGateInSeal}
             gateInInspectionPassed={gateInInspectionPassed}
             setGateInInspectionPassed={setGateInInspectionPassed}
-            onConfirmGateIn={() => {
-              playTone(1050, 0.25, "sine");
-              triggerHaptic([50, 50, 50]);
-              setScanStatusMessage({
-                text: `Gate-In Authorized for Container ${gateInContainer}`,
-                type: "SUCCESS",
-              });
-            }}
+            onConfirmGateIn={handleConfirmGateIn}
+            isSubmitting={isSubmittingGateIn}
           />
         )}
       </main>

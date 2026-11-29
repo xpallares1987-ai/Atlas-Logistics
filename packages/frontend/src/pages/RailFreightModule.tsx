@@ -5,6 +5,7 @@
  * @see {@link docs/adr/0020-modular-frontend-architecture.md}
  */
 
+import { useState } from "react";
 import {
   Header,
   Consignments,
@@ -12,11 +13,13 @@ import {
   AxleAudit,
   TerminalSlots,
   UpdateConsignmentStatus,
+  ConvertToEcmrDialog,
   useRailFreight,
 } from "../components/RailFreight";
 import { UneceTransportBenchmarkWidget } from "../components/Analytics";
 
 export default function RailFreightModule() {
+  const [showConvertToEcmrModal, setShowConvertToEcmrModal] = useState(false);
   const {
     activeTab,
     setActiveTab,
@@ -109,6 +112,7 @@ export default function RailFreightModule() {
             setRemarksInput(remarks);
             setShowStatusModal(true);
           }}
+          onOpenConvertToEcmrModal={() => setShowConvertToEcmrModal(true)}
         />
       )}
 
@@ -167,6 +171,16 @@ export default function RailFreightModule() {
         remarksInput={remarksInput}
         setRemarksInput={setRemarksInput}
         onSave={handleSaveStatus}
+      />
+
+      <ConvertToEcmrDialog
+        isOpen={showConvertToEcmrModal}
+        onClose={() => setShowConvertToEcmrModal(false)}
+        consignment={currentConsignment}
+        terminalSlots={terminalSlots}
+        onSuccess={() => {
+          refetchTerminalSlots();
+        }}
       />
 
       {/* Embedded Official UNECE Rail Freight Benchmark (STAT__40-TRTRANS) */}

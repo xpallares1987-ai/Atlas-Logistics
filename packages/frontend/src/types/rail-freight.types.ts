@@ -104,6 +104,9 @@ export interface RailConsignment {
   totalGrossMassTonnes: number;
   totalTeu: number;
   nhmCommodityCode: string;
+  declaredGoodsDescription?: string;
+  ridHazardousClass?: string | null;
+  unNumber?: string | null;
   customsStatus?: string;
   originTerminalId: string;
   destinationTerminalId: string;
