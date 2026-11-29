@@ -433,6 +433,9 @@ importers:
       '@types/qrcode':
         specifier: ^1.5.6
         version: 1.5.6
+      '@vercel/analytics':
+        specifier: ^2.0.1
+        version: 2.0.1(react@19.3.1)
       '@vercel/speed-insights':
         specifier: ^2.1.0
         version: 2.1.0(react@19.3.1)

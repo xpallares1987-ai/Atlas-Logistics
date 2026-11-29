@@ -51,6 +51,13 @@ function VercelAnalytics() {
     return null;
   }
 
+  // Only render on Vercel deployments where /_vercel/insights routes exist
+  const isVercelHosted =
+    host.endsWith(".vercel.app") || host === "atlas-logistics.vercel.app";
+  if (!isVercelHosted) {
+    return null;
+  }
+
   return <Analytics />;
 }
 
