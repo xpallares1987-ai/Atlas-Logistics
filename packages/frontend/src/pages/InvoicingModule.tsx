@@ -15,7 +15,10 @@ import {
 } from "lucide-react";
 import { motion, Variants } from "framer-motion";
 import { ReportsDashboard } from "../features/invoicing/ReportsDashboard";
-import { CreateInvoiceModal } from "../features/invoicing/components";
+import {
+  CreateInvoiceModal,
+  FreightMatching,
+} from "../features/invoicing/components";
 import {
   Button,
   Input,
@@ -71,9 +74,9 @@ const itemVariants: Variants = {
 };
 
 export default function InvoicingModule() {
-  const [activeTab, setActiveTab] = useState<"Invoices" | "Reports">(
-    "Invoices",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "Invoices" | "Reports" | "FreightMatching"
+  >("Invoices");
   const [activeFilter, setActiveFilter] = useState<
     "All" | "AR" | "AP" | "Overdue"
   >("All");
@@ -233,6 +236,13 @@ export default function InvoicingModule() {
               >
                 Reports
               </Button>
+              <Button
+                onClick={() => setActiveTab("FreightMatching")}
+                variant={activeTab === "FreightMatching" ? "default" : "ghost"}
+                className={`px-4 py-1.5 rounded-lg text-sm font-bold ${activeTab === "FreightMatching" ? "bg-indigo-500 text-white shadow-lg shadow-indigo-500/20" : "text-slate-400 hover:text-white"}`}
+              >
+                Freight 3-Way Match
+              </Button>
             </div>
             <Button
               onClick={() => setIsCreateModalOpen(true)}
@@ -318,6 +328,10 @@ export default function InvoicingModule() {
       {activeTab === "Reports" ? (
         <div className="flex-1 px-4 md:px-8 pb-8 z-10 relative overflow-y-auto">
           <ReportsDashboard invoices={invoices} />
+        </div>
+      ) : activeTab === "FreightMatching" ? (
+        <div className="flex-1 px-4 md:px-8 pb-8 z-10 relative overflow-y-auto">
+          <FreightMatching />
         </div>
       ) : (
         <div className="flex-1 px-4 md:px-8 pb-8 flex flex-col lg:flex-row gap-6 min-h-0 z-10 relative overflow-y-auto lg:overflow-hidden">

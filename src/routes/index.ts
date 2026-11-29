@@ -76,6 +76,7 @@ import { crdtSyncRoutes } from "./crdt-sync.routes.js";
 import { marineTelemetryRoutes } from "./marine-telemetry.routes.js";
 import { iso20022Routes } from "./financial/iso20022.routes.js";
 import { nctsRoutes } from "./customs/ncts.routes.js";
+import { freightMatchingRoutes } from "./financial/freight-matching.routes.js";
 
 export {
   shipmentsRoutes,
@@ -312,6 +313,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(iso20022Routes);
   await fastify.register(nctsRoutes, {
     prefix: "/api/customs/ncts",
+  });
+  await fastify.register(freightMatchingRoutes, {
+    prefix: "/api/financial/freight-matching",
   });
 };
 

@@ -13,3 +13,4 @@ export {
   SettlementDetailsDrawer,
   SettlementDetailsDrawer as SettlementDetails,
 } from "./Drawer/SettlementDetails";
+export { FreightMatching } from "./Tab";
