@@ -11,7 +11,7 @@ export async function loginAsAdmin(page: Page) {
       {
         data: {
           email: "admin@atlas.com",
-          password: "password123",
+          password: "admin",
         },
       },
     );

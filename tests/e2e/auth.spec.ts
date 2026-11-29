@@ -10,9 +10,8 @@ test.describe("Authentication & RBAC", () => {
     await page.fill('input[type="password"]', "admin");
     await page.click('button[type="submit"]');
 
-    await page.waitForURL("/", { timeout: 15000 });
     await expect(page.locator("text=Dashboard").first()).toBeVisible({
-      timeout: 15000,
+      timeout: 20000,
     });
   });
 

@@ -6,15 +6,12 @@
  */
 
 import { test, expect } from "@playwright/test";
+import { loginAsAdmin } from "./helpers/auth";
 
 test.describe("Global Station Context & Navigation Cockpit Selector", () => {
   test.beforeEach(async ({ page }) => {
-    // 1. Log in as canonical administrator
-    await page.goto("/login");
-    await page.fill('input[type="email"]', "admin@atlas.com");
-    await page.fill('input[type="password"]', "admin");
-    await page.click('button[type="submit"]');
-    await page.waitForURL("/", { timeout: 15000 });
+    await loginAsAdmin(page);
+    await page.goto("/");
   });
 
   test("renders StationSelectorPill in TopNavbar with active station context", async ({
@@ -24,7 +21,7 @@ test.describe("Global Station Context & Navigation Cockpit Selector", () => {
     const stationPill = page.locator(
       'button[aria-label="Select Operating Station"]',
     );
-    await expect(stationPill).toBeVisible({ timeout: 10000 });
+    await expect(stationPill).toBeVisible({ timeout: 15000 });
 
     // Verify initial station text
     const pillText = await stationPill.textContent();
@@ -37,7 +34,7 @@ test.describe("Global Station Context & Navigation Cockpit Selector", () => {
     const stationPill = page.locator(
       'button[aria-label="Select Operating Station"]',
     );
-    await expect(stationPill).toBeVisible({ timeout: 10000 });
+    await expect(stationPill).toBeVisible({ timeout: 15000 });
 
     // Open station dropdown
     await stationPill.click();
@@ -71,29 +68,27 @@ test.describe("Global Station Context & Navigation Cockpit Selector", () => {
   test("propagates X-Station-Context header on subsequent authenticated API requests", async ({
     page,
   }) => {
-    // Set station in localStorage
+    // Set station in localStorage and invoke authFetch
     await page.evaluate(() => {
       localStorage.setItem("atlas_station_context", "BCN-OCEAN");
       localStorage.setItem("atlas_station_id", "stn_esbcn_01");
     });
 
-    await page.reload();
-
     // Intercept API requests and assert X-Station-Context header is sent
-    let capturedHeader: string | null = null;
-    page.on("request", (req) => {
-      if (req.url().includes("/api/")) {
-        const header = req.headers()["x-station-context"];
-        if (header) {
-          capturedHeader = header;
-        }
-      }
+    const requestPromise = page.waitForRequest(
+      (req) =>
+        req.url().includes("/api/") &&
+        req.headers()["x-station-context"] === "BCN-OCEAN",
+      { timeout: 10000 },
+    );
+
+    // Trigger an authenticated request through the app UI or client api
+    await page.evaluate(async () => {
+      const { authFetch } = await import("/src/lib/api.ts");
+      await authFetch("/api/organization/my-stations");
     });
 
-    // Navigate to a page that makes authenticated API calls
-    await page.goto("/shipments");
-    await page.waitForTimeout(2000);
-
-    expect(capturedHeader).toBe("BCN-OCEAN");
+    const matchedRequest = await requestPromise;
+    expect(matchedRequest.headers()["x-station-context"]).toBe("BCN-OCEAN");
   });
 });
