@@ -188,13 +188,18 @@ describe("Warehouse API Routes", () => {
   });
 
   it("POST /api/warehouse/terminal/gate-in should validate ISO 6346 and record GATE_IN_LADEN event", async () => {
-    // Official known valid ISO 6346 container number (CSQU3054383)
+    // Isolated dynamic container number with valid ISO 6346 check digit (TETU prefix + unique 6-digit serial)
+    const testContainerPrefix = `TETU${Math.floor(100000 + Math.random() * 800000)}`;
+    const { calculateIso6346CheckDigit } = await import("@atlas/shared");
+    const checkDigit = calculateIso6346CheckDigit(testContainerPrefix);
+    const validContainer = `${testContainerPrefix}${checkDigit}`;
+
     const response = await app.inject({
       method: "POST",
       url: "/api/warehouse/terminal/gate-in",
       cookies: authCookie,
       payload: {
-        containerNumber: "CSQU3054383",
+        containerNumber: validContainer,
         sealNumber: "SEAL-XYZ-88120",
         shipmentId: "sh_demo_01",
         inspectionPassed: true,
@@ -207,7 +212,7 @@ describe("Warehouse API Routes", () => {
     const body = JSON.parse(response.payload);
     expect(response.statusCode, JSON.stringify(body)).toBe(200);
     expect(body.success).toBe(true);
-    expect(body.containerNumber).toBe("CSQU3054383");
+    expect(body.containerNumber).toBe(validContainer);
     expect(body.sealNumber).toBe("SEAL-XYZ-88120");
     expect(body.lifecycleEvent).toBeDefined();
     expect(body.lifecycleEvent.eventType).toBe("GATE_IN_LADEN");
