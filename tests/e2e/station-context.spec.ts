@@ -84,8 +84,13 @@ test.describe("Global Station Context & Navigation Cockpit Selector", () => {
 
     // Trigger an authenticated request through the app UI or client api
     await page.evaluate(async () => {
-      const { authFetch } = await import("/src/lib/api.ts");
-      await authFetch("/api/organization/my-stations");
+      // Dynamic import in browser context
+      const apiModule = await (Function(
+        "return import('/src/lib/api.ts')",
+      )() as Promise<{
+        authFetch: (url: string) => Promise<Response>;
+      }>);
+      await apiModule.authFetch("/api/organization/my-stations");
     });
 
     const matchedRequest = await requestPromise;
