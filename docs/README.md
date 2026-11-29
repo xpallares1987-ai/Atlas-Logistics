@@ -127,6 +127,7 @@ docs/
 | [**0041**](adr/0041-intelligent-document-processing-and-ruggedized-wms.md) | Intelligent Document Processing (IDP) & Ruggedized Mobile WMS Architecture | `Accepted` | 2026-11-23 | WMS / Mobile / Hardware Scanners / IDP | Rugged Zebra Android UI, >=48px glove touch targets, hardware barcode wedge listeners, cross-docking & wave picking |
 | [**0042**](adr/0042-maritime-decarbonization-and-cbam-financial-ledger.md) | Maritime Decarbonization, CBAM Financial Ledger & ISO 20022 Settlement | `Accepted` | 2026-11-23 | Maritime Decarbonization / ESG / ISO 20022 | FuelEU Maritime compliance balance, CBAM definitive registry & EEX auction pricing, ISO 20022 pain.001/camt.053 settlement |
 | [**0043**](adr/0043-eu-ets-union-registry-surrender-gateway-and-allowance-ledger.md) | EU ETS Maritime Union Registry Surrender Gateway & Allowance Ledger | `Accepted` | 2026-11-28 | Maritime Decarbonization / EU ETS / Compliance | Directive (EU) 2023/959 MOHA account ledger, Delegated Reg 2019/1122 XML generation, URTI reference generator & pre-flight voyage verification |
+| [**0044**](adr/0044-ncts-phase-5-transit-gateway-and-guarantee-ledger.md) | Sovereign NCTS Phase 5 Transit Gateway & Comprehensive Guarantee Ledger | `Accepted` | 2026-11-29 | Customs / NCTS / Common Transit | UCC & CTC T1/T2 transit operations, DTI XML envelope generator (CC015C/CC007A/CC029C/CC025A), MRN destination presentation & customs guarantee balance ledger |
 
 ---
 

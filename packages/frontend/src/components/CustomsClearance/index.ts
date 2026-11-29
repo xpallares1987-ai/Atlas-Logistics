@@ -12,3 +12,4 @@ export { DeclarationList as CustomsClearanceDeclarationList } from "./Panel/Decl
 export { DeclarationDetail as CustomsClearanceDeclarationDetail } from "./Panel/DeclarationDetail";
 export { CalculatorModal as CustomsClearanceCalculatorModal } from "./Modal/Calculator";
 export { GatewayFiling as CustomsClearanceGatewayFilingTab } from "./Tab/GatewayFiling";
+export { NctsTransit as CustomsClearanceNctsTransitTab } from "./Tab/NctsTransit";

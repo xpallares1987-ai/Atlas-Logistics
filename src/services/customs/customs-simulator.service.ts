@@ -41,11 +41,12 @@ export class CustomsSimulatorService {
       .slice(0, 4)
       .toUpperCase();
     const randomSeq = Math.floor(
-      100000000 + Math.random() * 900000000,
+      1000000000 + Math.random() * 9000000000,
     ).toString();
     const checkDigit = (parseInt(randomSeq.slice(-2), 10) % 9).toString();
 
-    return `${year}${country}${cleanOffice}${randomSeq.slice(0, 7)}${checkDigit}`;
+    // 2 (year) + 2 (country) + 4 (office) + 9 (alphanumeric sequence) + 1 (check digit) = 18 chars
+    return `${year}${country}${cleanOffice}${randomSeq.slice(0, 9)}${checkDigit}`;
   }
 
   /**

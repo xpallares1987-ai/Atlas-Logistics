@@ -5,6 +5,7 @@
  * @see {@link docs/adr/0020-frontend-modular-decomposition-and-file-size-guardrails.md}
  */
 
+import { useState } from "react";
 import {
   useCustomsClearance,
   getStatusVisuals,
@@ -13,9 +14,13 @@ import {
   CustomsClearanceDeclarationList,
   CustomsClearanceDeclarationDetail,
   CustomsClearanceCalculatorModal,
+  CustomsClearanceNctsTransitTab,
 } from "../components/CustomsClearance";
 
 export default function CustomsClearanceModule() {
+  const [mainTab, setMainTab] = useState<"declarations" | "transit">(
+    "declarations",
+  );
   const {
     declarations,
     isLoading,
@@ -54,6 +59,8 @@ export default function CustomsClearanceModule() {
             setShowCalculatorModal(true);
             if (!calcResult) handleCalculateTariff();
           }}
+          activeMainTab={mainTab}
+          onTabChange={setMainTab}
         />
 
         <CustomsClearanceHoldAlert
@@ -93,32 +100,40 @@ export default function CustomsClearanceModule() {
         )}
       </div>
 
-      {/* Main Split Pane */}
-      <div className="flex-1 px-4 md:px-8 pb-8 flex flex-col lg:flex-row gap-6 min-h-0 z-10 relative overflow-y-auto lg:overflow-hidden">
-        {/* Left Column: Declarations List */}
-        <CustomsClearanceDeclarationList
-          declarations={declarations}
-          filteredDeclarations={filteredDeclarations}
-          selectedDecl={selectedDecl}
-          onSelectDecl={setSelectedDecl}
-          searchQuery={searchQuery}
-          onSearchChange={setSearchQuery}
-          activeFilter={activeFilter}
-          onFilterChange={setActiveFilter}
-          isLoading={isLoading}
-          getStatusVisuals={getStatusVisuals}
-        />
+      {/* Main Split Pane or NCTS Transit Cockpit */}
+      {mainTab === "transit" ? (
+        <div className="flex-1 px-4 md:px-8 pb-8 min-h-0 z-10 relative overflow-hidden flex flex-col">
+          <div className="flex-1 bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col">
+            <CustomsClearanceNctsTransitTab />
+          </div>
+        </div>
+      ) : (
+        <div className="flex-1 px-4 md:px-8 pb-8 flex flex-col lg:flex-row gap-6 min-h-0 z-10 relative overflow-y-auto lg:overflow-hidden">
+          {/* Left Column: Declarations List */}
+          <CustomsClearanceDeclarationList
+            declarations={declarations}
+            filteredDeclarations={filteredDeclarations}
+            selectedDecl={selectedDecl}
+            onSelectDecl={setSelectedDecl}
+            searchQuery={searchQuery}
+            onSearchChange={setSearchQuery}
+            activeFilter={activeFilter}
+            onFilterChange={setActiveFilter}
+            isLoading={isLoading}
+            getStatusVisuals={getStatusVisuals}
+          />
 
-        {/* Right Column: 54-Box DUA Inspector & Rule Diagnostics */}
-        <CustomsClearanceDeclarationDetail
-          selectedDecl={selectedDecl}
-          getStatusVisuals={getStatusVisuals}
-          isAuditing={isAuditing}
-          onAudit={runComplianceAudit}
-          isDispatching={isDispatching}
-          onDispatchClearance={dispatchCustomsClearance}
-        />
-      </div>
+          {/* Right Column: 54-Box DUA Inspector & Rule Diagnostics */}
+          <CustomsClearanceDeclarationDetail
+            selectedDecl={selectedDecl}
+            getStatusVisuals={getStatusVisuals}
+            isAuditing={isAuditing}
+            onAudit={runComplianceAudit}
+            isDispatching={isDispatching}
+            onDispatchClearance={dispatchCustomsClearance}
+          />
+        </div>
+      )}
 
       {/* Tariff Calculator & New Declaration Modal */}
       <CustomsClearanceCalculatorModal
