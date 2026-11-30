@@ -168,6 +168,10 @@ export function Header({
               id: "FACILITIES_HANDLING",
               label: "Instalaciones & Manipulaciones Usuales (Art. 220 CAU)",
             },
+            {
+              id: "FTZ_OPTIMIZER",
+              label: "Optimizador Zona Franca / FTZ (BOM & Inverted Tariff)",
+            },
           ] as const
         ).map((tab) => (
           <button

@@ -17,6 +17,9 @@ export type { GuaranteesTaxProps } from "./Tab/GuaranteesTax";
 export { FacilitiesHandling } from "./Tab/FacilitiesHandling";
 export type { FacilitiesHandlingProps } from "./Tab/FacilitiesHandling";
 
+export { FtzOptimizer } from "./Tab/FtzOptimizer";
+export type { FtzOptimizerTabProps } from "./Tab/FtzOptimizer";
+
 export { UpdateLotStatus } from "./Modal/UpdateLotStatus";
 export type { UpdateLotStatusProps } from "./Modal/UpdateLotStatus";
 

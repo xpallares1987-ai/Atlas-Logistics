@@ -10,6 +10,7 @@ import {
   LotsLedger,
   GuaranteesTax,
   FacilitiesHandling,
+  FtzOptimizer,
   UpdateLotStatus,
   useCustomsWarehouse,
 } from "../components/CustomsWarehouse";
@@ -101,6 +102,8 @@ export default function CustomsWarehouseModule() {
           onHandlingTypeChange={setSelectedHandlingType}
         />
       )}
+
+      {activeTab === "FTZ_OPTIMIZER" && <FtzOptimizer />}
 
       <UpdateLotStatus
         open={showStatusModal}

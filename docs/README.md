@@ -80,7 +80,7 @@ docs/
 - [**Enterprise Evolution Plan**](architecture/enterprise_evolution_plan.md) — Strategic roadmap for scaling freight forwarding domains and external integrations.
 - [**Comprehensive System Architecture**](architecture/ARCHITECTURE.md) — Monorepo micro-frontends, Fastify backend architecture, and data isolation.
 
-#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0053)
+#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0054)
 
 | ADR | Title | Status | Date | Domain / Bounded Context | Notes / Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -137,6 +137,7 @@ docs/
 | [**0051**](adr/0051-fmc-ocean-demurrage-and-detention-dispute-arbitrator.md) | FMC Ocean Demurrage & Detention Dispute Arbitrator | `Accepted` | 2026-11-29 | Maritime / FMC / OSRA-22 / Demurrage | 13 mandatory statutory invoice elements (46 CFR § 541), 30-day issuance rule, terminal clock-stopping ingestion & FMC Part 502 dispute packet generation |
 | [**0052**](adr/0052-autonomous-customs-valuation-and-transfer-pricing-reconciler.md) | Autonomous Customs Valuation & Transfer Pricing Reconciler | `Accepted` | 2026-11-30 | Customs / WTO Valuation / OECD Transfer Pricing | WTO Valuation hierarchy (Articles 1–7), Article 8 additions (assists, royalties, commissions), and OECD APA year-end transfer pricing true-up duty reconciliation |
 | [**0053**](adr/0053-carrier-demurrage-and-detention-invoice-ocr-and-discrepancy-auditor.md) | Automated Carrier Demurrage & Detention Invoice OCR & Discrepancy Auditor | `Accepted` | 2026-11-30 | Maritime / Demurrage / OCR / OSRA-22 | Multi-container OCR parsing, terminal gate telemetry cross-referencing, clock-stopping overcharge detection, and automated carrier dispute generation |
+| [**0054**](adr/0054-autonomous-multimodal-ftz-inventory-and-inverted-tariff-optimizer.md) | Autonomous Multimodal FTZ Inventory & Inverted Tariff Optimizer | `Accepted` | 2026-11-30 | Customs / FTZ / Trade Compliance | 19 CFR Part 146 status tracking (PF/NPF/D/ZR), BOM inverted tariff relief, scrap/waste elimination, duty deferral NPV, and MPF weekly entry consolidation |
 
 ---
 
