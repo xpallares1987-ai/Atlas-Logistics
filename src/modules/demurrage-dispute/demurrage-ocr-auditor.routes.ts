@@ -270,8 +270,10 @@ export const demurrageOcrAuditorRoutes: FastifyPluginAsync = async (
       }
 
       try {
-        const auditResult = parse.data.auditResult as DemurrageAuditResult;
-        const merchant = parse.data.merchant as MerchantDisputeDetails;
+        const auditResult = parse.data
+          .auditResult as unknown as DemurrageAuditResult;
+        const merchant = parse.data
+          .merchant as unknown as MerchantDisputeDetails;
 
         const disputePackage = generateCarrierDisputePackage(
           auditResult,
