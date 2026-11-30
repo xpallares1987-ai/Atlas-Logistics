@@ -6,7 +6,11 @@
  */
 
 export type ColdChainTabId =
-  "MONITOR" | "CALCULATOR" | "AUDIT_GDP" | "EXCURSION_CLAIMS";
+  | "MONITOR"
+  | "CALCULATOR"
+  | "AUDIT_GDP"
+  | "EXCURSION_CLAIMS"
+  | "COLD_TREATMENT";
 
 export type GdpReleaseVerdict =
   | "RELEASED_FOR_DISTRIBUTION"

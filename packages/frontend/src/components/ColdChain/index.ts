@@ -20,6 +20,8 @@ export type { AuditGdpProps } from "./Tab/AuditGdp";
 export { ExcursionClaims } from "./Tab/ExcursionClaims";
 export type { ExcursionClaimsProps } from "./Tab/ExcursionClaims";
 
+export { default as ReeferColdTreatment } from "./Tab/ReeferColdTreatment";
+
 export { GdpRelease } from "./Modal/GdpRelease";
 export type { GdpReleaseProps } from "./Modal/GdpRelease";
 

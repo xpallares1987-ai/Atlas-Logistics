@@ -90,6 +90,7 @@ import { customsPcaRoutes } from "../modules/customs/customs-pca.routes.js";
 import { inBondRoutes } from "../modules/customs/in-bond.routes.js";
 import { inlandBargeRoutes } from "../modules/intermodal/inland-barge.routes.js";
 import portCallJitRoutes from "../modules/maritime/port-call-jit.routes.js";
+import reeferColdTreatmentRoutes from "../modules/reefer/reefer-cold-treatment.routes.js";
 
 export {
   shipmentsRoutes,
@@ -368,6 +369,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(portCallJitRoutes, {
     prefix: "/api/maritime/jit",
+  });
+  await fastify.register(reeferColdTreatmentRoutes, {
+    prefix: "/api/reefer/cold-treatment",
   });
 };
 
