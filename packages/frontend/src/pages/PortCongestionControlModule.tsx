@@ -23,6 +23,9 @@ const LandsideDrayage = lazy(
 const DdSuspension = lazy(
   () => import("../components/PortCongestion/Tab/DdSuspension"),
 );
+const PortCallJit = lazy(
+  () => import("../components/PortCongestion/Tab/PortCallJit"),
+);
 
 export default function PortCongestionControlModule() {
   const {
@@ -117,6 +120,8 @@ export default function PortCongestionControlModule() {
               onCopyHash={handleCopyHash}
             />
           )}
+
+          {activeTab === "PORT_CALL_JIT" && <PortCallJit />}
         </Suspense>
       )}
     </div>

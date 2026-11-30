@@ -89,6 +89,7 @@ import { ediReconciliationRoutes } from "./edi-reconciliation.routes.js";
 import { customsPcaRoutes } from "../modules/customs/customs-pca.routes.js";
 import { inBondRoutes } from "../modules/customs/in-bond.routes.js";
 import { inlandBargeRoutes } from "../modules/intermodal/inland-barge.routes.js";
+import portCallJitRoutes from "../modules/maritime/port-call-jit.routes.js";
 
 export {
   shipmentsRoutes,
@@ -364,6 +365,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(inlandBargeRoutes, {
     prefix: "/api/intermodal/barge",
+  });
+  await fastify.register(portCallJitRoutes, {
+    prefix: "/api/maritime/jit",
   });
 };
 

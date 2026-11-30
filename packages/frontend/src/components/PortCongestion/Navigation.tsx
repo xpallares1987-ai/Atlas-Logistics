@@ -79,6 +79,21 @@ export function Navigation({
           {certificatesCount} certs
         </span>
       </button>
+
+      <button
+        onClick={() => onSelectTab("PORT_CALL_JIT")}
+        className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 whitespace-nowrap ${
+          activeTab === "PORT_CALL_JIT"
+            ? "bg-slate-800 text-cyan-400 border border-cyan-500/40 shadow-sm"
+            : "text-slate-400 hover:text-white hover:bg-slate-900"
+        }`}
+      >
+        <Clock className="w-4 h-4 text-emerald-400" />
+        <span>Optimización JIT & Escalas</span>
+        <span className="bg-cyan-950 text-cyan-400 text-xs px-1.5 py-0.5 rounded border border-cyan-800/60 font-mono">
+          IMO JIT
+        </span>
+      </button>
     </div>
   );
 }

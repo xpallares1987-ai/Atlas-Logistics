@@ -15,7 +15,11 @@ import type {
 } from "@atlas/shared";
 
 export type PortCongestionTab =
-  "GEOSPATIAL_MAP" | "BERTH_RADAR" | "LANDSIDE_DRAYAGE" | "DD_SUSPENSION";
+  | "GEOSPATIAL_MAP"
+  | "BERTH_RADAR"
+  | "LANDSIDE_DRAYAGE"
+  | "DD_SUSPENSION"
+  | "PORT_CALL_JIT";
 
 export interface CertFormState {
   portCode: string;
