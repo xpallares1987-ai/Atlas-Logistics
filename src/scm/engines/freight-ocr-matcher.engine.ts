@@ -194,11 +194,17 @@ export function parseFreightInvoiceText(
 
   // Extract Invoice Number
   let carrierInvoiceNumber = `INV-${Date.now()}`;
-  const invMatch = rawText.match(
-    /(?:Invoice|Factura)(?:\s+(?:No|Number|Nº|#))?\s*[:.]?\s*([A-Z0-9_-]{4,30})/i,
-  );
-  if (invMatch) {
-    carrierInvoiceNumber = invMatch[1].trim();
+  for (const line of lines) {
+    if (/(?:invoice|factura)/i.test(line)) {
+      const parts = line.split(/[:#\t]/);
+      if (parts.length >= 2) {
+        const candidate = parts[parts.length - 1].trim().split(/\s+/)[0];
+        if (candidate && /^[A-Z0-9_-]{4,30}$/i.test(candidate)) {
+          carrierInvoiceNumber = candidate;
+          break;
+        }
+      }
+    }
   }
 
   // Extract Carrier Name
@@ -247,33 +253,41 @@ export function parseFreightInvoiceText(
 
   for (const line of lines) {
     // Look for lines containing money amounts (e.g. "Ocean Freight 2,400.00 EUR" or "Bunker Adjustment Factor: 350.50 EUR")
-    const moneyMatch = line.match(
-      /^([^:\r\n]+?)\s*[:=]?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.([0-9]{2})\s*(?:EUR|USD|GBP)?\s*$/i,
-    );
-    if (moneyMatch) {
-      const desc = moneyMatch[1].trim();
-      const amount = parseFloat(
-        `${moneyMatch[2].replace(/,/g, "")}.${moneyMatch[3]}`,
-      );
-      if (
-        amount > 0 &&
-        desc.length >= 3 &&
-        !/Total|Subtotal|IVA|VAT|Tax/i.test(desc)
-      ) {
-        const chargeCode = classifyChargeCode(desc);
-        const billedAmountEur = Number((amount * exchangeRateToEur).toFixed(2));
+    const parts = line.split(/\s+/);
+    if (parts.length >= 2) {
+      let lastPart = parts[parts.length - 1];
+      if (/^(?:EUR|USD|GBP)$/i.test(lastPart) && parts.length >= 3) {
+        lastPart = parts[parts.length - 2];
+      }
+      const cleanNum = lastPart.replace(/,/g, "");
+      if (/^\d+\.\d{2}$/.test(cleanNum)) {
+        const amount = parseFloat(cleanNum);
+        const desc = line
+          .slice(0, line.lastIndexOf(lastPart))
+          .replace(/[:=]/g, "")
+          .trim();
+        if (
+          amount > 0 &&
+          desc.length >= 3 &&
+          !/Total|Subtotal|IVA|VAT|Tax/i.test(desc)
+        ) {
+          const chargeCode = classifyChargeCode(desc);
+          const billedAmountEur = Number(
+            (amount * exchangeRateToEur).toFixed(2),
+          );
 
-        parsedLines.push({
-          lineIndex: lineIdx++,
-          chargeCode,
-          chargeDescription: desc,
-          billedAmount: amount,
-          billedCurrency: invoiceCurrency,
-          exchangeRateToEur,
-          billedAmountEur,
-          containerNumber: detectedContainer,
-          mblNumber: mblReference,
-        });
+          parsedLines.push({
+            lineIndex: lineIdx++,
+            chargeCode,
+            chargeDescription: desc,
+            billedAmount: amount,
+            billedCurrency: invoiceCurrency,
+            exchangeRateToEur,
+            billedAmountEur,
+            containerNumber: detectedContainer,
+            mblNumber: mblReference,
+          });
+        }
       }
     }
   }

@@ -210,13 +210,19 @@ export function parseDemurrageInvoiceText(rawText: string): ParsedDndInvoice {
     carrierScac = "EGLV";
   }
 
-  // 2. Extract Invoice Number (ReDoS safe non-overlapping regex)
+  // 2. Extract Invoice Number (deterministic token matching, ReDoS-safe)
   let invoiceNumber = "INV-DND-" + Date.now();
-  const invMatch = rawText.match(
-    /(?:Invoice|Factura)(?:\s+(?:Number|No|Nº|#))?\s*[:.]?\s*([A-Z0-9_-]{4,30})/i,
-  );
-  if (invMatch) {
-    invoiceNumber = invMatch[1].trim();
+  for (const line of lines) {
+    if (/(?:invoice|factura)/i.test(line)) {
+      const parts = line.split(/[:#\t]/);
+      if (parts.length >= 2) {
+        const candidate = parts[parts.length - 1].trim().split(/\s+/)[0];
+        if (candidate && /^[A-Z0-9_-]{4,30}$/i.test(candidate)) {
+          invoiceNumber = candidate;
+          break;
+        }
+      }
+    }
   }
 
   // 3. Extract Invoice Date
@@ -225,11 +231,17 @@ export function parseDemurrageInvoiceText(rawText: string): ParsedDndInvoice {
     ? dateMatch[1]
     : new Date().toISOString().slice(0, 10);
 
-  // 4. Extract Due Date
-  const dueMatch = rawText.match(
-    /(?:Due\s*Date|Vencimiento)\s*[:.]?\s*(202[4-9]-[0-1][0-9]-[0-3][0-9])/i,
-  );
-  const invoiceDueDate = dueMatch ? dueMatch[1] : undefined;
+  // 4. Extract Due Date (deterministic line matching, ReDoS-safe)
+  let invoiceDueDate: string | undefined;
+  for (const line of lines) {
+    if (/(?:due\s+date|vencimiento)/i.test(line)) {
+      const match = line.match(/\b(202[4-9]-[0-1][0-9]-[0-3][0-9])\b/);
+      if (match) {
+        invoiceDueDate = match[1];
+        break;
+      }
+    }
+  }
 
   // 5. Extract Bill of Lading (B/L)
   let billOfLadingNumber: string | undefined;
