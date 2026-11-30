@@ -1,3 +1,5 @@
+import { randomInt } from "node:crypto";
+
 /**
  * @file carbon-insetting-glec.engine.ts
  * @description Sovereign pure calculation engine for GLEC Framework v3.0 / ISO 14083:2023 multimodal
@@ -477,14 +479,11 @@ export function issueInsettingRetirementCertificate(params: {
 }): InsettingRetirementCertificate {
   const now = new Date().toISOString();
   const certId =
-    "SFC-CERT-" +
-    new Date().getFullYear() +
-    "-" +
-    Math.floor(100000 + Math.random() * 900000);
+    "SFC-CERT-" + new Date().getFullYear() + "-" + randomInt(100000, 1000000);
 
   const posNumber =
     params.proofOfSustainabilityNumber ??
-    "ISCC-EU-POS-" + Math.floor(1000000 + Math.random() * 9000000);
+    "ISCC-EU-POS-" + randomInt(1000000, 10000000);
   const feedstock =
     params.feedstockType ?? "Used Cooking Oil (Annex IX Part A Residue)";
   const originCountry = params.originCountry ?? "NL";

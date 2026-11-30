@@ -117,8 +117,14 @@ export function Scope3GlecEngine() {
 
   const handleIssueCertificate = () => {
     const timestamp = new Date().toISOString();
-    const certId = `SFC-CERT-2026-${Math.floor(100000 + Math.random() * 900000)}`;
-    const hash = `INSET-${Math.random().toString(16).substring(2, 10).toUpperCase()}`;
+    const randomArray = new Uint32Array(3);
+    window.crypto.getRandomValues(randomArray);
+    const certNum = 100000 + (randomArray[0] % 900000);
+    const posNum = 100000 + (randomArray[1] % 900000);
+    const hexHash = randomArray[2].toString(16).padStart(8, "0").toUpperCase();
+
+    const certId = `SFC-CERT-2026-${certNum}`;
+    const hash = `INSET-${hexHash}`;
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <Scope3CarbonInsettingCertificate xmlns="urn:sfc:bookandclaim:insetting:1.0">
@@ -143,7 +149,7 @@ export function Scope3GlecEngine() {
   </RetirementAccounting>
   <SustainabilityAttestation>
     <CertificationScheme>ISCC_EU</CertificationScheme>
-    <ProofOfSustainabilityNumber>ISCC-EU-POS-2026-${Math.floor(100000 + Math.random() * 900000)}</ProofOfSustainabilityNumber>
+    <ProofOfSustainabilityNumber>ISCC-EU-POS-2026-${posNum}</ProofOfSustainabilityNumber>
     <FeedstockType>Used Cooking Oil (Annex IX Part A Residue)</FeedstockType>
     <OriginCountry>NL</OriginCountry>
   </SustainabilityAttestation>
