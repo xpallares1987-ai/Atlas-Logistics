@@ -10,3 +10,4 @@ export * from "./customs.pdf.js";
 export * from "./customs.routes.js";
 export { default as customsRoutes } from "./customs.routes.js";
 export * from "./customs-pca.routes.js";
+export * from "./in-bond.routes.js";

@@ -6,7 +6,11 @@
  */
 
 export type CustomsWarehouseTab =
-  "LOTS_LEDGER" | "GUARANTEES_TAX" | "FACILITIES_HANDLING" | "FTZ_OPTIMIZER";
+  | "LOTS_LEDGER"
+  | "GUARANTEES_TAX"
+  | "FACILITIES_HANDLING"
+  | "FTZ_OPTIMIZER"
+  | "IN_BOND_TRANSIT";
 
 export type DischargeRegimeCode =
   "4071" | "3171" | "7171" | "5171" | "DOMESTIC_COMMERCE_DDA";

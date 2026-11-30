@@ -20,6 +20,8 @@ export type { FacilitiesHandlingProps } from "./Tab/FacilitiesHandling";
 export { FtzOptimizer } from "./Tab/FtzOptimizer";
 export type { FtzOptimizerTabProps } from "./Tab/FtzOptimizer";
 
+export { InBondTransit } from "./Tab/InBondTransit";
+
 export { UpdateLotStatus } from "./Modal/UpdateLotStatus";
 export type { UpdateLotStatusProps } from "./Modal/UpdateLotStatus";
 

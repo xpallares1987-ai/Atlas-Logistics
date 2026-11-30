@@ -11,6 +11,7 @@ import {
   GuaranteesTax,
   FacilitiesHandling,
   FtzOptimizer,
+  InBondTransit,
   UpdateLotStatus,
   useCustomsWarehouse,
 } from "../components/CustomsWarehouse";
@@ -104,6 +105,8 @@ export default function CustomsWarehouseModule() {
       )}
 
       {activeTab === "FTZ_OPTIMIZER" && <FtzOptimizer />}
+
+      {activeTab === "IN_BOND_TRANSIT" && <InBondTransit />}
 
       <UpdateLotStatus
         open={showStatusModal}

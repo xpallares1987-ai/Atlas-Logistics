@@ -172,6 +172,10 @@ export function Header({
               id: "FTZ_OPTIMIZER",
               label: "Optimizador Zona Franca / FTZ (BOM & Inverted Tariff)",
             },
+            {
+              id: "IN_BOND_TRANSIT",
+              label: "In-Bond Transit (19 CFR Part 18 & Form 7512)",
+            },
           ] as const
         ).map((tab) => (
           <button
