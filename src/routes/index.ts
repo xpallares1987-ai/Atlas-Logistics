@@ -86,6 +86,7 @@ import { carbonInsettingGlecRoutes } from "../modules/carbon/carbon-insetting-gl
 import { crossDockCfsRoutes } from "./operations/crossdock-cfs.routes.js";
 import { spotMarketplaceRoutes } from "./commercial/spot-marketplace.routes.js";
 import { ediReconciliationRoutes } from "./edi-reconciliation.routes.js";
+import { customsPcaRoutes } from "../modules/customs/customs-pca.routes.js";
 
 export {
   shipmentsRoutes,
@@ -352,6 +353,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(ediReconciliationRoutes, {
     prefix: "/api/edi/reconciliation",
+  });
+  await fastify.register(customsPcaRoutes, {
+    prefix: "/api/customs/pca",
   });
 };
 

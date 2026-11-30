@@ -142,6 +142,8 @@ docs/
 | [**0056**](adr/0056-multimodal-crossdock-cfs-deconsolidation-and-drayage-orchestrator.md) | Multimodal Cross-Dock Cross-Border CFS Deconsolidation & Drayage Hub Orchestrator | `Accepted` | 2026-11-30 | CFS / Cross-Dock / Drayage / Manifest Splitting | Fast-turnaround cross-dock planning (<6h), AMS/ACI electronic manifest house bill stripping, OS&D reconciliation, bonded customs hold propagation & terminal drayage dual-mission dispatch |
 | [**0057**](adr/0057-autonomous-multimodal-freight-marketplace-and-dynamic-spot-surcharges.md) | Autonomous Multimodal Freight Marketplace, Spot Bidding & Dynamic Surcharges Engine | `Accepted` | 2026-11-30 | Commercial / Spot Pricing / Reverse Auction / Surcharges | Pure calculation engine (decimal precision), dynamic layered surcharges (BAF/PSS/THC), weighted reverse auction bid scoring, margin guardrails, and atomic booking conversion |
 | [**0058**](adr/0058-b2b-edi-310-315-214-gateway-and-discrepancy-reconciliation.md) | B2B EDI 310/315/214 Ocean & Motor Carrier Status Gateway & Automated Discrepancy Reconciliation | `Accepted` | 2026-11-30 | EDI / X12 / 310 / 315 / 214 / Reconciliation | Ingestion of 315/214 operational milestones, dual-threshold invoice tolerance (<=1% or <=$25), 25-code charge mapping, and automated billing dispute isolation |
+| [**0059**](adr/0059-autonomous-customs-post-clearance-audit-and-penalty-mitigation-engine.md) | Autonomous Customs Post-Clearance Audit (PCA) & Statutory Penalty Mitigation Engine | `Accepted` | 2026-11-30 | Customs / Compliance / PCA / 19 USC 1592 | Tariff misclassification, WTO valuation assist omission, origin rules, 19 U.S.C. § 1592 & UCC Art. 42 statutory penalty formulas, and Prior Disclosure mitigation savings |
+
 
 ---
 

@@ -8,8 +8,8 @@ import { ShieldCheck, Calculator } from "lucide-react";
 
 interface HeaderProps {
   onOpenCalculator: () => void;
-  activeMainTab?: "declarations" | "transit" | "valuation";
-  onTabChange?: (tab: "declarations" | "transit" | "valuation") => void;
+  activeMainTab?: "declarations" | "transit" | "valuation" | "pca";
+  onTabChange?: (tab: "declarations" | "transit" | "valuation" | "pca") => void;
 }
 
 export function Header({
@@ -60,6 +60,16 @@ export function Header({
               }`}
             >
               Valoración OMC & Precios Transferencia
+            </button>
+            <button
+              onClick={() => onTabChange("pca")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeMainTab === "pca"
+                  ? "bg-amber-600 text-white shadow-md shadow-amber-600/30"
+                  : "bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Auditoría PCA & Prior Disclosure (1592)
             </button>
           </div>
         )}

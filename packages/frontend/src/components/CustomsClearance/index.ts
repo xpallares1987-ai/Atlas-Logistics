@@ -14,3 +14,4 @@ export { CalculatorModal as CustomsClearanceCalculatorModal } from "./Modal/Calc
 export { GatewayFiling as CustomsClearanceGatewayFilingTab } from "./Tab/GatewayFiling";
 export { NctsTransit as CustomsClearanceNctsTransitTab } from "./Tab/NctsTransit";
 export { ValuationTransferPricing as CustomsClearanceValuationTransferPricingTab } from "./Tab/ValuationTransferPricing";
+export { PostClearanceAudit as CustomsClearancePostClearanceAuditTab } from "./Tab/PostClearanceAudit";
