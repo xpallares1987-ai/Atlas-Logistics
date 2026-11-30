@@ -48,6 +48,13 @@
     - Text extraction and OCR parsing algorithms (such as invoice, BL, or customs telemetry matchers) must avoid nested, adjacent, or overlapping optional quantifier groups (e.g., `(?:A\s+B)?\s*`). Such patterns trigger CodeQL `js/polynomial-redos` alerts and catastrophic backtracking on malformed input.
     - Always use deterministic linear token splitting (`line.split(/[:#\t]/)`, `line.split(/\s+/)`) and single-pass iteration rather than complex multiline regular expressions.
 - **Isolation of C:\PowerShell**: Strictly prohibited from creating git repositories or modifying remotes in `C:\PowerShell`.
+- **Dependabot Pull Request Lifecycle & Local Integration**:
+  - Dependabot bot PRs do not inherit repository secrets (e.g., Bitwarden Secrets Manager tokens) and will report CI failures on secret-dependent steps.
+  - Rather than modifying workflow security boundaries or merging failing bot PRs, dependency groups must be validated locally on `main`:
+    1. Bump package versions via `pnpm update <package>@<version>`.
+    2. Run full verification (`pnpm run type-check`, `pnpm run build`, `pnpm vitest run`).
+    3. Commit and push directly to `origin main`.
+    4. Close the Dependabot PR with `gh pr close <number> --comment 'Resolved and merged locally on main with full verification.'`.
 
 ## 3. Architecture & Verification
 - **Fastify & API Contracts**: All endpoints serving data to the UI must prioritize real relational SQLite entities over in-memory mocks.
@@ -62,6 +69,9 @@
 - **Drizzle SQLite Enum Strict Typing in Services & Routes**:
   - Service functions filtering or mutating tables with enum columns (`text("col", { enum: [...] })`) must declare parameter types using the exact schema enum tuple type or `typeof schemaTable.$inferSelect['col']` rather than loose `string`.
   - Prohibited from comparing or setting enum values that are not declared in the canonical schema definition.
+- **Zod Request Validation Zero-`any` Invariant**:
+  - Prohibited from using `z.any()` in request body, parameter, or query Zod schemas within Fastify route modules.
+  - When accepting structured dynamic payloads or engine outputs without strict sub-schemas, always declare `z.record(z.string(), z.unknown())` (or `z.unknown()`), and narrow types using type guards or double assertion (`payload as unknown as TargetType`) in the handler.
 
 ## 4. UI/Frontend: Live Data Binding & Zero Mocks Standard
 - **Exclusive Consumption of SQLite/Fastify**: Every action, mutation, or visualization in the UI must query and send data to real Fastify endpoints backed by Drizzle ORM and SQLite.
