@@ -107,7 +107,7 @@ const MerchantDetailsSchema = z.object({
 });
 
 const GenerateDisputeRequestSchema = z.object({
-  auditResult: z.any(), // DemurrageAuditResult
+  auditResult: z.record(z.string(), z.unknown()), // DemurrageAuditResult
   merchant: MerchantDetailsSchema,
 });
 

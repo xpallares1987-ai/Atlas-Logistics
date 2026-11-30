@@ -62,7 +62,7 @@ const WAVE4A_T24_ROUTE_FILES: readonly Wave4ARouteSpec[] = [
   },
   {
     relativePath: "src/routes/air-cargo/air-cargo-clearing.routes.ts",
-    expectedEndpoints: 8,
+    expectedEndpoints: 12,
     expectedTag: "Air Cargo Messaging & Clearing",
   },
   {
@@ -418,8 +418,8 @@ describe("P1-A Wave 4A — Unlocked Route OpenAPI Contracts & AST Gates", () => 
       }
     }
 
-    expect(totalT24).toBe(144);
-    expect(totalAll).toBe(157);
+    expect(totalT24).toBe(148);
+    expect(totalAll).toBe(161);
   });
 
   it("intentionally omits 200 JSON schemas on binary PDF, SSE, and WebSocket routes to prevent fast-json-stringify corruption", () => {
