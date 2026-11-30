@@ -1,0 +1,1 @@
+import{r as e}from"./useApiQuery-DAC3koTL.js";function t(){return e([`shipments`],`/shipments`)}export{t};
