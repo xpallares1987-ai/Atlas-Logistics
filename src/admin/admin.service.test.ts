@@ -71,3 +71,35 @@ describe("root admin provisioning", () => {
     expect(await verifyPassword("Strong-Production-Pass-1", hash!)).toBe(true);
   });
 });
+
+describe("legacy default admin under a custom ADMIN_EMAIL", () => {
+  const originalEnv = process.env.NODE_ENV;
+  const originalEmail = process.env.ADMIN_EMAIL;
+  let originalHash: string | null = null;
+
+  beforeAll(async () => {
+    await createAdmin();
+    originalHash = await currentHash();
+  });
+
+  afterAll(async () => {
+    process.env.NODE_ENV = originalEnv;
+    if (originalEmail === undefined) delete process.env.ADMIN_EMAIL;
+    else process.env.ADMIN_EMAIL = originalEmail;
+    if (originalHash) {
+      await db
+        .update(schema.users)
+        .set({ hashedPassword: originalHash })
+        .where(eq(schema.users.id, ROOT_ADMIN_ID));
+    }
+  });
+
+  it("still disables the canonical admin row when ADMIN_EMAIL points elsewhere", async () => {
+    await setPassword("admin");
+    process.env.NODE_ENV = "production";
+    process.env.ADMIN_EMAIL = "ops-root@example.test";
+    await createAdmin();
+    const hash = await currentHash();
+    expect(await verifyPassword("admin", hash!)).toBe(false);
+  });
+});

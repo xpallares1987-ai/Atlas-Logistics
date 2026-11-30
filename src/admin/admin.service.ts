@@ -14,7 +14,7 @@
  */
 
 import { randomBytes } from "crypto";
-import { eq } from "drizzle-orm";
+import { eq, or } from "drizzle-orm";
 import { hashPassword, verifyPassword } from "../lib/auth.js";
 import * as schema from "../db/schema/index.js";
 import { db } from "../db/index.js";
@@ -54,13 +54,34 @@ function resolveBootstrapPassword(): string | null {
   return isLocalEnvironment() ? LEGACY_DEFAULT_PASSWORD : null;
 }
 
+const LEGACY_ROOT_EMAIL = "admin@atlas.com";
+
+/** The root admin row: by stable id first, then by the configured email. */
 async function findRootAdmin() {
   const rows = await db
     .select()
     .from(schema.users)
-    .where(eq(schema.users.email, rootAdminEmail()))
-    .limit(1);
-  return rows[0] ?? null;
+    .where(
+      or(
+        eq(schema.users.id, ROOT_ADMIN_ID),
+        eq(schema.users.email, rootAdminEmail()),
+      ),
+    );
+  return rows.find((r) => r.id === ROOT_ADMIN_ID) ?? rows[0] ?? null;
+}
+
+/** Every row that may still carry the legacy default credential. */
+async function findLegacyAdminCandidates() {
+  return db
+    .select()
+    .from(schema.users)
+    .where(
+      or(
+        eq(schema.users.id, ROOT_ADMIN_ID),
+        eq(schema.users.email, LEGACY_ROOT_EMAIL),
+        eq(schema.users.email, rootAdminEmail()),
+      ),
+    );
 }
 
 /**
@@ -69,28 +90,31 @@ async function findRootAdmin() {
  */
 export async function disableLegacyDefaultAdmin(): Promise<boolean> {
   if (isLocalEnvironment()) return false;
-  const existing = await findRootAdmin();
-  if (!existing?.hashedPassword) return false;
+  let disabled = false;
 
-  const usesDefault = await verifyPassword(
-    LEGACY_DEFAULT_PASSWORD,
-    existing.hashedPassword,
-  );
-  if (!usesDefault) return false;
+  for (const candidate of await findLegacyAdminCandidates()) {
+    if (!candidate.hashedPassword) continue;
+    const usesDefault = await verifyPassword(
+      LEGACY_DEFAULT_PASSWORD,
+      candidate.hashedPassword,
+    );
+    if (!usesDefault) continue;
 
-  // Unusable hash: a random secret nobody knows. Recovery = `pnpm admin:create`.
-  const lockedHash = await hashPassword(randomBytes(32).toString("hex"));
-  await db
-    .update(schema.users)
-    .set({ hashedPassword: lockedHash })
-    .where(eq(schema.users.id, existing.id));
+    // Unusable hash: a random secret nobody knows. Recovery = `pnpm admin:create`.
+    const lockedHash = await hashPassword(randomBytes(32).toString("hex"));
+    await db
+      .update(schema.users)
+      .set({ hashedPassword: lockedHash })
+      .where(eq(schema.users.id, candidate.id));
 
-  logger.error(
-    { email: existing.email },
-    "SECURITY: root admin was using the default password and has been disabled. " +
-      "Set ADMIN_PASSWORD and run `pnpm admin:create` to restore access.",
-  );
-  return true;
+    logger.error(
+      { email: candidate.email },
+      "SECURITY: root admin was using the default password and has been disabled. " +
+        "Set ADMIN_PASSWORD and run `pnpm admin:create` to restore access.",
+    );
+    disabled = true;
+  }
+  return disabled;
 }
 
 /**
@@ -144,13 +168,21 @@ export async function resetAdminPassword(): Promise<{
   const hashedPassword = await hashPassword(password);
   const email = rootAdminEmail();
 
-  await db
-    .insert(schema.users)
-    .values({ id: ROOT_ADMIN_ID, email, hashedPassword, role: "ADMIN" })
-    .onConflictDoUpdate({
-      target: schema.users.email,
-      set: { hashedPassword },
-    });
+  const existing = await findRootAdmin();
+  const targetEmail = existing?.email ?? email;
+  if (existing) {
+    await db
+      .update(schema.users)
+      .set({ hashedPassword })
+      .where(eq(schema.users.id, existing.id));
+  } else {
+    await db
+      .insert(schema.users)
+      .values({ id: ROOT_ADMIN_ID, email, hashedPassword, role: "ADMIN" });
+  }
 
-  return { email, generatedPassword: configured ? null : password };
+  return {
+    email: targetEmail,
+    generatedPassword: configured ? null : password,
+  };
 }
