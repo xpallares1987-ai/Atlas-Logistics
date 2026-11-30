@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useMemo } from "react";
 import type L from "leaflet";
+import { withSseTicket } from "@atlas/shared";
 import { LogisticsOverlay } from "./LogisticsOverlay";
 
 import { useNominatimGeocoding } from "./hooks/useNominatimGeocoding";
@@ -23,8 +24,9 @@ export function ShippingMap({
   const liveVesselMarkersRef = useRef<Record<string, L.Marker>>({});
 
   useEffect(() => {
-    const es = new EventSource("/api/events", { withCredentials: true });
-    es.onmessage = (event) => {
+    let cancelled = false;
+    let es: EventSource | null = null;
+    const handleMessage = (event: MessageEvent) => {
       try {
         const data = JSON.parse(event.data);
         if (data.type === "VESSEL_LOCATION_UPDATE") {
@@ -37,7 +39,15 @@ export function ShippingMap({
         }
       } catch (e) {}
     };
-    return () => es.close();
+    void withSseTicket("/api/events", "/api/events/ticket").then((url) => {
+      if (cancelled) return;
+      es = new EventSource(url, { withCredentials: true });
+      es.onmessage = handleMessage;
+    });
+    return () => {
+      cancelled = true;
+      es?.close();
+    };
   }, []);
 
   useEffect(() => {

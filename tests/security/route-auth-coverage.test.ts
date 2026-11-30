@@ -39,7 +39,8 @@ const REVIEWED_PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   "/api/ai/config-status",
   // Vendor portal: magic-token auth in each route; token issuance requires a session
   "/api/portal/vendor/*",
-  // Real-time sockets
+  // Real-time: SSE requires ?ticket= or a session inside the route
+  "/api/events",
   "/api/dashboard/live",
   "/api/ws/notifications",
   "/api/warehouse/ws/*",
@@ -127,7 +128,6 @@ describe("Route authentication coverage (deny by default)", () => {
       ["POST", "/api/sync/push"],
       ["GET", "/api/quotes/q-1/pdf"],
       ["GET", "/api/financial/iso20022/transmissions/t-1/xml"],
-      ["GET", "/api/events"],
       ["POST", "/api/dcsa/v3/events/ingest"],
     ];
     for (const [method, url] of formerlyPublic) {

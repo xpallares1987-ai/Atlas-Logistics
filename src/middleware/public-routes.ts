@@ -10,6 +10,9 @@
 // ============================================================================
 
 const PUBLIC_EXACT_PATHS: ReadonlySet<string> = new Set([
+  // SSE stream: EventSource cannot send headers; the route itself requires a
+  // short-lived ?ticket= or a session (requireSseAuth in events.routes.ts).
+  "/api/events",
   "/api/dashboard/live",
   "/api/ws/notifications",
   "/api/health",
