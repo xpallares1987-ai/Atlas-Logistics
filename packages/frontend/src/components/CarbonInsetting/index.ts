@@ -13,3 +13,4 @@ export * from "./Tab/AllocationStudio";
 export * from "./Tab/BlockchainLedger";
 export * from "./Tab/FuelEuPooling";
 export * from "./Tab/SustainabilityAudit";
+export * from "./Tab/Scope3GlecEngine";

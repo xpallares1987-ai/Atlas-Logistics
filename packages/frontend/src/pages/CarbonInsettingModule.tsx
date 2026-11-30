@@ -13,6 +13,7 @@ import {
   BlockchainLedger,
   FuelEuPooling,
   SustainabilityAudit,
+  Scope3GlecEngine,
 } from "../components/CarbonInsetting";
 
 export default function CarbonInsettingModule() {
@@ -86,6 +87,8 @@ export default function CarbonInsettingModule() {
       )}
 
       {activeTab === "SUSTAINABILITY_AUDIT" && <SustainabilityAudit />}
+
+      {activeTab === "GLEC_SCOPE3_ENGINE" && <Scope3GlecEngine />}
     </div>
   );
 }

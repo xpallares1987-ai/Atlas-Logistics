@@ -190,6 +190,18 @@ export function Header({
           <Award className="w-4 h-4" />
           <span>Dossier de Sostenibilidad & ISCC</span>
         </button>
+
+        <button
+          onClick={() => onTabChange("GLEC_SCOPE3_ENGINE")}
+          className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all flex items-center gap-2 whitespace-nowrap ${
+            activeTab === "GLEC_SCOPE3_ENGINE"
+              ? "bg-slate-800 text-emerald-400 border border-emerald-500/40 shadow-sm"
+              : "text-slate-400 hover:text-white hover:bg-slate-900"
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>GLEC v3 / ISO 14083 Insetting Engine</span>
+        </button>
       </div>
     </>
   );

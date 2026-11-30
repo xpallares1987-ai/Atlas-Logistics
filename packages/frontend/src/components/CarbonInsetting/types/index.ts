@@ -11,7 +11,8 @@ export type InsettingTabKey =
   | "ALLOCATION_STUDIO"
   | "BLOCKCHAIN_LEDGER"
   | "FUELEU_POOLING"
-  | "SUSTAINABILITY_AUDIT";
+  | "SUSTAINABILITY_AUDIT"
+  | "GLEC_SCOPE3_ENGINE";
 
 export interface AllocFormState {
   fuelType: FuelType;
