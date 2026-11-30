@@ -10,6 +10,7 @@ export { EdiOutboundTab, EdiOutboundTab as Outbound } from "./Tab/Outbound.js";
 export { EdiAuditTab, EdiAuditTab as Audit } from "./Tab/Audit.js";
 export { EdiPartnersTab, EdiPartnersTab as Partners } from "./Tab/Partners.js";
 export { EdiCatalogTab, EdiCatalogTab as Catalog } from "./Tab/Catalog.js";
+export { CarrierReconciliation } from "./Tab/CarrierReconciliation.js";
 
 export {
   DcsaSubscriptionModal,

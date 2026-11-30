@@ -59,6 +59,9 @@
 - **Auth Mocks in Fastify Controller Tests**: In controller test suites (`app.inject()`), explicitly mock `../../middleware/auth.js` (`authMiddleware: vi.fn()`, `requireRole: vi.fn()`) to prevent `401 Unauthorized` failures on protected routes.
 - **Prometheus Registry Ownership**: Metrics use `@prometheus-io/client` (not `prom-client`). `fastify-metrics` owns `http_request_duration_seconds` on the shared global registry — never re-declare it; resolve it via `register.getSingleMetric()`. Proxy wrappers around metric methods must narrow arguments (`typeof x === "number"`) before calling `observe`/`inc`, because the library's strict overloads reject `any` pass-through.
 - **Environment Contract Parity (`src/config/env.ts`)**: Enforce strict 3-bucket separation across `ENV_CONTRACT_CATALOG` and `.env.example`: `frontend-public` (`VITE_*`, plaintext in browser — NEVER secrets), `backend-config` (non-secret runtime/dev settings using `FRONTEND_PORT` instead of `VITE_PORT`), and `backend-secret` (encrypted in Secret Manager / gitignored `.env.local`). `tests/env-contract-validation.test.ts` enforces 100% parity, zero secrets in `VITE_*`, and an anti-zombie guard failing CI if any catalogued variable has zero active code references. Pure domain engines (`src/scm/engines/**`) must never import `drizzle-orm`, `@libsql/client`, or `fastify` (enforced by ESLint `no-restricted-imports`).
+- **Drizzle SQLite Enum Strict Typing in Services & Routes**:
+  - Service functions filtering or mutating tables with enum columns (`text("col", { enum: [...] })`) must declare parameter types using the exact schema enum tuple type or `typeof schemaTable.$inferSelect['col']` rather than loose `string`.
+  - Prohibited from comparing or setting enum values that are not declared in the canonical schema definition.
 
 ## 4. UI/Frontend: Live Data Binding & Zero Mocks Standard
 - **Exclusive Consumption of SQLite/Fastify**: Every action, mutation, or visualization in the UI must query and send data to real Fastify endpoints backed by Drizzle ORM and SQLite.
@@ -127,6 +130,9 @@
 - **Quoted Node Labels in Mermaid Diagrams**: When generating Mermaid diagrams for GitHub Wiki, READMEs, or Diátaxis docs, node labels containing special characters (parentheses `()`, brackets `[]`, slashes `/`, colons, hyphens) must ALWAYS be enclosed in double quotes:
   - *Correct*: `D["Append Log (data/dev.db-wal)"]` or `T1["Tarea 1: ShipmentWorkspace360Module (2,125 -> <800 lns)"]`
   - *Prohibited*: `D[Append Log (data/dev.db-wal)]` (causes GitHub Mermaid parser syntax errors).
+- **Strict ADR Sequential Indexing**:
+  - Before authoring a new ADR in `docs/adr/`, query the filesystem to determine the true highest numbered ADR (e.g. `node -e "console.log(Math.max(...fs.readdirSync('docs/adr').filter(f => /^\d{4}/.test(f)).map(f => parseInt(f.slice(0,4), 10))))"`).
+  - Prohibited from assigning an index without verifying that the file does not already exist.
 
 ## 10. Logistics Entity Taxonomy & Master Catalog Governance
 - **Corporate Holding Groups vs. Operational Addresses**:

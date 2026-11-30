@@ -15,7 +15,7 @@ Structured strictly according to the 4 quadrants of the **Diátaxis Documentatio
 docs/
 ├── README.md                  # Master documentation index and navigation hub
 ├── architecture/              # [Explanation] SCM domain aggregates, outbox runtime, event blueprints
-├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0043)
+├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0056)
 ├── setup-guides/              # [How-To Guides] Development, container verification, DDL migrations, security
 ├── runbooks/                  # [Runbooks] Operational procedures, branch governance, incident response
 ├── deployment/                # [How-To Guides] Production deployment, Docker Compose, runner matrices
@@ -140,6 +140,8 @@ docs/
 | [**0054**](adr/0054-autonomous-multimodal-ftz-inventory-and-inverted-tariff-optimizer.md) | Autonomous Multimodal FTZ Inventory & Inverted Tariff Optimizer | `Accepted` | 2026-11-30 | Customs / FTZ / Trade Compliance | 19 CFR Part 146 status tracking (PF/NPF/D/ZR), BOM inverted tariff relief, scrap/waste elimination, duty deferral NPV, and MPF weekly entry consolidation |
 | [**0055**](adr/0055-autonomous-multimodal-carbon-insetting-glec-engine.md) | Autonomous Multimodal Carbon Insetting & Scope 3 GLEC Framework Engine | `Accepted` | 2026-11-30 | Sustainability / Scope 3 / GLEC v3 / Insetting | GLEC Framework v3.0 & ISO 14083 WTW/WTT/TTW GHG accounting, biofuel insetting (HVO100, SAF, bio-LNG), Smart Freight Centre book-and-claim ledger & cryptographically sealed retirement certificates |
 | [**0056**](adr/0056-multimodal-crossdock-cfs-deconsolidation-and-drayage-orchestrator.md) | Multimodal Cross-Dock Cross-Border CFS Deconsolidation & Drayage Hub Orchestrator | `Accepted` | 2026-11-30 | CFS / Cross-Dock / Drayage / Manifest Splitting | Fast-turnaround cross-dock planning (<6h), AMS/ACI electronic manifest house bill stripping, OS&D reconciliation, bonded customs hold propagation & terminal drayage dual-mission dispatch |
+| [**0057**](adr/0057-autonomous-multimodal-freight-marketplace-and-dynamic-spot-surcharges.md) | Autonomous Multimodal Freight Marketplace, Spot Bidding & Dynamic Surcharges Engine | `Accepted` | 2026-11-30 | Commercial / Spot Pricing / Reverse Auction / Surcharges | Pure calculation engine (decimal precision), dynamic layered surcharges (BAF/PSS/THC), weighted reverse auction bid scoring, margin guardrails, and atomic booking conversion |
+| [**0058**](adr/0058-b2b-edi-310-315-214-gateway-and-discrepancy-reconciliation.md) | B2B EDI 310/315/214 Ocean & Motor Carrier Status Gateway & Automated Discrepancy Reconciliation | `Accepted` | 2026-11-30 | EDI / X12 / 310 / 315 / 214 / Reconciliation | Ingestion of 315/214 operational milestones, dual-threshold invoice tolerance (<=1% or <=$25), 25-code charge mapping, and automated billing dispute isolation |
 
 ---
 

@@ -61,3 +61,5 @@ export * from "./financial_clearing.js";
 export * from "./ncts_transit.js";
 export * from "./freight_matching.js";
 export * from "./intermodal_barge.js";
+export * from "./spot_marketplace.js";
+export * from "./edi_reconciliation.js";
