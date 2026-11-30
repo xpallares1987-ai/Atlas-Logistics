@@ -10,9 +10,11 @@ import {
   PackageCheck,
   PackageOpen,
   MapIcon,
+  Boxes,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { authFetch } from "../lib/api";
+import { CrossDockCfsOrchestrator } from "../components/Warehouse";
 
 const formatEta = (eta?: string) => {
   if (!eta) return "";
@@ -129,9 +131,9 @@ const IsometricWarehouse = ({
 };
 
 export default function WarehouseOpsModule() {
-  const [activeTab, setActiveTab] = useState<"traffic" | "inventory" | "map">(
-    "traffic",
-  );
+  const [activeTab, setActiveTab] = useState<
+    "traffic" | "inventory" | "map" | "crossdock"
+  >("traffic");
 
   const { data: trafficRes, isLoading: loadingTraffic } = useQuery({
     queryKey: ["warehouse-traffic"],
@@ -281,6 +283,16 @@ export default function WarehouseOpsModule() {
               }`}
             >
               <MapIcon className="w-4 h-4" /> Terminal Map
+            </button>
+            <button
+              onClick={() => setActiveTab("crossdock")}
+              className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm transition-all ${
+                activeTab === "crossdock"
+                  ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20"
+                  : "text-slate-400 hover:text-white hover:bg-white/5"
+              }`}
+            >
+              <Boxes className="w-4 h-4" /> CFS & Cross-Dock
             </button>
           </div>
 
@@ -490,6 +502,17 @@ export default function WarehouseOpsModule() {
                     </p>
                   </div>
                   <IsometricWarehouse traffic={traffic} docks={8} />
+                </motion.div>
+              )}
+
+              {activeTab === "crossdock" && (
+                <motion.div
+                  key="crossdock"
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                >
+                  <CrossDockCfsOrchestrator />
                 </motion.div>
               )}
             </AnimatePresence>

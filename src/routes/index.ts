@@ -83,6 +83,7 @@ import { demurrageOcrAuditorRoutes } from "../modules/demurrage-dispute/demurrag
 import { customsValuationRoutes } from "../modules/customs/customs-valuation.routes.js";
 import { ftzOptimizerRoutes } from "../modules/customs/ftz-optimizer.routes.js";
 import { carbonInsettingGlecRoutes } from "../modules/carbon/carbon-insetting-glec.routes.js";
+import { crossDockCfsRoutes } from "./operations/crossdock-cfs.routes.js";
 
 export {
   shipmentsRoutes,
@@ -340,6 +341,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(carbonInsettingGlecRoutes, {
     prefix: "/api/carbon/insetting",
+  });
+  await fastify.register(crossDockCfsRoutes, {
+    prefix: "/api/operations/crossdock-cfs",
   });
 };
 
