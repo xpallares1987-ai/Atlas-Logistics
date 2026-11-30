@@ -11,6 +11,7 @@ import {
   Calculator,
   AuditGdp,
   ExcursionClaims,
+  ReeferColdTreatment,
   GdpRelease,
   useColdChain,
 } from "../components/ColdChain";
@@ -150,6 +151,8 @@ export default function ColdChainModule() {
           }}
         />
       )}
+
+      {activeTab === "COLD_TREATMENT" && <ReeferColdTreatment />}
 
       <GdpRelease
         show={showReleaseModal}

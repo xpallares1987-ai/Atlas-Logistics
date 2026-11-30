@@ -1,0 +1,143 @@
+/**
+ * @file reefer-cold-treatment.routes.ts
+ * @description Fastify routes for Autonomous Reefer Container Telemetry & Cold Treatment (CT / USDA APHIS) Compliance.
+ * Endpoints for multi-probe telemetry auditing, statutory schedule lookup, and phytosanitary certificate export.
+ * @module @atlas/modules/reefer/reefer-cold-treatment
+ * @see {@link docs/adr/0063-autonomous-reefer-container-telemetry-and-cold-treatment-engine.md}
+ */
+
+import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import {
+  auditColdTreatmentCompliance,
+  generatePhytosanitaryCertificate,
+  ColdTreatmentAuditRequest,
+  COLD_TREATMENT_SCHEDULES,
+} from "../../scm/engines/reefer-cold-treatment.engine.js";
+
+export default async function reeferColdTreatmentRoutes(
+  fastify: FastifyInstance,
+): Promise<void> {
+  /**
+   * GET /api/reefer/cold-treatment/schedules
+   * Returns statutory cold treatment schedules and temperature thresholds (USDA, EU, GACC).
+   */
+  fastify.get(
+    "/schedules",
+    {
+      schema: {
+        description:
+          "Returns statutory phytosanitary cold treatment schedules and temperature/duration parameters.",
+        tags: ["Reefer", "Cold Chain", "Phytosanitary", "USDA"],
+      },
+    },
+    async (_request: FastifyRequest, reply: FastifyReply) => {
+      return reply.code(200).send({
+        success: true,
+        schedules: COLD_TREATMENT_SCHEDULES,
+      });
+    },
+  );
+
+  /**
+   * POST /api/reefer/cold-treatment/audit
+   * Evaluates continuous reefer telemetry logs against statutory cold treatment protocol.
+   */
+  fastify.post(
+    "/audit",
+    {
+      schema: {
+        description:
+          "Audits reefer telemetry against USDA/EU statutory cold treatment protocol.",
+        tags: ["Reefer", "Cold Chain", "Audit"],
+      },
+    },
+    async (
+      request: FastifyRequest<{ Body: ColdTreatmentAuditRequest }>,
+      reply: FastifyReply,
+    ) => {
+      const {
+        containerNo,
+        scheduleCode,
+        treatmentStartDateIso,
+        calibrations,
+        telemetryLogs,
+      } = request.body;
+
+      if (
+        !containerNo ||
+        !scheduleCode ||
+        !treatmentStartDateIso ||
+        !calibrations ||
+        !telemetryLogs
+      ) {
+        return reply.code(400).send({
+          success: false,
+          error:
+            "Missing mandatory fields: containerNo, scheduleCode, treatmentStartDateIso, calibrations, or telemetryLogs.",
+        });
+      }
+
+      const result = auditColdTreatmentCompliance(request.body);
+      return reply.code(200).send({
+        success: true,
+        data: result,
+      });
+    },
+  );
+
+  /**
+   * POST /api/reefer/cold-treatment/certificate
+   * Generates a verifiable phytosanitary cold treatment completion certificate.
+   */
+  fastify.post(
+    "/certificate",
+    {
+      schema: {
+        description:
+          "Generates an immutable phytosanitary cold treatment completion certificate packet.",
+        tags: ["Reefer", "Phytosanitary", "Certificate"],
+      },
+    },
+    async (
+      request: FastifyRequest<{ Body: ColdTreatmentAuditRequest }>,
+      reply: FastifyReply,
+    ) => {
+      const {
+        containerNo,
+        scheduleCode,
+        treatmentStartDateIso,
+        calibrations,
+        telemetryLogs,
+      } = request.body;
+
+      if (
+        !containerNo ||
+        !scheduleCode ||
+        !treatmentStartDateIso ||
+        !calibrations ||
+        !telemetryLogs
+      ) {
+        return reply.code(400).send({
+          success: false,
+          error: "Missing mandatory fields for certificate issuance.",
+        });
+      }
+
+      const audit = auditColdTreatmentCompliance(request.body);
+      if (audit.status !== "SUCCESSFUL" || !audit.certificateEligible) {
+        return reply.code(422).send({
+          success: false,
+          error: `Cannot issue certificate: Cold Treatment status is '${audit.status}'. ${audit.complianceNarrative}`,
+          auditSummary: audit,
+        });
+      }
+
+      const certificate = generatePhytosanitaryCertificate(audit);
+      return reply.code(200).send({
+        success: true,
+        certificate,
+        auditSummary: audit,
+      });
+    },
+  );
+}

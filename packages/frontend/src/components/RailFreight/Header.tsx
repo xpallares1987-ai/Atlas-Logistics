@@ -176,6 +176,11 @@ export const Header: React.FC<HeaderProps> = ({
               id: "INLAND_BARGE",
               label: "Calado Fluvial & Pegel Kaub (KWZ Surcharges)",
             },
+            {
+              id: "GAUGE_AXLE_DISPATCH",
+              label:
+                "Cambio de Ancho Transfronterizo & Carga Eje D4 (ADR 0064)",
+            },
           ] as const
         ).map((tab) => (
           <button

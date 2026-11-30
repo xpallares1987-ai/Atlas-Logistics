@@ -172,6 +172,10 @@ export const Header: React.FC<HeaderProps> = ({
               id: "EXCURSION_CLAIMS",
               label: "IoT Datalogger Ingest & Auto-Claims (ADR 0049)",
             },
+            {
+              id: "COLD_TREATMENT",
+              label: "Cold Treatment (USDA APHIS / CT)",
+            },
           ] as const
         ).map((tab) => (
           <button
