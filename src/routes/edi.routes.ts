@@ -5,7 +5,9 @@
  * @see {@link docs/superpowers/plans/2026-11-15-issue-9-strict-eslint-restoration-routes.md}
  */
 
-import { FastifyPluginAsync } from "fastify";
+import crypto from "crypto";
+import { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { authMiddleware } from "../middleware/auth.js";
 import {
   EdiTokenizer,
   EdifactService,
@@ -48,6 +50,48 @@ const inboundSchema = z.object({
   rawPayload: z.string().min(10, "EDI payload must be at least 10 characters"),
 });
 
+/**
+ * Inbound EDI is reachable without a session (carriers post to it), so it must
+ * prove origin: either an authenticated internal user (Bearer JWT / session
+ * cookie), or an HMAC-SHA256 of `rawPayload` keyed with EDI_WEBHOOK_SECRET in
+ * the `x-edi-signature` header (hex, optionally prefixed with `sha256=`).
+ */
+export function isValidEdiSignature(
+  rawPayload: unknown,
+  signatureHeader: unknown,
+  secret: string | undefined = process.env.EDI_WEBHOOK_SECRET,
+): boolean {
+  if (!secret || typeof rawPayload !== "string") return false;
+  if (typeof signatureHeader !== "string" || !signatureHeader) return false;
+  const provided = signatureHeader
+    .replace(/^sha256=/i, "")
+    .trim()
+    .toLowerCase();
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(rawPayload, "utf8")
+    .digest("hex");
+  const a = Buffer.from(provided, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+async function requireEdiInboundAuth(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<FastifyReply | void> {
+  const signature = request.headers["x-edi-signature"];
+  if (signature !== undefined) {
+    const rawPayload = (request.body as { rawPayload?: unknown } | undefined)
+      ?.rawPayload;
+    if (isValidEdiSignature(rawPayload, signature)) return;
+    return reply
+      .code(401)
+      .send({ success: false, error: "Invalid EDI HMAC signature" });
+  }
+  return authMiddleware(request, reply);
+}
+
 const generateSchema = z.object({
   format: z.enum(["IFTMIN", "204", "304", "310", "315", "IFTSTA"]),
   bookingReference: z.string().min(1),
@@ -73,6 +117,7 @@ export const ediRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/inbound",
     {
+      preHandler: [requireEdiInboundAuth],
       schema: {
         tags: [...EDI_TAG],
         summary:

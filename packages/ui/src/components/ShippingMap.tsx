@@ -23,7 +23,7 @@ export function ShippingMap({
   const liveVesselMarkersRef = useRef<Record<string, L.Marker>>({});
 
   useEffect(() => {
-    const es = new EventSource("/api/events");
+    const es = new EventSource("/api/events", { withCredentials: true });
     es.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);

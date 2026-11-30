@@ -78,7 +78,7 @@ export function ApiStatusProvider({
         eventSourceRef.current.close();
       }
 
-      const eventSource = new EventSource(eventsUrl);
+      const eventSource = new EventSource(eventsUrl, { withCredentials: true });
       eventSourceRef.current = eventSource;
 
       eventSource.onopen = () => {

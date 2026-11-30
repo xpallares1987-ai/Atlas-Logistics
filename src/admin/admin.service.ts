@@ -3,29 +3,154 @@
  * @description Administrative initialization services and root user provisioning.
  * @module @atlas/api/admin
  * @see {@link docs/adr/0023-native-web-crypto-session-migration.md}
+ *
+ * Security contract:
+ * - The server NEVER resets an existing admin password on boot or seed.
+ * - In production (NODE_ENV=production), the root admin is only provisioned from
+ *   `ADMIN_PASSWORD`; there is no built-in default password.
+ * - In production, a root admin still using the legacy default password
+ *   ("admin") is disabled on boot (its hash is replaced by an unusable value).
+ * - Explicit password resets go through the CLI (`pnpm admin:create`).
  */
 
-import { hashPassword } from "../lib/auth.js";
+import { randomBytes } from "crypto";
+import { eq } from "drizzle-orm";
+import { hashPassword, verifyPassword } from "../lib/auth.js";
 import * as schema from "../db/schema/index.js";
 import { db } from "../db/index.js";
+import { logger } from "../config/logger.js";
 
-// ============================================================================
-// 1. ADMIN USER INITIALIZATION
-// ============================================================================
+export const ROOT_ADMIN_ID = "admin_user_id";
+const LEGACY_DEFAULT_PASSWORD = "admin";
+const MIN_ADMIN_PASSWORD_LENGTH = 12;
 
+function rootAdminEmail(): string {
+  return (process.env.ADMIN_EMAIL || "admin@atlas.com").trim().toLowerCase();
+}
+
+/** Mirrors src/config/env.ts, where an unset NODE_ENV means "development". */
+function isLocalEnvironment(): boolean {
+  return process.env.NODE_ENV !== "production";
+}
+
+/**
+ * Resolves the password used to provision a missing root admin.
+ * Returns null when no password may be used (production without ADMIN_PASSWORD).
+ */
+function resolveBootstrapPassword(): string | null {
+  const configured = process.env.ADMIN_PASSWORD;
+  if (configured) {
+    if (
+      !isLocalEnvironment() &&
+      configured.length < MIN_ADMIN_PASSWORD_LENGTH
+    ) {
+      throw new Error(
+        `ADMIN_PASSWORD must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters in production.`,
+      );
+    }
+    return configured;
+  }
+  // Local development and the test suite keep the convenience credential.
+  return isLocalEnvironment() ? LEGACY_DEFAULT_PASSWORD : null;
+}
+
+async function findRootAdmin() {
+  const rows = await db
+    .select()
+    .from(schema.users)
+    .where(eq(schema.users.email, rootAdminEmail()))
+    .limit(1);
+  return rows[0] ?? null;
+}
+
+/**
+ * In production, disables a root admin that still uses the legacy default password.
+ * Returns true when the account was disabled.
+ */
+export async function disableLegacyDefaultAdmin(): Promise<boolean> {
+  if (isLocalEnvironment()) return false;
+  const existing = await findRootAdmin();
+  if (!existing?.hashedPassword) return false;
+
+  const usesDefault = await verifyPassword(
+    LEGACY_DEFAULT_PASSWORD,
+    existing.hashedPassword,
+  );
+  if (!usesDefault) return false;
+
+  // Unusable hash: a random secret nobody knows. Recovery = `pnpm admin:create`.
+  const lockedHash = await hashPassword(randomBytes(32).toString("hex"));
+  await db
+    .update(schema.users)
+    .set({ hashedPassword: lockedHash })
+    .where(eq(schema.users.id, existing.id));
+
+  logger.error(
+    { email: existing.email },
+    "SECURITY: root admin was using the default password and has been disabled. " +
+      "Set ADMIN_PASSWORD and run `pnpm admin:create` to restore access.",
+  );
+  return true;
+}
+
+/**
+ * Boot/seed-time provisioning. Creates the root admin only if it does not exist.
+ * Never overwrites an existing password.
+ */
 export async function createAdmin(): Promise<void> {
-  const hashedPassword = await hashPassword("admin");
+  await disableLegacyDefaultAdmin();
+
+  if (await findRootAdmin()) {
+    return;
+  }
+
+  const password = resolveBootstrapPassword();
+  if (!password) {
+    logger.warn(
+      "Root admin not provisioned: set ADMIN_PASSWORD (and optionally ADMIN_EMAIL) " +
+        "and run `pnpm admin:create`.",
+    );
+    return;
+  }
+
+  const hashedPassword = await hashPassword(password);
   await db
     .insert(schema.users)
     .values({
-      id: "admin_user_id",
-      email: "admin@atlas.com",
+      id: ROOT_ADMIN_ID,
+      email: rootAdminEmail(),
       hashedPassword,
       role: "ADMIN",
     })
+    .onConflictDoNothing();
+  logger.info({ email: rootAdminEmail() }, "Root admin user provisioned.");
+}
+
+/**
+ * Explicit, operator-driven password reset (CLI only).
+ * Uses ADMIN_PASSWORD, or generates a random password and returns it once.
+ */
+export async function resetAdminPassword(): Promise<{
+  email: string;
+  generatedPassword: string | null;
+}> {
+  const configured = process.env.ADMIN_PASSWORD;
+  if (configured && configured.length < MIN_ADMIN_PASSWORD_LENGTH) {
+    throw new Error(
+      `ADMIN_PASSWORD must be at least ${MIN_ADMIN_PASSWORD_LENGTH} characters.`,
+    );
+  }
+  const password = configured || randomBytes(18).toString("base64url");
+  const hashedPassword = await hashPassword(password);
+  const email = rootAdminEmail();
+
+  await db
+    .insert(schema.users)
+    .values({ id: ROOT_ADMIN_ID, email, hashedPassword, role: "ADMIN" })
     .onConflictDoUpdate({
       target: schema.users.email,
       set: { hashedPassword },
     });
-  console.log("Admin user created/updated successfully!");
+
+  return { email, generatedPassword: configured ? null : password };
 }

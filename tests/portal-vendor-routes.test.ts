@@ -23,6 +23,22 @@ import {
 } from "../src/db/schema/index.js";
 import { syncPoProjection } from "../src/services/portal-vendor.service.js";
 import { eq, inArray } from "drizzle-orm";
+import jwt from "jsonwebtoken";
+import { getJWTConfig } from "../src/config/jwt.js";
+
+function internalOperatorAuth(): { authorization: string } {
+  const token = jwt.sign(
+    {
+      id: "u-ops",
+      email: "ops@atlas.test",
+      role: "OPERATIONS",
+      companyId: "comp_test_portal_buyer_01",
+    },
+    getJWTConfig().secret,
+    { expiresIn: "1h" },
+  );
+  return { authorization: `Bearer ${token}` };
+}
 
 describe("Zero-Trust B2B Vendor Portal API (ADR 0035)", () => {
   let app: FastifyInstance;
@@ -200,10 +216,20 @@ describe("Zero-Trust B2B Vendor Portal API (ADR 0035)", () => {
     expect(body.error).toBe("Unauthorized");
   });
 
+  it("1b. refuses to issue Magic Access Tokens without an internal session", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/portal/vendor/tokens",
+      payload: { poId: testPoIdA, companyId: testSupplierA },
+    });
+    expect(response.statusCode).toBe(401);
+  });
+
   it("2. generates a cryptographic Magic Access Token for Supplier A", async () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/portal/vendor/tokens",
+      headers: internalOperatorAuth(),
       payload: {
         poId: testPoIdA,
         companyId: testSupplierA,
@@ -222,6 +248,7 @@ describe("Zero-Trust B2B Vendor Portal API (ADR 0035)", () => {
     const response = await app.inject({
       method: "POST",
       url: "/api/portal/vendor/tokens",
+      headers: internalOperatorAuth(),
       payload: {
         poId: testPoIdB,
         companyId: testSupplierB,

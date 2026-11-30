@@ -88,7 +88,7 @@ jobs:
         run: pnpm run build
 
       - name: Fetch Secrets from Bitwarden Secrets Manager
-        uses: bitwarden/sm-action@v2
+        uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2.1.0
         with:
           access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
           cloud_region: eu
@@ -304,7 +304,7 @@ jobs:
         run: pnpm run build
 
       - name: Fetch Secrets from Bitwarden Secrets Manager for E2E
-        uses: bitwarden/sm-action@v2
+        uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2.1.0
         with:
           access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
           cloud_region: eu
