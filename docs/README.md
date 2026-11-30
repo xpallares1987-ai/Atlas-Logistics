@@ -80,7 +80,7 @@ docs/
 - [**Enterprise Evolution Plan**](architecture/enterprise_evolution_plan.md) — Strategic roadmap for scaling freight forwarding domains and external integrations.
 - [**Comprehensive System Architecture**](architecture/ARCHITECTURE.md) — Monorepo micro-frontends, Fastify backend architecture, and data isolation.
 
-#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0052)
+#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0053)
 
 | ADR | Title | Status | Date | Domain / Bounded Context | Notes / Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -136,6 +136,7 @@ docs/
 | [**0050**](adr/0050-dangerous-goods-adr-imdg-iata-segregation-and-auto-stowage-checker.md) | Dangerous Goods (ADR / IMDG / IATA DGR) Segregation & Auto-Stowage Checker | `Accepted` | 2026-11-29 | Dangerous Goods / IMDG / ADR / IATA DGR | IMO IMDG 7.2.4 segregation table, vessel Stowage Categories A-E, ADR 1.1.3.6 1,000-point exemption & IATA CAO validation |
 | [**0051**](adr/0051-fmc-ocean-demurrage-and-detention-dispute-arbitrator.md) | FMC Ocean Demurrage & Detention Dispute Arbitrator | `Accepted` | 2026-11-29 | Maritime / FMC / OSRA-22 / Demurrage | 13 mandatory statutory invoice elements (46 CFR § 541), 30-day issuance rule, terminal clock-stopping ingestion & FMC Part 502 dispute packet generation |
 | [**0052**](adr/0052-autonomous-customs-valuation-and-transfer-pricing-reconciler.md) | Autonomous Customs Valuation & Transfer Pricing Reconciler | `Accepted` | 2026-11-30 | Customs / WTO Valuation / OECD Transfer Pricing | WTO Valuation hierarchy (Articles 1–7), Article 8 additions (assists, royalties, commissions), and OECD APA year-end transfer pricing true-up duty reconciliation |
+| [**0053**](adr/0053-carrier-demurrage-and-detention-invoice-ocr-and-discrepancy-auditor.md) | Automated Carrier Demurrage & Detention Invoice OCR & Discrepancy Auditor | `Accepted` | 2026-11-30 | Maritime / Demurrage / OCR / OSRA-22 | Multi-container OCR parsing, terminal gate telemetry cross-referencing, clock-stopping overcharge detection, and automated carrier dispute generation |
 
 ---
 

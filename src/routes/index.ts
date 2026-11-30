@@ -79,6 +79,7 @@ import { nctsRoutes } from "./customs/ncts.routes.js";
 import { freightMatchingRoutes } from "./financial/freight-matching.routes.js";
 import { intermodalRoutes } from "./operations/intermodal.routes.js";
 import { fmcDemurrageRoutes } from "../modules/demurrage-dispute/fmc-demurrage.routes.js";
+import { demurrageOcrAuditorRoutes } from "../modules/demurrage-dispute/demurrage-ocr-auditor.routes.js";
 import { customsValuationRoutes } from "../modules/customs/customs-valuation.routes.js";
 
 export {
@@ -325,6 +326,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(fmcDemurrageRoutes, {
     prefix: "/api/demurrage/fmc",
+  });
+  await fastify.register(demurrageOcrAuditorRoutes, {
+    prefix: "/api/demurrage/ocr-auditor",
   });
   await fastify.register(customsValuationRoutes, {
     prefix: "/api/customs/valuation",

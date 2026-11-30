@@ -25,6 +25,9 @@ const DossierTab = lazy(() => import("../components/Demurrage/Tab/Dossier"));
 const FmcArbitratorTab = lazy(
   () => import("../components/Demurrage/Tab/FmcArbitrator"),
 );
+const OcrDisputeAuditorTab = lazy(
+  () => import("../components/Demurrage/Tab/OcrDisputeAuditor"),
+);
 
 function TabSkeleton() {
   return (
@@ -177,6 +180,12 @@ export default function DemurrageAlertsModule() {
               currentInvoice={currentInvoice}
               activeShipmentId={selectedShipmentId}
             />
+          </Suspense>
+        )}
+
+        {activeTab === "OCR_DISPUTE_AUDITOR" && (
+          <Suspense fallback={<TabSkeleton />}>
+            <OcrDisputeAuditorTab />
           </Suspense>
         )}
       </div>

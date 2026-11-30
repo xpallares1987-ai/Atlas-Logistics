@@ -195,7 +195,7 @@ export function parseFreightInvoiceText(
   // Extract Invoice Number
   let carrierInvoiceNumber = `INV-${Date.now()}`;
   const invMatch = rawText.match(
-    /(?:Invoice\s*(?:No|Number|#)|Factura\s*(?:Nº|No|#)?)\s*[:.]?\s*([A-Z0-9_-]{4,30})/i,
+    /(?:Invoice|Factura)(?:\s+(?:No|Number|Nº|#))?\s*[:.]?\s*([A-Z0-9_-]{4,30})/i,
   );
   if (invMatch) {
     carrierInvoiceNumber = invMatch[1].trim();
@@ -248,11 +248,13 @@ export function parseFreightInvoiceText(
   for (const line of lines) {
     // Look for lines containing money amounts (e.g. "Ocean Freight 2,400.00 EUR" or "Bunker Adjustment Factor: 350.50 EUR")
     const moneyMatch = line.match(
-      /^([A-Za-z0-9\s/&()-]+?)\s*[:=]?\s*([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]{2})|[0-9]+(?:\.[0-9]{2}))\s*(?:EUR|USD|GBP)?\s*$/i,
+      /^([^:\r\n]+?)\s*[:=]?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)\.([0-9]{2})\s*(?:EUR|USD|GBP)?\s*$/i,
     );
     if (moneyMatch) {
       const desc = moneyMatch[1].trim();
-      const amount = parseFloat(moneyMatch[2].replace(/,/g, ""));
+      const amount = parseFloat(
+        `${moneyMatch[2].replace(/,/g, "")}.${moneyMatch[3]}`,
+      );
       if (
         amount > 0 &&
         desc.length >= 3 &&

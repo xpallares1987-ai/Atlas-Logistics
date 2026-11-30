@@ -14,6 +14,7 @@ export { Suspensions } from "./Tab/Suspensions";
 export { Audit } from "./Tab/Audit";
 export { Dossier } from "./Tab/Dossier";
 export { FmcArbitrator } from "./Tab/FmcArbitrator";
+export { OcrDisputeAuditor } from "./Tab/OcrDisputeAuditor";
 
 export * from "./utils/helpers";
 export * from "./utils/pdfExporter";

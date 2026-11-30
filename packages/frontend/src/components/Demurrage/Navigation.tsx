@@ -6,7 +6,14 @@
  */
 
 import React from "react";
-import { Clock, PauseCircle, Scale, FileText, ShieldAlert } from "lucide-react";
+import {
+  Clock,
+  PauseCircle,
+  Scale,
+  FileText,
+  ShieldAlert,
+  Search,
+} from "lucide-react";
 import type { DemurrageTabKey } from "../../types/demurrage.types";
 
 interface NavigationProps {
@@ -43,6 +50,11 @@ const TABS: Array<{
     key: "FMC_ARBITRATOR",
     label: "5. FMC OSRA-22 Arbitrator",
     icon: ShieldAlert,
+  },
+  {
+    key: "OCR_DISPUTE_AUDITOR",
+    label: "6. Auditor OCR Facturas D&D",
+    icon: Search,
   },
 ];
 
