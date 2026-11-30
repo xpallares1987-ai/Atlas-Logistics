@@ -44,6 +44,9 @@
   - Before every commit, verify that `pnpm run audit:leaks:staged` (or the guardrail script) exits with code 0 without alerts.
   - **Leak Prevention Guardrail in Test Fixtures**:
     - Never use personal real names, surnames, or developer usernames in test assertions or seed fixtures (e.g., in `expect(...).toBe(...)`). Always use generic system aliases (`Master Administrator`, `TEST_USER`, `Atlas Operator`) to prevent Husky pre-commit `[PERSONAL_NAME]` blocks.
+  - **Deterministic O(N) Text & OCR Parsing (ReDoS Prevention)**:
+    - Text extraction and OCR parsing algorithms (such as invoice, BL, or customs telemetry matchers) must avoid nested, adjacent, or overlapping optional quantifier groups (e.g., `(?:A\s+B)?\s*`). Such patterns trigger CodeQL `js/polynomial-redos` alerts and catastrophic backtracking on malformed input.
+    - Always use deterministic linear token splitting (`line.split(/[:#\t]/)`, `line.split(/\s+/)`) and single-pass iteration rather than complex multiline regular expressions.
 - **Isolation of C:\PowerShell**: Strictly prohibited from creating git repositories or modifying remotes in `C:\PowerShell`.
 
 ## 3. Architecture & Verification
