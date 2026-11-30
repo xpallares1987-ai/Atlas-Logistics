@@ -172,6 +172,10 @@ export const Header: React.FC<HeaderProps> = ({
               id: "INTERMODAL_DISPATCH",
               label: "Despacho Multimodal & Barcazas Fluviales",
             },
+            {
+              id: "INLAND_BARGE",
+              label: "Calado Fluvial & Pegel Kaub (KWZ Surcharges)",
+            },
           ] as const
         ).map((tab) => (
           <button

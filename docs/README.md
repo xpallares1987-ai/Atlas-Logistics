@@ -144,6 +144,8 @@ docs/
 | [**0058**](adr/0058-b2b-edi-310-315-214-gateway-and-discrepancy-reconciliation.md) | B2B EDI 310/315/214 Ocean & Motor Carrier Status Gateway & Automated Discrepancy Reconciliation | `Accepted` | 2026-11-30 | EDI / X12 / 310 / 315 / 214 / Reconciliation | Ingestion of 315/214 operational milestones, dual-threshold invoice tolerance (<=1% or <=$25), 25-code charge mapping, and automated billing dispute isolation |
 | [**0059**](adr/0059-autonomous-customs-post-clearance-audit-and-penalty-mitigation-engine.md) | Autonomous Customs Post-Clearance Audit (PCA) & Statutory Penalty Mitigation Engine | `Accepted` | 2026-11-30 | Customs / Compliance / PCA / 19 USC 1592 | Tariff misclassification, WTO valuation assist omission, origin rules, 19 U.S.C. § 1592 & UCC Art. 42 statutory penalty formulas, and Prior Disclosure mitigation savings |
 | [**0060**](adr/0060-autonomous-bonded-cfs-in-bond-transit-and-form-7512-engine.md) | Autonomous Bonded CFS In-Bond Transit & Form 7512 / IT / T&E Auto-Generation Engine | `Accepted` | 2026-11-30 | Customs / In-Bond / 19 CFR 18 / Form 7512 | Immediate Transportation (IT 61), T&E 62, IE 63, electronic CBP Form 7512 CAMIR generation, 30-day/15-day transit clocks, and custodial bond ledger |
+| [**0061**](adr/0061-autonomous-inland-waterway-barge-draught-and-gauge-dispatcher.md) | Autonomous Inland Waterway Barge Draught & River Gauge Congestion Dispatcher (Rhine/Danube Corridor) | `Accepted` | 2026-11-30 | Intermodal / Inland Barge / Rhine Corridor / KWZ | Dynamic river gauge (Pegel Kaub, Duisburg-Ruhrort), fairway depth, under-keel clearance (UKC), low-water surcharge (KWZ) tiers, and automated rail modal diversion |
+
 
 
 

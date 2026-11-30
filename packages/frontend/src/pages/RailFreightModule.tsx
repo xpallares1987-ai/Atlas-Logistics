@@ -13,6 +13,7 @@ import {
   AxleAudit,
   TerminalSlots,
   IntermodalDispatch,
+  InlandBargeWaterway,
   UpdateConsignmentStatus,
   ConvertToEcmrDialog,
   useRailFreight,
@@ -165,6 +166,8 @@ export default function RailFreightModule() {
       )}
 
       {activeTab === "INTERMODAL_DISPATCH" && <IntermodalDispatch />}
+
+      {activeTab === "INLAND_BARGE" && <InlandBargeWaterway />}
 
       <UpdateConsignmentStatus
         show={showStatusModal}

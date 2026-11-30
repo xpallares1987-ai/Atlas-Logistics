@@ -88,6 +88,7 @@ import { spotMarketplaceRoutes } from "./commercial/spot-marketplace.routes.js";
 import { ediReconciliationRoutes } from "./edi-reconciliation.routes.js";
 import { customsPcaRoutes } from "../modules/customs/customs-pca.routes.js";
 import { inBondRoutes } from "../modules/customs/in-bond.routes.js";
+import { inlandBargeRoutes } from "../modules/intermodal/inland-barge.routes.js";
 
 export {
   shipmentsRoutes,
@@ -360,6 +361,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(inBondRoutes, {
     prefix: "/api/customs/in-bond",
+  });
+  await fastify.register(inlandBargeRoutes, {
+    prefix: "/api/intermodal/barge",
   });
 };
 
