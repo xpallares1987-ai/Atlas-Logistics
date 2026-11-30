@@ -11,7 +11,8 @@ export type RailFreightTab =
   | "AXLE_AUDIT"
   | "TERMINAL_SLOTS"
   | "INTERMODAL_DISPATCH"
-  | "INLAND_BARGE";
+  | "INLAND_BARGE"
+  | "GAUGE_AXLE_DISPATCH";
 
 export interface RailTerminalSlot {
   id: string;
