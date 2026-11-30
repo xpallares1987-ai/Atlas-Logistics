@@ -92,6 +92,7 @@ import { inlandBargeRoutes } from "../modules/intermodal/inland-barge.routes.js"
 import portCallJitRoutes from "../modules/maritime/port-call-jit.routes.js";
 import reeferColdTreatmentRoutes from "../modules/reefer/reefer-cold-treatment.routes.js";
 import railGaugeAxleRoutes from "../modules/rail/rail-gauge-axle.routes.js";
+import feederStowageLashingRoutes from "../modules/maritime/feeder-stowage-lashing.routes.js";
 
 export {
   shipmentsRoutes,
@@ -376,6 +377,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(railGaugeAxleRoutes, {
     prefix: "/api/rail/gauge-axle",
+  });
+  await fastify.register(feederStowageLashingRoutes, {
+    prefix: "/api/maritime/feeder-stowage",
   });
 };
 

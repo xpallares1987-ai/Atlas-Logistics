@@ -13,4 +13,5 @@ export * from "./Canvas/Scene3D";
 export * from "./Tab/AxleLoad";
 export * from "./Tab/ImdgSegregation";
 export * from "./Tab/Manifest";
+export { default as FeederStowageLashing } from "./Tab/FeederStowageLashing";
 export * from "./hooks/useContainerPlanner";
