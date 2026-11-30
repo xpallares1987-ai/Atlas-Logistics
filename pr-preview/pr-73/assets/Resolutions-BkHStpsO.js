@@ -1,1 +1,0 @@
-export{t as Resolutions,t as default}from"./Resolutions-DAx4gk3x.js";
