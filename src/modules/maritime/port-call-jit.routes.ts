@@ -19,6 +19,10 @@ import {
   DEFAULT_BUNKER_PRICE_USD_PER_MT,
   DCSA_PORT_CALL_MILESTONES,
 } from "../../scm/engines/port-call-jit-optimization.engine.js";
+import {
+  OPENAPI_RESULT_ENVELOPE_SCHEMA,
+  buildErrorResponses,
+} from "../../routes/openapi.schemas.js";
 
 interface OptimizeVoyageBody {
   vessel: VesselVoyageProfile;
@@ -45,6 +49,10 @@ export default async function portCallJitRoutes(
         description:
           "Optimizes vessel cruising speed for JIT port arrival based on terminal berth availability.",
         tags: ["Maritime", "Port Call", "JIT", "Decarbonization"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (
@@ -94,6 +102,10 @@ export default async function portCallJitRoutes(
         description:
           "Validates DCSA Port Call 2.0 milestone chronological and sequential integrity.",
         tags: ["Maritime", "DCSA", "Milestones"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (
@@ -128,6 +140,10 @@ export default async function portCallJitRoutes(
         description:
           "Returns maritime JIT benchmark constants and standard DCSA milestone specifications.",
         tags: ["Maritime", "Port Call", "Benchmarks"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (_request: FastifyRequest, reply: FastifyReply) => {

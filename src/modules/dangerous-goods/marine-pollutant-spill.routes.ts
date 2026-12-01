@@ -14,6 +14,10 @@ import {
   DG_SUBSTANCE_REGISTRY,
   MARPOL_PSSA_ZONES,
 } from "../../scm/engines/marine-pollutant-spill-response.engine.js";
+import {
+  OPENAPI_RESULT_ENVELOPE_SCHEMA,
+  buildErrorResponses,
+} from "../../routes/openapi.schemas.js";
 
 export default async function marinePollutantSpillRoutes(
   fastify: FastifyInstance,
@@ -29,6 +33,10 @@ export default async function marinePollutantSpillRoutes(
         description:
           "Returns IMDG dangerous goods marine pollutant registry and MARPOL PSSA geofenced areas.",
         tags: ["Dangerous Goods", "IMDG", "MARPOL", "Spill Response"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (_request: FastifyRequest, reply: FastifyReply) => {
@@ -53,6 +61,10 @@ export default async function marinePollutantSpillRoutes(
         description:
           "Performs tactical emergency triage on a dangerous goods or marine pollutant leak incident.",
         tags: ["Dangerous Goods", "IMDG", "Triage"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (
@@ -102,6 +114,10 @@ export default async function marinePollutantSpillRoutes(
         description:
           "Generates an official IMO POLREP emergency broadcast packet with cryptographic seal.",
         tags: ["Dangerous Goods", "POLREP", "Emergency"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (

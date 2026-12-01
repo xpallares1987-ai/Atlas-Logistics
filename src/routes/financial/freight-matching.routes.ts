@@ -7,6 +7,10 @@
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { threeWayMatchService } from "../../services/financial/three-way-match.service.js";
+import {
+  OPENAPI_RESULT_ENVELOPE_SCHEMA,
+  buildErrorResponses,
+} from "../openapi.schemas.js";
 
 export const freightMatchingRoutes: FastifyPluginAsync = async (
   app: FastifyInstance,
@@ -18,6 +22,10 @@ export const freightMatchingRoutes: FastifyPluginAsync = async (
       schema: {
         summary: "List all freight invoice OCR extractions with status",
         tags: ["Financial & Settlement"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -43,6 +51,10 @@ export const freightMatchingRoutes: FastifyPluginAsync = async (
         summary:
           "Get freight extraction details by ID with itemized lines and audit",
         tags: ["Financial & Settlement"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -83,6 +95,10 @@ export const freightMatchingRoutes: FastifyPluginAsync = async (
         summary:
           "Parse unstructured invoice text, normalize charges, and extract lines",
         tags: ["Financial & Settlement"],
+        response: {
+          201: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -126,6 +142,10 @@ export const freightMatchingRoutes: FastifyPluginAsync = async (
         summary:
           "Reconcile extracted invoice lines against operational quote and demurrage",
         tags: ["Financial & Settlement"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {

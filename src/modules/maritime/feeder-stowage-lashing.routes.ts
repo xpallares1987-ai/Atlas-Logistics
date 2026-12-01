@@ -16,6 +16,10 @@ import {
   MAX_LASHING_ROD_TENSION_KN,
   MIN_STATUTORY_SAFETY_FACTOR,
 } from "../../scm/engines/feeder-stowage-lashing.engine.js";
+import {
+  OPENAPI_RESULT_ENVELOPE_SCHEMA,
+  buildErrorResponses,
+} from "../../routes/openapi.schemas.js";
 
 interface AuditStackBody {
   dynamics: FeederVesselDynamics;
@@ -63,6 +67,10 @@ export default async function feederStowageLashingRoutes(
         description:
           "Returns standard feeder vessel dynamics and statutory structural limits (ISO 1496-1 / IMO CSS Code).",
         tags: ["Maritime", "Stowage", "Lashing", "Feeder"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (_request: FastifyRequest, reply: FastifyReply) => {
@@ -92,6 +100,10 @@ export default async function feederStowageLashingRoutes(
         description:
           "Audits on-deck container stack structural forces against IMO CSS Code Annex 13 and DNV rules.",
         tags: ["Maritime", "Stowage", "Lashing", "Audit"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (
