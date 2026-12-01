@@ -49,17 +49,27 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
    * GET /api/v1/customs/transit-guarantee/accounts
    * Lists all guarantee accounts with current balance and utilization metrics.
    */
-  app.get("/accounts", async (_request, reply) => {
-    const accounts = engine.listAccounts();
-    const evaluated = accounts.map((acc) => {
-      const ledger = engine.evaluateLedger(acc.grn);
-      return {
-        ...acc,
-        ledger,
-      };
-    });
-    return reply.code(200).send({ accounts: evaluated });
-  });
+  app.get(
+    "/accounts",
+    {
+      schema: {
+        description:
+          "Lists all transit guarantee accounts with current balance and utilization metrics.",
+        tags: ["Customs", "Transit Guarantee"],
+      },
+    },
+    async (_request, reply) => {
+      const accounts = engine.listAccounts();
+      const evaluated = accounts.map((acc) => {
+        const ledger = engine.evaluateLedger(acc.grn);
+        return {
+          ...acc,
+          ledger,
+        };
+      });
+      return reply.code(200).send({ accounts: evaluated });
+    },
+  );
 
   /**
    * GET /api/v1/customs/transit-guarantee/accounts/:grn
@@ -67,6 +77,13 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
    */
   app.get<{ Params: { grn: string } }>(
     "/accounts/:grn",
+    {
+      schema: {
+        description:
+          "Returns a transit guarantee account and its active transit reservations.",
+        tags: ["Customs", "Transit Guarantee"],
+      },
+    },
     async (request, reply) => {
       const { grn } = request.params;
       const account = engine.getAccount(grn);
@@ -91,6 +108,13 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
    */
   app.post<{ Body: { items: TransitConsignmentItem[] } }>(
     "/calculate-debt",
+    {
+      schema: {
+        description:
+          "Calculates the potential customs debt to secure for a set of transit consignment items.",
+        tags: ["Customs", "Transit Guarantee", "NCTS"],
+      },
+    },
     async (request, reply) => {
       const { items } = request.body || {};
       if (!Array.isArray(items) || items.length === 0) {
@@ -114,43 +138,63 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
       mrn: string;
       potentialDebtEur: number;
     };
-  }>("/reserve", async (request, reply) => {
-    const { grn, mrn, potentialDebtEur } = request.body || {};
-    if (!grn || !mrn || typeof potentialDebtEur !== "number") {
-      return reply.code(400).send({
-        error: "Missing required fields: grn, mrn, potentialDebtEur",
-      });
-    }
-
-    try {
-      const result = engine.reserveQuota(grn, mrn, potentialDebtEur);
-      if (!result.success) {
-        return reply.code(422).send(result);
+  }>(
+    "/reserve",
+    {
+      schema: {
+        description:
+          "Reserves guarantee balance against a transit movement (MRN).",
+        tags: ["Customs", "Transit Guarantee", "NCTS"],
+      },
+    },
+    async (request, reply) => {
+      const { grn, mrn, potentialDebtEur } = request.body || {};
+      if (!grn || !mrn || typeof potentialDebtEur !== "number") {
+        return reply.code(400).send({
+          error: "Missing required fields: grn, mrn, potentialDebtEur",
+        });
       }
-      return reply.code(200).send(result);
-    } catch (err) {
-      return reply.code(400).send({
-        error: err instanceof Error ? err.message : "Reservation failed",
-      });
-    }
-  });
+
+      try {
+        const result = engine.reserveQuota(grn, mrn, potentialDebtEur);
+        if (!result.success) {
+          return reply.code(422).send(result);
+        }
+        return reply.code(200).send(result);
+      } catch (err) {
+        return reply.code(400).send({
+          error: err instanceof Error ? err.message : "Reservation failed",
+        });
+      }
+    },
+  );
 
   /**
    * POST /api/v1/customs/transit-guarantee/release
    * Releases reserved guarantee quota upon destination arrival discharge (NCTS IE045).
    */
-  app.post<{ Body: { mrn: string } }>("/release", async (request, reply) => {
-    const { mrn } = request.body || {};
-    if (!mrn) {
-      return reply.code(400).send({ error: "Missing required field: mrn" });
-    }
+  app.post<{ Body: { mrn: string } }>(
+    "/release",
+    {
+      schema: {
+        description:
+          "Releases the guarantee reservation held by a transit movement (MRN).",
+        tags: ["Customs", "Transit Guarantee", "NCTS"],
+      },
+    },
+    async (request, reply) => {
+      const { mrn } = request.body || {};
+      if (!mrn) {
+        return reply.code(400).send({ error: "Missing required field: mrn" });
+      }
 
-    const result = engine.releaseQuota(mrn);
-    if (!result.success) {
-      return reply.code(404).send(result);
-    }
-    return reply.code(200).send(result);
-  });
+      const result = engine.releaseQuota(mrn);
+      if (!result.success) {
+        return reply.code(404).send(result);
+      }
+      return reply.code(200).send(result);
+    },
+  );
 };
 
 export default transitGuaranteeRoutes;
