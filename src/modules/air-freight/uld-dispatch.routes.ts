@@ -23,12 +23,22 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
    * GET /api/v1/air-freight/uld/catalogs
    * Returns supported aircraft models, deck positions, and ULD specifications.
    */
-  app.get("/catalogs", async (_request, reply) => {
-    return reply.code(200).send({
-      aircraft: AIRCRAFT_CONFIGS,
-      uldSpecs: ULD_SPECS,
-    });
-  });
+  app.get(
+    "/catalogs",
+    {
+      schema: {
+        description:
+          "Returns supported aircraft models, deck positions, and ULD specifications.",
+        tags: ["Air Freight", "ULD", "Catalog"],
+      },
+    },
+    async (_request, reply) => {
+      return reply.code(200).send({
+        aircraft: AIRCRAFT_CONFIGS,
+        uldSpecs: ULD_SPECS,
+      });
+    },
+  );
 
   /**
    * POST /api/v1/air-freight/uld/validate-fit
@@ -40,28 +50,39 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
       aircraftModel: AircraftModel;
       positionCode: string;
     };
-  }>("/validate-fit", async (request, reply) => {
-    const { uld, aircraftModel, positionCode } = request.body || {};
+  }>(
+    "/validate-fit",
+    {
+      schema: {
+        description:
+          "Evaluates contour fit, deck position compatibility, and floor loading for a single ULD.",
+        tags: ["Air Freight", "ULD", "Load Planning"],
+      },
+    },
+    async (request, reply) => {
+      const { uld, aircraftModel, positionCode } = request.body || {};
 
-    if (!uld || !aircraftModel || !positionCode) {
-      return reply.code(400).send({
-        error: "Missing required parameters: uld, aircraftModel, positionCode",
-      });
-    }
+      if (!uld || !aircraftModel || !positionCode) {
+        return reply.code(400).send({
+          error:
+            "Missing required parameters: uld, aircraftModel, positionCode",
+        });
+      }
 
-    try {
-      const evaluation = engine.evaluateUldFit(
-        uld,
-        aircraftModel,
-        positionCode,
-      );
-      return reply.code(200).send(evaluation);
-    } catch (err) {
-      return reply.code(400).send({
-        error: err instanceof Error ? err.message : "Validation failed",
-      });
-    }
-  });
+      try {
+        const evaluation = engine.evaluateUldFit(
+          uld,
+          aircraftModel,
+          positionCode,
+        );
+        return reply.code(200).send(evaluation);
+      } catch (err) {
+        return reply.code(400).send({
+          error: err instanceof Error ? err.message : "Validation failed",
+        });
+      }
+    },
+  );
 
   /**
    * POST /api/v1/air-freight/uld/generate-lir
@@ -74,34 +95,44 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
       flightDate: string;
       manifest: UldCargoItem[];
     };
-  }>("/generate-lir", async (request, reply) => {
-    const { flightNumber, aircraftModel, flightDate, manifest } =
-      request.body || {};
+  }>(
+    "/generate-lir",
+    {
+      schema: {
+        description:
+          "Generates an IATA Loading Instruction Report (LIR) for a flight manifest.",
+        tags: ["Air Freight", "ULD", "Load Planning"],
+      },
+    },
+    async (request, reply) => {
+      const { flightNumber, aircraftModel, flightDate, manifest } =
+        request.body || {};
 
-    if (
-      !flightNumber ||
-      !aircraftModel ||
-      !flightDate ||
-      !Array.isArray(manifest)
-    ) {
-      return reply.code(400).send({
-        error:
-          "Missing required fields: flightNumber, aircraftModel, flightDate, manifest (array)",
-      });
-    }
+      if (
+        !flightNumber ||
+        !aircraftModel ||
+        !flightDate ||
+        !Array.isArray(manifest)
+      ) {
+        return reply.code(400).send({
+          error:
+            "Missing required fields: flightNumber, aircraftModel, flightDate, manifest (array)",
+        });
+      }
 
-    try {
-      const lir = engine.generateFlightLir(
-        flightNumber,
-        aircraftModel,
-        flightDate,
-        manifest,
-      );
-      return reply.code(200).send(lir);
-    } catch (err) {
-      return reply.code(400).send({
-        error: err instanceof Error ? err.message : "LIR generation failed",
-      });
-    }
-  });
+      try {
+        const lir = engine.generateFlightLir(
+          flightNumber,
+          aircraftModel,
+          flightDate,
+          manifest,
+        );
+        return reply.code(200).send(lir);
+      } catch (err) {
+        return reply.code(400).send({
+          error: err instanceof Error ? err.message : "LIR generation failed",
+        });
+      }
+    },
+  );
 };

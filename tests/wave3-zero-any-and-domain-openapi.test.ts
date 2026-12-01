@@ -2,7 +2,7 @@
  * @file wave3-zero-any-and-domain-openapi.test.ts
  * @description Contract, AST static-analysis, and Fastify runtime OpenAPI verification tests for P1-A Wave 3:
  * enforces zero explicit `any` across all non-test TypeScript files in `src/`, 100% OpenAPI schema coverage
- * across all 30 domain route modules (297 endpoints), Fastify v5 Swagger compilation, and edge-case tests
+ * across every domain route module registered in `src/routes/index.ts`, Fastify v5 Swagger compilation, and edge-case tests
  * for refactored BPM workers, saga orchestrator, pagination, and metrics helpers.
  * @module @atlas/tests/wave3-zero-any-and-domain-openapi
  */
@@ -241,16 +241,64 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
     expect(wave3TotalEndpoints).toBe(215);
   });
 
-  it("enforces 100% OpenAPI schema coverage across all 35 domain route modules in src/modules/ (355 endpoints)", () => {
+  // Route modules and endpoints grow with every engine PR, so these gates derive the
+  // set of modules from the filesystem and the central registry (src/routes/index.ts)
+  // instead of hardcoding counts. What they enforce is the invariant: every module is
+  // registered, and every endpoint it declares carries an OpenAPI schema.
+  it("registers every domain route module in src/modules/ through the central route registry", () => {
+    const modulesRoot = resolve(process.cwd(), "src/modules");
+    const registryPath = resolve(process.cwd(), "src/routes/index.ts");
+    const registrySource = readFileSync(registryPath, "utf8");
+
+    const routeFiles = collectSourceTsFiles(modulesRoot)
+      .filter((f) => f.endsWith(".routes.ts"))
+      .map((f) => relative(modulesRoot, f).replace(/\\/g, "/"));
+
+    // A module counts as registered when src/routes/index.ts imports it directly,
+    // or imports a src/routes/*.routes.ts shim that re-exports it.
+    const moduleRef = /["']\.\.\/modules\/([^"']+?\.routes)\.js["']/g;
+    const shimRef = /from\s+["']\.\/([^"'/]+?\.routes)\.js["']/g;
+    const registeredModules = new Set<string>();
+    for (const m of registrySource.matchAll(moduleRef)) {
+      registeredModules.add(`${m[1]}.ts`);
+    }
+    for (const shim of registrySource.matchAll(shimRef)) {
+      const shimSource = readFileSync(
+        resolve(process.cwd(), "src/routes", `${shim[1]}.ts`),
+        "utf8",
+      );
+      for (const m of shimSource.matchAll(moduleRef)) {
+        registeredModules.add(`${m[1]}.ts`);
+      }
+    }
+
+    // Guards against the scan silently matching nothing (e.g. a moved directory).
+    expect(routeFiles.length).toBeGreaterThan(0);
+
+    const unregistered = routeFiles.filter((f) => !registeredModules.has(f));
+    const missingOnDisk = [...registeredModules].filter(
+      (f) => !routeFiles.includes(f),
+    );
+
+    expect(
+      unregistered,
+      `Route modules not imported by src/routes/index.ts: ${unregistered.join(", ")}`,
+    ).toEqual([]);
+    expect(
+      missingOnDisk,
+      `src/routes/index.ts imports route modules that do not exist: ${missingOnDisk.join(", ")}`,
+    ).toEqual([]);
+  });
+
+  it("enforces 100% OpenAPI schema coverage across every domain route module in src/modules/", () => {
     const modulesRoot = resolve(process.cwd(), "src/modules");
     const allRouteFiles = collectSourceTsFiles(modulesRoot).filter((f) =>
       f.endsWith(".routes.ts"),
     );
-    expect(allRouteFiles.length).toBe(35);
+    expect(allRouteFiles.length).toBeGreaterThan(0);
 
-    let totalRoutes = 0;
-    let totalSchemas = 0;
     const mismatches: string[] = [];
+    const noDetectedRoutes: string[] = [];
 
     for (const absPath of allRouteFiles) {
       const source = readFileSync(absPath, "utf8");
@@ -261,17 +309,45 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
         ) ?? []
       ).length;
       const schemas = (source.match(/\bschema\s*:/g) ?? []).length;
-      totalRoutes += routes;
-      totalSchemas += schemas;
-      if (routes !== schemas) {
+      if (routes === 0) {
+        // A route module the regex cannot see would otherwise pass vacuously.
+        noDetectedRoutes.push(relPath);
+      } else if (routes !== schemas) {
         mismatches.push(`${relPath}: routes=${routes}, schemas=${schemas}`);
       }
     }
 
-    expect(mismatches).toEqual([]);
-    expect(totalRoutes).toBe(355);
-    expect(totalSchemas).toBe(355);
+    expect(
+      noDetectedRoutes,
+      "Route modules with no detectable fastify/app/server.<verb>() calls; use one of those instance names so OpenAPI coverage can be checked",
+    ).toEqual([]);
+    expect(
+      mismatches,
+      "Every endpoint must declare `schema: { description, tags, ... }`",
+    ).toEqual([]);
   });
+
+  it("tags every /api operation in the compiled OpenAPI document", async () => {
+    // Runtime counterpart of the static check above: catches endpoints the regex
+    // cannot see (other instance names, fastify.route({...}), routes in src/routes/).
+    await app.ready();
+    const spec = app.swagger() as {
+      paths?: Record<string, Record<string, { tags?: string[] }>>;
+    };
+
+    const untagged: string[] = [];
+    for (const [path, pathItem] of Object.entries(spec.paths ?? {})) {
+      if (!path.startsWith("/api/")) continue;
+      for (const [method, op] of Object.entries(pathItem)) {
+        if (!op?.tags?.length) untagged.push(`${method.toUpperCase()} ${path}`);
+      }
+    }
+
+    expect(
+      untagged,
+      `Endpoints exposed without OpenAPI tags (missing schema): ${untagged.join(", ")}`,
+    ).toEqual([]);
+  }, 30_000);
 
   it("boots Fastify app and compiles a valid OpenAPI 3.x document containing Wave 3 domain tags", async () => {
     await app.ready();
