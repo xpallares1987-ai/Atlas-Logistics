@@ -18,7 +18,10 @@ import {
   CardContent,
 } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
-import { SegregationStowage } from "../components/DangerousGoods";
+import {
+  SegregationStowage,
+  MarinePollutantSpill,
+} from "../components/DangerousGoods";
 
 interface DgShipmentRecord {
   id: string;
@@ -133,7 +136,11 @@ const UN_CATALOG_DATA = [
 ];
 
 type DangerousGoodsTabId =
-  "catalog_segregation" | "exemptions_adr" | "declarations" | "stowage_checker";
+  | "catalog_segregation"
+  | "exemptions_adr"
+  | "declarations"
+  | "stowage_checker"
+  | "marine_pollutant_spill";
 
 export default function DangerousGoodsModule() {
   const [activeTab, setActiveTab] = useState<DangerousGoodsTabId>(
@@ -360,6 +367,11 @@ export default function DangerousGoodsModule() {
             id: "stowage_checker",
             label: "Verificador de Estiba & Segregación (ADR 0050)",
             icon: Ship,
+          },
+          {
+            id: "marine_pollutant_spill",
+            label: "Respuesta a Vertidos MARPOL / EmS (ADR 0066)",
+            icon: Flame,
           },
         ].map((t) => {
           const Icon = t.icon;
@@ -852,6 +864,8 @@ export default function DangerousGoodsModule() {
       )}
 
       {activeTab === "stowage_checker" && <SegregationStowage />}
+
+      {activeTab === "marine_pollutant_spill" && <MarinePollutantSpill />}
     </div>
   );
 }

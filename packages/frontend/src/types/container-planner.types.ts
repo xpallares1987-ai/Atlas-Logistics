@@ -11,7 +11,7 @@ import { CargoItemInput } from "@atlas/shared";
 // 1. NAVIGATION & VIEW MODES
 // ============================================================================
 
-export type PlannerTabId = "AXLE" | "IMDG" | "MANIFEST";
+export type PlannerTabId = "AXLE" | "IMDG" | "MANIFEST" | "FEEDER_LASHING";
 export type TransformMode = "translate" | "rotate";
 
 // ============================================================================

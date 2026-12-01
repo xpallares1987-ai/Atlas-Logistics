@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { Variants } from "framer-motion";
-import { Plane, Receipt } from "lucide-react";
+import { Plane, Receipt, Box } from "lucide-react";
 import {
   useAirCargo,
   Header,
@@ -15,6 +15,7 @@ import {
   AwbDetail,
   SimulatorModal,
   CassAndCargoXml,
+  UldContourDispatch,
 } from "../components/AirCargo";
 
 const containerVariants: Variants = {
@@ -38,7 +39,7 @@ const itemVariants: Variants = {
 
 export default function AirCargoModule() {
   const [activeModuleTab, setActiveModuleTab] = useState<
-    "awb_operations" | "cass_xml"
+    "awb_operations" | "cass_xml" | "uld_dispatch"
   >("awb_operations");
 
   const {
@@ -122,11 +123,26 @@ export default function AirCargoModule() {
           <Receipt className="w-4 h-4" />
           CASS 3-Way Reconciler & Cargo-XML (ADR 0048)
         </button>
+        <button
+          onClick={() => setActiveModuleTab("uld_dispatch")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition ${
+            activeModuleTab === "uld_dispatch"
+              ? "bg-amber-600 text-white shadow-md shadow-amber-500/20"
+              : "text-slate-400 hover:text-slate-200 hover:bg-slate-900"
+          }`}
+        >
+          <Box className="w-4 h-4" />
+          Despachador ULD & Contornos (ADR 0067)
+        </button>
       </div>
 
       {activeModuleTab === "cass_xml" ? (
         <div className="flex-1 px-4 md:px-8 pb-8 z-10 relative overflow-y-auto">
           <CassAndCargoXml />
+        </div>
+      ) : activeModuleTab === "uld_dispatch" ? (
+        <div className="flex-1 px-4 md:px-8 pb-8 z-10 relative overflow-y-auto">
+          <UldContourDispatch />
         </div>
       ) : (
         /* Main Split Pane */

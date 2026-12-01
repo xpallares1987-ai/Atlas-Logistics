@@ -30,6 +30,9 @@ const ImdgSegregationTab = React.lazy(
 const ManifestTab = React.lazy(
   () => import("../components/ContainerPlanner/Tab/Manifest"),
 );
+const FeederStowageLashingTab = React.lazy(
+  () => import("../components/ContainerPlanner/Tab/FeederStowageLashing"),
+);
 
 // ============================================================================
 // 2. MAIN MODULE ORCHESTRATOR
@@ -140,6 +143,17 @@ export default function ContainerPlannerModule() {
                 <Layers size={14} />
                 Manifiesto ({planner.cargoList.length})
               </button>
+              <button
+                onClick={() => planner.setActiveTab("FEEDER_LASHING")}
+                className={`flex-1 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  planner.activeTab === "FEEDER_LASHING"
+                    ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Layers size={14} />
+                Trincaje Feeder (CSS)
+              </button>
             </div>
 
             {/* Workbench Active Tab Content */}
@@ -179,6 +193,9 @@ export default function ContainerPlannerModule() {
                   newItemHazard={planner.newItemHazard}
                   onChangeNewItemHazard={planner.setNewItemHazard}
                 />
+              )}
+              {planner.activeTab === "FEEDER_LASHING" && (
+                <FeederStowageLashingTab />
               )}
             </Suspense>
           </div>

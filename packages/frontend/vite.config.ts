@@ -142,9 +142,6 @@ export default defineConfig({
             if (id.includes("bpmn-js") && !id.endsWith(".css")) {
               return "bpmn-vendor";
             }
-            if (id.includes("pdfjs-dist")) {
-              return "pdfjs-dist-vendor";
-            }
             if (id.includes("jspdf")) {
               return "jspdf-vendor";
             }

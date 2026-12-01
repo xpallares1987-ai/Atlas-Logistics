@@ -1,0 +1,130 @@
+/**
+ * @file marine-pollutant-spill.routes.ts
+ * @description Fastify routes for Dangerous Goods Marine Pollutant (MARPOL Annex III / IMDG) Spill Response.
+ * Endpoints for emergency triage, EmS/MFAG protocol lookup, and official IMO POLREP emergency packet compilation.
+ * @module @atlas/modules/dangerous-goods/marine-pollutant-spill
+ * @see {@link docs/adr/0066-autonomous-dangerous-goods-marine-pollutant-spill-engine.md}
+ */
+
+import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
+import {
+  triageSpillIncident,
+  generateImoPolrepPacket,
+  SpillIncidentReport,
+  DG_SUBSTANCE_REGISTRY,
+  MARPOL_PSSA_ZONES,
+} from "../../scm/engines/marine-pollutant-spill-response.engine.js";
+
+export default async function marinePollutantSpillRoutes(
+  fastify: FastifyInstance,
+): Promise<void> {
+  /**
+   * GET /api/dangerous-goods/spill-response/catalog
+   * Returns IMDG Marine Pollutant substance catalog and protected PSSA zones.
+   */
+  fastify.get(
+    "/catalog",
+    {
+      schema: {
+        description:
+          "Returns IMDG dangerous goods marine pollutant registry and MARPOL PSSA geofenced areas.",
+        tags: ["Dangerous Goods", "IMDG", "MARPOL", "Spill Response"],
+      },
+    },
+    async (_request: FastifyRequest, reply: FastifyReply) => {
+      return reply.code(200).send({
+        success: true,
+        data: {
+          substances: DG_SUBSTANCE_REGISTRY,
+          pssaZones: MARPOL_PSSA_ZONES,
+        },
+      });
+    },
+  );
+
+  /**
+   * POST /api/dangerous-goods/spill-response/triage
+   * Evaluates dangerous goods leak/spill, resolves EmS fire/spill schedules, and calculates exclusion radius.
+   */
+  fastify.post(
+    "/triage",
+    {
+      schema: {
+        description:
+          "Performs tactical emergency triage on a dangerous goods or marine pollutant leak incident.",
+        tags: ["Dangerous Goods", "IMDG", "Triage"],
+      },
+    },
+    async (
+      request: FastifyRequest<{ Body: SpillIncidentReport }>,
+      reply: FastifyReply,
+    ) => {
+      const {
+        incidentId,
+        vesselImo,
+        unNumber,
+        containerId,
+        vesselLatitude,
+        vesselLongitude,
+      } = request.body;
+
+      if (
+        !incidentId ||
+        !vesselImo ||
+        !unNumber ||
+        !containerId ||
+        vesselLatitude === undefined ||
+        vesselLongitude === undefined
+      ) {
+        return reply.code(400).send({
+          success: false,
+          error:
+            "Missing mandatory fields: incidentId, vesselImo, unNumber, containerId, vesselLatitude, or vesselLongitude.",
+        });
+      }
+
+      const result = triageSpillIncident(request.body);
+      return reply.code(200).send({
+        success: true,
+        data: result,
+      });
+    },
+  );
+
+  /**
+   * POST /api/dangerous-goods/spill-response/dispatch-polrep
+   * Generates and commits a standardized IMO POLREP broadcast packet.
+   */
+  fastify.post(
+    "/dispatch-polrep",
+    {
+      schema: {
+        description:
+          "Generates an official IMO POLREP emergency broadcast packet with cryptographic seal.",
+        tags: ["Dangerous Goods", "POLREP", "Emergency"],
+      },
+    },
+    async (
+      request: FastifyRequest<{ Body: SpillIncidentReport }>,
+      reply: FastifyReply,
+    ) => {
+      const { incidentId, vesselImo, unNumber, containerId } = request.body;
+
+      if (!incidentId || !vesselImo || !unNumber || !containerId) {
+        return reply.code(400).send({
+          success: false,
+          error: "Missing mandatory fields for IMO POLREP dispatch.",
+        });
+      }
+
+      const triage = triageSpillIncident(request.body);
+      const polrep = generateImoPolrepPacket(request.body, triage);
+
+      return reply.code(200).send({
+        success: true,
+        polrep,
+        triageSummary: triage,
+      });
+    },
+  );
+}
