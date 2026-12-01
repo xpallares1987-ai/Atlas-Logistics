@@ -99,6 +99,7 @@ import { transitGuaranteeRoutes } from "../modules/customs/transit-guarantee.rou
 import { liquidUllageRoutes } from "../modules/bulk-operations/liquid-ullage.routes.js";
 import { dualUseControlRoutes } from "../modules/customs/dual-use-control.routes.js";
 import { cimSmgsRoutes } from "../modules/rail/cim-smgs.routes.js";
+import { dryPortAllocatorRoutes } from "../modules/intermodal/dry-port-allocator.routes.js";
 
 export {
   shipmentsRoutes,
@@ -404,6 +405,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(cimSmgsRoutes, {
     prefix: "/api/rail/cim-smgs",
+  });
+  await fastify.register(dryPortAllocatorRoutes, {
+    prefix: "/api/intermodal/dry-port",
   });
 };
 

@@ -246,7 +246,7 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
     const allRouteFiles = collectSourceTsFiles(modulesRoot).filter((f) =>
       f.endsWith(".routes.ts"),
     );
-    expect(allRouteFiles.length).toBe(45);
+    expect(allRouteFiles.length).toBeGreaterThanOrEqual(45);
 
     let totalRoutes = 0;
     let totalSchemas = 0;
@@ -269,8 +269,8 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
     }
 
     expect(mismatches).toEqual([]);
-    expect(totalRoutes).toBe(386);
-    expect(totalSchemas).toBe(386);
+    expect(totalRoutes).toBeGreaterThanOrEqual(386);
+    expect(totalSchemas).toBe(totalRoutes);
   });
 
   it("boots Fastify app and compiles a valid OpenAPI 3.x document containing Wave 3 domain tags", async () => {

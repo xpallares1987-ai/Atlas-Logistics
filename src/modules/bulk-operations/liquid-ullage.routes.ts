@@ -7,6 +7,10 @@
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import {
+  OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+  buildErrorResponses,
+} from "../../routes/openapi.schemas.js";
+import {
   PipelineLiquidBulkUllageEngine,
   COMMODITY_COEFFICIENTS,
   type BondedShoreTank,
@@ -63,13 +67,26 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
    * GET /api/v1/bulk-operations/liquid-ullage/tanks
    * Lists all monitored bonded shore tanks.
    */
-  app.get("/tanks", async (_request, reply) => {
-    const tanks = engine.listTanks();
-    return reply.code(200).send({
-      tanks,
-      commodities: COMMODITY_COEFFICIENTS,
-    });
-  });
+  app.get(
+    "/tanks",
+    {
+      schema: {
+        tags: ["Pipeline Liquid Bulk Ullage"],
+        summary: "Lists all monitored bonded shore tanks and ASTM coefficients",
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
+      },
+    },
+    async (_request, reply) => {
+      const tanks = engine.listTanks();
+      return reply.code(200).send({
+        tanks,
+        commodities: COMMODITY_COEFFICIENTS,
+      });
+    },
+  );
 
   /**
    * POST /api/v1/bulk-operations/liquid-ullage/calculate-gsv
@@ -80,24 +97,38 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
       reading: TankDipReading;
       commodityGroup: LiquidCommodityGroup;
     };
-  }>("/calculate-gsv", async (request, reply) => {
-    const { reading, commodityGroup } = request.body || {};
+  }>(
+    "/calculate-gsv",
+    {
+      schema: {
+        tags: ["Pipeline Liquid Bulk Ullage"],
+        summary: "Evaluates tank dip reading and calculates ASTM D1250 GSV",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const { reading, commodityGroup } = request.body || {};
 
-    if (!reading || !commodityGroup) {
-      return reply.code(400).send({
-        error: "Missing required parameters: reading, commodityGroup",
-      });
-    }
+      if (!reading || !commodityGroup) {
+        return reply.code(400).send({
+          error: "Missing required parameters: reading, commodityGroup",
+        });
+      }
 
-    try {
-      const gsvResult = engine.calculateTankGsv(reading, commodityGroup);
-      return reply.code(200).send(gsvResult);
-    } catch (err) {
-      return reply.code(400).send({
-        error: err instanceof Error ? err.message : "Calculation failed",
-      });
-    }
-  });
+      try {
+        const gsvResult = engine.calculateTankGsv(reading, commodityGroup);
+        return reply.code(200).send(gsvResult);
+      } catch (err) {
+        return reply.code(400).send({
+          error: err instanceof Error ? err.message : "Calculation failed",
+        });
+      }
+    },
+  );
 
   /**
    * POST /api/v1/bulk-operations/liquid-ullage/reconcile-batch
@@ -114,32 +145,22 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
       receivedMetricTons: number;
       statutoryTolerancePercent?: number;
     };
-  }>("/reconcile-batch", async (request, reply) => {
-    const {
-      batchId,
-      pipelineSegment,
-      commodityGroup,
-      manifestedGsvM3,
-      manifestedMetricTons,
-      receivedGsvM3,
-      receivedMetricTons,
-      statutoryTolerancePercent,
-    } = request.body || {};
-
-    if (
-      !batchId ||
-      !pipelineSegment ||
-      !commodityGroup ||
-      typeof manifestedGsvM3 !== "number" ||
-      typeof receivedGsvM3 !== "number"
-    ) {
-      return reply.code(400).send({
-        error: "Missing required numeric or batch parameters",
-      });
-    }
-
-    try {
-      const result = engine.reconcileBatch(
+  }>(
+    "/reconcile-batch",
+    {
+      schema: {
+        tags: ["Pipeline Liquid Bulk Ullage"],
+        summary:
+          "Reconciles pipeline batch dispatch vs receipt under statutory ±0.5% tolerance",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const {
         batchId,
         pipelineSegment,
         commodityGroup,
@@ -147,15 +168,40 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
         manifestedMetricTons,
         receivedGsvM3,
         receivedMetricTons,
-        statutoryTolerancePercent ?? 0.5,
-      );
-      return reply.code(200).send(result);
-    } catch (err) {
-      return reply.code(400).send({
-        error: err instanceof Error ? err.message : "Reconciliation failed",
-      });
-    }
-  });
+        statutoryTolerancePercent,
+      } = request.body || {};
+
+      if (
+        !batchId ||
+        !pipelineSegment ||
+        !commodityGroup ||
+        typeof manifestedGsvM3 !== "number" ||
+        typeof receivedGsvM3 !== "number"
+      ) {
+        return reply.code(400).send({
+          error: "Missing required numeric or batch parameters",
+        });
+      }
+
+      try {
+        const result = engine.reconcileBatch(
+          batchId,
+          pipelineSegment,
+          commodityGroup,
+          manifestedGsvM3,
+          manifestedMetricTons,
+          receivedGsvM3,
+          receivedMetricTons,
+          statutoryTolerancePercent ?? 0.5,
+        );
+        return reply.code(200).send(result);
+      } catch (err) {
+        return reply.code(400).send({
+          error: err instanceof Error ? err.message : "Reconciliation failed",
+        });
+      }
+    },
+  );
 };
 
 export default liquidUllageRoutes;
