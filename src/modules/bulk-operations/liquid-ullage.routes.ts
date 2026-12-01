@@ -7,6 +7,10 @@
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import {
+  OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+  buildErrorResponses,
+} from "../../routes/openapi.schemas.js";
+import {
   PipelineLiquidBulkUllageEngine,
   COMMODITY_COEFFICIENTS,
   type BondedShoreTank,
@@ -69,6 +73,11 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
       schema: {
         description: "Lists all monitored bonded shore tanks.",
         tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
+        summary: "Lists all monitored bonded shore tanks",
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (_request, reply) => {
@@ -96,6 +105,11 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
         description:
           "Evaluates a tank dip reading and returns ASTM D1250 GSV and mass figures.",
         tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
+        summary: "Calculates ASTM D1250 GSV and mass from a tank dip reading",
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -140,6 +154,11 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
         description:
           "Reconciles pipeline batch dispatch vs receipt under the statutory ±0.5% tolerance.",
         tags: ["Bulk Operations", "Liquid Bulk", "Pipeline"],
+        summary: "Reconciles a pipeline batch dispatch against its receipt",
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {

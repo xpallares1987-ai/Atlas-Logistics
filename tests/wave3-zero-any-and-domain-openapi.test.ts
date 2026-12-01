@@ -254,21 +254,44 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
       .filter((f) => f.endsWith(".routes.ts"))
       .map((f) => relative(modulesRoot, f).replace(/\\/g, "/"));
 
-    // A module counts as registered when src/routes/index.ts imports it directly,
-    // or imports a src/routes/*.routes.ts shim that re-exports it.
+    // A module counts as registered when src/routes/index.ts imports it (directly,
+    // or through a src/routes/*.routes.ts shim that re-exports it) AND passes the
+    // imported binding to fastify.register(...). An import alone is not enough:
+    // dropping the register() call would silently remove the module's API.
     const moduleRef = /["']\.\.\/modules\/([^"']+?\.routes)\.js["']/g;
-    const shimRef = /from\s+["']\.\/([^"'/]+?\.routes)\.js["']/g;
+    const importRe =
+      /import\s+(?:(\w+)|\{([^}]*)\})\s+from\s+["'](\.\.\/modules\/[^"']+?\.routes|\.\/[^"'/]+?\.routes)\.js["']/g;
+    const isRegistered = (binding: string) =>
+      new RegExp(`\\.register\\(\\s*${binding}\\b`).test(registrySource);
+
+    const importedModules = new Set<string>();
     const registeredModules = new Set<string>();
-    for (const m of registrySource.matchAll(moduleRef)) {
-      registeredModules.add(`${m[1]}.ts`);
-    }
-    for (const shim of registrySource.matchAll(shimRef)) {
-      const shimSource = readFileSync(
-        resolve(process.cwd(), "src/routes", `${shim[1]}.ts`),
-        "utf8",
-      );
-      for (const m of shimSource.matchAll(moduleRef)) {
-        registeredModules.add(`${m[1]}.ts`);
+    for (const m of registrySource.matchAll(importRe)) {
+      const bindings = m[1]
+        ? [m[1]]
+        : (m[2] ?? "")
+            .split(",")
+            .map(
+              (b) =>
+                b
+                  .trim()
+                  .split(/\s+as\s+/)
+                  .pop() ?? "",
+            )
+            .filter(Boolean);
+      const specifier = m[3];
+      const modules = specifier.startsWith("../modules/")
+        ? [`${specifier.slice("../modules/".length)}.ts`]
+        : [
+            ...readFileSync(
+              resolve(process.cwd(), "src/routes", `${specifier.slice(2)}.ts`),
+              "utf8",
+            ).matchAll(moduleRef),
+          ].map((r) => `${r[1]}.ts`);
+      const registered = bindings.some(isRegistered);
+      for (const mod of modules) {
+        importedModules.add(mod);
+        if (registered) registeredModules.add(mod);
       }
     }
 
@@ -276,13 +299,13 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
     expect(routeFiles.length).toBeGreaterThan(0);
 
     const unregistered = routeFiles.filter((f) => !registeredModules.has(f));
-    const missingOnDisk = [...registeredModules].filter(
+    const missingOnDisk = [...importedModules].filter(
       (f) => !routeFiles.includes(f),
     );
 
     expect(
       unregistered,
-      `Route modules not imported by src/routes/index.ts: ${unregistered.join(", ")}`,
+      `Route modules not imported and register()ed by src/routes/index.ts: ${unregistered.join(", ")}`,
     ).toEqual([]);
     expect(
       missingOnDisk,
