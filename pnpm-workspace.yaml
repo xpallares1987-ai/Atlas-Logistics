@@ -52,3 +52,11 @@ auditConfig:
   ignoreGhsas:
     - GHSA-848j-6mx2-7j84
     - GHSA-gcqx-w48m-w2h4
+
+peerDependencyRules:
+  allowedVersions:
+    ioredis: "6.x"
+    eslint: "10.x"
+    typescript: ">=4.8.4"
+
+

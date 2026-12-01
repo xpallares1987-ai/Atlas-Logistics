@@ -93,6 +93,7 @@ import portCallJitRoutes from "../modules/maritime/port-call-jit.routes.js";
 import reeferColdTreatmentRoutes from "../modules/reefer/reefer-cold-treatment.routes.js";
 import railGaugeAxleRoutes from "../modules/rail/rail-gauge-axle.routes.js";
 import feederStowageLashingRoutes from "../modules/maritime/feeder-stowage-lashing.routes.js";
+import marinePollutantSpillRoutes from "../modules/dangerous-goods/marine-pollutant-spill.routes.js";
 
 export {
   shipmentsRoutes,
@@ -380,6 +381,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(feederStowageLashingRoutes, {
     prefix: "/api/maritime/feeder-stowage",
+  });
+  await fastify.register(marinePollutantSpillRoutes, {
+    prefix: "/api/dangerous-goods/spill-response",
   });
 };
 
