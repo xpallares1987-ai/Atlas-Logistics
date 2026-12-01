@@ -4,7 +4,8 @@
  * @module @atlas/frontend/components/AeoSecurity/types
  */
 
-export type AeoTabKey = "CAE_AUDITS" | "SEVEN_POINT_SEALS" | "PARTNERS_RISK";
+export type AeoTabKey =
+  "CAE_AUDITS" | "SEVEN_POINT_SEALS" | "PARTNERS_RISK" | "DUAL_USE_EXPORT";
 
 export interface AeoAuditRecord {
   id: string;

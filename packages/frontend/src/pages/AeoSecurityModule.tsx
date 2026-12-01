@@ -12,6 +12,7 @@ import {
   CaeAudits,
   SevenPointSeals,
   PartnersRisk,
+  DualUseExportControl,
 } from "../components/AeoSecurity";
 
 const containerVariants: Variants = {
@@ -178,6 +179,8 @@ export default function AeoSecurityModule() {
           itemVariants={itemVariants}
         />
       )}
+
+      {activeTab === "DUAL_USE_EXPORT" && <DualUseExportControl />}
     </motion.div>
   );
 }

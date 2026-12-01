@@ -14,6 +14,7 @@ import {
   FileText,
   Truck,
   ClipboardList,
+  ShieldAlert,
 } from "lucide-react";
 import { AeoTabKey } from "./types/index";
 
@@ -197,6 +198,18 @@ export function Header({
         >
           <Truck className="w-4 h-4" />
           Homologación de Socios & Riesgo ISO 28000
+        </button>
+
+        <button
+          onClick={() => onTabChange("DUAL_USE_EXPORT")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
+            activeTab === "DUAL_USE_EXPORT"
+              ? "bg-purple-600 text-white shadow-md shadow-purple-600/30"
+              : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+          }`}
+        >
+          <ShieldAlert className="w-4 h-4" />
+          Control Doble Uso Reg. 2021/821 (ADR 0070)
         </button>
       </motion.div>
     </>

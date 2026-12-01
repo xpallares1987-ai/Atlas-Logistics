@@ -11,3 +11,4 @@ export * from "./Header";
 export * from "./Tab/CaeAudits";
 export * from "./Tab/SevenPointSeals";
 export * from "./Tab/PartnersRisk";
+export * from "./Tab/DualUseExportControl";
