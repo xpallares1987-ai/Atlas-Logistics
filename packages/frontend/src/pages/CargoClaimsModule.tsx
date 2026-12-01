@@ -371,7 +371,7 @@ export default function CargoClaimsModule() {
                       key={claim.id}
                       variants={itemVariants}
                       onClick={() => setSelectedClaim(claim)}
-                      className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer ${
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer content-visibility-auto ${
                         isSelected
                           ? "bg-white/10 border-white/20 shadow-lg"
                           : "bg-transparent border-transparent hover:bg-white/5 hover:border-white/10"
