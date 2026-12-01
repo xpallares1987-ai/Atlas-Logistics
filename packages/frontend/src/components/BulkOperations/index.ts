@@ -11,3 +11,4 @@ export * from "./Header";
 export * from "./Tab/DraftSurvey";
 export * from "./Tab/ImsbcGrain";
 export * from "./Tab/TankerUllage";
+export * from "./Tab/LiquidUllageTelemetry";

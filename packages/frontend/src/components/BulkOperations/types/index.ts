@@ -19,7 +19,8 @@ export interface VesselOperationRecord {
   status: string;
 }
 
-export type BulkTab = "draft_survey" | "imsbc_grain" | "tanker_ullage";
+export type BulkTab =
+  "draft_survey" | "imsbc_grain" | "tanker_ullage" | "liquid_telemetry";
 
 export interface DraftSurveyInputs {
   fp: number;

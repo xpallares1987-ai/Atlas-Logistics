@@ -11,6 +11,7 @@ import {
   DraftSurveyTab,
   ImsbcGrainTab,
   TankerUllage,
+  LiquidUllageTelemetry,
 } from "../components/BulkOperations";
 
 export default function BulkOperationsModule() {
@@ -70,6 +71,8 @@ export default function BulkOperationsModule() {
           massAir={ullageCalculations.massAir}
         />
       )}
+
+      {activeTab === "liquid_telemetry" && <LiquidUllageTelemetry />}
     </div>
   );
 }
