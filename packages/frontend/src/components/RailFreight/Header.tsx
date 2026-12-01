@@ -181,6 +181,11 @@ export const Header: React.FC<HeaderProps> = ({
               label:
                 "Cambio de Ancho Transfronterizo & Carga Eje D4 (ADR 0064)",
             },
+            {
+              id: "CIM_SMGS_CONSIGNMENT",
+              label:
+                "Carta de Porte Común CIM/SMGS & Tránsito NCTS P5 (ADR 0071)",
+            },
           ] as const
         ).map((tab) => (
           <button
