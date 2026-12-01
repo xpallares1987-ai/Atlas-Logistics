@@ -118,6 +118,9 @@ export async function disableLegacyDefaultAdmin(): Promise<boolean> {
   let disabled = false;
 
   for (const candidate of await findLegacyAdminCandidates()) {
+    // Only the root admin row (stable id) or an ADMIN found by email; never an
+    // unrelated user who happens to own ADMIN_EMAIL or the legacy address.
+    if (candidate.id !== ROOT_ADMIN_ID && candidate.role !== "ADMIN") continue;
     if (!candidate.hashedPassword) continue;
     const usesDefault = await verifyPassword(
       LEGACY_DEFAULT_PASSWORD,

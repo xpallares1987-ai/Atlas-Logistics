@@ -7,6 +7,10 @@
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import {
+  OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+  buildErrorResponses,
+} from "../../routes/openapi.schemas.js";
+import {
   PipelineLiquidBulkUllageEngine,
   COMMODITY_COEFFICIENTS,
   type BondedShoreTank,
@@ -67,9 +71,14 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
     "/tanks",
     {
       schema: {
+        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
+        summary: "List monitored shore tanks",
         description:
           "Lists monitored bonded shore tanks and commodity correction coefficients.",
-        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (_request, reply) => {
@@ -94,9 +103,14 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
     "/calculate-gsv",
     {
       schema: {
+        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
+        summary: "Calculate tank gross standard volume",
         description:
           "Evaluates a tank dip reading and returns ASTM D1250 gross standard volume and mass.",
-        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -138,9 +152,14 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
     "/reconcile-batch",
     {
       schema: {
+        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
+        summary: "Reconcile a pipeline batch",
         description:
           "Reconciles pipeline batch dispatch against receipt within the statutory tolerance.",
-        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {

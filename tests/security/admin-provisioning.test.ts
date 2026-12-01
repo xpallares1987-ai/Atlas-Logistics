@@ -137,6 +137,21 @@ describe("session revocation", () => {
     expect(invalidateUserSessions).toHaveBeenCalledWith("admin_user_id");
   });
 
+  it("never disables a non-admin user who owns ADMIN_EMAIL", async () => {
+    process.env.NODE_ENV = "production";
+    state.rows = [
+      {
+        id: "user_ops",
+        email: "ops@example.com",
+        role: "OPERATIONS",
+        hashedPassword: "hashed:admin",
+      },
+    ];
+    await expect(disableLegacyDefaultAdmin()).resolves.toBe(false);
+    expect(state.updates).toEqual([]);
+    expect(invalidateUserSessions).not.toHaveBeenCalled();
+  });
+
   it("revokes sessions when the root admin password is reset", async () => {
     state.rows = [
       {

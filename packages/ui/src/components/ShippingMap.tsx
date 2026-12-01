@@ -39,13 +39,27 @@ export function ShippingMap({
         }
       } catch (e) {}
     };
-    void withSseTicket("/api/events", "/api/events/ticket").then((url) => {
-      if (cancelled) return;
-      es = new EventSource(url, { withCredentials: true });
-      es.onmessage = handleMessage;
-    });
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    // SSE tickets expire after 60 s, so the browser's automatic reconnect would
+    // reuse a dead URL. On any error, close and reopen with a fresh ticket.
+    const connect = () => {
+      void withSseTicket("/api/events", "/api/events/ticket").then((url) => {
+        if (cancelled) return;
+        es = new EventSource(url, { withCredentials: true });
+        es.onmessage = handleMessage;
+        es.onerror = () => {
+          es?.close();
+          es = null;
+          if (cancelled) return;
+          clearTimeout(retryTimer);
+          retryTimer = setTimeout(connect, 5000);
+        };
+      });
+    };
+    connect();
     return () => {
       cancelled = true;
+      clearTimeout(retryTimer);
       es?.close();
     };
   }, []);

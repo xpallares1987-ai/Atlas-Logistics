@@ -19,6 +19,18 @@ describe("redactUrlSecrets", () => {
     );
   });
 
+  it("redacts percent-encoded parameter names", () => {
+    expect(redactUrlSecrets("/api/events?%74icket=abc&x=1")).toBe(
+      "/api/events?%74icket=[REDACTED]&x=1",
+    );
+    expect(redactUrlSecrets("/api/events?TICKET=abc")).toBe(
+      "/api/events?TICKET=[REDACTED]",
+    );
+    expect(redactUrlSecrets("/api/events?%E0%A4%A=abc")).toBe(
+      "/api/events?%E0%A4%A=[REDACTED]",
+    );
+  });
+
   it("leaves URLs without sensitive parameters untouched", () => {
     expect(redactUrlSecrets("/api/shipments?page=2")).toBe(
       "/api/shipments?page=2",
