@@ -6,11 +6,11 @@
  * @module @atlas/tests/carbon-insetting-blockchain
  */
 
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterAll, vi } from "vitest";
 import app from "../src/app.js";
 import { db } from "../src/db/index.js";
 import * as schema from "../src/db/schema/index.js";
-import { eq } from "drizzle-orm";
+import { eq, ne } from "drizzle-orm";
 import jwt from "jsonwebtoken";
 
 // Mock authentication
@@ -23,6 +23,13 @@ describe("Carbon Insetting Book-and-Claim & Cryptographic SHA-256 Ledger", () =>
   const testBdnRef = "BDN-2026-TEST-INSET-01";
   const testShipmentId = "sh_demo_01";
   let authToken: string;
+
+  afterAll(async () => {
+    // Clean up test allocations so we don't leave fractured block chains
+    await db
+      .delete(schema.carbonInsettingAllocations)
+      .where(ne(schema.carbonInsettingAllocations.id, "alloc_sh_demo_01"));
+  });
 
   beforeEach(async () => {
     authToken = jwt.sign(

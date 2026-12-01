@@ -11,6 +11,11 @@ import {
   type GuaranteeAccount,
   type TransitConsignmentItem,
 } from "../../scm/engines/customs-transit-guarantee-monitor.engine.js";
+import {
+  OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+  buildErrorResponses,
+  openApiObject,
+} from "../../routes/openapi.schemas.js";
 
 // Canonical seed accounts
 const DEFAULT_ACCOUNTS: GuaranteeAccount[] = [
@@ -53,9 +58,13 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     "/accounts",
     {
       schema: {
-        description:
-          "Lists guarantee accounts (GRN) with current balance and utilization.",
-        tags: ["Customs", "NCTS", "Transit Guarantee"],
+        tags: ["Customs Transit Guarantee"],
+        summary:
+          "Lists all guarantee accounts with current balance and utilization metrics",
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (_request, reply) => {
@@ -79,9 +88,16 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     "/accounts/:grn",
     {
       schema: {
-        description:
-          "Returns one guarantee account with its ledger and active MRN reservations.",
-        tags: ["Customs", "NCTS", "Transit Guarantee"],
+        tags: ["Customs Transit Guarantee"],
+        summary:
+          "Returns specific guarantee account and its active transit reservations",
+        params: openApiObject({
+          grn: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -110,9 +126,13 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     "/calculate-debt",
     {
       schema: {
-        description:
-          "Calculates potential customs debt (duties and VAT) for a proposed transit consignment.",
-        tags: ["Customs", "NCTS", "Transit Guarantee"],
+        tags: ["Customs Transit Guarantee"],
+        summary: "Calculates potential customs debt for a proposed consignment",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -142,8 +162,13 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     "/reserve",
     {
       schema: {
-        description: "Reserves guarantee quota for an MRN transit movement.",
-        tags: ["Customs", "NCTS", "Transit Guarantee"],
+        tags: ["Customs Transit Guarantee"],
+        summary: "Reserves guarantee quota for an MRN movement",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 422, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -176,9 +201,14 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     "/release",
     {
       schema: {
-        description:
-          "Releases reserved guarantee quota on destination discharge (NCTS IE045).",
-        tags: ["Customs", "NCTS", "Transit Guarantee"],
+        tags: ["Customs Transit Guarantee"],
+        summary:
+          "Releases reserved guarantee quota upon destination arrival discharge (NCTS IE045)",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
       },
     },
     async (request, reply) => {

@@ -13,6 +13,10 @@ import {
   type AircraftModel,
   type UldCargoItem,
 } from "../../scm/engines/uld-contour-deck-dispatcher.engine.js";
+import {
+  OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+  buildErrorResponses,
+} from "../../routes/openapi.schemas.js";
 
 const engine = new UldContourDeckDispatcherEngine();
 
@@ -27,9 +31,13 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
     "/catalogs",
     {
       schema: {
-        description:
-          "Returns supported aircraft models, main/lower deck positions and IATA ULD specifications.",
-        tags: ["Air Freight", "ULD"],
+        tags: ["Air Freight ULD Dispatch"],
+        summary:
+          "Returns supported aircraft models, deck positions, and ULD specifications",
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (_request, reply) => {
@@ -54,9 +62,14 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
     "/validate-fit",
     {
       schema: {
-        description:
-          "Evaluates contour fit, dimensional clearance and floor-area loading for a single ULD at a deck position.",
-        tags: ["Air Freight", "ULD", "Load Planning"],
+        tags: ["Air Freight ULD Dispatch"],
+        summary:
+          "Evaluates fit, contour compatibility, and floor area loading for a single ULD",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -99,9 +112,14 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
     "/generate-lir",
     {
       schema: {
-        description:
-          "Generates an IATA Loading Instruction Report (LIR) for a flight manifest.",
-        tags: ["Air Freight", "ULD", "Load Planning"],
+        tags: ["Air Freight ULD Dispatch"],
+        summary:
+          "Generates a complete IATA Loading Instruction Report (LIR) for a flight manifest",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {

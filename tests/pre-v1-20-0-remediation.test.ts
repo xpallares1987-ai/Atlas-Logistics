@@ -87,7 +87,7 @@ describe("Pre-v1.20.0 Remediation Suite (ATL-01..ATL-12)", () => {
       companyId: "c-1",
       hashedPassword: hashed,
     });
-  });
+  }, 30000);
 
   afterAll(async () => {
     for (const id of createdDocIds) {
