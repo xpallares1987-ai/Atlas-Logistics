@@ -15,6 +15,7 @@ import {
   IntermodalDispatch,
   InlandBargeWaterway,
   RailGaugeAxleDispatch,
+  CimSmgsConsignment,
   UpdateConsignmentStatus,
   ConvertToEcmrDialog,
   useRailFreight,
@@ -171,6 +172,8 @@ export default function RailFreightModule() {
       {activeTab === "INLAND_BARGE" && <InlandBargeWaterway />}
 
       {activeTab === "GAUGE_AXLE_DISPATCH" && <RailGaugeAxleDispatch />}
+
+      {activeTab === "CIM_SMGS_CONSIGNMENT" && <CimSmgsConsignment />}
 
       <UpdateConsignmentStatus
         show={showStatusModal}
