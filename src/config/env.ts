@@ -189,7 +189,7 @@ export const ENV_CONTRACT_CATALOG: Record<string, EnvVarDescriptor> = {
   },
   EDI_WEBHOOK_SECRET: {
     description:
-      "HMAC-SHA256 secret carriers use to sign rawPayload in the x-edi-signature header of POST /api/edi/inbound",
+      "HMAC-SHA256 secret carriers use to sign `<x-edi-timestamp>.<rawPayload>` in the x-edi-signature header of POST /api/edi/inbound (ADR 0073)",
     type: "string",
     scope: "backend-secret",
     requiredInProduction: false,

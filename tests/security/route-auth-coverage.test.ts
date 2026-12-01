@@ -29,7 +29,7 @@ const REVIEWED_PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   // Login, registration, MFA and passkey ceremonies
   "/api/auth/*",
   // Signed carrier webhooks
-  "/api/edi/inbound", // HMAC (x-edi-signature) or session, enforced in the route
+  "/api/edi/inbound", // signed webhook (x-edi-timestamp + x-edi-signature, ADR 0073) or session
   "/api/dcsa/v3/events", // DCSA HMAC signature enforced in the route
   "/api/tracking/webhook/ais", // x-api-key enforced in the route
   // Public tracking and document verification
