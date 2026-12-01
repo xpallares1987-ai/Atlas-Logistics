@@ -28,8 +28,8 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
     {
       schema: {
         description:
-          "Returns supported aircraft models, deck positions, and ULD specifications.",
-        tags: ["Air Freight", "ULD", "Catalog"],
+          "Returns supported aircraft models, main/lower deck positions and IATA ULD specifications.",
+        tags: ["Air Freight", "ULD"],
       },
     },
     async (_request, reply) => {
@@ -55,7 +55,7 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
     {
       schema: {
         description:
-          "Evaluates contour fit, deck position compatibility, and floor loading for a single ULD.",
+          "Evaluates contour fit, dimensional clearance and floor-area loading for a single ULD at a deck position.",
         tags: ["Air Freight", "ULD", "Load Planning"],
       },
     },

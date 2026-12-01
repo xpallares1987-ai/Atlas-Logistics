@@ -54,8 +54,8 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     {
       schema: {
         description:
-          "Lists all transit guarantee accounts with current balance and utilization metrics.",
-        tags: ["Customs", "Transit Guarantee"],
+          "Lists guarantee accounts (GRN) with current balance and utilization.",
+        tags: ["Customs", "NCTS", "Transit Guarantee"],
       },
     },
     async (_request, reply) => {
@@ -80,8 +80,8 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     {
       schema: {
         description:
-          "Returns a transit guarantee account and its active transit reservations.",
-        tags: ["Customs", "Transit Guarantee"],
+          "Returns one guarantee account with its ledger and active MRN reservations.",
+        tags: ["Customs", "NCTS", "Transit Guarantee"],
       },
     },
     async (request, reply) => {
@@ -111,8 +111,8 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     {
       schema: {
         description:
-          "Calculates the potential customs debt to secure for a set of transit consignment items.",
-        tags: ["Customs", "Transit Guarantee", "NCTS"],
+          "Calculates potential customs debt (duties and VAT) for a proposed transit consignment.",
+        tags: ["Customs", "NCTS", "Transit Guarantee"],
       },
     },
     async (request, reply) => {
@@ -142,9 +142,8 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     "/reserve",
     {
       schema: {
-        description:
-          "Reserves guarantee balance against a transit movement (MRN).",
-        tags: ["Customs", "Transit Guarantee", "NCTS"],
+        description: "Reserves guarantee quota for an MRN transit movement.",
+        tags: ["Customs", "NCTS", "Transit Guarantee"],
       },
     },
     async (request, reply) => {
@@ -178,8 +177,8 @@ export const transitGuaranteeRoutes: FastifyPluginAsync = async (
     {
       schema: {
         description:
-          "Releases the guarantee reservation held by a transit movement (MRN).",
-        tags: ["Customs", "Transit Guarantee", "NCTS"],
+          "Releases reserved guarantee quota on destination discharge (NCTS IE045).",
+        tags: ["Customs", "NCTS", "Transit Guarantee"],
       },
     },
     async (request, reply) => {
