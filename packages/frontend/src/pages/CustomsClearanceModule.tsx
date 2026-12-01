@@ -17,11 +17,12 @@ import {
   CustomsClearanceNctsTransitTab,
   CustomsClearanceValuationTransferPricingTab,
   CustomsClearancePostClearanceAuditTab,
+  CustomsClearanceTransitGuaranteeMonitorTab,
 } from "../components/CustomsClearance";
 
 export default function CustomsClearanceModule() {
   const [mainTab, setMainTab] = useState<
-    "declarations" | "transit" | "valuation" | "pca"
+    "declarations" | "transit" | "valuation" | "pca" | "guarantee"
   >("declarations");
   const {
     declarations,
@@ -102,8 +103,14 @@ export default function CustomsClearanceModule() {
         )}
       </div>
 
-      {/* Main Split Pane, NCTS Transit Cockpit, Valuation Reconciler, or Post-Clearance Audit */}
-      {mainTab === "pca" ? (
+      {/* Main Split Pane, NCTS Transit Cockpit, Valuation Reconciler, Post-Clearance Audit, or Guarantee Monitor */}
+      {mainTab === "guarantee" ? (
+        <div className="flex-1 px-4 md:px-8 pb-8 min-h-0 z-10 relative overflow-y-auto flex flex-col">
+          <div className="flex-1 bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl p-4">
+            <CustomsClearanceTransitGuaranteeMonitorTab />
+          </div>
+        </div>
+      ) : mainTab === "pca" ? (
         <div className="flex-1 px-4 md:px-8 pb-8 min-h-0 z-10 relative overflow-hidden flex flex-col">
           <div className="flex-1 bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col">
             <CustomsClearancePostClearanceAuditTab />
