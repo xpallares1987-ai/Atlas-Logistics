@@ -1,7 +1,16 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, afterAll } from "vitest";
 import { CarbonInsettingLedgerService } from "../src/modules/carbon-insetting/carbon-insetting-ledger.service.js";
+import { db } from "../src/db/index.js";
+import * as schema from "../src/db/schema/index.js";
+import { ne } from "drizzle-orm";
 
 describe("Carbon Insetting Cryptographic Book-and-Claim Ledger", () => {
+  afterAll(async () => {
+    // Clean up test allocations so we don't leave fractured block chains
+    await db
+      .delete(schema.carbonInsettingAllocations)
+      .where(ne(schema.carbonInsettingAllocations.id, "alloc_sh_demo_01"));
+  });
   it("should fetch seeded tokens from SQLite database", async () => {
     const tokens = await CarbonInsettingLedgerService.getTokens();
     expect(tokens.length).toBeGreaterThanOrEqual(2);

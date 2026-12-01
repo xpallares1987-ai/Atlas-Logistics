@@ -183,6 +183,11 @@ export function Header({
             label: "Sondeo de Tanques Ullage ASTM & Terminales BLU",
             icon: Droplets,
           },
+          {
+            id: "liquid_telemetry" as const,
+            label: "Telemetría Tanques Fiscales & Oleoducto (ADR 0069)",
+            icon: Flame,
+          },
         ].map((t) => {
           const Icon = t.icon;
           const isActive = activeTab === t.id;

@@ -96,6 +96,8 @@ import feederStowageLashingRoutes from "../modules/maritime/feeder-stowage-lashi
 import marinePollutantSpillRoutes from "../modules/dangerous-goods/marine-pollutant-spill.routes.js";
 import { uldDispatchRoutes } from "../modules/air-freight/uld-dispatch.routes.js";
 import { transitGuaranteeRoutes } from "../modules/customs/transit-guarantee.routes.js";
+import { liquidUllageRoutes } from "../modules/bulk-operations/liquid-ullage.routes.js";
+import { dualUseControlRoutes } from "../modules/customs/dual-use-control.routes.js";
 
 export {
   shipmentsRoutes,
@@ -392,6 +394,12 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(transitGuaranteeRoutes, {
     prefix: "/api/customs/transit-guarantee",
+  });
+  await fastify.register(liquidUllageRoutes, {
+    prefix: "/api/bulk-operations/liquid-ullage",
+  });
+  await fastify.register(dualUseControlRoutes, {
+    prefix: "/api/customs/dual-use",
   });
 };
 
