@@ -15,3 +15,4 @@ export { GatewayFiling as CustomsClearanceGatewayFilingTab } from "./Tab/Gateway
 export { NctsTransit as CustomsClearanceNctsTransitTab } from "./Tab/NctsTransit";
 export { ValuationTransferPricing as CustomsClearanceValuationTransferPricingTab } from "./Tab/ValuationTransferPricing";
 export { PostClearanceAudit as CustomsClearancePostClearanceAuditTab } from "./Tab/PostClearanceAudit";
+export { TransitGuaranteeMonitor as CustomsClearanceTransitGuaranteeMonitorTab } from "./Tab/TransitGuaranteeMonitor";
