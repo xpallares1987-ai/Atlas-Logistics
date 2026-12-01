@@ -98,6 +98,7 @@ import { uldDispatchRoutes } from "../modules/air-freight/uld-dispatch.routes.js
 import { transitGuaranteeRoutes } from "../modules/customs/transit-guarantee.routes.js";
 import { liquidUllageRoutes } from "../modules/bulk-operations/liquid-ullage.routes.js";
 import { dualUseControlRoutes } from "../modules/customs/dual-use-control.routes.js";
+import { cimSmgsRoutes } from "../modules/rail/cim-smgs.routes.js";
 
 export {
   shipmentsRoutes,
@@ -400,6 +401,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(dualUseControlRoutes, {
     prefix: "/api/customs/dual-use",
+  });
+  await fastify.register(cimSmgsRoutes, {
+    prefix: "/api/rail/cim-smgs",
   });
 };
 
