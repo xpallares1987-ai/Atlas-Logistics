@@ -37,18 +37,21 @@ Rejections answer `401` with a `code` (`missing_timestamp`, `invalid_timestamp`,
 Requests without `x-edi-signature` keep using the regular session or Bearer authentication.
 
 ### Replay store
+Accepted signatures are recorded in Redis, which the backend already depends on for BullMQ and which is mandatory in production (`connectRedis` refuses to start without it). Each accepted request runs one atomic `SET edi:webhook:replay:<signature> 1 PX <ttl> NX`, with the TTL ending when the timestamp leaves the window. The Kubernetes deployment runs several backend replicas (`k8s/01-atlas-deployment.yaml`), so the store must be shared: a replay routed to another pod finds the key and is rejected.
 
-Accepted signatures are kept in an in-process map bounded to 50,000 entries, pruned of expired ones on every insert. The backend runs as a single SQLite WAL node (ADR 0009), so one process sees every request.
+If Redis cannot be reached, verification fails closed with `503` and `code: "replay_store_unavailable"`. Accepting the request would reopen the replay hole. The carrier retries later with a new timestamp.
+
+`EdiReplayCache`, a bounded in-process map, implements the same interface for unit tests and single-process tooling only.
 
 ## Consequences
 
 ### Positive
 
 - A captured request is useless after 5 minutes, and useless immediately if the original was delivered.
-- No new table, migration or external dependency.
+- No new table, migration or dependency: it reuses the Redis that BullMQ already needs.
+- Works across any number of backend replicas.
 
 ### Negative
 
 - Carriers must send `x-edi-timestamp` and sign the new string, and their clocks must stay within 5 minutes of the server.
-- The replay store does not survive a restart, so a request captured less than 5 minutes before a restart can be replayed once after it. If the backend ever runs more than one instance, move the store to SQLite or Redis.
-- Under a flood of more than 50,000 valid signed requests within 5 minutes, the oldest entries are evicted early and could be replayed within the window.
+- Inbound signed EDI depends on Redis being reachable: during a Redis outage carriers get 503 and must retry.

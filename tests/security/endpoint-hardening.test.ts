@@ -5,9 +5,12 @@
 
 import { describe, it, expect } from "vitest";
 import { isMetricsRequestAllowed } from "../../src/middleware/metrics-access.js";
+import RedisMock from "ioredis-mock";
 import {
+  EDI_REPLAY_KEY_PREFIX,
   EDI_SIGNATURE_TOLERANCE_SECONDS,
   EdiReplayCache,
+  RedisEdiReplayStore,
   computeEdiSignature,
   verifyEdiWebhook,
 } from "../../src/lib/edi-webhook-signature.js";
@@ -47,61 +50,63 @@ describe("EDI inbound HMAC with replay protection", () => {
     });
   }
 
-  it("signs the timestamp together with the payload", () => {
+  it("signs the timestamp together with the payload", async () => {
     expect(sig).not.toBe(computeEdiSignature(secret, `${ts}1`, payload));
   });
 
-  it("accepts a valid signature, with or without the sha256= prefix", () => {
-    expect(verify()).toEqual({ ok: true });
-    expect(verify({ signatureHeader: `sha256=${sig}` })).toEqual({ ok: true });
+  it("accepts a valid signature, with or without the sha256= prefix", async () => {
+    expect(await verify()).toEqual({ ok: true });
+    expect(await verify({ signatureHeader: `sha256=${sig}` })).toEqual({
+      ok: true,
+    });
   });
 
-  it("rejects tampered payloads, bad signatures and a missing secret", () => {
-    expect(verify({ rawPayload: `${payload}X` })).toEqual({
+  it("rejects tampered payloads, bad signatures and a missing secret", async () => {
+    expect(await verify({ rawPayload: `${payload}X` })).toEqual({
       ok: false,
       reason: "invalid_signature",
     });
-    expect(verify({ signatureHeader: "deadbeef" })).toEqual({
+    expect(await verify({ signatureHeader: "deadbeef" })).toEqual({
       ok: false,
       reason: "invalid_signature",
     });
-    expect(verify({ secret: "" })).toEqual({
+    expect(await verify({ secret: "" })).toEqual({
       ok: false,
       reason: "missing_secret",
     });
   });
 
-  it("requires a numeric timestamp inside the tolerance window", () => {
-    expect(verify({ timestampHeader: undefined })).toEqual({
+  it("requires a numeric timestamp inside the tolerance window", async () => {
+    expect(await verify({ timestampHeader: undefined })).toEqual({
       ok: false,
       reason: "missing_timestamp",
     });
-    expect(verify({ timestampHeader: "2026-12-01T00:00:00Z" })).toEqual({
+    expect(await verify({ timestampHeader: "2026-12-01T00:00:00Z" })).toEqual({
       ok: false,
       reason: "invalid_timestamp",
     });
     const window = EDI_SIGNATURE_TOLERANCE_SECONDS * 1000;
-    expect(verify({ nowMs: nowMs + window })).toEqual({ ok: true });
-    expect(verify({ nowMs: nowMs + window + 1 })).toEqual({
+    expect(await verify({ nowMs: nowMs + window })).toEqual({ ok: true });
+    expect(await verify({ nowMs: nowMs + window + 1 })).toEqual({
       ok: false,
       reason: "timestamp_out_of_window",
     });
-    expect(verify({ nowMs: nowMs - window - 1 })).toEqual({
+    expect(await verify({ nowMs: nowMs - window - 1 })).toEqual({
       ok: false,
       reason: "timestamp_out_of_window",
     });
   });
 
-  it("accepts each signed request only once", () => {
+  it("accepts each signed request only once", async () => {
     const replayCache = new EdiReplayCache();
-    expect(verify({ replayCache })).toEqual({ ok: true });
-    expect(verify({ replayCache, nowMs: nowMs + 1000 })).toEqual({
+    expect(await verify({ replayCache })).toEqual({ ok: true });
+    expect(await verify({ replayCache, nowMs: nowMs + 1000 })).toEqual({
       ok: false,
       reason: "replayed",
     });
     const freshTs = String(nowMs / 1000 + 1);
     expect(
-      verify({
+      await verify({
         replayCache,
         timestampHeader: freshTs,
         signatureHeader: computeEdiSignature(secret, freshTs, payload),
@@ -110,14 +115,37 @@ describe("EDI inbound HMAC with replay protection", () => {
     ).toEqual({ ok: true });
   });
 
-  it("does not record rejected requests and bounds its memory", () => {
+  it("does not record rejected requests and bounds its memory", async () => {
     const replayCache = new EdiReplayCache(2);
-    verify({ replayCache, signatureHeader: "deadbeef" });
+    await verify({ replayCache, signatureHeader: "deadbeef" });
     expect(replayCache.size).toBe(0);
     for (let i = 0; i < 5; i++) {
       replayCache.remember(`sig-${i}`, nowMs + 60_000, nowMs);
     }
     expect(replayCache.size).toBe(2);
+  });
+  it("shares replay state through Redis across replicas", async () => {
+    const shared = new RedisMock();
+    const podA = new RedisEdiReplayStore(shared);
+    const podB = new RedisEdiReplayStore(shared);
+    expect(await verify({ replayCache: podA })).toEqual({ ok: true });
+    expect(await verify({ replayCache: podB })).toEqual({
+      ok: false,
+      reason: "replayed",
+    });
+    const ttl = await shared.pttl(`${EDI_REPLAY_KEY_PREFIX}${sig}`);
+    expect(ttl).toBeGreaterThan(0);
+    expect(ttl).toBeLessThanOrEqual(EDI_SIGNATURE_TOLERANCE_SECONDS * 1000);
+  });
+
+  it("fails closed when the replay store is unavailable", async () => {
+    const broken = {
+      remember: () => Promise.reject(new Error("redis down")),
+    };
+    expect(await verify({ replayCache: broken })).toEqual({
+      ok: false,
+      reason: "replay_store_unavailable",
+    });
   });
 });
 

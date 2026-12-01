@@ -4,12 +4,14 @@
  * Carriers sign `<timestamp>.<rawPayload>` with HMAC-SHA256 (EDI_WEBHOOK_SECRET) and send the
  * Unix timestamp in `x-edi-timestamp` and the hex digest in `x-edi-signature`. A request is
  * accepted once: it must be inside the tolerance window and its signature must not have been
- * seen before within that window.
+ * seen before within that window. Accepted signatures are recorded in Redis so that every
+ * backend replica shares one replay store.
  * @module @atlas/lib/edi-webhook-signature
  * @see {@link docs/adr/0073-edi-webhook-replay-protection.md}
  */
 
 import crypto from "crypto";
+import { redis } from "../config/redis.js";
 
 /** Maximum clock skew, in seconds, between the carrier's timestamp and the server. */
 export const EDI_SIGNATURE_TOLERANCE_SECONDS = 300;
@@ -23,7 +25,8 @@ export type EdiWebhookRejection =
   | "invalid_timestamp"
   | "timestamp_out_of_window"
   | "invalid_signature"
-  | "replayed";
+  | "replayed"
+  | "replay_store_unavailable";
 
 export type EdiWebhookVerdict =
   { ok: true } | { ok: false; reason: EdiWebhookRejection };
@@ -41,17 +44,63 @@ export function computeEdiSignature(
 }
 
 /**
- * Remembers accepted signatures until they fall out of the tolerance window.
- * The backend runs as a single SQLite WAL node (ADR 0009), so one in-process
- * cache covers every request; after a restart the timestamp window still caps
- * any replay at EDI_SIGNATURE_TOLERANCE_SECONDS.
+ * Records accepted signatures until they leave the tolerance window.
+ * `remember` returns false when the signature was already recorded and is still live.
  */
-export class EdiReplayCache {
+export interface EdiReplayStore {
+  remember(
+    signature: string,
+    expiresAtMs: number,
+    nowMs: number,
+  ): Promise<boolean> | boolean;
+}
+
+/** Key prefix for replay records in Redis. */
+export const EDI_REPLAY_KEY_PREFIX = "edi:webhook:replay:";
+
+/**
+ * Shared replay store for production: one atomic `SET key 1 PX ttl NX` per accepted
+ * request, so a replay is caught whichever backend replica receives it.
+ */
+export class RedisEdiReplayStore implements EdiReplayStore {
+  constructor(
+    private readonly client: {
+      set(
+        key: string,
+        value: string,
+        px: "PX",
+        ttlMs: number,
+        nx: "NX",
+      ): Promise<string | null>;
+    },
+  ) {}
+
+  async remember(
+    signature: string,
+    expiresAtMs: number,
+    nowMs: number,
+  ): Promise<boolean> {
+    const ttlMs = Math.max(1, Math.ceil(expiresAtMs - nowMs));
+    const result = await this.client.set(
+      `${EDI_REPLAY_KEY_PREFIX}${signature}`,
+      "1",
+      "PX",
+      ttlMs,
+      "NX",
+    );
+    return result === "OK";
+  }
+}
+
+/**
+ * In-process replay store, bounded in size. Used in unit tests and suitable only
+ * for a single backend process; production uses RedisEdiReplayStore.
+ */
+export class EdiReplayCache implements EdiReplayStore {
   private readonly seen = new Map<string, number>();
 
   constructor(private readonly maxEntries = EDI_REPLAY_CACHE_MAX_ENTRIES) {}
 
-  /** Records the signature and returns false if it was already recorded and unexpired. */
   remember(signature: string, expiresAtMs: number, nowMs: number): boolean {
     const existing = this.seen.get(signature);
     if (existing !== undefined && existing > nowMs) return false;
@@ -75,7 +124,12 @@ export class EdiReplayCache {
   }
 }
 
-const defaultReplayCache = new EdiReplayCache();
+let defaultReplayStore: EdiReplayStore | undefined;
+
+function getDefaultReplayStore(): EdiReplayStore {
+  defaultReplayStore ??= new RedisEdiReplayStore(redis);
+  return defaultReplayStore;
+}
 
 export interface VerifyEdiWebhookInput {
   rawPayload: unknown;
@@ -83,18 +137,18 @@ export interface VerifyEdiWebhookInput {
   timestampHeader: unknown;
   secret?: string | undefined;
   nowMs?: number;
-  replayCache?: EdiReplayCache;
+  replayCache?: EdiReplayStore;
 }
 
 /** Verifies origin, freshness and uniqueness of an inbound EDI webhook. */
-export function verifyEdiWebhook({
+export async function verifyEdiWebhook({
   rawPayload,
   signatureHeader,
   timestampHeader,
   secret = process.env.EDI_WEBHOOK_SECRET,
   nowMs = Date.now(),
-  replayCache = defaultReplayCache,
-}: VerifyEdiWebhookInput): EdiWebhookVerdict {
+  replayCache = getDefaultReplayStore(),
+}: VerifyEdiWebhookInput): Promise<EdiWebhookVerdict> {
   if (!secret) return { ok: false, reason: "missing_secret" };
   if (typeof timestampHeader !== "string" || !timestampHeader.trim()) {
     return { ok: false, reason: "missing_timestamp" };
@@ -123,8 +177,17 @@ export function verifyEdiWebhook({
     return { ok: false, reason: "invalid_signature" };
   }
 
-  if (!replayCache.remember(expected, timestampMs + toleranceMs, nowMs)) {
-    return { ok: false, reason: "replayed" };
+  let firstSeen: boolean;
+  try {
+    firstSeen = await replayCache.remember(
+      expected,
+      timestampMs + toleranceMs,
+      nowMs,
+    );
+  } catch {
+    // Fail closed: without the shared store a replay cannot be ruled out.
+    return { ok: false, reason: "replay_store_unavailable" };
   }
+  if (!firstSeen) return { ok: false, reason: "replayed" };
   return { ok: true };
 }

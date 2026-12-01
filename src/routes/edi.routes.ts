@@ -61,6 +61,8 @@ const EDI_REJECTION_MESSAGES: Record<EdiWebhookRejection, string> = {
     "x-edi-timestamp is outside the accepted window; check the sender clock",
   invalid_signature: "Invalid EDI HMAC signature",
   replayed: "This signed EDI request was already received",
+  replay_store_unavailable:
+    "EDI replay protection is temporarily unavailable; retry with a new signature",
 };
 
 /**
@@ -69,7 +71,8 @@ const EDI_REJECTION_MESSAGES: Record<EdiWebhookRejection, string> = {
  * cookie), or a signed webhook. Signed webhooks send `x-edi-timestamp` (Unix
  * seconds) and `x-edi-signature`, the HMAC-SHA256 of `<timestamp>.<rawPayload>`
  * keyed with EDI_WEBHOOK_SECRET (hex, optionally prefixed with `sha256=`).
- * Each signed request is accepted once, within a 5-minute window (ADR 0073).
+ * Each signed request is accepted once across all replicas, within a 5-minute
+ * window (ADR 0073).
  */
 async function requireEdiInboundAuth(
   request: FastifyRequest,
@@ -77,14 +80,20 @@ async function requireEdiInboundAuth(
 ): Promise<FastifyReply | void> {
   const signature = request.headers["x-edi-signature"];
   if (signature !== undefined) {
-    const verdict = verifyEdiWebhook({
+    const verdict = await verifyEdiWebhook({
       rawPayload: (request.body as { rawPayload?: unknown } | undefined)
         ?.rawPayload,
       signatureHeader: signature,
       timestampHeader: request.headers["x-edi-timestamp"],
     });
     if (verdict.ok) return;
-    return reply.code(verdict.reason === "replayed" ? 409 : 401).send({
+    const status =
+      verdict.reason === "replayed"
+        ? 409
+        : verdict.reason === "replay_store_unavailable"
+          ? 503
+          : 401;
+    return reply.code(status).send({
       success: false,
       error: EDI_REJECTION_MESSAGES[verdict.reason],
       code: verdict.reason,
@@ -126,7 +135,7 @@ export const ediRoutes: FastifyPluginAsync = async (fastify) => {
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 409, 500]),
+          ...buildErrorResponses([400, 401, 403, 409, 500, 503]),
         },
       },
     },
