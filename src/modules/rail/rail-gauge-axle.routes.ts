@@ -30,12 +30,13 @@ export default async function railGaugeAxleRoutes(
     "/corridors",
     {
       schema: {
+        summary: "List EN 15528 line categories and gauge-change facilities",
         description:
           "Returns statutory EN 15528 line categories and cross-border gauge changing facility specifications.",
         tags: ["Rail", "Axle Load", "Gauge Change", "Intermodal"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -58,12 +59,13 @@ export default async function railGaugeAxleRoutes(
     "/dispatch-train",
     {
       schema: {
+        summary: "Audit axle loads and dispatch a cross-border train",
         description:
           "Audits a freight train formation for axle load compliance and dispatches border gauge transition.",
         tags: ["Rail", "Dispatch", "Intermodal"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },

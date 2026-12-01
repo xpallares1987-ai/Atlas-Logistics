@@ -29,12 +29,13 @@ export default async function reeferColdTreatmentRoutes(
     "/schedules",
     {
       schema: {
+        summary: "List statutory cold treatment schedules",
         description:
           "Returns statutory phytosanitary cold treatment schedules and temperature/duration parameters.",
         tags: ["Reefer", "Cold Chain", "Phytosanitary", "USDA"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -54,12 +55,13 @@ export default async function reeferColdTreatmentRoutes(
     "/audit",
     {
       schema: {
+        summary: "Audit reefer telemetry against a cold treatment protocol",
         description:
           "Audits reefer telemetry against USDA/EU statutory cold treatment protocol.",
         tags: ["Reefer", "Cold Chain", "Audit"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -105,12 +107,13 @@ export default async function reeferColdTreatmentRoutes(
     "/certificate",
     {
       schema: {
+        summary: "Issue a phytosanitary cold treatment certificate",
         description:
           "Generates an immutable phytosanitary cold treatment completion certificate packet.",
         tags: ["Reefer", "Phytosanitary", "Certificate"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 422, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 422, 500]),
         },
       },
     },

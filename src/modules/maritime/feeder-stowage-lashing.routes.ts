@@ -64,12 +64,13 @@ export default async function feederStowageLashingRoutes(
     "/vessel-profiles",
     {
       schema: {
+        summary: "List feeder vessel profiles and structural limits",
         description:
           "Returns standard feeder vessel dynamics and statutory structural limits (ISO 1496-1 / IMO CSS Code).",
         tags: ["Maritime", "Stowage", "Lashing", "Feeder"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -97,12 +98,13 @@ export default async function feederStowageLashingRoutes(
     "/audit-stack",
     {
       schema: {
+        summary: "Audit on-deck container stack forces",
         description:
           "Audits on-deck container stack structural forces against IMO CSS Code Annex 13 and DNV rules.",
         tags: ["Maritime", "Stowage", "Lashing", "Audit"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
