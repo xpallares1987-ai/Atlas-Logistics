@@ -39,6 +39,7 @@ import {
   encryptPayloadEnvelope,
 } from "@atlas/shared";
 import { startSpan } from "./observability/tracer.js";
+import { redactUrlSecrets } from "./lib/redact-url.js";
 import { Span, SpanStatusCode } from "@opentelemetry/api";
 
 const app = Fastify({ loggerInstance: logger });
@@ -54,7 +55,7 @@ declare module "fastify" {
 app.addHook("onRequest", async (request, _reply) => {
   const span = startSpan("http.request", {
     "http.method": request.method,
-    "http.url": request.url,
+    "http.url": redactUrlSecrets(request.url),
     "http.client_ip": request.ip,
     "http.user_agent": (request.headers["user-agent"] as string) || "unknown",
   });

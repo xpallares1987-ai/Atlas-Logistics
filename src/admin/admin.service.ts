@@ -15,7 +15,11 @@
 
 import { randomBytes } from "crypto";
 import { eq, or } from "drizzle-orm";
-import { hashPassword, verifyPassword } from "../lib/auth.js";
+import {
+  hashPassword,
+  invalidateUserSessions,
+  verifyPassword,
+} from "../lib/auth.js";
 import * as schema from "../db/schema/index.js";
 import { db } from "../db/index.js";
 import { logger } from "../config/logger.js";
@@ -56,7 +60,21 @@ function resolveBootstrapPassword(): string | null {
 
 const LEGACY_ROOT_EMAIL = "admin@atlas.com";
 
-/** The root admin row: by stable id first, then by the configured email. */
+export class RootAdminConflictError extends Error {
+  constructor(email: string) {
+    super(
+      `ADMIN_EMAIL (${email}) belongs to an existing non-admin user. ` +
+        "Choose another ADMIN_EMAIL or change that user's role explicitly.",
+    );
+    this.name = "RootAdminConflictError";
+  }
+}
+
+/**
+ * The root admin row: by stable id first, then by the configured email.
+ * A row found only by email must already be an ADMIN; otherwise it is a
+ * different user and is never treated as the root account.
+ */
 async function findRootAdmin() {
   const rows = await db
     .select()
@@ -67,7 +85,14 @@ async function findRootAdmin() {
         eq(schema.users.email, rootAdminEmail()),
       ),
     );
-  return rows.find((r) => r.id === ROOT_ADMIN_ID) ?? rows[0] ?? null;
+  const byId = rows.find((r) => r.id === ROOT_ADMIN_ID);
+  if (byId) return byId;
+  const byEmail = rows[0];
+  if (!byEmail) return null;
+  if (byEmail.role !== "ADMIN") {
+    throw new RootAdminConflictError(byEmail.email);
+  }
+  return byEmail;
 }
 
 /** Every row that may still carry the legacy default credential. */
@@ -106,6 +131,9 @@ export async function disableLegacyDefaultAdmin(): Promise<boolean> {
       .update(schema.users)
       .set({ hashedPassword: lockedHash })
       .where(eq(schema.users.id, candidate.id));
+    // Sessions opened with the legacy password must not outlive it. Stateless
+    // bearer JWTs expire on their own TTL; rotating JWT_SECRET revokes them at once.
+    await invalidateUserSessions(candidate.id);
 
     logger.error(
       { email: candidate.email },
@@ -124,7 +152,14 @@ export async function disableLegacyDefaultAdmin(): Promise<boolean> {
 export async function createAdmin(): Promise<void> {
   await disableLegacyDefaultAdmin();
 
-  if (await findRootAdmin()) {
+  try {
+    if (await findRootAdmin()) {
+      return;
+    }
+  } catch (err) {
+    if (!(err instanceof RootAdminConflictError)) throw err;
+    // Boot must not crash on a misconfigured ADMIN_EMAIL; it just skips provisioning.
+    logger.error({ err }, "Root admin not provisioned.");
     return;
   }
 
@@ -153,6 +188,7 @@ export async function createAdmin(): Promise<void> {
 /**
  * Explicit, operator-driven password reset (CLI only).
  * Uses ADMIN_PASSWORD, or generates a random password and returns it once.
+ * Existing sessions of the root admin are revoked.
  */
 export async function resetAdminPassword(): Promise<{
   email: string;
@@ -175,6 +211,7 @@ export async function resetAdminPassword(): Promise<{
       .update(schema.users)
       .set({ hashedPassword })
       .where(eq(schema.users.id, existing.id));
+    await invalidateUserSessions(existing.id);
   } else {
     await db
       .insert(schema.users)

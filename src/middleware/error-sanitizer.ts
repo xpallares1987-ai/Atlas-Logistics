@@ -32,6 +32,33 @@ export function sanitizeServerErrorPayload(
   });
 }
 
+const MAX_LOGGED_DETAIL_LENGTH = 500;
+
+/**
+ * Extracts only the diagnostic text fields (`error`, `message`, `code`) of a 5xx
+ * JSON body for the server log. Any other field (records, user or tenant data)
+ * is dropped, and each kept value is truncated.
+ */
+export function summarizeErrorPayload(
+  payload: string,
+): Record<string, string> | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(payload);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== "object") return null;
+  const summary: Record<string, string> = {};
+  for (const key of ["error", "message", "code"] as const) {
+    const value = (parsed as Record<string, unknown>)[key];
+    if (typeof value === "string" || typeof value === "number") {
+      summary[key] = String(value).slice(0, MAX_LOGGED_DETAIL_LENGTH);
+    }
+  }
+  return summary;
+}
+
 export async function sanitizeServerErrorsHook(
   request: FastifyRequest,
   reply: FastifyReply,
@@ -39,7 +66,11 @@ export async function sanitizeServerErrorsHook(
 ): Promise<unknown> {
   if (reply.statusCode >= 500 && typeof payload === "string") {
     request.log.error(
-      { statusCode: reply.statusCode, body: payload.slice(0, 2000) },
+      {
+        statusCode: reply.statusCode,
+        requestId: String(request.id),
+        detail: summarizeErrorPayload(payload),
+      },
       "5xx response sanitized before sending",
     );
   }
