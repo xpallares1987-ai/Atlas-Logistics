@@ -3,10 +3,14 @@
  * @description Unit tests for /metrics access, EDI webhook HMAC and 5xx sanitization.
  */
 
-import crypto from "crypto";
 import { describe, it, expect } from "vitest";
 import { isMetricsRequestAllowed } from "../../src/middleware/metrics-access.js";
-import { isValidEdiSignature } from "../../src/routes/edi.routes.js";
+import {
+  EDI_SIGNATURE_TOLERANCE_SECONDS,
+  EdiReplayCache,
+  computeEdiSignature,
+  verifyEdiWebhook,
+} from "../../src/lib/edi-webhook-signature.js";
 import { sanitizeServerErrorPayload } from "../../src/middleware/error-sanitizer.js";
 
 describe("/metrics access policy", () => {
@@ -22,20 +26,98 @@ describe("/metrics access policy", () => {
   });
 });
 
-describe("EDI inbound HMAC", () => {
+describe("EDI inbound HMAC with replay protection", () => {
   const secret = "edi-test-secret";
   const payload = "UNA:+.? 'UNB+UNOC:3+SENDER+RECEIVER'";
-  const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
+  const nowMs = 1_796_000_000_000;
+  const ts = String(nowMs / 1000);
+  const sig = computeEdiSignature(secret, ts, payload);
+
+  function verify(
+    overrides: Partial<Parameters<typeof verifyEdiWebhook>[0]> = {},
+  ) {
+    return verifyEdiWebhook({
+      rawPayload: payload,
+      signatureHeader: sig,
+      timestampHeader: ts,
+      secret,
+      nowMs,
+      replayCache: new EdiReplayCache(),
+      ...overrides,
+    });
+  }
+
+  it("signs the timestamp together with the payload", () => {
+    expect(sig).not.toBe(computeEdiSignature(secret, `${ts}1`, payload));
+  });
 
   it("accepts a valid signature, with or without the sha256= prefix", () => {
-    expect(isValidEdiSignature(payload, sig, secret)).toBe(true);
-    expect(isValidEdiSignature(payload, `sha256=${sig}`, secret)).toBe(true);
+    expect(verify()).toEqual({ ok: true });
+    expect(verify({ signatureHeader: `sha256=${sig}` })).toEqual({ ok: true });
   });
 
   it("rejects tampered payloads, bad signatures and a missing secret", () => {
-    expect(isValidEdiSignature(`${payload}X`, sig, secret)).toBe(false);
-    expect(isValidEdiSignature(payload, "deadbeef", secret)).toBe(false);
-    expect(isValidEdiSignature(payload, sig, undefined)).toBe(false);
+    expect(verify({ rawPayload: `${payload}X` })).toEqual({
+      ok: false,
+      reason: "invalid_signature",
+    });
+    expect(verify({ signatureHeader: "deadbeef" })).toEqual({
+      ok: false,
+      reason: "invalid_signature",
+    });
+    expect(verify({ secret: "" })).toEqual({
+      ok: false,
+      reason: "missing_secret",
+    });
+  });
+
+  it("requires a numeric timestamp inside the tolerance window", () => {
+    expect(verify({ timestampHeader: undefined })).toEqual({
+      ok: false,
+      reason: "missing_timestamp",
+    });
+    expect(verify({ timestampHeader: "2026-12-01T00:00:00Z" })).toEqual({
+      ok: false,
+      reason: "invalid_timestamp",
+    });
+    const window = EDI_SIGNATURE_TOLERANCE_SECONDS * 1000;
+    expect(verify({ nowMs: nowMs + window })).toEqual({ ok: true });
+    expect(verify({ nowMs: nowMs + window + 1 })).toEqual({
+      ok: false,
+      reason: "timestamp_out_of_window",
+    });
+    expect(verify({ nowMs: nowMs - window - 1 })).toEqual({
+      ok: false,
+      reason: "timestamp_out_of_window",
+    });
+  });
+
+  it("accepts each signed request only once", () => {
+    const replayCache = new EdiReplayCache();
+    expect(verify({ replayCache })).toEqual({ ok: true });
+    expect(verify({ replayCache, nowMs: nowMs + 1000 })).toEqual({
+      ok: false,
+      reason: "replayed",
+    });
+    const freshTs = String(nowMs / 1000 + 1);
+    expect(
+      verify({
+        replayCache,
+        timestampHeader: freshTs,
+        signatureHeader: computeEdiSignature(secret, freshTs, payload),
+        nowMs: nowMs + 1000,
+      }),
+    ).toEqual({ ok: true });
+  });
+
+  it("does not record rejected requests and bounds its memory", () => {
+    const replayCache = new EdiReplayCache(2);
+    verify({ replayCache, signatureHeader: "deadbeef" });
+    expect(replayCache.size).toBe(0);
+    for (let i = 0; i < 5; i++) {
+      replayCache.remember(`sig-${i}`, nowMs + 60_000, nowMs);
+    }
+    expect(replayCache.size).toBe(2);
   });
 });
 

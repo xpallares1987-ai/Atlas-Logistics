@@ -5,9 +5,12 @@
  * @see {@link docs/superpowers/plans/2026-11-15-issue-9-strict-eslint-restoration-routes.md}
  */
 
-import crypto from "crypto";
 import { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { authMiddleware } from "../middleware/auth.js";
+import {
+  verifyEdiWebhook,
+  EdiWebhookRejection,
+} from "../lib/edi-webhook-signature.js";
 import {
   EdiTokenizer,
   EdifactService,
@@ -50,44 +53,42 @@ const inboundSchema = z.object({
   rawPayload: z.string().min(10, "EDI payload must be at least 10 characters"),
 });
 
+const EDI_REJECTION_MESSAGES: Record<EdiWebhookRejection, string> = {
+  missing_secret: "EDI webhook signing is not configured on this server",
+  missing_timestamp: "Missing x-edi-timestamp header",
+  invalid_timestamp: "x-edi-timestamp must be a Unix time in seconds",
+  timestamp_out_of_window:
+    "x-edi-timestamp is outside the accepted window; check the sender clock",
+  invalid_signature: "Invalid EDI HMAC signature",
+  replayed: "This signed EDI request was already received",
+};
+
 /**
  * Inbound EDI is reachable without a session (carriers post to it), so it must
  * prove origin: either an authenticated internal user (Bearer JWT / session
- * cookie), or an HMAC-SHA256 of `rawPayload` keyed with EDI_WEBHOOK_SECRET in
- * the `x-edi-signature` header (hex, optionally prefixed with `sha256=`).
+ * cookie), or a signed webhook. Signed webhooks send `x-edi-timestamp` (Unix
+ * seconds) and `x-edi-signature`, the HMAC-SHA256 of `<timestamp>.<rawPayload>`
+ * keyed with EDI_WEBHOOK_SECRET (hex, optionally prefixed with `sha256=`).
+ * Each signed request is accepted once, within a 5-minute window (ADR 0073).
  */
-export function isValidEdiSignature(
-  rawPayload: unknown,
-  signatureHeader: unknown,
-  secret: string | undefined = process.env.EDI_WEBHOOK_SECRET,
-): boolean {
-  if (!secret || typeof rawPayload !== "string") return false;
-  if (typeof signatureHeader !== "string" || !signatureHeader) return false;
-  const provided = signatureHeader
-    .replace(/^sha256=/i, "")
-    .trim()
-    .toLowerCase();
-  const expected = crypto
-    .createHmac("sha256", secret)
-    .update(rawPayload, "utf8")
-    .digest("hex");
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
 async function requireEdiInboundAuth(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<FastifyReply | void> {
   const signature = request.headers["x-edi-signature"];
   if (signature !== undefined) {
-    const rawPayload = (request.body as { rawPayload?: unknown } | undefined)
-      ?.rawPayload;
-    if (isValidEdiSignature(rawPayload, signature)) return;
-    return reply
-      .code(401)
-      .send({ success: false, error: "Invalid EDI HMAC signature" });
+    const verdict = verifyEdiWebhook({
+      rawPayload: (request.body as { rawPayload?: unknown } | undefined)
+        ?.rawPayload,
+      signatureHeader: signature,
+      timestampHeader: request.headers["x-edi-timestamp"],
+    });
+    if (verdict.ok) return;
+    return reply.code(verdict.reason === "replayed" ? 409 : 401).send({
+      success: false,
+      error: EDI_REJECTION_MESSAGES[verdict.reason],
+      code: verdict.reason,
+    });
   }
   return authMiddleware(request, reply);
 }
@@ -125,7 +126,7 @@ export const ediRoutes: FastifyPluginAsync = async (fastify) => {
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 409, 500]),
         },
       },
     },
