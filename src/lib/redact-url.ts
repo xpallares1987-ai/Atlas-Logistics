@@ -4,7 +4,7 @@
  * before a URL is written to logs or trace attributes. Pino's key-based redaction
  * cannot reach a token embedded inside a URL string.
  * @module @atlas/api/lib/redact-url
- * @see {@link docs/adr/0071-sse-ticket-authentication-contract.md}
+ * @see {@link docs/adr/0072-sse-ticket-authentication-contract.md}
  */
 
 const SENSITIVE_QUERY_PARAMS = new Set(["ticket", "token", "access_token"]);

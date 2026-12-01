@@ -1,4 +1,4 @@
-# ADR 0071: SSE Ticket Authentication Contract for the Event Stream
+# ADR 0072: SSE Ticket Authentication Contract for the Event Stream
 
 ## Status
 Accepted
