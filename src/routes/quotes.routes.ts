@@ -635,7 +635,8 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             body.quoteNumber ||
             `QT-2026-${Math.floor(10000 + Math.random() * 90000)}`;
 
-          let customerId = body.customerId;
+          // A tenant-bound caller can only book a new quote for itself.
+          let customerId = tenantOwnerForWrite(body.customerId);
           if (!customerId) {
             const firstCompany = await db
               .select({ id: companies.id })
@@ -837,6 +838,9 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           },
         });
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
         fastify.log.error(error, "Error in accept-and-book quote");
         const message =
           error instanceof Error ? error.message : "Internal Server Error";

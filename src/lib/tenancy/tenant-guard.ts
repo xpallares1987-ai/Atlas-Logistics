@@ -17,6 +17,7 @@ import { quotes } from "../../db/schema/pricing.js";
 import { invoices } from "../../db/schema/finance.js";
 import { documents } from "../../db/schema/support.js";
 import { cargoClaims } from "../../db/schema/claims.js";
+import { scmLogicalShipments } from "../../db/schema/scm_entities_sqlite.js";
 import {
   getCurrentTenant,
   resolveTenantFromRequest,
@@ -45,7 +46,16 @@ async function ownerOfShipment(id: string) {
     .from(shipments)
     .where(eq(shipments.id, id))
     .limit(1);
-  return rows[0] ? rows[0].owner : undefined;
+  if (rows[0]) return rows[0].owner;
+  // Some routes (document generation, SCM views) also accept SCM logical
+  // shipment ids and may materialize a legacy row for them, so an id that is
+  // only in the SCM store must not count as unknown.
+  const logical = await db
+    .select({ owner: scmLogicalShipments.owningOrganizationId })
+    .from(scmLogicalShipments)
+    .where(eq(scmLogicalShipments.shipmentId, id))
+    .limit(1);
+  return logical[0] ? logical[0].owner : undefined;
 }
 
 /** Owner of a child row whose tenancy is inherited from its parent shipment. */

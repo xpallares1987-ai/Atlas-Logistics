@@ -28,6 +28,7 @@ import {
   documents,
   cargoClaims,
 } from "../../src/db/schema/index.js";
+import { scmLogicalShipments } from "../../src/db/schema/scm_entities_sqlite.js";
 import { getJWTConfig } from "../../src/config/jwt.js";
 import {
   collectTenantReferences,
@@ -50,6 +51,7 @@ const ids = {
   document: `test_tenant_doc_${suffix}`,
   claim: `test_tenant_clm_${suffix}`,
   ownerlessClaim: `test_tenant_clm_none_${suffix}`,
+  logicalShipment: `test_tenant_lshp_${suffix}`,
 };
 
 function token(payload: { id: string; role: string; companyId?: string }) {
@@ -138,6 +140,14 @@ beforeAll(async () => {
     dueDate: now,
     createdAt: now,
   });
+  await db.insert(scmLogicalShipments).values({
+    shipmentId: ids.logicalShipment,
+    shipmentReference: `TG-LSHP-${suffix}`,
+    serviceType: "FCL_DOOR_TO_PORT",
+    owningOrganizationId: OWNER_CO,
+    createdAt: now,
+    updatedAt: now,
+  });
   await db.insert(documents).values({
     id: ids.document,
     shipmentId: ids.shipment,
@@ -191,6 +201,9 @@ afterAll(async () => {
   await db.delete(invoices).where(eq(invoices.id, ids.invoice));
   await db.delete(quotes).where(eq(quotes.id, ids.quote));
   await db.delete(bookings).where(eq(bookings.id, ids.booking));
+  await db
+    .delete(scmLogicalShipments)
+    .where(eq(scmLogicalShipments.shipmentId, ids.logicalShipment));
   await db.delete(shipments).where(eq(shipments.id, ids.shipment));
   await db
     .delete(companies)
@@ -269,6 +282,13 @@ const probes: Probe[] = [
     name: "quote by :id through the /api/rates alias (pdf)",
     method: "GET",
     url: () => `/api/rates/${ids.quote}/pdf`,
+  },
+  {
+    name: "SCM logical shipment named in the body (document generation)",
+    mutates: true,
+    method: "POST",
+    url: () => "/api/documents/generate",
+    payload: () => ({ type: "HBL", shipmentId: ids.logicalShipment }),
   },
   {
     name: "invoice by :id",
@@ -487,6 +507,21 @@ describe("List endpoints scoped to the caller's company", () => {
         sellMargin: 1,
         sellRateTotal: 2,
         validTo: new Date(Date.now() + 86_400_000).toISOString(),
+      },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("refuses a dynamic accept-and-book for another company", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/quotes/dynamic/accept-and-book",
+      headers: { authorization: foreignAuth },
+      payload: {
+        customerId: OWNER_CO,
+        originLocode: "ESBCN",
+        destinationLocode: "USNYC",
+        etd: new Date(Date.now() + 86_400_000).toISOString(),
       },
     });
     expect(res.statusCode).toBe(403);
