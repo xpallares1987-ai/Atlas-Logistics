@@ -1,0 +1,447 @@
+/**
+ * @file tenant-isolation-guard.test.ts
+ * @description Proves the central tenant guard refuses cross-tenant access to
+ * shipments, bookings, quotes, invoices, documents and claims on the real app,
+ * whether the entity is named by `:id`, a `:shipmentId` param, the querystring
+ * or the request body, while the owner and ADMIN keep access.
+ * @module @atlas/tests/security/tenant-isolation-guard
+ * @see {@link docs/adr/0076-central-tenant-isolation-guard.md}
+ */
+
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import jwt from "jsonwebtoken";
+import { randomBytes } from "node:crypto";
+import { eq, inArray } from "drizzle-orm";
+
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  process.env.JWT_SECRET = "atlas-tenant-guard-test-jwt-secret-32chars-min";
+}
+
+import app from "../../src/app.js";
+import { db } from "../../src/db/index.js";
+import {
+  companies,
+  shipments,
+  bookings,
+  quotes,
+  invoices,
+  documents,
+  cargoClaims,
+} from "../../src/db/schema/index.js";
+import { getJWTConfig } from "../../src/config/jwt.js";
+import {
+  collectTenantReferences,
+  scopeToTenantShipments,
+} from "../../src/lib/tenancy/tenant-guard.js";
+import { runWithTenant } from "../../src/lib/tenancy/tenancy-context.js";
+
+// ============================================================================
+// 1. FIXTURES
+// ============================================================================
+
+const suffix = randomBytes(4).toString("hex");
+const OWNER_CO = `test_tenant_owner_${suffix}`;
+const FOREIGN_CO = `test_tenant_foreign_${suffix}`;
+const ids = {
+  shipment: `test_tenant_shp_${suffix}`,
+  booking: `test_tenant_bkg_${suffix}`,
+  quote: `test_tenant_qte_${suffix}`,
+  invoice: `test_tenant_inv_${suffix}`,
+  document: `test_tenant_doc_${suffix}`,
+  claim: `test_tenant_clm_${suffix}`,
+};
+
+function token(payload: { id: string; role: string; companyId?: string }) {
+  return `Bearer ${jwt.sign(payload, getJWTConfig().secret, { expiresIn: "1h" })}`;
+}
+
+const ownerAuth = token({
+  id: "test_tenant_owner_user",
+  role: "CUSTOMER",
+  companyId: OWNER_CO,
+});
+const foreignAuth = token({
+  id: "test_tenant_foreign_user",
+  role: "CUSTOMER",
+  companyId: FOREIGN_CO,
+});
+const foreignOperatorAuth = token({
+  id: "test_tenant_foreign_ops",
+  role: "OPERATIONS",
+  companyId: FOREIGN_CO,
+});
+const adminAuth = token({
+  id: "test_tenant_admin_user",
+  role: "ADMIN",
+  companyId: FOREIGN_CO,
+});
+const operatorStaffAuth = token({
+  id: "test_tenant_operator_staff",
+  role: "OPERATIONS",
+  companyId: "c-1",
+});
+const companylessAuth = token({
+  id: "test_tenant_nocompany",
+  role: "CUSTOMER",
+});
+
+beforeAll(async () => {
+  await app.ready();
+  const now = new Date();
+  await db
+    .insert(companies)
+    .values([
+      { id: OWNER_CO, name: "Tenant Guard Owner Co" },
+      { id: FOREIGN_CO, name: "Tenant Guard Foreign Co" },
+    ])
+    .onConflictDoNothing();
+  await db.insert(shipments).values({
+    id: ids.shipment,
+    companyId: OWNER_CO,
+    status: "PENDING",
+    trackingNumber: `TRK-TG-${suffix}`,
+    origin: "ESBCN",
+    destination: "USNYC",
+    serviceType: "FCL",
+  });
+  await db.insert(bookings).values({
+    id: ids.booking,
+    referenceNumber: `BK-TG-${suffix}`,
+    customerId: OWNER_CO,
+    status: "Pending",
+    origin: "ESBCN",
+    destination: "USNYC",
+    serviceType: "FCL",
+    createdAt: now,
+    updatedAt: now,
+  });
+  await db.insert(quotes).values({
+    id: ids.quote,
+    quoteNumber: `QT-TG-${suffix}`,
+    customerId: OWNER_CO,
+    equipment: "40HC",
+    buyRateTotal: 1000,
+    sellMargin: 200,
+    sellRateTotal: 1200,
+    status: "DRAFT",
+    validTo: new Date(Date.now() + 86_400_000),
+  });
+  await db.insert(invoices).values({
+    id: ids.invoice,
+    invoiceNumber: `INV-TG-${suffix}`,
+    type: "AR",
+    companyId: OWNER_CO,
+    amount: 1200,
+    currency: "EUR",
+    status: "Draft",
+    dueDate: now,
+    createdAt: now,
+  });
+  await db.insert(documents).values({
+    id: ids.document,
+    shipmentId: ids.shipment,
+    name: "Tenant guard HBL",
+    type: "HBL",
+    url: `/virtual/${ids.document}`,
+  });
+  await db.insert(cargoClaims).values({
+    id: ids.claim,
+    claimNumber: `CLM-TG-${suffix}`,
+    shipmentId: ids.shipment,
+    transportDocNumber: `BL-TG-${suffix}`,
+    transportMode: "OCEAN",
+    governingConvention: "HAGUE_VISBY",
+    incidentType: "WATER_DAMAGE",
+    incidentDate: now,
+    noticeDate: now,
+    incidentDescription: "Tenant guard fixture",
+    claimantName: "Tenant Guard Claimant",
+    carrierName: "Tenant Guard Carrier",
+    damagedWeightKg: 10,
+    claimedAmount: 500,
+    statutorySdrRate: 2,
+    statutoryLimitEur: 1000,
+  });
+}, 60_000);
+
+afterAll(async () => {
+  await db.delete(cargoClaims).where(eq(cargoClaims.id, ids.claim));
+  await db.delete(documents).where(eq(documents.id, ids.document));
+  await db.delete(invoices).where(eq(invoices.id, ids.invoice));
+  await db.delete(quotes).where(eq(quotes.id, ids.quote));
+  await db.delete(bookings).where(eq(bookings.id, ids.booking));
+  await db.delete(shipments).where(eq(shipments.id, ids.shipment));
+  await db
+    .delete(companies)
+    .where(inArray(companies.id, [OWNER_CO, FOREIGN_CO]));
+});
+
+// ============================================================================
+// 2. ROUTE MATRIX: EVERY WAY A REQUEST CAN NAME A TENANT-OWNED ENTITY
+// ============================================================================
+
+interface Probe {
+  name: string;
+  method: "GET" | "POST" | "PUT" | "DELETE";
+  url: () => string;
+  payload?: () => Record<string, unknown>;
+  /** Writes data when allowed through; only the refusal is exercised. */
+  mutates?: boolean;
+}
+
+const probes: Probe[] = [
+  {
+    name: "shipment by :id",
+    method: "GET",
+    url: () => `/api/shipments/${ids.shipment}`,
+  },
+  {
+    name: "shipment by :shipmentId (HBL)",
+    method: "GET",
+    url: () => `/api/documents/hbl/${ids.shipment}`,
+  },
+  {
+    name: "shipment by :shipmentId (SCM 360 view)",
+    method: "GET",
+    url: () => `/api/scm/v1/operational/shipments/${ids.shipment}/360`,
+  },
+  {
+    name: "shipment by :shipmentId (EDI dispatch)",
+    mutates: true,
+    method: "POST",
+    url: () =>
+      `/api/edi/shipments/${ids.shipment}/dispatch-shipping-instructions`,
+    payload: () => ({}),
+  },
+  {
+    name: "booking by :id",
+    method: "GET",
+    url: () => `/api/bookings/${ids.booking}`,
+  },
+  {
+    name: "booking by :id (operations update)",
+    mutates: true,
+    method: "PUT",
+    url: () => `/api/operations/bookings/${ids.booking}`,
+    payload: () => ({ status: "Confirmed" }),
+  },
+  {
+    name: "quote by :id (update)",
+    mutates: true,
+    method: "PUT",
+    url: () => `/api/quotes/${ids.quote}`,
+    payload: () => ({ status: "SENT" }),
+  },
+  {
+    name: "quote by :id (pdf)",
+    method: "GET",
+    url: () => `/api/quotes/${ids.quote}/pdf`,
+  },
+  {
+    name: "quote by :id (accept-and-book)",
+    mutates: true,
+    method: "POST",
+    url: () => `/api/quotes/${ids.quote}/accept-and-book`,
+    payload: () => ({}),
+  },
+  {
+    name: "invoice by :id",
+    method: "GET",
+    url: () => `/api/invoices/${ids.invoice}`,
+  },
+  {
+    name: "document by :id (pdf)",
+    method: "GET",
+    url: () => `/api/documents/${ids.document}/pdf`,
+  },
+  {
+    name: "document by :id (sign)",
+    mutates: true,
+    method: "POST",
+    url: () => `/api/documents/${ids.document}/sign`,
+    payload: () => ({}),
+  },
+  {
+    name: "claim by :id",
+    method: "GET",
+    url: () => `/api/claims/${ids.claim}`,
+  },
+  {
+    name: "shipment named in the body (new claim)",
+    mutates: true,
+    method: "POST",
+    url: () => "/api/claims",
+    payload: () => ({ shipmentId: ids.shipment }),
+  },
+  {
+    name: "shipment named in the querystring",
+    method: "GET",
+    url: () => `/api/documents?shipmentId=${ids.shipment}`,
+  },
+];
+
+describe("Central tenant guard (ADR 0076)", () => {
+  describe.each(probes)("$name", (probe) => {
+    const inject = (authorization: string) =>
+      app.inject({
+        method: probe.method,
+        url: probe.url(),
+        headers: { authorization },
+        ...(probe.payload ? { payload: probe.payload() } : {}),
+      });
+
+    it("refuses a customer of another company with 403", async () => {
+      const res = await inject(foreignAuth);
+      expect(res.statusCode).toBe(403);
+      expect(res.json().code).toBe("TENANT_ACCESS_DENIED");
+      // The owning company is never disclosed to the refused caller.
+      expect(res.body).not.toContain(OWNER_CO);
+    });
+
+    it("refuses staff of another company with 403", async () => {
+      const res = await inject(foreignOperatorAuth);
+      expect(res.statusCode).toBe(403);
+    });
+
+    it("refuses a caller without a company with 403", async () => {
+      const res = await inject(companylessAuth);
+      expect(res.statusCode).toBe(403);
+    });
+
+    it.skipIf(probe.mutates)(
+      "lets the owning company through the guard",
+      async () => {
+        const res = await inject(ownerAuth);
+        expect(res.statusCode).not.toBe(401);
+        if (res.statusCode === 403) {
+          // A 403 here may only come from role checks, never the tenant guard.
+          expect(res.json().code).not.toBe("TENANT_ACCESS_DENIED");
+        }
+      },
+    );
+
+    it.skipIf(probe.mutates)(
+      "lets staff of the operator company cross tenants",
+      async () => {
+        const res = await inject(operatorStaffAuth);
+        if (res.statusCode === 403) {
+          expect(res.json().code).not.toBe("TENANT_ACCESS_DENIED");
+        }
+      },
+    );
+
+    it.skipIf(probe.mutates)("lets ADMIN cross tenants", async () => {
+      const res = await inject(adminAuth);
+      if (res.statusCode === 403) {
+        expect(res.json().code).not.toBe("TENANT_ACCESS_DENIED");
+      }
+    });
+  });
+
+  it("does not turn unknown ids into 403, so routes keep answering 404", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/shipments/test_tenant_missing_${suffix}`,
+      headers: { authorization: foreignAuth },
+    });
+    expect(res.statusCode).not.toBe(403);
+  });
+
+  it("leaves unauthenticated public routes untouched", async () => {
+    const res = await app.inject({ method: "GET", url: "/health" });
+    expect(res.statusCode).not.toBe(403);
+  });
+});
+
+// ============================================================================
+// 3. UNIT: REFERENCE EXTRACTION & LIST SCOPING
+// ============================================================================
+
+describe("collectTenantReferences", () => {
+  it("collects named references from params, query and body", () => {
+    const refs = collectTenantReferences({
+      routeUrl: "/api/anything/:shipmentId",
+      params: { shipmentId: "s1" },
+      query: { bookingId: "b1" },
+      body: { invoice_id: "i1", quoteId: "" },
+    });
+    expect(refs.map((r) => `${r.kind}:${r.id}:${r.source}`)).toEqual([
+      "shipment:s1:params",
+      "booking:b1:query",
+      "invoice:i1:body",
+    ]);
+  });
+
+  it("maps a generic :id only on registered resource routes", () => {
+    expect(
+      collectTenantReferences({
+        routeUrl: "/api/quotes/:id/pdf",
+        params: { id: "q1" },
+      }),
+    ).toEqual([{ kind: "quote", id: "q1", source: "params", field: "id" }]);
+    expect(
+      collectTenantReferences({
+        routeUrl: "/api/quotes/rates/:id/invalidate-early",
+        params: { id: "r1" },
+      }),
+    ).toEqual([]);
+    expect(
+      collectTenantReferences({
+        routeUrl: "/api/shipments/exceptions/:id",
+        params: { id: "e1" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("ignores non-string values and arrays", () => {
+    expect(
+      collectTenantReferences({
+        body: [{ shipmentId: "s1" }],
+        query: { shipmentId: 42 },
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe("scopeToTenantShipments", () => {
+  it("returns no filter for ADMIN and outside a request", () => {
+    expect(scopeToTenantShipments(documents.shipmentId, null)).toBeUndefined();
+    runWithTenant({ organizationId: "c-x", isSuperAdmin: true }, () => {
+      expect(scopeToTenantShipments(documents.shipmentId)).toBeUndefined();
+    });
+  });
+
+  it("restricts rows to the caller's shipments", async () => {
+    const ownRows = await runWithTenant(
+      { organizationId: OWNER_CO, isSuperAdmin: false },
+      () =>
+        db
+          .select({ id: documents.id })
+          .from(documents)
+          .where(scopeToTenantShipments(documents.shipmentId)),
+    );
+    expect(ownRows.map((r) => r.id)).toContain(ids.document);
+
+    const foreignRows = await runWithTenant(
+      { organizationId: FOREIGN_CO, isSuperAdmin: false },
+      () =>
+        db
+          .select({ id: documents.id })
+          .from(documents)
+          .where(scopeToTenantShipments(documents.shipmentId)),
+    );
+    expect(foreignRows.map((r) => r.id)).not.toContain(ids.document);
+  });
+
+  it("fails closed when a tenant-bound caller has no company", async () => {
+    const rows = await runWithTenant(
+      { organizationId: "", isSuperAdmin: false },
+      () =>
+        db
+          .select({ id: documents.id })
+          .from(documents)
+          .where(scopeToTenantShipments(documents.shipmentId)),
+    );
+    expect(rows).toEqual([]);
+  });
+});

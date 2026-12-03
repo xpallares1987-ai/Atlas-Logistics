@@ -27,6 +27,7 @@ import { correlationIdPlugin } from "./middleware/correlation-id.js";
 import { stationContextHook } from "./middleware/station-context.js";
 import { registerAllRoutes } from "./routes/index.js";
 import { tenancyPlugin } from "./lib/tenancy/index.js";
+import { tenantGuardPlugin } from "./lib/tenancy/tenant-guard.js";
 import {
   registerSecurityHeaders,
   enforceHTTPS,
@@ -389,6 +390,10 @@ app.get("/favicon.png", async (_request, reply) => {
 
 // Multi-Tenancy Scoping Plugin
 app.register(tenancyPlugin);
+
+// Central cross-tenant guard: refuses requests naming another company's
+// shipment, booking, quote, invoice, document or claim (ADR 0076)
+app.register(tenantGuardPlugin);
 
 // Register all application routes
 app.register(registerAllRoutes);
