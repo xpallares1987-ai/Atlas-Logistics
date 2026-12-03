@@ -9,12 +9,20 @@
 // 1. PUBLIC ROUTE ALLOWLIST DEFINITIONS
 // ============================================================================
 
-const PUBLIC_EXACT_PATHS: ReadonlySet<string> = new Set([
-  // SSE stream: EventSource cannot send headers; the route itself requires a
-  // short-lived ?ticket= or a session (requireSseAuth in events.routes.ts).
+/**
+ * Real-time streams (SSE and WebSocket). Browsers cannot send an Authorization
+ * header on these, so the global hook authenticates them with `requireStreamAuth`
+ * (short-lived `?ticket=` or session cookie / Bearer) instead of `authMiddleware`.
+ */
+const TICKET_AUTH_STREAM_PATHS: ReadonlySet<string> = new Set([
   "/api/events",
   "/api/dashboard/live",
   "/api/ws/notifications",
+  "/ws/notifications",
+  "/api/warehouse/ws",
+]);
+
+const PUBLIC_EXACT_PATHS: ReadonlySet<string> = new Set([
   "/api/health",
   "/api/healthz",
   "/api/readyz",
@@ -38,7 +46,6 @@ const PUBLIC_SEGMENT_PREFIXES: readonly string[] = [
   "/api/documents/verify",
   "/api/ai/config-status",
   "/api/ai/status",
-  "/api/warehouse/ws",
   // Vendor portal: routes enforce their own magic-token auth (requireVendorAuth);
   // token issuance (/api/portal/vendor/tokens) requires an internal session.
   "/api/portal",
@@ -127,6 +134,10 @@ export function isPublicRoute(rawUrl: string): boolean {
 
   const pathname = normalizeRequestPathname(rawUrl);
 
+  if (TICKET_AUTH_STREAM_PATHS.has(pathname)) {
+    return false;
+  }
+
   if (PUBLIC_EXACT_PATHS.has(pathname)) {
     return true;
   }
@@ -152,11 +163,23 @@ export function isPublicRoute(rawUrl: string): boolean {
 }
 
 /**
- * Returns `true` when the global `onRequest` hook must invoke `authMiddleware`.
+ * Returns `true` for real-time stream routes that the global hook authenticates
+ * with `requireStreamAuth` (ticket or regular credentials).
+ */
+export function isTicketAuthStreamRoute(rawUrl: string): boolean {
+  return TICKET_AUTH_STREAM_PATHS.has(normalizeRequestPathname(rawUrl));
+}
+
+/**
+ * Returns `true` when the global `onRequest` hook must authenticate the request
+ * (`requireStreamAuth` for stream routes, `authMiddleware` for everything else).
  */
 export function requiresGlobalApiAuth(rawUrl: string): boolean {
   const rawPath = stripQueryAndFragment(rawUrl || "/");
   const pathname = normalizeRequestPathname(rawUrl);
+  if (TICKET_AUTH_STREAM_PATHS.has(pathname)) {
+    return true;
+  }
   const lowerPathname = pathname.toLowerCase();
   const lowerRaw = rawPath.toLowerCase();
   const isProtectedPath =

@@ -65,18 +65,13 @@ export function resolveApiUrl(path: string, customBaseUrl?: string): string {
  * Performs a JSON API request against the configured backend base URL.
  */
 async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
-  const token =
-    typeof window !== "undefined"
-      ? localStorage.getItem("atlas_token") || localStorage.getItem("token")
-      : null;
-
   const targetUrl = resolveApiUrl(path);
 
   const res = await fetch(targetUrl, {
+    credentials: "include",
     ...options,
     headers: {
       "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${""}${token}` } : {}),
       ...options?.headers,
     },
   });

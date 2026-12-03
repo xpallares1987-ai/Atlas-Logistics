@@ -1,6 +1,6 @@
 /**
  * @file AuthContext.tsx
- * @description Sovereign authentication context managing user sessions, JWT/cookie state, and MFA challenges.
+ * @description Sovereign authentication context managing the cookie-backed user session and MFA challenges.
  * @module @atlas/frontend/contexts/AuthContext
  * @see {@link docs/adr/0031-sovereign-native-identity-and-authentication-engine.md}
  */
@@ -24,8 +24,8 @@ export interface User {
 
 export interface AuthContextType {
   user: User | null;
-  token: string | null;
-  login: (token: string, user: User) => void;
+  /** Records the signed-in user. The session itself is the httpOnly cookie. */
+  login: (user: User) => void;
   logout: () => void;
   verifyMfa: (mfaTicket: string, code: string) => Promise<boolean>;
   isAuthenticated: boolean;
@@ -36,68 +36,21 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const checkAuth = async () => {
-      // 1. Check active session via credentials: "include" cookie or fallback bearer token
-      const storedToken = localStorage.getItem("atlas_token");
-
-      if (storedToken) {
-        try {
-          const base64Url = storedToken.split(".")[1];
-          if (base64Url) {
-            const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-            const jsonPayload = decodeURIComponent(
-              atob(base64)
-                .split("")
-                .map(
-                  (c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2),
-                )
-                .join(""),
-            );
-            const parsed = JSON.parse(jsonPayload);
-            if (parsed?.id) {
-              setUser({
-                id: parsed.id,
-                email: parsed.email,
-                name: parsed.name || parsed.email,
-                role: parsed.role || "ADMIN",
-                companyId: parsed.companyId,
-              });
-              setToken(storedToken);
-            }
-          }
-        } catch {
-          // Ignore parse errors
-        }
-      }
-
+      // The session is the httpOnly `auth_session` cookie, which scripts cannot
+      // read; ask the API who we are.
       try {
-        const headers: Record<string, string> = {};
-        if (storedToken) {
-          headers["Authorization"] = `Bearer ${storedToken}`;
-        }
-
         const res = await fetch(resolveApiUrl("/api/auth/me"), {
-          headers,
           credentials: "include",
         });
 
         if (res.ok) {
           const data = await res.json();
-          if (data.authenticated && data.user) {
-            setUser(data.user);
-            if (storedToken) setToken(storedToken);
-          } else {
-            localStorage.removeItem("atlas_token");
-            setUser(null);
-            setToken(null);
-          }
+          setUser(data.authenticated && data.user ? data.user : null);
         } else if (res.status === 401 || res.status === 403) {
-          localStorage.removeItem("atlas_token");
-          setToken(null);
           setUser(null);
         }
       } catch (error) {
@@ -110,9 +63,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     checkAuth();
   }, []);
 
-  const login = (newToken: string, newUser: User) => {
-    localStorage.setItem("atlas_token", newToken);
-    setToken(newToken);
+  const login = (newUser: User) => {
     setUser(newUser);
   };
 
@@ -126,8 +77,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // Ignore network errors on logout
     }
 
-    localStorage.removeItem("atlas_token");
-    setToken(null);
     setUser(null);
 
     const base = import.meta.env.BASE_URL || "/";
@@ -151,7 +100,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       throw new Error(data.error || "Código de verificación inválido");
     }
 
-    login(data.token, data.user);
+    login(data.user);
     return true;
   };
 
@@ -159,11 +108,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     <AuthContext.Provider
       value={{
         user,
-        token,
         login,
         logout,
         verifyMfa,
-        isAuthenticated: !!user || !!token,
+        isAuthenticated: !!user,
         isLoading,
       }}
     >

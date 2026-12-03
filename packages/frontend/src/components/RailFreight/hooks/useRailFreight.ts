@@ -107,14 +107,9 @@ export function useRailFreight() {
   }, [consignments, selectedConsignment]);
 
   const getAuthHeaders = () => {
-    const token =
-      typeof window !== "undefined"
-        ? localStorage.getItem("atlas_token") || localStorage.getItem("token")
-        : null;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
     };
-    if (token) headers["Authorization"] = `Bearer ${token}`;
     return headers;
   };
 

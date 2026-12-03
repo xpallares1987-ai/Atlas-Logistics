@@ -19,8 +19,11 @@ import { logger } from "./config/logger.js";
 import { authMiddleware } from "./middleware/auth.js";
 import {
   requiresGlobalApiAuth,
+  isTicketAuthStreamRoute,
   normalizeRequestPathname,
 } from "./middleware/public-routes.js";
+import { createStreamAuthGuard } from "./middleware/stream-auth.js";
+import { createCsrfOriginGuard } from "./middleware/csrf-origin.js";
 import { isMetricsRequestAllowed } from "./middleware/metrics-access.js";
 import { sanitizeServerErrorsHook } from "./middleware/error-sanitizer.js";
 import { correlationIdPlugin } from "./middleware/correlation-id.js";
@@ -359,10 +362,19 @@ app.register(fastifyJwt, {
   secret: getJWTConfig().secret,
 });
 
+// CSRF: a state-changing request authenticated only by the session cookie must
+// come from an allowlisted origin (see csrf-origin.ts).
+app.addHook("onRequest", createCsrfOriginGuard(corsAllowlist));
+const requireStreamAuth = createStreamAuthGuard(corsAllowlist);
+
 // Protect API routes with a hardened pathname-based onRequest hook
 app.addHook("onRequest", async (request, reply) => {
   if (requiresGlobalApiAuth(request.url)) {
-    await authMiddleware(request, reply);
+    if (isTicketAuthStreamRoute(request.url)) {
+      await requireStreamAuth(request, reply);
+    } else {
+      await authMiddleware(request, reply);
+    }
     if (reply.sent) {
       return reply;
     }

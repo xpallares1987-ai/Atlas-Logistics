@@ -1,4 +1,6 @@
 import { useEffect, useRef, useCallback } from "react";
+import { withSseTicket } from "@atlas/shared";
+import { resolveApiUrl } from "./useApiQuery";
 
 export interface AppWebSocketOptions<T = unknown> {
   onMessage?: (data: T, rawEvent: MessageEvent) => void;
@@ -118,7 +120,7 @@ export function useAppWebSocket<T = unknown>(
     }
 
     isMountedRef.current = true;
-    const url = getWsUrl(path);
+    const baseUrl = getWsUrl(path);
 
     const scheduleReconnect = () => {
       if (!isMountedRef.current || !autoReconnect || reconnectTimerRef.current)
@@ -135,14 +137,26 @@ export function useAppWebSocket<T = unknown>(
       reconnectTimerRef.current = setTimeout(() => {
         reconnectTimerRef.current = null;
         if (isMountedRef.current) {
-          connect();
+          void connect();
         }
       }, delay);
     };
 
-    const connect = () => {
+    let connectSeq = 0;
+    const connect = async () => {
       if (!isMountedRef.current) return;
+      const seq = ++connectSeq;
       cleanupSocket();
+
+      // WebSocket cannot send an Authorization header and the session cookie may
+      // not travel cross-site, so every (re)connection carries a fresh,
+      // short-lived stream ticket (ADR 0074).
+      const url = await withSseTicket(
+        baseUrl,
+        resolveApiUrl("/api/events/ticket"),
+      );
+      // Bail out if unmounted or superseded by a newer connect() while waiting
+      if (!isMountedRef.current || seq !== connectSeq) return;
 
       try {
         const socket = new WebSocket(url);
@@ -216,7 +230,7 @@ export function useAppWebSocket<T = unknown>(
         (!wsRef.current || wsRef.current.readyState === WebSocket.CLOSED)
       ) {
         reconnectAttemptsRef.current = 0;
-        connect();
+        void connect();
       }
     };
 
@@ -229,7 +243,7 @@ export function useAppWebSocket<T = unknown>(
     let initTimer: ReturnType<typeof setTimeout> | null = setTimeout(() => {
       initTimer = null;
       if (isMountedRef.current) {
-        connect();
+        void connect();
       }
     }, 40);
 

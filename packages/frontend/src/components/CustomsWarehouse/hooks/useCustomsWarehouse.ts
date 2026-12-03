@@ -27,14 +27,9 @@ export function formatCurrencyEs(val: number): string {
 }
 
 function getAuthHeaders(): Record<string, string> {
-  const token =
-    typeof window !== "undefined"
-      ? localStorage.getItem("atlas_token") || localStorage.getItem("token")
-      : null;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
   return headers;
 }
 

@@ -89,19 +89,38 @@ export interface SessionCookie {
 // ============================================================================
 
 /**
+ * SameSite policy for the session cookie, from `SESSION_COOKIE_SAMESITE`
+ * (`lax` by default). Use `none` only when the SPA and the API are on different
+ * sites (e.g. GitHub Pages + Cloud Run); the cookie is then always `Secure`, and
+ * the CSRF origin guard (`src/middleware/csrf-origin.ts`) protects writes.
+ */
+export function resolveSessionCookieSameSite(): "lax" | "strict" | "none" {
+  const configured = (process.env.SESSION_COOKIE_SAMESITE || "")
+    .trim()
+    .toLowerCase();
+  if (configured === "strict" || configured === "none") return configured;
+  return "lax";
+}
+
+function sessionCookieAttributes(maxAge: number): SessionCookieAttributes {
+  const sameSite = resolveSessionCookieSameSite();
+  return {
+    httpOnly: true,
+    secure: sameSite === "none" || process.env.NODE_ENV === "production",
+    sameSite,
+    path: "/",
+    maxAge,
+  };
+}
+
+/**
  * Creates an HTTP cookie representation for an active session.
  */
 export function createSessionCookie(token: string): SessionCookie {
   return {
     name: SESSION_COOKIE_NAME,
     value: token,
-    attributes: {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: SESSION_DURATION_SEC,
-    },
+    attributes: sessionCookieAttributes(SESSION_DURATION_SEC),
   };
 }
 
@@ -112,13 +131,7 @@ export function createBlankSessionCookie(): SessionCookie {
   return {
     name: SESSION_COOKIE_NAME,
     value: "",
-    attributes: {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      path: "/",
-      maxAge: 0,
-    },
+    attributes: sessionCookieAttributes(0),
   };
 }
 

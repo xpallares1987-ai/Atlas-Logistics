@@ -39,11 +39,8 @@ const REVIEWED_PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   "/api/ai/config-status",
   // Vendor portal: magic-token auth in each route; token issuance requires a session
   "/api/portal/vendor/*",
-  // Real-time: SSE requires ?ticket= or a session inside the route
-  "/api/events",
-  "/api/dashboard/live",
-  "/api/ws/notifications",
-  "/api/warehouse/ws/*",
+  // Real-time: /api/events, /api/dashboard/live and the notifications sockets are
+  // NOT listed: the global hook authenticates them (ticket or session, ADR 0074).
   "/ws/*",
   // Swagger UI (disabled in production unless ENABLE_API_DOCS=true)
   "/docs",

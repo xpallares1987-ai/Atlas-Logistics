@@ -126,3 +126,21 @@ Replaces `oslo/password` (`Argon2id`) with standard Node.js `crypto.scrypt`:
 ### 6.2. Risks & Mitigations
 - **Active Session Invalidation**: Hashing session tokens means existing active sessions stored as plain tokens in `sessions` would fail lookup upon first upgrade.
   - *Mitigation*: For development and testing environments, sessions regenerate automatically on next login. For staging/production, a fallback lookup checks both raw token equality and hashed equality during a 30-day transition grace period.
+
+---
+
+## 7. Amendment (2026-12-03): The SPA authenticates with the session cookie only
+
+### 7.1. Context
+The SPA used to keep the Bearer JWT from `POST /api/auth/login` in `localStorage` (`atlas_token`) and attach it to every request. Any script that runs in the page (an XSS) could read that token and reuse it from anywhere until it expired, which is an account takeover.
+
+### 7.2. Decision
+- The browser keeps **no credential that scripts can read**. The session is the httpOnly `auth_session` cookie that login already sets. The SPA sends it with `credentials: "include"` (global fetch interceptor in `packages/frontend/src/main.tsx`, `authFetch`, `apiFetch`), learns who is signed in from `GET /api/auth/me`, and deletes any `atlas_token` / `token` left in `localStorage` by older builds.
+- The API still accepts `Authorization: Bearer` for non-browser clients (SDK, scripts, E2E fallback). Login still returns the token in its body for those clients; the SPA ignores it.
+- **SameSite** is set by `SESSION_COOKIE_SAMESITE` (`lax` by default, or `strict` / `none`). Deployments where the SPA and the API are on different sites (GitHub Pages + Cloud Run) must set `none`, which also forces `Secure`.
+- **CSRF**: a global `onRequest` hook (`src/middleware/csrf-origin.ts`) rejects with 403 `CSRF_ORIGIN_MISMATCH` any `POST`/`PUT`/`PATCH`/`DELETE` that carries the session cookie, has no Bearer header, and whose `Origin` (or `Referer`) is neither in the CORS allowlist (`CORS_ORIGIN`) nor the API's own host. `Origin: null` is rejected. Requests with neither header come from non-browser clients and pass, because browsers always send `Origin` on cross-origin requests.
+- Real-time streams (SSE and WebSocket) use the short-lived ticket of ADR 0074.
+
+### 7.3. Consequences
+- An XSS can still act in the page while it runs, but it can no longer steal a reusable credential.
+- With `SESSION_COOKIE_SAMESITE=none`, browsers that block third-party cookies (Safari, Firefox strict mode) do not send the cookie to a cross-site API, so those users cannot stay signed in. The durable fix is to serve the API on the same site as the SPA (for example `app.example.com` and `api.example.com`, or a reverse proxy under `/api`).
