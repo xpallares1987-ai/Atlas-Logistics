@@ -10,7 +10,9 @@ import NodeCache from "node-cache";
 import { db } from "../../db/index.js";
 import { invoices, invoiceItems, revenues } from "../../db/schema/finance.js";
 import { shipments, bookings } from "../../db/schema/operations.js";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { scopeByTenant } from "../../lib/tenancy/index.js";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -108,7 +110,8 @@ export const financialAnalyticsRoutes: FastifyPluginAsync = async (fastify) => {
             total: invoiceItems.total,
           })
           .from(invoiceItems)
-          .innerJoin(invoices, eq(invoiceItems.invoiceId, invoices.id));
+          .innerJoin(invoices, eq(invoiceItems.invoiceId, invoices.id))
+          .where(scopeByTenant(invoices.companyId));
 
         const categories = [
           { key: "Ocean Freight", match: ["Freight", "Ocean", "Air"] },
@@ -210,21 +213,26 @@ export const financialAnalyticsRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         const [shipmentsCount] = await db
           .select({ count: sql<number>`count(*)` })
-          .from(shipments);
+          .from(shipments)
+          .where(scopeByTenant(shipments.companyId));
 
         const [revenueSum] = await db
           .select({ total: sql<number>`sum(${revenues.amount})` })
-          .from(revenues);
+          .from(revenues)
+          .where(scopeToTenantShipments(revenues.shipmentId));
 
+        const invoiceTenant = scopeByTenant(invoices.companyId);
         const [pendingCount] = await db
           .select({ count: sql<number>`count(*)` })
           .from(invoices)
-          .where(sql`${invoices.status} IN ('DRAFT', 'ISSUED')`);
+          .where(
+            and(sql`${invoices.status} IN ('DRAFT', 'ISSUED')`, invoiceTenant),
+          );
 
         const [overdueCount] = await db
           .select({ count: sql<number>`count(*)` })
           .from(invoices)
-          .where(eq(invoices.status, "OVERDUE"));
+          .where(and(eq(invoices.status, "OVERDUE"), invoiceTenant));
 
         const hasData = shipmentsCount.count > 0;
 
@@ -277,6 +285,7 @@ export const financialAnalyticsRoutes: FastifyPluginAsync = async (fastify) => {
             count: sql<number>`count(*)`,
           })
           .from(bookings)
+          .where(scopeByTenant(bookings.customerId))
           .groupBy(bookings.status);
 
         let volumeByStatus = [

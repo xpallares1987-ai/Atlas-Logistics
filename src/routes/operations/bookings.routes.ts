@@ -15,6 +15,11 @@ import {
 import { companies } from "../../db/schema/core.js";
 import { invoices, invoiceItems } from "../../db/schema/finance.js";
 import { eq } from "drizzle-orm";
+import {
+  scopeByTenant,
+  tenantOwnerForWrite,
+  TenantAccessDeniedError,
+} from "../../lib/tenancy/index.js";
 import { ensureOperationsSeedData } from "./seed-data.js";
 import {
   confirmBookingToShipment,
@@ -85,7 +90,8 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
             id: companies.id,
             name: companies.name,
           })
-          .from(companies);
+          .from(companies)
+          .where(scopeByTenant(companies.id));
         return reply.send(allCompanies);
       } catch (error: unknown) {
         return reply.code(500).send({
@@ -113,7 +119,11 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
     async (_request, reply) => {
       try {
         await ensureOperationsSeedData();
-        const items = await db.select().from(bookings).limit(50);
+        const items = await db
+          .select()
+          .from(bookings)
+          .where(scopeByTenant(bookings.customerId))
+          .limit(50);
         const mappedItems = items.map((b) => ({
           ...b,
           customer: b.customerId === "c-1" ? "Demo Customer Ltd" : b.customerId,
@@ -148,7 +158,11 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
     async (_request, reply) => {
       try {
         await ensureOperationsSeedData();
-        const items = await db.select().from(bookings).limit(50);
+        const items = await db
+          .select()
+          .from(bookings)
+          .where(scopeByTenant(bookings.customerId))
+          .limit(50);
 
         const mappedItems = items.map((b) => {
           const hash =
@@ -235,7 +249,7 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
               body.bookingReference ||
               body.referenceNumber ||
               `BKG-${Date.now()}`,
-            customerId: body.customerId || "c-1",
+            customerId: tenantOwnerForWrite(body.customerId) || "c-1",
             status: body.status || "Pending",
             origin: body.origin,
             destination: body.destination,
@@ -264,6 +278,9 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
           containers: [],
         });
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
         return reply.code(500).send({
           error:
             error instanceof Error ? error.message : "Error creating booking",
@@ -303,7 +320,7 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
         if (body.commodities)
           updateData.cargoDetails = JSON.stringify(body.commodities);
         if (body.customer && body.customer !== "Demo Customer Ltd") {
-          updateData.customerId = body.customer;
+          updateData.customerId = tenantOwnerForWrite(body.customer);
         }
 
         const updated = await db.transaction(async (tx) => {
@@ -418,6 +435,9 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
           containers: [],
         });
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
         return reply.code(500).send({
           error:
             error instanceof Error ? error.message : "Error updating booking",

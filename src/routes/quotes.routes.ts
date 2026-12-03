@@ -17,6 +17,11 @@ import {
   companies,
 } from "../db/schema/index.js";
 import { eq, and, sql } from "drizzle-orm";
+import {
+  scopeByTenant,
+  tenantOwnerForWrite,
+  TenantAccessDeniedError,
+} from "../lib/tenancy/index.js";
 import { alias } from "drizzle-orm/sqlite-core";
 import { validate } from "../middleware/validate.js";
 import { CreateQuoteSchema } from "@atlas/shared/src/logistics-schemas.js";
@@ -242,7 +247,10 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           return allRates;
         }
 
-        const allQuotes = await db.select().from(quotes);
+        const allQuotes = await db
+          .select()
+          .from(quotes)
+          .where(scopeByTenant(quotes.customerId));
         return allQuotes;
       } catch (_error: unknown) {
         fastify.log.warn(
@@ -482,7 +490,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     async (request, reply) => {
       try {
         const data = request.body;
-        let customerId = data.customerId;
+        let customerId = tenantOwnerForWrite(data.customerId);
         if (!customerId) {
           const firstCompany = await db
             .select({ id: companies.id })
@@ -510,6 +518,9 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           .returning();
         return newQuote[0];
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
         const message =
           error instanceof Error ? error.message : "Internal Server Error";
         return reply.code(500).send({ error: message });
@@ -541,13 +552,23 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     async (request, reply) => {
       try {
         const { id } = request.params;
+        const changes = { ...request.body };
+        if ("customerId" in changes) {
+          // A tenant-bound caller may not hand its quote to another company.
+          changes.customerId = tenantOwnerForWrite(
+            typeof changes.customerId === "string" ? changes.customerId : null,
+          );
+        }
         const updatedQuote = await db
           .update(quotes)
-          .set(request.body)
+          .set(changes)
           .where(eq(quotes.id, id))
           .returning();
         return updatedQuote[0];
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
         const message =
           error instanceof Error ? error.message : "Internal Server Error";
         return reply.code(500).send({ error: message });

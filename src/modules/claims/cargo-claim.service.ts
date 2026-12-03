@@ -1,6 +1,7 @@
 import { db } from "../../db/index.js";
 import { cargoClaims } from "../../db/schema/claims.js";
 import { eq, desc } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   CarrierLiabilityService,
   TransportConvention,
@@ -137,6 +138,7 @@ export class CargoClaimService {
     const all = await db
       .select()
       .from(cargoClaims)
+      .where(scopeToTenantShipments(cargoClaims.shipmentId))
       .orderBy(desc(cargoClaims.createdAt));
 
     return all.filter((c) => {

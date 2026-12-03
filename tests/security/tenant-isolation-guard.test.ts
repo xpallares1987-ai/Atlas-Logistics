@@ -10,7 +10,7 @@
 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import jwt from "jsonwebtoken";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 
 if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
@@ -354,7 +354,116 @@ describe("Central tenant guard (ADR 0076)", () => {
 });
 
 // ============================================================================
-// 3. UNIT: REFERENCE EXTRACTION & LIST SCOPING
+// 3. LIST ENDPOINTS & WRITES SCOPED TO THE CALLER'S COMPANY
+// ============================================================================
+
+interface ListProbe {
+  name: string;
+  url: string;
+  /** Pulls the ids of the returned records out of the response body. */
+  ids: (body: unknown) => string[];
+  fixtureId: () => string;
+}
+
+const asArray = (body: unknown): Array<Record<string, unknown>> =>
+  Array.isArray(body) ? (body as Array<Record<string, unknown>>) : [];
+
+const listProbes: ListProbe[] = [
+  {
+    name: "quotes",
+    url: "/api/quotes",
+    ids: (b) => asArray(b).map((r) => String(r.id)),
+    fixtureId: () => ids.quote,
+  },
+  {
+    name: "documents",
+    url: "/api/documents",
+    ids: (b) => asArray(b).map((r) => String(r.id)),
+    fixtureId: () => ids.document,
+  },
+  {
+    name: "claims",
+    url: "/api/claims",
+    ids: (b) => asArray(b).map((r) => String(r.id)),
+    fixtureId: () => ids.claim,
+  },
+  {
+    name: "operations bookings",
+    url: "/api/operations/bookings",
+    ids: (b) => asArray(b).map((r) => String(r.id)),
+    fixtureId: () => ids.booking,
+  },
+  {
+    name: "operations companies",
+    url: "/api/operations/companies",
+    ids: (b) => asArray(b).map((r) => String(r.id)),
+    fixtureId: () => OWNER_CO,
+  },
+];
+
+describe("List endpoints scoped to the caller's company", () => {
+  describe.each(listProbes)("$name", (probe) => {
+    const list = async (authorization: string) => {
+      const res = await app.inject({
+        method: "GET",
+        url: probe.url,
+        headers: { authorization },
+      });
+      expect(res.statusCode).toBe(200);
+      return probe.ids(res.json());
+    };
+
+    it("hides another company's records", async () => {
+      expect(await list(foreignAuth)).not.toContain(probe.fixtureId());
+    });
+
+    it("shows the owning company its records", async () => {
+      expect(await list(ownerAuth)).toContain(probe.fixtureId());
+    });
+  });
+
+  it("dashboard aggregates exclude other companies' shipments", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/dashboard",
+      headers: { authorization: foreignAuth },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain(ids.shipment);
+  });
+
+  it("refuses to create a quote for another company", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/quotes",
+      headers: { authorization: foreignAuth },
+      payload: {
+        // The quote schema requires a UUID owner; any company but the caller's.
+        customerId: randomUUID(),
+        quoteNumber: `QT-TG-X-${suffix.toUpperCase()}`,
+        equipment: "40HC",
+        buyRateTotal: 1,
+        sellMargin: 1,
+        sellRateTotal: 2,
+        validTo: new Date(Date.now() + 86_400_000).toISOString(),
+      },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("refuses to create an operations booking for another company", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/operations/bookings",
+      headers: { authorization: foreignAuth },
+      payload: { customerId: OWNER_CO, origin: "ESBCN", destination: "USNYC" },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+});
+
+// ============================================================================
+// 4. UNIT: REFERENCE EXTRACTION & LIST SCOPING
 // ============================================================================
 
 describe("collectTenantReferences", () => {

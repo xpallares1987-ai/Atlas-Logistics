@@ -20,6 +20,7 @@ import {
   type PdfOptionalDomainRecord,
 } from "../pdf.service.js";
 import { logger } from "../../config/logger.js";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 
 export type OfficialDocumentType =
   | "HBL"
@@ -594,6 +595,7 @@ export class DocumentSignerService {
     const query = db
       .select()
       .from(documents)
+      .where(scopeToTenantShipments(documents.shipmentId))
       .orderBy(desc(documents.createdAt));
     const all = await query;
     return all.filter((d) => {

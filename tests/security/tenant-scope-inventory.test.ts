@@ -28,6 +28,12 @@ const NO_TENANT_DATA: Readonly<Record<string, string>> = {
     "the caller's own WebAuthn credentials",
 };
 
+/** Route files whose list queries are scoped inside the service they call. */
+const SCOPED_IN_SERVICE: Readonly<Record<string, string>> = {
+  "src/modules/claims/claims.routes.ts":
+    "src/modules/claims/cargo-claim.service.ts",
+};
+
 /**
  * Route files whose by-id access is covered by the central guard but whose
  * list endpoints are not yet scoped to the caller's company. Remove a file
@@ -44,7 +50,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/cargo-insurance/cargo-insurance.routes.ts",
   "src/modules/cbam/cbam.routes.ts",
   "src/modules/chartering/chartering-laytime.routes.ts",
-  "src/modules/claims/claims.routes.ts",
   "src/modules/cold-chain/cold-chain.routes.ts",
   "src/modules/cross-border/cross-border.routes.ts",
   "src/modules/customs-warehouse/customs-warehouse.routes.ts",
@@ -94,10 +99,8 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/customs-filing.routes.ts",
   "src/routes/customs/customs-brokerage.routes.ts",
   "src/routes/customs/ncts.routes.ts",
-  "src/routes/dashboard.routes.ts",
   "src/routes/dcsa-vgm.routes.ts",
   "src/routes/dcsa.routes.ts",
-  "src/routes/documents.routes.ts",
   "src/routes/drayage.routes.ts",
   "src/routes/edi-reconciliation.routes.ts",
   "src/routes/edi.routes.ts",
@@ -105,13 +108,11 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/exceptions.routes.ts",
   "src/routes/external-governance.routes.ts",
   "src/routes/financial.routes.ts",
-  "src/routes/financial/analytics.routes.ts",
   "src/routes/financial/freight-matching.routes.ts",
   "src/routes/financial/iso20022.routes.ts",
   "src/routes/financial/settlements.routes.ts",
   "src/routes/marine-telemetry.routes.ts",
   "src/routes/operations.routes.ts",
-  "src/routes/operations/bookings.routes.ts",
   "src/routes/operations/crossdock-cfs.routes.ts",
   "src/routes/operations/demurrage.routes.ts",
   "src/routes/operations/intermodal.routes.ts",
@@ -120,7 +121,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/organization.routes.ts",
   "src/routes/portal-vendor.routes.ts",
   "src/routes/purchase-orders.routes.ts",
-  "src/routes/quotes.routes.ts",
   "src/routes/schedules.routes.ts",
   "src/routes/scm-v1.routes.ts",
   "src/routes/scm/resolution-plans.routes.ts",
@@ -179,7 +179,11 @@ describe("Tenant scope inventory (ADR 0076)", () => {
       const source = read(file);
       if (isReExportStub(source)) return false;
       if (TENANCY_HELPERS.test(source)) return false;
-      return !(file in NO_TENANT_DATA) && !PENDING_LIST_SCOPING.includes(file);
+      return (
+        !(file in NO_TENANT_DATA) &&
+        !(file in SCOPED_IN_SERVICE) &&
+        !PENDING_LIST_SCOPING.includes(file)
+      );
     });
     expect(
       unclassified,
@@ -198,9 +202,18 @@ describe("Tenant scope inventory (ADR 0076)", () => {
     ).toEqual([]);
   });
 
+  it("checks that services named as scoping a route file really do", () => {
+    const unscoped = Object.entries(SCOPED_IN_SERVICE)
+      .filter(([, service]) => !TENANCY_HELPERS.test(read(service)))
+      .map(([route]) => route);
+    expect(unscoped).toEqual([]);
+  });
+
   it("never lists a file both as pending and as holding no tenant data", () => {
     expect(
-      PENDING_LIST_SCOPING.filter((file) => file in NO_TENANT_DATA),
+      PENDING_LIST_SCOPING.filter(
+        (file) => file in NO_TENANT_DATA || file in SCOPED_IN_SERVICE,
+      ),
     ).toEqual([]);
   });
 });

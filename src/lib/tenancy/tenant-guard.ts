@@ -55,6 +55,18 @@ async function ownerViaShipment(shipmentId: string | null | undefined) {
   return owner ?? null;
 }
 
+/** Owner company of the document stored at `url`, if any row records it. */
+export async function ownerOfDocumentUrl(
+  url: string,
+): Promise<string | null | undefined> {
+  const rows = await db
+    .select({ shipmentId: documents.shipmentId })
+    .from(documents)
+    .where(eq(documents.url, url))
+    .limit(1);
+  return rows[0] ? ownerViaShipment(rows[0].shipmentId) : undefined;
+}
+
 export const TENANT_RESOURCE_OWNERS: Record<TenantResourceKind, OwnerLookup> = {
   shipment: ownerOfShipment,
   booking: async (id) => {

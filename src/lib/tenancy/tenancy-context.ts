@@ -82,6 +82,33 @@ export function assertTenantAccess(
 }
 
 /**
+ * Owner company to stamp on a record a request creates or reassigns.
+ * A tenant-bound caller always writes into its own company: a missing owner
+ * defaults to it and a different one is refused. Callers that cross tenants
+ * (and code outside a request) get the requested owner unchanged.
+ */
+export function tenantOwnerForWrite(
+  requestedOwnerId: string | null | undefined,
+  context?: TenantContext | null,
+): string | undefined {
+  const current = context ?? getCurrentTenant();
+  if (!current || current.isSuperAdmin) {
+    return requestedOwnerId ?? undefined;
+  }
+  if (!current.organizationId || current.organizationId === "org_default") {
+    throw new TenantAccessDeniedError(
+      "Access denied: authenticated tenant organization context is missing",
+    );
+  }
+  if (requestedOwnerId && requestedOwnerId !== current.organizationId) {
+    throw new TenantAccessDeniedError(
+      "Cross-tenant access violation: cannot write records for a different organization",
+    );
+  }
+  return current.organizationId;
+}
+
+/**
  * Generic Drizzle query scoping helper.
  * Generates an SQL condition `eq(column, currentOrgId)`.
  *

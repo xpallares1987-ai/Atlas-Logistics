@@ -9,6 +9,7 @@ import { FastifyPluginAsync } from "fastify";
 import { db } from "../db/index.js";
 import { shipments, invoices } from "../db/schema/index.js";
 import { sql, eq, desc, and, gte, lte } from "drizzle-orm";
+import { scopeByTenant } from "../lib/tenancy/index.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   buildErrorResponses,
@@ -63,6 +64,16 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
         const shipmentConditions = [];
         const activeShipmentConditions = [eq(shipments.status, "IN_TRANSIT")];
         const completedShipmentConditions = [eq(shipments.status, "DELIVERED")];
+
+        // Tenant-bound callers only aggregate their own company's records.
+        const invoiceTenant = scopeByTenant(invoices.companyId);
+        const shipmentTenant = scopeByTenant(shipments.companyId);
+        if (invoiceTenant) invoiceConditions.push(invoiceTenant);
+        if (shipmentTenant) {
+          shipmentConditions.push(shipmentTenant);
+          activeShipmentConditions.push(shipmentTenant);
+          completedShipmentConditions.push(shipmentTenant);
+        }
 
         if (start) {
           const startDate = new Date(start);
