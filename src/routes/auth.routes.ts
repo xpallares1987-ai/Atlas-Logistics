@@ -14,12 +14,13 @@ import {
   userTotpCredentials,
   authAuditLogs,
 } from "../db/schema/core.js";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, sql } from "drizzle-orm";
 import QRCode from "qrcode";
 import jwt from "jsonwebtoken";
 import { getJWTConfig } from "../config/jwt.js";
 import {
   verifyPassword,
+  hashPassword,
   invalidateSession,
   createSession,
   hashSessionToken,
@@ -97,7 +98,10 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
-      const { email, password } = request.body || {};
+      const { email: rawEmail, password } = request.body || {};
+      // Emails are matched case-insensitively ("Ana@x.com" is "ana@x.com").
+      const email =
+        typeof rawEmail === "string" ? rawEmail.trim().toLowerCase() : "";
       const ip = request.ip;
       const userAgent = request.headers["user-agent"] || "";
 
@@ -111,10 +115,13 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         const userResult = await db
           .select()
           .from(users)
-          .where(eq(users.email, email))
+          .where(sql`lower(${users.email}) = ${email}`)
           .limit(1);
 
         if (userResult.length === 0) {
+          // Spend the same scrypt time as a real check so response timing
+          // does not reveal which emails have accounts.
+          await verifyPassword(password, await getTimingDummyHash());
           await db.insert(authAuditLogs).values({
             id: `audit_${randomBytes(12).toString("hex")}`,
             email,
@@ -151,6 +158,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         }
 
         if (!user.hashedPassword) {
+          await verifyPassword(password, await getTimingDummyHash());
           return reply.code(401).send({ error: "Invalid credentials" });
         }
 
@@ -1262,5 +1270,12 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     },
   );
 };
+
+let timingDummyHash: Promise<string> | null = null;
+/** A scrypt hash of a random password, computed once, for constant-time misses. */
+function getTimingDummyHash(): Promise<string> {
+  timingDummyHash ??= hashPassword(randomBytes(16).toString("hex"));
+  return timingDummyHash;
+}
 
 export default authRoutes;

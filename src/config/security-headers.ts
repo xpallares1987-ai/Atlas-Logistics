@@ -155,8 +155,9 @@ export function getCSPDirectives(
   // Strict CSP for production
   return {
     defaultSrc: ["'self'"],
-    scriptSrc: ["'self'", "'nonce-{random}'"],
-    styleSrc: ["'self'", "'nonce-{random}'"],
+    // Nonces are added per response by @fastify/helmet (enableCSPNonces).
+    scriptSrc: ["'self'"],
+    styleSrc: ["'self'"],
     imgSrc: ["'self'", "data:", "https:"],
     fontSrc: ["'self'"],
     connectSrc: ["'self'"],

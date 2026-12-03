@@ -224,6 +224,17 @@ describe("Pre-v1.20.0 Remediation Suite (ATL-01..ATL-12)", () => {
     });
     expect(newLogin.statusCode).toBe(200);
 
+    // Email lookup ignores case and surrounding whitespace
+    const caseLogin = await app.inject({
+      method: "POST",
+      url: "/api/auth/login",
+      payload: {
+        email: `  ${testUserEmail.toUpperCase()} `,
+        password: "RotatedPass#2027",
+      },
+    });
+    expect(caseLogin.statusCode).toBe(200);
+
     // 6. Logout invalidates auth_session in SQLite
     const { createSession } = await import("../src/lib/auth.js");
     const sess = await createSession(testUserId);

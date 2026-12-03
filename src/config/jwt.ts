@@ -55,7 +55,6 @@ export function validateJWTConfig(): JWTConfig {
 
   if (isProduction && JWT_SECRET.includes("test")) {
     logger.warn(
-      { secret: JWT_SECRET.substring(0, 8) + "..." },
       "JWT_SECRET appears to be a test secret in production environment",
     );
   }
