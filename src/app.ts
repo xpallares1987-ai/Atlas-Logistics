@@ -202,12 +202,14 @@ logSecurityConfig(isProduction);
 
 // Security Middlewares
 app.register(fastifyHelmet, {
+  enableCSPNonces: isProduction,
   contentSecurityPolicy: isProduction
     ? {
         directives: {
           defaultSrc: ["'self'"],
-          scriptSrc: ["'self'", "'nonce-%{nonce}'"],
-          styleSrc: ["'self'", "'nonce-%{nonce}'"],
+          // enableCSPNonces appends a fresh per-response nonce to both.
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           frameAncestors: ["'none'"],

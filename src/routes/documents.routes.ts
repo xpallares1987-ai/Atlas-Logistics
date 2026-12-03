@@ -5,6 +5,7 @@
  * @see {@link docs/superpowers/plans/2026-11-15-issue-9-strict-eslint-restoration-routes.md}
  */
 
+import { attachmentDisposition } from "../lib/content-disposition.js";
 import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import {
   PDFService,
@@ -397,7 +398,7 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         reply.header("Content-Type", "application/pdf");
         reply.header(
           "Content-Disposition",
-          `attachment; filename=HBL-${data.shipmentId}.pdf`,
+          attachmentDisposition("HBL-", data.shipmentId, "pdf"),
         );
         return reply.send(pdfBuffer);
       } catch (error: unknown) {
@@ -434,7 +435,7 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         reply.header("Content-Type", "application/pdf");
         reply.header(
           "Content-Disposition",
-          `attachment; filename=Booking-${data.referenceNumber}.pdf`,
+          attachmentDisposition("Booking-", data.referenceNumber, "pdf"),
         );
         return reply.send(pdfBuffer);
       } catch (error: unknown) {
