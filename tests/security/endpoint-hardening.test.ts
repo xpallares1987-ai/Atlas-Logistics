@@ -138,6 +138,17 @@ describe("EDI inbound HMAC with replay protection", () => {
     expect(ttl).toBeLessThanOrEqual(EDI_SIGNATURE_TOLERANCE_SECONDS * 1000);
   });
 
+  it("fails closed when Redis does not answer in time", async () => {
+    const hanging = new RedisEdiReplayStore(
+      { set: () => new Promise<string | null>(() => {}) },
+      20,
+    );
+    expect(await verify({ replayCache: hanging })).toEqual({
+      ok: false,
+      reason: "replay_store_unavailable",
+    });
+  });
+
   it("fails closed when the replay store is unavailable", async () => {
     const broken = {
       remember: () => Promise.reject(new Error("redis down")),

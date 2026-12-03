@@ -37,9 +37,10 @@ Rejections answer `401` with a `code` (`missing_timestamp`, `invalid_timestamp`,
 Requests without `x-edi-signature` keep using the regular session or Bearer authentication.
 
 ### Replay store
+
 Accepted signatures are recorded in Redis, which the backend already depends on for BullMQ and which is mandatory in production (`connectRedis` refuses to start without it). Each accepted request runs one atomic `SET edi:webhook:replay:<signature> 1 PX <ttl> NX`, with the TTL ending when the timestamp leaves the window. The Kubernetes deployment runs several backend replicas (`k8s/01-atlas-deployment.yaml`), so the store must be shared: a replay routed to another pod finds the key and is rejected.
 
-If Redis cannot be reached, verification fails closed with `503` and `code: "replay_store_unavailable"`. Accepting the request would reopen the replay hole. The carrier retries later with a new timestamp.
+If Redis cannot be reached or does not answer within 2 seconds (the shared client queues commands while disconnected, so the wait is bounded explicitly), verification fails closed with `503` and `code: "replay_store_unavailable"`. Accepting the request would reopen the replay hole. The carrier retries later with a new timestamp.
 
 `EdiReplayCache`, a bounded in-process map, implements the same interface for unit tests and single-process tooling only.
 

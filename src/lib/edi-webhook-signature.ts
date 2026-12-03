@@ -55,6 +55,13 @@ export interface EdiReplayStore {
   ): Promise<boolean> | boolean;
 }
 
+/**
+ * Longest wait for the replay store. The shared ioredis client queues commands
+ * while disconnected (`maxRetriesPerRequest: null`), so without a bound a Redis
+ * outage would hang inbound EDI instead of failing closed.
+ */
+export const EDI_REPLAY_STORE_TIMEOUT_MS = 2_000;
+
 /** Key prefix for replay records in Redis. */
 export const EDI_REPLAY_KEY_PREFIX = "edi:webhook:replay:";
 
@@ -73,6 +80,7 @@ export class RedisEdiReplayStore implements EdiReplayStore {
         nx: "NX",
       ): Promise<string | null>;
     },
+    private readonly timeoutMs = EDI_REPLAY_STORE_TIMEOUT_MS,
   ) {}
 
   async remember(
@@ -81,14 +89,28 @@ export class RedisEdiReplayStore implements EdiReplayStore {
     nowMs: number,
   ): Promise<boolean> {
     const ttlMs = Math.max(1, Math.ceil(expiresAtMs - nowMs));
-    const result = await this.client.set(
-      `${EDI_REPLAY_KEY_PREFIX}${signature}`,
-      "1",
-      "PX",
-      ttlMs,
-      "NX",
-    );
-    return result === "OK";
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new Error("EDI replay store timed out")),
+        this.timeoutMs,
+      );
+    });
+    try {
+      const result = await Promise.race([
+        this.client.set(
+          `${EDI_REPLAY_KEY_PREFIX}${signature}`,
+          "1",
+          "PX",
+          ttlMs,
+          "NX",
+        ),
+        timeout,
+      ]);
+      return result === "OK";
+    } finally {
+      clearTimeout(timer);
+    }
   }
 }
 
