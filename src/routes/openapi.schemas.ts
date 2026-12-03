@@ -60,6 +60,21 @@ export const OPENAPI_FLEXIBLE_ARRAY_SCHEMA = {
   items: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
 } as const;
 
+/**
+ * Non-stripping success envelope shared by engine and workflow routes that reply
+ * with `{ success, message?, data, ...extra }`. Undeclared top-level keys (for
+ * example `certificate` or `benchmarks`) pass through fast-json-stringify unchanged.
+ */
+export const OPENAPI_RESULT_ENVELOPE_SCHEMA = {
+  type: "object",
+  additionalProperties: true,
+  properties: {
+    success: { type: "boolean" },
+    message: { type: "string" },
+    data: { description: "Result payload returned by the route." },
+  },
+} as const;
+
 // ============================================================================
 // 2. SCHEMA COMPOSITION HELPERS
 // ============================================================================

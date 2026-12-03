@@ -7,6 +7,10 @@
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { nctsTransitService } from "../../services/customs/ncts-transit.service.js";
+import {
+  OPENAPI_RESULT_ENVELOPE_SCHEMA,
+  buildErrorResponses,
+} from "../openapi.schemas.js";
 
 export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   // 1. List Transit Operations
@@ -16,6 +20,10 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       schema: {
         summary: "List all NCTS Phase 5 transit operations",
         tags: ["Customs & Compliance"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -41,6 +49,10 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         summary:
           "Get NCTS Phase 5 transit operation by ID with transmission log",
         tags: ["Customs & Compliance"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -95,6 +107,10 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
       schema: {
         summary: "Create a new NCTS Phase 5 transit operation (T1/T2)",
         tags: ["Customs & Compliance"],
+        response: {
+          201: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -125,6 +141,10 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         summary:
           "Submit departure declaration (CC015C) and process release (CC029C)",
         tags: ["Customs & Compliance"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -158,6 +178,10 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         summary:
           "Notify arrival at destination office (CC007A) and discharge transit (CC025A)",
         tags: ["Customs & Compliance"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
