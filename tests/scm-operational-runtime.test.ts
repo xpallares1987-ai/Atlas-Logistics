@@ -3,10 +3,7 @@ import Fastify, { FastifyInstance } from "fastify";
 import { eq } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import scmV1Routes from "../src/routes/scm-v1.routes.js";
-import {
-  outboxBus,
-  ensureScmFoundationTables,
-} from "../src/scm/kernel/outbox-bus.js";
+import { outboxBus } from "../src/scm/kernel/outbox-bus.js";
 import {
   scmOutboxMessages,
   scmInboxProcessedMessages,
@@ -31,7 +28,6 @@ describe("SCM Logical Model v1 — Vertical Slice 3: Reliable Event Processing &
     app = Fastify();
     await app.register(scmV1Routes, { prefix: "/api/scm/v1" });
     await app.ready();
-    await ensureScmFoundationTables();
   });
 
   afterAll(async () => {

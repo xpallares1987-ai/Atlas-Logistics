@@ -8,7 +8,7 @@
 import { FastifyPluginAsync } from "fastify";
 import { v4 as uuidv4 } from "uuid";
 import crypto from "node:crypto";
-import { db, client } from "../db/index.js";
+import { db } from "../db/index.js";
 import {
   dataSources,
   sourceRecords,
@@ -46,75 +46,7 @@ interface UnlocodeLookupQuery {
   limit?: string;
 }
 
-let tablesEnsured = false;
-
-export async function ensureExternalGovernanceTables(): Promise<void> {
-  if (tablesEnsured || !client?.execute) return;
-
-  await client.execute(`CREATE TABLE IF NOT EXISTS data_sources (
-    id TEXT PRIMARY KEY,
-    code TEXT NOT NULL UNIQUE,
-    name TEXT NOT NULL,
-    type TEXT NOT NULL DEFAULT 'OPEN_DATA',
-    website_url TEXT,
-    terms_url TEXT,
-    description TEXT,
-    created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
-    updated_at INTEGER,
-    is_deleted INTEGER NOT NULL DEFAULT 0,
-    is_active INTEGER NOT NULL DEFAULT 1,
-    metadata TEXT,
-    tags TEXT
-  );`);
-
-  await client.execute(`CREATE TABLE IF NOT EXISTS source_records (
-    id TEXT PRIMARY KEY,
-    source_id TEXT NOT NULL REFERENCES data_sources(id),
-    external_id TEXT NOT NULL,
-    source_url TEXT,
-    raw_payload TEXT NOT NULL,
-    normalized_payload TEXT,
-    sha256_hash TEXT NOT NULL,
-    retrieved_at INTEGER NOT NULL,
-    version_tag TEXT,
-    created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
-    updated_at INTEGER,
-    is_deleted INTEGER NOT NULL DEFAULT 0,
-    is_active INTEGER NOT NULL DEFAULT 1,
-    metadata TEXT,
-    tags TEXT
-  );`);
-
-  await client.execute(`CREATE TABLE IF NOT EXISTS entity_source_links (
-    id TEXT PRIMARY KEY,
-    entity_type TEXT NOT NULL,
-    entity_id TEXT NOT NULL,
-    source_record_id TEXT NOT NULL REFERENCES source_records(id),
-    match_confidence REAL NOT NULL DEFAULT 1.0,
-    match_method TEXT NOT NULL DEFAULT 'EXACT_CODE',
-    verified_at INTEGER NOT NULL,
-    verified_by TEXT,
-    created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
-    updated_at INTEGER,
-    is_deleted INTEGER NOT NULL DEFAULT 0,
-    is_active INTEGER NOT NULL DEFAULT 1,
-    metadata TEXT,
-    tags TEXT
-  );`);
-
-  await client.execute(
-    `CREATE INDEX IF NOT EXISTS source_records_src_ext_idx ON source_records(source_id, external_id);`,
-  );
-  await client.execute(
-    `CREATE INDEX IF NOT EXISTS entity_source_links_entity_idx ON entity_source_links(entity_type, entity_id);`,
-  );
-
-  tablesEnsured = true;
-}
-
 export const externalGovernanceRoutes: FastifyPluginAsync = async (fastify) => {
-  await ensureExternalGovernanceTables();
-
   // 1. List Data Sources
   fastify.get(
     "/sources",

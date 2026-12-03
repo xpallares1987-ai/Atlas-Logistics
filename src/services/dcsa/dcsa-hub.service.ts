@@ -60,117 +60,7 @@ export interface CreateDcsaSubscriptionInput {
   equipmentReference?: string;
 }
 
-let dcsaTablesEnsured = false;
-
 export class DcsaHubService {
-  /**
-   * Ensure dedicated SQLite tables exist for DCSA Subscriptions and Event Logs
-   */
-  public static async ensureTables(): Promise<void> {
-    if (dcsaTablesEnsured) return;
-
-    try {
-      await db.run(
-        sql.raw(`
-        CREATE TABLE IF NOT EXISTS dcsa_event_subscriptions (
-          subscription_id TEXT PRIMARY KEY NOT NULL,
-          carrier_code TEXT NOT NULL,
-          callback_url TEXT NOT NULL,
-          secret_token TEXT NOT NULL,
-          event_type_filters_json TEXT NOT NULL DEFAULT '[]',
-          booking_reference TEXT,
-          equipment_reference TEXT,
-          status TEXT NOT NULL DEFAULT 'ACTIVE',
-          delivery_count INTEGER NOT NULL DEFAULT 0,
-          last_delivered_at INTEGER,
-          last_error TEXT,
-          created_at INTEGER NOT NULL,
-          updated_at INTEGER NOT NULL,
-          is_deleted INTEGER NOT NULL DEFAULT 0,
-          is_active INTEGER NOT NULL DEFAULT 1,
-          metadata TEXT,
-          tags TEXT
-        );
-      `),
-      );
-
-      await db.run(
-        sql.raw(`
-        CREATE TABLE IF NOT EXISTS dcsa_events_log (
-          event_id TEXT PRIMARY KEY NOT NULL,
-          event_type TEXT NOT NULL,
-          event_classifier_code TEXT NOT NULL DEFAULT 'ACT',
-          event_date_time TEXT NOT NULL,
-          carrier_booking_reference TEXT,
-          transport_document_reference TEXT,
-          equipment_reference TEXT,
-          event_type_code TEXT NOT NULL,
-          location_locode TEXT NOT NULL,
-          vessel_imo_number TEXT,
-          vessel_name TEXT,
-          voyage_number TEXT,
-          payload_json TEXT NOT NULL,
-          signature_verified INTEGER NOT NULL DEFAULT 1,
-          scm_linked_shipment_id TEXT,
-          processed_status TEXT NOT NULL DEFAULT 'PROCESSED',
-          exception_triggered INTEGER NOT NULL DEFAULT 0,
-          created_at INTEGER NOT NULL,
-          updated_at INTEGER NOT NULL,
-          is_deleted INTEGER NOT NULL DEFAULT 0,
-          is_active INTEGER NOT NULL DEFAULT 1,
-          metadata TEXT,
-          tags TEXT
-        );
-      `),
-      );
-
-      await db.run(
-        sql.raw(
-          `CREATE INDEX IF NOT EXISTS idx_dcsa_subs_carrier ON dcsa_event_subscriptions(carrier_code);`,
-        ),
-      );
-      await db.run(
-        sql.raw(
-          `CREATE INDEX IF NOT EXISTS idx_dcsa_events_type ON dcsa_events_log(event_type);`,
-        ),
-      );
-      await db.run(
-        sql.raw(
-          `CREATE INDEX IF NOT EXISTS idx_dcsa_events_bkg ON dcsa_events_log(carrier_booking_reference);`,
-        ),
-      );
-      await db.run(
-        sql.raw(
-          `CREATE INDEX IF NOT EXISTS idx_dcsa_events_eq ON dcsa_events_log(equipment_reference);`,
-        ),
-      );
-
-      // Resilient column migrations for existing tables
-      const alterCols = [
-        "ALTER TABLE dcsa_event_subscriptions ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0;",
-        "ALTER TABLE dcsa_event_subscriptions ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;",
-        "ALTER TABLE dcsa_event_subscriptions ADD COLUMN metadata TEXT;",
-        "ALTER TABLE dcsa_event_subscriptions ADD COLUMN tags TEXT;",
-        "ALTER TABLE dcsa_events_log ADD COLUMN is_deleted INTEGER NOT NULL DEFAULT 0;",
-        "ALTER TABLE dcsa_events_log ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1;",
-        "ALTER TABLE dcsa_events_log ADD COLUMN metadata TEXT;",
-        "ALTER TABLE dcsa_events_log ADD COLUMN tags TEXT;",
-      ];
-      for (const statement of alterCols) {
-        try {
-          await db.run(sql.raw(statement));
-        } catch (_ignore) {}
-      }
-
-      dcsaTablesEnsured = true;
-    } catch (err) {
-      logger.warn(
-        { err },
-        "Could not ensure DCSA tables via direct raw DDL; continuing.",
-      );
-    }
-  }
-
   public static generateSignature(
     rawPayload: string,
     secretToken: string,
@@ -237,8 +127,6 @@ export class DcsaHubService {
     exceptionRaised?: boolean;
     details: string;
   }> {
-    await this.ensureTables();
-
     const eventId = event.eventId || `dcsa_evt_${crypto.randomUUID()}`;
     const raw = options.rawPayload || JSON.stringify(event);
     const locode = event.location?.unLocationCode || "ESVLC";
@@ -522,8 +410,6 @@ export class DcsaHubService {
     status: string;
     createdAt: string;
   }> {
-    await this.ensureTables();
-
     const subscriptionId = `sub_${crypto.randomUUID()}`;
     const secretToken =
       input.secretToken || crypto.randomBytes(24).toString("hex");
@@ -562,7 +448,6 @@ export class DcsaHubService {
    * List all registered DCSA webhook subscriptions
    */
   public static async listSubscriptions() {
-    await this.ensureTables();
     try {
       const rows = await db
         .select()
@@ -594,7 +479,6 @@ export class DcsaHubService {
    * List logged DCSA events
    */
   public static async listEvents(limit: number = 50) {
-    await this.ensureTables();
     try {
       const rows = await db
         .select()

@@ -4,8 +4,6 @@ import crypto from "crypto";
 import dcsaRoutes from "../src/routes/dcsa.routes.js";
 import ediRoutes from "../src/routes/edi.routes.js";
 import scmV1Routes from "../src/routes/scm-v1.routes.js";
-import { ensureOperationalBffTables } from "../src/scm/kernel/operational-bff-tables.js";
-import { ensureScmFoundationTables } from "../src/scm/kernel/outbox-bus.js";
 import { DcsaHubService } from "../src/services/dcsa/dcsa-hub.service.js";
 import { EdiDispatcherService } from "../src/services/edi/edi-dispatcher.service.js";
 import {
@@ -26,10 +24,6 @@ describe("B2B Interoperability Suite: DCSA 3.0 Event Hub & Ocean EDI (304, 310, 
     await app.register(ediRoutes, { prefix: "/api/edi" });
     await app.register(scmV1Routes, { prefix: "/api/scm/v1" });
     await app.ready();
-
-    await ensureOperationalBffTables();
-    await ensureScmFoundationTables();
-    await DcsaHubService.ensureTables();
   });
 
   afterAll(async () => {

@@ -3,7 +3,6 @@ import * as schema from "../schema/index.js";
 import { faker } from "@faker-js/faker";
 import { sql } from "drizzle-orm";
 import crypto from "node:crypto";
-import { bootstrapCbamDefinitiveTables } from "../../modules/cbam/cbam-bootstrap.js";
 import {
   buildBusinessApplicationHeaderXml,
   translateMt103ToPain001Xml,
@@ -12,7 +11,6 @@ import {
 
 export async function seedCbam(): Promise<void> {
   // Ensure definitive tables exist defensively before seeding
-  await bootstrapCbamDefinitiveTables();
 
   // ==========================================
   // 15. MECANISMO DE AJUSTE EN FRONTERA POR CARBONO (CBAM) - REGLAMENTO (UE) 2023/956

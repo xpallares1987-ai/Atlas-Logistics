@@ -19,10 +19,7 @@ import {
   AuthorizationAbacError,
 } from "../scm/kernel/primitives.js";
 import { actorFromRequest as extractActorFromRequest } from "../lib/request-actor.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../scm/kernel/outbox-bus.js";
+import { outboxBus } from "../scm/kernel/outbox-bus.js";
 import {
   listDecisionDefinitions,
   publishDecisionTableVersion,
@@ -587,7 +584,6 @@ const scmV1Routes: FastifyPluginAsync = async (fastify) => {
           },
           actor,
         );
-        await ensureScmFoundationTables();
         return reply.send(result);
       } catch (err) {
         return handleDomainError(err, reply);
@@ -1611,7 +1607,6 @@ const scmV1Routes: FastifyPluginAsync = async (fastify) => {
     },
     async (_request, reply) => {
       try {
-        await ensureScmFoundationTables();
         const outbox = await db
           .select()
           .from(scmOutboxMessages)

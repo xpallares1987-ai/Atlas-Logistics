@@ -13,7 +13,6 @@ import {
   scmOutboxMessages,
   scmInboxProcessedMessages,
 } from "../db/schema/scm_foundation.js";
-import { ensureScmFoundationTables } from "../scm/kernel/outbox-bus.js";
 
 // ============================================================================
 // 1. DATA CONTRACTS & INTERFACES
@@ -168,8 +167,6 @@ export class OutboxStreamBus extends EventEmitter {
     options: PublishOutboxEventOptions<T>,
     tx?: typeof db,
   ): Promise<string> {
-    await ensureScmFoundationTables();
-
     const eventId = options.eventId || uuidv4();
     const correlationId = options.correlationId || uuidv4();
     const causationId = options.causationId || uuidv4();
@@ -214,7 +211,6 @@ export class OutboxStreamBus extends EventEmitter {
     tx?: typeof db,
   ): Promise<string[]> {
     if (events.length === 0) return [];
-    await ensureScmFoundationTables();
 
     const clientToUse = tx || db;
     const eventIds: string[] = [];
@@ -301,7 +297,6 @@ export class OutboxStreamBus extends EventEmitter {
     }
 
     // Tier 2: Persistent Inbox Table
-    await ensureScmFoundationTables();
     const existing = await db
       .select({ id: scmInboxProcessedMessages.id })
       .from(scmInboxProcessedMessages)
@@ -325,7 +320,6 @@ export class OutboxStreamBus extends EventEmitter {
     eventType: string,
   ): Promise<void> {
     const dedupKey = `${consumerName}:${eventId}`;
-    await ensureScmFoundationTables();
 
     await db
       .insert(scmInboxProcessedMessages)
@@ -381,8 +375,6 @@ export class OutboxStreamBus extends EventEmitter {
     let deadLetterCount = 0;
 
     try {
-      await ensureScmFoundationTables();
-
       const registeredTypes = Array.from(
         new Set(this.consumers.map((c) => c.eventType)),
       );
@@ -564,8 +556,6 @@ export class OutboxStreamBus extends EventEmitter {
   public async *streamEvents(
     eventTypeFilter?: string,
   ): AsyncIterableIterator<OutboxStreamEvent> {
-    await ensureScmFoundationTables();
-
     const rows = await db
       .select()
       .from(scmOutboxMessages)
@@ -610,8 +600,6 @@ export class OutboxStreamBus extends EventEmitter {
    * Replays an event from the Dead Letter Queue by resetting its status to PENDING.
    */
   public async replayDeadLetter(eventId: string): Promise<boolean> {
-    await ensureScmFoundationTables();
-
     const updated = await db
       .update(scmOutboxMessages)
       .set({
@@ -634,8 +622,6 @@ export class OutboxStreamBus extends EventEmitter {
    * Replays all Dead Letter Queue events.
    */
   public async replayAllDeadLetters(eventType?: string): Promise<number> {
-    await ensureScmFoundationTables();
-
     const conditions = [eq(scmOutboxMessages.status, "FAILED")];
     if (eventType) {
       conditions.push(eq(scmOutboxMessages.eventType, eventType));
@@ -695,8 +681,6 @@ export class OutboxStreamBus extends EventEmitter {
    * Returns current outbox stream telemetry metrics.
    */
   public async getTelemetry(): Promise<OutboxStreamTelemetry> {
-    await ensureScmFoundationTables();
-
     const rows = await db
       .select({
         status: scmOutboxMessages.status,

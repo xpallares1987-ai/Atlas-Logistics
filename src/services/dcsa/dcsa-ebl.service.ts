@@ -81,8 +81,6 @@ export class DcsaEblService {
    * Issue a new DCSA 3.0 Electronic Bill of Lading with UNCITRAL MLETR Genesis Block
    */
   public static async issueEbl(input: IssueDcsaEblInput) {
-    await MletrLedgerService.ensureTables();
-
     // Verify shipment exists defensively
     const shipmentRows = await db
       .select()
@@ -184,8 +182,6 @@ export class DcsaEblService {
    * List all DCSA e-BL records with optional shipment filter
    */
   public static async listEbls(shipmentId?: string) {
-    await MletrLedgerService.ensureTables();
-
     const query = db
       .select()
       .from(mletrTransferableRecords)

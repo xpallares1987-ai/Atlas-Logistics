@@ -18,14 +18,9 @@ import {
 } from "../schema/operations.js";
 import { documents } from "../schema/support.js";
 import { formatAllBlBoxes } from "@atlas/shared";
-import { ensureAddressesTables } from "../../routes/addresses.routes.js";
-import { ensureBookingsColumns } from "../../services/booking-lifecycle.service.js";
 import { eq } from "drizzle-orm";
 
 export async function seedAddressesAndBookings(tenantCompanyId = "c-1") {
-  await ensureAddressesTables();
-  await ensureBookingsColumns();
-
   // Ensure all enterprise corporate holding groups exist before inserting addresses
   for (const grp of ENTERPRISE_COMPANY_GROUPS) {
     await db

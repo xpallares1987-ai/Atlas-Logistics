@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
-import addressesRoutes, {
-  ensureAddressesTables,
-} from "../src/routes/addresses.routes.js";
+import addressesRoutes from "../src/routes/addresses.routes.js";
 import { addressGeocodingService } from "../src/services/address-geocoding.service.js";
 import { db } from "../src/db/index.js";
 import { companies, addresses } from "../src/db/schema/index.js";
@@ -14,7 +12,6 @@ describe("Hybrid Address Geocoding & Verification Engine", () => {
   let createdAddressId: string;
 
   beforeAll(async () => {
-    await ensureAddressesTables();
     const now = new Date();
 
     // Seed test tenant

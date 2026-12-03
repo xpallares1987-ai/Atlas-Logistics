@@ -13,10 +13,7 @@ import {
   assertAbacScope,
   DEFAULT_OPERATOR_ACTOR,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 
 export interface OrderCargoRequirement {
   requirementId: string;
@@ -333,8 +330,6 @@ export async function createCustomerOrder(
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
   correlationId: string = uuidv4(),
 ): Promise<OrderAggregate> {
-  await ensureScmFoundationTables();
-
   const id = `ord_${uuidv4().substring(0, 8)}`;
   const orderNumber =
     input.orderNumber ||
@@ -430,8 +425,6 @@ export async function loadOrderAggregate(
   orderId: string,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<OrderAggregate> {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmOrders)

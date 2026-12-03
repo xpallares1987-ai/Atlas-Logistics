@@ -60,55 +60,6 @@ export interface ChainVerificationResult {
 
 export class MletrLedgerService {
   /**
-   * Defensive Table Initialization (SQLite WAL mode safe)
-   */
-  public static async ensureTables(): Promise<void> {
-    await db.run(sql`
-      CREATE TABLE IF NOT EXISTS mletr_transferable_records (
-        id TEXT PRIMARY KEY,
-        document_id TEXT REFERENCES documents(id) ON DELETE CASCADE,
-        shipment_id TEXT NOT NULL REFERENCES shipments(id) ON DELETE CASCADE,
-        registry_type TEXT NOT NULL DEFAULT 'ELECTRONIC_BILL_OF_LADING',
-        document_reference TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'ISSUED',
-        current_holder TEXT NOT NULL,
-        current_holder_role TEXT NOT NULL DEFAULT 'SHIPPER',
-        issuer_name TEXT NOT NULL,
-        consignee_name TEXT NOT NULL,
-        total_endorsements INTEGER NOT NULL DEFAULT 1,
-        genesis_hash TEXT NOT NULL,
-        latest_tx_hash TEXT NOT NULL,
-        is_surrendered INTEGER NOT NULL DEFAULT 0,
-        surrendered_at INTEGER,
-        metadata_json TEXT NOT NULL DEFAULT '{}',
-        created_at INTEGER NOT NULL,
-        updated_at INTEGER NOT NULL
-      );
-    `);
-
-    await db.run(sql`
-      CREATE TABLE IF NOT EXISTS mletr_endorsements_ledger (
-        id TEXT PRIMARY KEY,
-        record_id TEXT NOT NULL REFERENCES mletr_transferable_records(id) ON DELETE CASCADE,
-        block_number INTEGER NOT NULL,
-        previous_hash TEXT NOT NULL,
-        tx_hash TEXT NOT NULL,
-        transfer_type TEXT NOT NULL,
-        from_party TEXT NOT NULL,
-        to_party TEXT NOT NULL,
-        signer_name TEXT NOT NULL,
-        signer_title TEXT,
-        signer_certificate TEXT,
-        signature TEXT NOT NULL,
-        details TEXT NOT NULL,
-        metadata_json TEXT NOT NULL DEFAULT '{}',
-        timestamp INTEGER NOT NULL,
-        created_at INTEGER NOT NULL
-      );
-    `);
-  }
-
-  /**
    * Helper to compute SHA-256 block hash
    */
   private static computeHash(data: string): string {
@@ -121,8 +72,6 @@ export class MletrLedgerService {
   public static async createTransferableRecord(
     params: CreateMletrRecordParams,
   ) {
-    await this.ensureTables();
-
     // Verify foreign key for shipment
     const shp = await db
       .select({ id: shipments.id })
@@ -226,8 +175,6 @@ export class MletrLedgerService {
    * Endorse an electronic transferable record to a new legitimate holder
    */
   public static async endorseRecord(params: EndorseMletrParams) {
-    await this.ensureTables();
-
     // 1. Fetch current record
     const records = await db
       .select()
@@ -408,8 +355,6 @@ export class MletrLedgerService {
   public static async verifyChainIntegrity(
     recordId: string,
   ): Promise<ChainVerificationResult> {
-    await this.ensureTables();
-
     const records = await db
       .select()
       .from(mletrTransferableRecords)
@@ -501,8 +446,6 @@ export class MletrLedgerService {
    * Fetch full record and chronological ledger blocks
    */
   public static async getRecordWithLedger(recordId: string) {
-    await this.ensureTables();
-
     const records = await db
       .select()
       .from(mletrTransferableRecords)
@@ -531,8 +474,6 @@ export class MletrLedgerService {
    * Find transferable record by shipmentId
    */
   public static async findRecordByShipmentId(shipmentId: string) {
-    await this.ensureTables();
-
     const records = await db
       .select()
       .from(mletrTransferableRecords)

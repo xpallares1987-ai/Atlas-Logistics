@@ -10,10 +10,7 @@ import {
   assertAbacScope,
   DEFAULT_OPERATOR_ACTOR,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import { recordOrderShipmentAllocation } from "../orders/order.context.js";
 
 export interface ShipmentOrderLink {
@@ -275,8 +272,6 @@ export async function createShipmentExecution(
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
   correlationId: string = uuidv4(),
 ): Promise<ShipmentAggregate> {
-  await ensureScmFoundationTables();
-
   const id = `shp_${uuidv4().substring(0, 8)}`;
   const shipmentReference =
     input.shipmentReference ||
@@ -424,8 +419,6 @@ export async function loadShipmentAggregate(
   shipmentId: string,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<ShipmentAggregate> {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmShipments)

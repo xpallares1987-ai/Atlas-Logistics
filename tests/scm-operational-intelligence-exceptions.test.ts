@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import scmV1Routes from "../src/routes/scm-v1.routes.js";
-import { ensureOperationalBffTables } from "../src/scm/kernel/operational-bff-tables.js";
 import {
   getShipment360View,
   computeAttentionScoreAndUrgency,
@@ -29,7 +28,6 @@ describe("SCM Operational Intelligence — Exceptions, Signals, Explainability &
     app = Fastify();
     await app.register(scmV1Routes, { prefix: "/api/scm/v1" });
     await app.ready();
-    await ensureOperationalBffTables();
   });
 
   afterAll(async () => {

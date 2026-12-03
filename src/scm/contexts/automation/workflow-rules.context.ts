@@ -17,10 +17,7 @@ import {
   DEFAULT_OPERATOR_ACTOR,
   assertInvariant,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import {
   isSolasVgmApplicable,
   resolveTransportModeFamily,
@@ -237,7 +234,6 @@ export const CANONICAL_SEQUENCE_FLOWS: SequenceFlowDef[] = [
 ];
 
 export async function ensureAutomationDefinitionsSeeded(): Promise<void> {
-  await ensureScmFoundationTables();
   if (automationDefsSeeded) return;
 
   const now = new Date();

@@ -13,10 +13,7 @@ import {
   DEFAULT_OPERATOR_ACTOR,
   assertInvariant,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import { ingestOperationalTrackingEvent } from "../tracking-events/tracking-events.context.js";
 import {
   raiseOperationalException,
@@ -122,8 +119,6 @@ export async function createConsolidation(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<ConsolidationReadModel> {
-  await ensureScmFoundationTables();
-
   const maxWeight = input.maxCapacityWeightKg ?? 26000;
   const maxVolume = input.maxCapacityVolumeCbm ?? 68;
 
@@ -220,8 +215,6 @@ export async function addShipmentToConsolidation(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<ConsolidationReadModel> {
-  await ensureScmFoundationTables();
-
   const [cnsRows, shpRows] = await Promise.all([
     db
       .select()
@@ -374,8 +367,6 @@ export async function lockOrCloseConsolidation(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<ConsolidationReadModel> {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmConsolidations)
@@ -434,7 +425,6 @@ export async function lockOrCloseConsolidation(
 export async function getConsolidationsForShipment(
   shipmentId: string,
 ): Promise<ConsolidationReadModel[]> {
-  await ensureScmFoundationTables();
   const allRows = await db
     .select()
     .from(scmConsolidations)
@@ -446,7 +436,6 @@ export async function getConsolidationsForShipment(
 }
 
 export async function listConsolidations(): Promise<ConsolidationReadModel[]> {
-  await ensureScmFoundationTables();
   const rows = await db
     .select()
     .from(scmConsolidations)
@@ -549,8 +538,6 @@ export async function generateOrUploadDocumentVersion(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<DocumentReadModel> {
-  await ensureScmFoundationTables();
-
   const now = new Date();
   const rawContent =
     input.contentPayload ||
@@ -720,8 +707,6 @@ export async function reviewAndApproveDocument(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<DocumentReadModel> {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmDocuments)
@@ -799,8 +784,6 @@ export async function issueDocument(
   documentId: string,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<DocumentReadModel> {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmDocuments)
@@ -876,7 +859,6 @@ export async function issueDocument(
 export async function getDocumentsForShipment(
   shipmentId: string,
 ): Promise<DocumentReadModel[]> {
-  await ensureScmFoundationTables();
   const rows = await db
     .select()
     .from(scmDocuments)
@@ -996,8 +978,6 @@ export async function createAndSubmitCustomsCase(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<CustomsCaseReadModel> {
-  await ensureScmFoundationTables();
-
   assertInvariant(
     Boolean(input.declarantEoriOrTaxId) &&
       input.declarantEoriOrTaxId.trim().length >= 8,
@@ -1132,8 +1112,6 @@ export async function placeCustomsInspectionHold(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<CustomsCaseReadModel> {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmCustomsCases)
@@ -1247,8 +1225,6 @@ export async function clearCustomsHoldAndRelease(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<CustomsCaseReadModel> {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmCustomsCases)
@@ -1373,7 +1349,6 @@ export async function clearCustomsHoldAndRelease(
 export async function getCustomsCasesForShipment(
   shipmentId: string,
 ): Promise<CustomsCaseReadModel[]> {
-  await ensureScmFoundationTables();
   const rows = await db
     .select()
     .from(scmCustomsCases)
