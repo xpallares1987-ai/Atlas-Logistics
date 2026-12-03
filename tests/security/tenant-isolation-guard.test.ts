@@ -39,6 +39,7 @@ import {
   scopeToTenantShipments,
 } from "../../src/lib/tenancy/tenant-guard.js";
 import { runWithTenant } from "../../src/lib/tenancy/tenancy-context.js";
+import { countLiveInTransitShipments } from "../../src/routes/dashboard.routes.js";
 
 // ============================================================================
 // 1. FIXTURES
@@ -783,5 +784,34 @@ describe("scopeToTenantShipments", () => {
           .where(scopeToTenantShipments(documents.shipmentId)),
     );
     expect(rows).toEqual([]);
+  });
+});
+
+describe("countLiveInTransitShipments", () => {
+  it("counts only the caller's company for tenant-bound callers", async () => {
+    await db
+      .update(shipments)
+      .set({ status: "IN_TRANSIT" })
+      .where(eq(shipments.id, ids.shipment));
+    const owner = await countLiveInTransitShipments({
+      organizationId: OWNER_CO,
+      isSuperAdmin: false,
+    });
+    const foreign = await countLiveInTransitShipments({
+      organizationId: FOREIGN_CO,
+      isSuperAdmin: false,
+    });
+    const unbound = await countLiveInTransitShipments({
+      organizationId: "",
+      isSuperAdmin: false,
+    });
+    const crossTenant = await countLiveInTransitShipments({
+      organizationId: "c-1",
+      isSuperAdmin: true,
+    });
+    expect(owner).toBe(1);
+    expect(foreign).toBe(0);
+    expect(unbound).toBe(0);
+    expect(crossTenant).toBeGreaterThanOrEqual(1);
   });
 });
