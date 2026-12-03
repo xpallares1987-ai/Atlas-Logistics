@@ -17,7 +17,12 @@ import * as dbModule from "./db/index.js";
 import { stopBackupScheduler } from "./cron/backup-scheduler.js"; // start cron scheduler
 import { logger } from "./config/logger.js";
 import { authMiddleware } from "./middleware/auth.js";
-import { requiresGlobalApiAuth } from "./middleware/public-routes.js";
+import {
+  requiresGlobalApiAuth,
+  normalizeRequestPathname,
+} from "./middleware/public-routes.js";
+import { isMetricsRequestAllowed } from "./middleware/metrics-access.js";
+import { sanitizeServerErrorsHook } from "./middleware/error-sanitizer.js";
 import { correlationIdPlugin } from "./middleware/correlation-id.js";
 import { stationContextHook } from "./middleware/station-context.js";
 import { registerAllRoutes } from "./routes/index.js";
@@ -34,6 +39,7 @@ import {
   encryptPayloadEnvelope,
 } from "@atlas/shared";
 import { startSpan } from "./observability/tracer.js";
+import { redactUrlSecrets } from "./lib/redact-url.js";
 import { Span, SpanStatusCode } from "@opentelemetry/api";
 
 const app = Fastify({ loggerInstance: logger });
@@ -49,7 +55,7 @@ declare module "fastify" {
 app.addHook("onRequest", async (request, _reply) => {
   const span = startSpan("http.request", {
     "http.method": request.method,
-    "http.url": request.url,
+    "http.url": redactUrlSecrets(request.url),
     "http.client_ip": request.ip,
     "http.user_agent": (request.headers["user-agent"] as string) || "unknown",
   });
@@ -109,6 +115,12 @@ app.addHook("preValidation", async (request, reply) => {
     }
   }
 });
+
+// Production: never leak SQL, stack traces or driver messages in 5xx bodies.
+// Registered before the outbound encryption hook so it sees plaintext JSON.
+if (process.env.NODE_ENV === "production") {
+  app.addHook("onSend", sanitizeServerErrorsHook);
+}
 
 // Automated Outbound Transaction Encryption (E2EE Zero-Knowledge Envelope) — Fail-Closed
 app.addHook("onSend", async (request, reply, payload) => {
@@ -310,12 +322,27 @@ app.register(fastifyRateLimit, {
 app.register(metrics as unknown as FastifyPluginAsync<{ endpoint?: string }>, {
   endpoint: "/metrics",
 });
+
+// /metrics is not behind the /api auth hook. In production it requires
+// `Authorization: Bearer $METRICS_TOKEN`, and is closed when no token is set.
+app.addHook("onRequest", async (request, reply) => {
+  if (!isProduction) return;
+  if (normalizeRequestPathname(request.url).toLowerCase() !== "/metrics") {
+    return;
+  }
+  if (!isMetricsRequestAllowed(request.headers.authorization)) {
+    return reply.code(404).send({ error: "Not Found" });
+  }
+});
 app.register(swagger, {
   openapi: {
     info: { title: "Atlas Logistics API", version: "1.0.0" },
   },
 });
-app.register(swaggerUI, { routePrefix: "/docs" });
+// Swagger UI lists every endpoint: off in production unless ENABLE_API_DOCS=true.
+if (!isProduction || process.env.ENABLE_API_DOCS === "true") {
+  app.register(swaggerUI, { routePrefix: "/docs" });
+}
 
 app.register(fastifyCookie, {
   secret: getJWTConfig().secret,

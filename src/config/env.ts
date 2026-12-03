@@ -94,6 +94,27 @@ export const ENV_CONTRACT_CATALOG: Record<string, EnvVarDescriptor> = {
     secret: false,
   },
 
+  ADMIN_EMAIL: {
+    description:
+      "Email of the root admin account provisioned on boot when missing (must not belong to a non-admin user)",
+    type: "string",
+    scope: "backend-config",
+    requiredInProduction: false,
+    defaultValue: "admin@atlas.com",
+    environments: ["development", "test", "production"],
+    secret: false,
+  },
+  ENABLE_API_DOCS: {
+    description:
+      'Exposes Swagger UI at /docs in production when set to "true" (always on outside production)',
+    type: "boolean",
+    scope: "backend-config",
+    requiredInProduction: false,
+    defaultValue: "false",
+    environments: ["production"],
+    secret: false,
+  },
+
   // --- 3. BACKEND SECRETS (Sensitive — Encrypt in Secret Manager; NEVER Vercel) ---
   DATABASE_AUTH_TOKEN: {
     description:
@@ -146,6 +167,33 @@ export const ENV_CONTRACT_CATALOG: Record<string, EnvVarDescriptor> = {
     scope: "backend-secret",
     requiredInProduction: false,
     environments: ["development", "production"],
+    secret: true,
+  },
+  ADMIN_PASSWORD: {
+    description:
+      "Root admin password (min. 12 chars in production). Used to provision a missing admin on boot and by `pnpm admin:create`; never overwrites an existing password on boot",
+    type: "string",
+    scope: "backend-secret",
+    requiredInProduction: false,
+    environments: ["development", "test", "production"],
+    secret: true,
+  },
+  METRICS_TOKEN: {
+    description:
+      "Bearer token required to scrape /metrics in production; without it /metrics is closed",
+    type: "string",
+    scope: "backend-secret",
+    requiredInProduction: false,
+    environments: ["production"],
+    secret: true,
+  },
+  EDI_WEBHOOK_SECRET: {
+    description:
+      "HMAC-SHA256 secret carriers use to sign `<x-edi-timestamp>.<rawPayload>` in the x-edi-signature header of POST /api/edi/inbound (ADR 0073)",
+    type: "string",
+    scope: "backend-secret",
+    requiredInProduction: false,
+    environments: ["development", "test", "production"],
     secret: true,
   },
 };

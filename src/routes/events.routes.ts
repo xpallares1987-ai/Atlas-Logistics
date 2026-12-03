@@ -5,7 +5,13 @@
  * @see {@link docs/superpowers/plans/2026-11-15-issue-9-strict-eslint-restoration-routes.md}
  */
 
-import { FastifyPluginAsync, FastifyRequest } from "fastify";
+import { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { authMiddleware } from "../middleware/auth.js";
+import {
+  issueSseTicket,
+  verifySseTicket,
+  SSE_TICKET_TTL_SECONDS,
+} from "../lib/sse-ticket.js";
 import EventEmitter from "events";
 import { logger } from "../config/logger.js";
 import crypto from "crypto";
@@ -113,11 +119,71 @@ export const handleNotificationsWebSocket = (
   });
 };
 
+/**
+ * /api/events is outside the global auth hook so that EventSource can reach it;
+ * it accepts a short-lived `?ticket=` (see POST /api/events/ticket) or a session.
+ */
+async function requireSseAuth(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<FastifyReply | void> {
+  const ticket = (request.query as { ticket?: unknown } | undefined)?.ticket;
+  if (ticket !== undefined) {
+    const subject = verifySseTicket(ticket);
+    if (subject) {
+      request.user = {
+        id: subject.id,
+        role: subject.role,
+        companyId: subject.companyId,
+      };
+      return;
+    }
+    return reply.code(401).send({ error: "Invalid or expired SSE ticket" });
+  }
+  return authMiddleware(request, reply);
+}
+
 const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
-  // Existing SSE route
+  // Exchange an authenticated session for a short-lived SSE ticket.
+  fastify.post(
+    "/events/ticket",
+    {
+      schema: {
+        tags: [...EVENTS_TAG],
+        summary: "Issue a short-lived ticket for the SSE event stream",
+        response: {
+          200: {
+            type: "object",
+            properties: {
+              ticket: { type: "string" },
+              expiresIn: { type: "number" },
+            },
+          },
+          ...buildErrorResponses([401, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user;
+      if (!user?.id) {
+        return reply.code(401).send({ error: "Missing Authentication." });
+      }
+      return reply.send({
+        ticket: issueSseTicket({
+          id: user.id,
+          role: user.role,
+          companyId: (user.companyId as string | null | undefined) ?? null,
+        }),
+        expiresIn: SSE_TICKET_TTL_SECONDS,
+      });
+    },
+  );
+
+  // SSE operational event stream
   fastify.get(
     "/events",
     {
+      preHandler: [requireSseAuth],
       schema: {
         tags: [...EVENTS_TAG],
         summary:

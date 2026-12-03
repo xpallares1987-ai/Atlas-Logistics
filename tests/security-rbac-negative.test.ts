@@ -247,12 +247,12 @@ describe("IAM/RBAC Security Negative Suite (Fastify .inject())", () => {
       ).toBe(true);
     }
 
-    // Legitimate public routes and terminal export suffixes remain permitted
+    // Legitimate public routes remain permitted; export suffixes are not public
     expect(requiresGlobalApiAuth("/api/health")).toBe(false);
     expect(requiresGlobalApiAuth("/api/auth/login")).toBe(false);
-    expect(requiresGlobalApiAuth("/api/shipments/sh_demo_01/pdf")).toBe(false);
+    expect(requiresGlobalApiAuth("/api/shipments/sh_demo_01/pdf")).toBe(true);
     expect(requiresGlobalApiAuth("/api/air-cargo/awb/awb_01/cargo-xml")).toBe(
-      false,
+      true,
     );
   });
 
