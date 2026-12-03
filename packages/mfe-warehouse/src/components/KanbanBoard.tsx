@@ -123,10 +123,34 @@ export default function KanbanBoard() {
 
     let ws: WebSocket;
     let reconnectTimer: any;
+    let disposed = false;
 
-    const connect = () => {
+    // WebSocket cannot send an Authorization header and the session cookie may
+    // not travel cross-site: trade the session for a short-lived stream ticket
+    // before every (re)connection (ADR 0074).
+    const ticketedUrl = async (): Promise<string> => {
       try {
-        ws = new WebSocket(WS_URL);
+        const res = await fetch(`${API_URL}/api/events/ticket`, {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: "{}",
+        });
+        if (!res.ok) return WS_URL;
+        const body = (await res.json()) as { ticket?: unknown };
+        return typeof body.ticket === "string" && body.ticket
+          ? `${WS_URL}?ticket=${encodeURIComponent(body.ticket)}`
+          : WS_URL;
+      } catch {
+        return WS_URL;
+      }
+    };
+
+    const connect = async () => {
+      const url = await ticketedUrl();
+      if (disposed) return;
+      try {
+        ws = new WebSocket(url);
         ws.onmessage = (event) => {
           try {
             const data = JSON.parse(event.data);
@@ -154,9 +178,10 @@ export default function KanbanBoard() {
       } catch {}
     };
 
-    connect();
+    void connect();
 
     return () => {
+      disposed = true;
       clearTimeout(reconnectTimer);
       if (ws) {
         ws.onclose = null;
@@ -174,9 +199,8 @@ export default function KanbanBoard() {
   const { data: tasksData = [], isLoading } = useQuery({
     queryKey: ["warehouse-tasks"],
     queryFn: async () => {
-      const token = localStorage.getItem("atlas_token");
       const res = await fetch(`${API_URL}/api/warehouse/tasks`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch tasks");
       return res.json();
@@ -185,12 +209,11 @@ export default function KanbanBoard() {
 
   const updateTaskMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const token = localStorage.getItem("atlas_token");
       const res = await fetch(`${API_URL}/api/warehouse/tasks/${id}/status`, {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ status }),
       });

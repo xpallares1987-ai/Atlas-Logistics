@@ -4,8 +4,14 @@ import jwt from "jsonwebtoken";
 const JWT_SECRET =
   process.env.JWT_SECRET || "atlas-logistics-jwt-secret-key-super-secure";
 
+/**
+ * Signs the browser context in as the admin. The SPA keeps no token in
+ * localStorage: the session is the httpOnly `auth_session` cookie.
+ */
 export async function loginAsAdmin(page: Page) {
   try {
+    // page.request shares the browser context's cookie jar, so a successful
+    // login leaves the httpOnly session cookie in place for the SPA.
     const response = await page.request.post(
       "http://127.0.0.1:3001/api/auth/login",
       {
@@ -18,17 +24,7 @@ export async function loginAsAdmin(page: Page) {
 
     if (response.ok()) {
       const json = await response.json();
-      const token = json.token;
-      if (token) {
-        await page.addInitScript(
-          ({ tok, userObj }) => {
-            localStorage.setItem("atlas_token", tok);
-            if (userObj) {
-              localStorage.setItem("atlas_user", JSON.stringify(userObj));
-            }
-          },
-          { tok: token, userObj: json.user },
-        );
+      if (json.user && !json.mfaRequired) {
         return;
       }
     }
@@ -47,11 +43,9 @@ export async function loginAsAdmin(page: Page) {
     expiresIn: "24h",
   });
 
-  await page.addInitScript(
-    ({ tok, userObj }) => {
-      localStorage.setItem("atlas_token", tok);
-      localStorage.setItem("atlas_user", JSON.stringify(userObj));
-    },
-    { tok: fallbackToken, userObj: fallbackUser },
-  );
+  // No session cookie without a real login: authenticate every request from the
+  // context with the signed Bearer token instead (the API accepts both).
+  await page
+    .context()
+    .setExtraHTTPHeaders({ Authorization: `Bearer ${fallbackToken}` });
 }

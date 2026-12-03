@@ -5,13 +5,8 @@
  * @see {@link docs/superpowers/plans/2026-11-15-issue-9-strict-eslint-restoration-routes.md}
  */
 
-import { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
-import { authMiddleware } from "../middleware/auth.js";
-import {
-  issueSseTicket,
-  verifySseTicket,
-  SSE_TICKET_TTL_SECONDS,
-} from "../lib/sse-ticket.js";
+import { FastifyPluginAsync, FastifyRequest } from "fastify";
+import { issueSseTicket, SSE_TICKET_TTL_SECONDS } from "../lib/sse-ticket.js";
 import EventEmitter from "events";
 import { logger } from "../config/logger.js";
 import crypto from "crypto";
@@ -119,30 +114,6 @@ export const handleNotificationsWebSocket = (
   });
 };
 
-/**
- * /api/events is outside the global auth hook so that EventSource can reach it;
- * it accepts a short-lived `?ticket=` (see POST /api/events/ticket) or a session.
- */
-async function requireSseAuth(
-  request: FastifyRequest,
-  reply: FastifyReply,
-): Promise<FastifyReply | void> {
-  const ticket = (request.query as { ticket?: unknown } | undefined)?.ticket;
-  if (ticket !== undefined) {
-    const subject = verifySseTicket(ticket);
-    if (subject) {
-      request.user = {
-        id: subject.id,
-        role: subject.role,
-        companyId: subject.companyId,
-      };
-      return;
-    }
-    return reply.code(401).send({ error: "Invalid or expired SSE ticket" });
-  }
-  return authMiddleware(request, reply);
-}
-
 const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
   // Exchange an authenticated session for a short-lived SSE ticket.
   fastify.post(
@@ -183,7 +154,7 @@ const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
   fastify.get(
     "/events",
     {
-      preHandler: [requireSseAuth],
+      // Authenticated by the global hook with requireStreamAuth (?ticket= or session).
       schema: {
         tags: [...EVENTS_TAG],
         summary:

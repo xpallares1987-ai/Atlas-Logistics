@@ -49,3 +49,10 @@ The stream accepts a **short-lived, single-purpose SSE ticket** passed as a quer
 - One extra request per stream connection.
 - Any new logging or tracing of raw request URLs must go through `redactUrlSecrets()`.
 - A captured ticket can be replayed for up to 60 seconds. If the stream ever carries data that warrants it, add single-use tickets (a server-side `jti` store).
+
+## Amendment (2026-12-03): Live WebSocket streams
+
+- The same ticket now also opens the WebSocket streams `GET /api/dashboard/live`, `GET /api/ws/notifications`, `GET /ws/notifications` and `GET /api/warehouse/ws`, which were public until then. Its scope is "read-only real-time streams", not only `/api/events`.
+- These five paths are no longer on the public allowlist. `src/middleware/public-routes.ts` lists them in `TICKET_AUTH_STREAM_PATHS`, and the global `onRequest` hook authenticates them with `requireStreamAuth` (`src/middleware/stream-auth.ts`): a valid `?ticket=`, or otherwise the session cookie or Bearer header. The per-route guard in `events.routes.ts` was removed.
+- The client no longer reads a Bearer token from `localStorage` (see the amendment to ADR 0023). `withSseTicket()` obtains the ticket with the session cookie, and `useAppWebSocket` fetches a fresh ticket before every connection and reconnection.
+- **Cross-site WebSocket hijacking**: browsers attach the session cookie to cross-site WebSocket handshakes and apply no CORS check to them. When a stream request has no ticket and no Bearer header, `requireStreamAuth` therefore requires a trusted `Origin` (the CORS allowlist or the API's own host) and answers 403 `CSRF_ORIGIN_MISMATCH` otherwise.

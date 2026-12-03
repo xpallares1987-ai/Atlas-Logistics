@@ -63,12 +63,9 @@ export function usePasskey() {
       setError(null);
 
       try {
-        const token =
-          localStorage.getItem("atlas_token") || localStorage.getItem("token");
         const headers: Record<string, string> = {
           "Content-Type": "application/json",
         };
-        if (token) headers["Authorization"] = `Bearer ${token}`;
 
         // 1. Fetch registration options from Fastify
         const optionsRes = await fetch(
@@ -263,7 +260,7 @@ export function usePasskey() {
       }
 
       // 5. Store session in AuthContext
-      login(data.token, data.user);
+      login(data.user);
       return { success: true, user: data.user };
     } catch (err: unknown) {
       const msg =

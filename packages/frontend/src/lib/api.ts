@@ -7,11 +7,6 @@ import {
 export function getAuthHeaders(
   extraHeaders: Record<string, string> = {},
 ): Record<string, string> {
-  const token =
-    (typeof window !== "undefined" &&
-      (localStorage.getItem("atlas_token") || localStorage.getItem("token"))) ||
-    "";
-
   const stationContext =
     (typeof window !== "undefined" &&
       localStorage.getItem("atlas_station_context")) ||
@@ -19,7 +14,6 @@ export function getAuthHeaders(
 
   return {
     "Content-Type": "application/json",
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
     ...(stationContext && stationContext !== "ALL"
       ? { "X-Station-Context": stationContext }
       : {}),
@@ -70,6 +64,7 @@ export async function authFetch(
   }
 
   const response = await fetch(url, {
+    credentials: "include",
     ...options,
     headers,
     body,

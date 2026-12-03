@@ -39,10 +39,7 @@ export type StepUpActionType = "REVOKE_PASSKEY" | "DISABLE_TOTP" | null;
 function getAuthHeaders(
   extra: Record<string, string> = {},
 ): Record<string, string> {
-  const token =
-    localStorage.getItem("atlas_token") || localStorage.getItem("token");
   const headers: Record<string, string> = { ...extra };
-  if (token) headers["Authorization"] = `Bearer ${token}`;
   return headers;
 }
 
@@ -210,12 +207,9 @@ export function useSecuritySettings() {
     }
     setLoadingPassword(true);
     try {
-      const token =
-        localStorage.getItem("atlas_token") || localStorage.getItem("token");
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
       };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
 
       const res = await fetch(resolveApiUrl("/api/settings/password"), {
         method: "PUT",
