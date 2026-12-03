@@ -165,7 +165,7 @@ function formatDate(adr) {
 }
 
 function cell(value) {
-  return String(value).replace(/\|/g, "\\|");
+  return String(value).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 }
 
 /** Renders the full `ADR-Index.md` wiki page. */

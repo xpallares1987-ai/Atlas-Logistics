@@ -89,6 +89,14 @@ describe("ADR index generator (build-adr-index)", () => {
     }
   });
 
+  it("escapes backslashes and pipes in table cells", () => {
+    const adr = parseAdr(
+      "0009-x.md",
+      "# ADR 0009: A | B \\ C\n## Status\nAccepted\n",
+    );
+    expect(renderAdrIndex([adr!])).toContain("| A \\| B \\\\ C |");
+  });
+
   it("flags ADR numbers used by more than one file", () => {
     const a = parseAdr(
       "0073-edi-webhook-replay-protection.md",
