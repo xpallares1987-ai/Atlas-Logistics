@@ -65,7 +65,7 @@ export default function Login() {
         return;
       }
 
-      login(data.token, data.user);
+      login(data.user);
       navigate("/");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to login");

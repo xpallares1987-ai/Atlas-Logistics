@@ -174,9 +174,7 @@ export function useCarbonInsetting() {
   const handleVerifyLedger = async () => {
     try {
       const res = await fetch("/api/carbon-insetting/allocations/verify", {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("atlas_token") || ""}`,
-        },
+        credentials: "include",
       });
       if (res.ok) {
         const data = await res.json();

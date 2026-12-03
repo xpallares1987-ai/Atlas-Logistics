@@ -174,9 +174,8 @@ export default function KanbanBoard() {
   const { data: tasksData = [], isLoading } = useQuery({
     queryKey: ["warehouse-tasks"],
     queryFn: async () => {
-      const token = localStorage.getItem("atlas_token");
       const res = await fetch(`${API_URL}/api/warehouse/tasks`, {
-        headers: token ? { Authorization: `Bearer ${token}` } : {},
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch tasks");
       return res.json();
@@ -185,12 +184,11 @@ export default function KanbanBoard() {
 
   const updateTaskMutation = useMutation({
     mutationFn: async ({ id, status }: { id: string; status: string }) => {
-      const token = localStorage.getItem("atlas_token");
       const res = await fetch(`${API_URL}/api/warehouse/tasks/${id}/status`, {
         method: "PUT",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
         body: JSON.stringify({ status }),
       });

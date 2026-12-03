@@ -33,7 +33,16 @@ console.warn = (...args) => {
   originalWarn(...args);
 };
 
-// Intercept API fetch calls to seamlessly inject the stored auth token and resolve base API URL
+// The session lives in the httpOnly `auth_session` cookie. Drop bearer tokens that
+// older builds persisted in localStorage, where any injected script could read them.
+try {
+  localStorage.removeItem("atlas_token");
+  localStorage.removeItem("token");
+} catch {
+  // Storage unavailable (private mode): nothing to clean up
+}
+
+// Intercept API fetch calls to resolve the base API URL and send the session cookie
 const originalFetch = window.fetch;
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   let resolvedInput = input;
@@ -63,21 +72,12 @@ window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   }
 
   if (
-    url.startsWith("/api") ||
-    (typeof url === "string" && url.includes("/api/"))
+    (url.startsWith("/api") ||
+      (typeof url === "string" && url.includes("/api/"))) &&
+    init?.credentials === undefined
   ) {
-    const token =
-      localStorage.getItem("atlas_token") || localStorage.getItem("token");
-    if (token) {
-      const headers = new Headers(
-        init?.headers ||
-          (resolvedInput instanceof Request ? resolvedInput.headers : {}),
-      );
-      if (!headers.has("Authorization")) {
-        headers.set("Authorization", `Bearer ${token}`);
-      }
-      init = { ...init, headers };
-    }
+    // Cross-origin API (VITE_API_URL) only receives the cookie with "include"
+    init = { ...init, credentials: "include" };
   }
   return originalFetch(resolvedInput, init);
 };

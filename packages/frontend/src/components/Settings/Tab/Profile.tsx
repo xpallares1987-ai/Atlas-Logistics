@@ -43,12 +43,9 @@ export const Profile: React.FC = () => {
     setSuccessMsg("");
     setErrorMsg("");
     try {
-      const token =
-        localStorage.getItem("atlas_token") || localStorage.getItem("token");
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
       };
-      if (token) headers["Authorization"] = `Bearer ${token}`;
 
       const res = await fetch("/api/settings/profile", {
         method: "PUT",
