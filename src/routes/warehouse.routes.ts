@@ -11,7 +11,8 @@ import { db } from "../db/index.js";
 import { fulfillmentTasks, orders } from "../db/schema/warehouse.js";
 import { warehouseTraffic } from "../db/schema/operations.js";
 import { warehouseInventory } from "../db/schema/support.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
 import EventEmitter from "events";
 import { redis } from "../config/redis.js";
 import { validate } from "../middleware/validate.js";
@@ -369,7 +370,10 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     },
     async (_request, reply) => {
       try {
-        const traffic = await db.select().from(warehouseTraffic);
+        const traffic = await db
+          .select()
+          .from(warehouseTraffic)
+          .where(scopeToTenantShipments(warehouseTraffic.shipmentId));
         return reply.send({ success: true, data: traffic });
       } catch (error: unknown) {
         const message =
@@ -468,7 +472,12 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         const updated = await db
           .update(warehouseTraffic)
           .set(updateData)
-          .where(eq(warehouseTraffic.id, id))
+          .where(
+            and(
+              eq(warehouseTraffic.id, id),
+              scopeToTenantShipments(warehouseTraffic.shipmentId),
+            ),
+          )
           .returning();
 
         if (updated.length === 0) {
@@ -560,6 +569,7 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         const activeTraffic = await db
           .select()
           .from(warehouseTraffic)
+          .where(scopeToTenantShipments(warehouseTraffic.shipmentId))
           .limit(10);
         const activeInventory = await db
           .select()

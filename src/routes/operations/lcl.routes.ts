@@ -12,7 +12,8 @@ import {
   shipmentContainers,
   shipments,
 } from "../../db/schema/operations.js";
-import { eq, isNull, inArray } from "drizzle-orm";
+import { and, eq, isNull, inArray } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import { PDFService } from "../../services/pdf.service.js";
 import { ensureOperationsSeedData } from "./seed-data.js";
 import {
@@ -124,7 +125,11 @@ export const lclOperationsRoutes: FastifyPluginAsync = async (fastify) => {
     async (_request, reply) => {
       try {
         await ensureOperationsSeedData();
-        const items = await db.select().from(shipmentContainers).limit(10);
+        const items = await db
+          .select()
+          .from(shipmentContainers)
+          .where(scopeToTenantShipments(shipmentContainers.shipmentId))
+          .limit(10);
         if (items.length === 0) {
           return reply.send([
             { id: "demo-cont-1", containerType: "40ft High Cube" },
@@ -158,7 +163,12 @@ export const lclOperationsRoutes: FastifyPluginAsync = async (fastify) => {
         const cargo = await db
           .select()
           .from(cargoItems)
-          .where(eq(cargoItems.containerId, id));
+          .where(
+            and(
+              eq(cargoItems.containerId, id),
+              scopeToTenantShipments(cargoItems.shipmentId),
+            ),
+          );
 
         if (cargo.length === 0) {
           const demoCargo = [
@@ -378,6 +388,16 @@ export const lclOperationsRoutes: FastifyPluginAsync = async (fastify) => {
             .select()
             .from(cargoItems)
             .where(isNull(cargoItems.containerId));
+        }
+
+        // The demo pool above is seeded globally; each caller then sees only
+        // the cargo of its own company's shipments.
+        const tenantScope = scopeToTenantShipments(cargoItems.shipmentId);
+        if (tenantScope) {
+          unassignedCargo = await db
+            .select()
+            .from(cargoItems)
+            .where(and(isNull(cargoItems.containerId), tenantScope));
         }
 
         const cargoPool = unassignedCargo.map((c) => {

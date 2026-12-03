@@ -22,6 +22,7 @@ import {
   AddressType,
 } from "../db/schema/index.js";
 import { eq, desc, and, inArray, SQL } from "drizzle-orm";
+import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
 import {
   OPENAPI_ID_PARAMS_SCHEMA,
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -268,6 +269,11 @@ const drayageRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         const query = request.query;
         const conditions: SQL[] = [];
+        // Orders inherit their tenant from their shipment.
+        const tenantScope = scopeToTenantShipments(
+          drayageTransportOrders.shipmentId,
+        );
+        if (tenantScope) conditions.push(tenantScope);
 
         if (query.status && query.status !== "ALL") {
           conditions.push(
@@ -382,7 +388,12 @@ const drayageRoutes: FastifyPluginAsync = async (fastify) => {
         const [order] = await db
           .select()
           .from(drayageTransportOrders)
-          .where(eq(drayageTransportOrders.id, id))
+          .where(
+            and(
+              eq(drayageTransportOrders.id, id),
+              scopeToTenantShipments(drayageTransportOrders.shipmentId),
+            ),
+          )
           .limit(1);
 
         if (!order) {
@@ -471,6 +482,20 @@ const drayageRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(400).send({
             error: `Invalid status. Must be one of: ${validStatuses.join(", ")}`,
           });
+        }
+
+        const [owned] = await db
+          .select({ id: drayageTransportOrders.id })
+          .from(drayageTransportOrders)
+          .where(
+            and(
+              eq(drayageTransportOrders.id, id),
+              scopeToTenantShipments(drayageTransportOrders.shipmentId),
+            ),
+          )
+          .limit(1);
+        if (!owned) {
+          return reply.code(404).send({ error: "Drayage order not found" });
         }
 
         const now = new Date().toISOString();

@@ -22,6 +22,7 @@ import {
   shipmentEventLogs,
 } from "../db/schema/index.js";
 import { eq, inArray, or } from "drizzle-orm";
+import { scopeByTenant } from "../lib/tenancy/index.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -185,10 +186,6 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         if (!user || !user.id) {
           return reply.code(401).send({ error: "Unauthorized" });
         }
-        if (!user.companyId && user.role !== "ADMIN") {
-          return reply.send([]);
-        }
-
         const baseQuery = db
           .select({
             id: shipments.id,
@@ -200,9 +197,10 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           .from(shipments)
           .leftJoin(locations, eq(shipments.portOfEntryId, locations.id));
 
-        const clientShipments = await (user.role === "ADMIN" || !user.companyId
-          ? baseQuery.limit(10)
-          : baseQuery.where(eq(shipments.companyId, user.companyId)).limit(10));
+        // Operator staff and admins see every company; others see their own.
+        const clientShipments = await baseQuery
+          .where(scopeByTenant(shipments.companyId))
+          .limit(10);
 
         const shipmentIds = clientShipments.map((s) => s.id);
         const allEvents =
