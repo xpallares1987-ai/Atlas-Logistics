@@ -698,8 +698,10 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             ? "NET_30_CREDIT"
             : "ESCROW_SMART_CONTRACT";
 
-        // 1. Create booking request
+        // 1. Create booking request. The booking (and the shipment it is
+        // confirmed into) belongs to the quote's customer, never the default.
         const createdBooking = await createBookingRequest({
+          customerId: quoteRecord?.customerId || undefined,
           origin,
           destination,
           carrier,

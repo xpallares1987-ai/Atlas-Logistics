@@ -27,6 +27,10 @@ import {
   invoices,
   documents,
   cargoClaims,
+  shipmentContainers,
+  customsDeclarations,
+  shipmentEventLogs,
+  drayageTransportOrders,
 } from "../../src/db/schema/index.js";
 import { scmLogicalShipments } from "../../src/db/schema/scm_entities_sqlite.js";
 import { getJWTConfig } from "../../src/config/jwt.js";
@@ -572,6 +576,58 @@ describe("List endpoints scoped to the caller's company", () => {
       },
     });
     expect(res.statusCode).toBe(403);
+  });
+
+  it("books a dynamic quote, its booking and its shipment for the caller", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/quotes/dynamic/accept-and-book",
+      headers: { authorization: ownerAuth },
+      payload: {
+        quoteNumber: `TEST-TENANT-${suffix.toUpperCase()}`,
+        paymentMode: "NET_30_CREDIT",
+      },
+    });
+    expect(res.statusCode).toBe(200);
+    const body = res.json();
+    const quoteId: string = body.quote.id;
+    const bookingId: string = body.booking.id;
+    const shipmentId: string | undefined = body.shipment?.id;
+    try {
+      const [quote] = await db
+        .select({ owner: quotes.customerId })
+        .from(quotes)
+        .where(eq(quotes.id, quoteId));
+      const [booking] = await db
+        .select({ owner: bookings.customerId })
+        .from(bookings)
+        .where(eq(bookings.id, bookingId));
+      expect(quote.owner).toBe(OWNER_CO);
+      expect(booking.owner).toBe(OWNER_CO);
+      expect(shipmentId).toBeTruthy();
+      const [shipment] = await db
+        .select({ owner: shipments.companyId })
+        .from(shipments)
+        .where(eq(shipments.id, shipmentId as string));
+      expect(shipment.owner).toBe(OWNER_CO);
+    } finally {
+      if (shipmentId) {
+        for (const [table, column] of [
+          [shipmentContainers, shipmentContainers.shipmentId],
+          [customsDeclarations, customsDeclarations.shipmentId],
+          [shipmentEventLogs, shipmentEventLogs.shipmentId],
+          [drayageTransportOrders, drayageTransportOrders.shipmentId],
+          [documents, documents.shipmentId],
+        ] as const) {
+          await db.delete(table).where(eq(column, shipmentId));
+        }
+      }
+      await db.delete(bookings).where(eq(bookings.id, bookingId));
+      if (shipmentId) {
+        await db.delete(shipments).where(eq(shipments.id, shipmentId));
+      }
+      await db.delete(quotes).where(eq(quotes.id, quoteId));
+    }
   });
 
   it("refuses to create an operations booking for another company", async () => {
