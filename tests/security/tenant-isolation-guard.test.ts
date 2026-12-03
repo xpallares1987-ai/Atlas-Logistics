@@ -202,6 +202,10 @@ afterAll(async () => {
   await db.delete(quotes).where(eq(quotes.id, ids.quote));
   await db.delete(bookings).where(eq(bookings.id, ids.booking));
   await db
+    .delete(documents)
+    .where(eq(documents.shipmentId, ids.logicalShipment));
+  await db.delete(shipments).where(eq(shipments.id, ids.logicalShipment));
+  await db
     .delete(scmLogicalShipments)
     .where(eq(scmLogicalShipments.shipmentId, ids.logicalShipment));
   await db.delete(shipments).where(eq(shipments.id, ids.shipment));
@@ -510,6 +514,49 @@ describe("List endpoints scoped to the caller's company", () => {
       },
     });
     expect(res.statusCode).toBe(403);
+  });
+
+  it("keeps a document generated on an SCM shipment visible to its owner", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/documents/generate",
+      headers: { authorization: ownerAuth },
+      payload: {
+        type: "HBL",
+        shipmentId: ids.logicalShipment,
+        payloadData: {},
+      },
+    });
+    expect(res.statusCode).toBeLessThan(300);
+    const list = await app.inject({
+      method: "GET",
+      url: "/api/documents",
+      headers: { authorization: ownerAuth },
+    });
+    const shipmentIds = asArray(list.json()).map((d) => d.shipmentId);
+    expect(shipmentIds).toContain(ids.logicalShipment);
+  });
+
+  it("requires a shipment when a tenant-bound caller creates a document", async () => {
+    for (const url of [
+      "/api/documents/generate",
+      "/api/documents/presigned-upload",
+    ]) {
+      const res = await app.inject({
+        method: "POST",
+        url,
+        headers: { authorization: ownerAuth },
+        payload: {
+          type: "HBL",
+          name: "orphan.pdf",
+          mimeType: "application/pdf",
+          fileSize: 10,
+          payloadData: {},
+        },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toBe("shipmentId is required");
+    }
   });
 
   it("refuses a dynamic accept-and-book for another company", async () => {

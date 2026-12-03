@@ -81,6 +81,13 @@ export function assertTenantAccess(
   }
 }
 
+/** True when the current request is bound to a single company's data. */
+export function isTenantBoundCaller(
+  context: TenantContext | null = getCurrentTenant(),
+): boolean {
+  return Boolean(context) && !context?.isSuperAdmin;
+}
+
 /**
  * Owner company to stamp on a record a request creates or reassigns.
  * A tenant-bound caller always writes into its own company: a missing owner

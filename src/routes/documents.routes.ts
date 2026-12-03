@@ -34,6 +34,7 @@ import {
 } from "./openapi.schemas.js";
 import {
   assertTenantAccess,
+  isTenantBoundCaller,
   scopeByTenant,
   TenantAccessDeniedError,
 } from "../lib/tenancy/index.js";
@@ -196,6 +197,11 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
             error: "Invalid document generation payload",
             details: parsed.error.issues,
           });
+        }
+        // Documents inherit their tenant from the shipment; without one a
+        // tenant-bound caller could never read the document back.
+        if (!parsed.data.shipmentId && isTenantBoundCaller()) {
+          return reply.status(400).send({ error: "shipmentId is required" });
         }
 
         const result = await DocumentSignerService.emitDocument({
@@ -707,6 +713,9 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         const { name, type, mimeType, shipmentId, fileSize } = parseRes.data;
+        if (!shipmentId && isTenantBoundCaller()) {
+          return reply.status(400).send({ error: "shipmentId is required" });
+        }
         const docId = `doc_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
         const sanitizedBaseName = path
           .basename(name)

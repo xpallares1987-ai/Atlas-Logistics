@@ -6,6 +6,7 @@ import {
   documents,
   shipments,
   scmLogicalShipments,
+  companies,
   users,
 } from "../../db/schema/index.js";
 import { eq, desc, or } from "drizzle-orm";
@@ -348,18 +349,28 @@ export class DocumentSignerService {
         } else {
           // Check if it's an SCM logical shipment (e.g., shp_..., sh_demo_01)
           const foundScm = await db
-            .select({ id: scmLogicalShipments.shipmentId })
+            .select({
+              id: scmLogicalShipments.shipmentId,
+              owner: scmLogicalShipments.owningOrganizationId,
+            })
             .from(scmLogicalShipments)
             .where(eq(scmLogicalShipments.shipmentId, params.shipmentId))
             .limit(1);
           if (foundScm.length > 0) {
+            // Keep the logical shipment's tenant when it is a known company,
+            // so the document stays visible to that company.
+            const ownerCompany = await db
+              .select({ id: companies.id })
+              .from(companies)
+              .where(eq(companies.id, foundScm[0].owner))
+              .limit(1);
             await db
               .insert(shipments)
               .values({
                 id: params.shipmentId,
                 status: "ACTIVE",
                 serviceType: "MULTIMODAL",
-                companyId: "c-1",
+                companyId: ownerCompany[0]?.id ?? "c-1",
               })
               .onConflictDoNothing();
             validShipmentId = params.shipmentId;
