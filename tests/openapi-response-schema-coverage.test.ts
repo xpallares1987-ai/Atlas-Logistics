@@ -23,7 +23,7 @@ const HTTP_METHODS = ["get", "post", "put", "patch", "delete"] as const;
  * envelope contract checked here.
  */
 const NON_JSON_OPERATION =
-  /(-pdf|\/pdf|-xml|\/xml|\/cargo-imp|\/swift-mt\d+|\/bol|\/carbon-certificate|\/cbam-report|\/documents\/download\/|\/documents\/hbl\/|\/lcl\/manifest\/|^GET \/api\/events$)/;
+  /(-pdf|\/pdf|-xml|\/xml|\/cargo-imp|\/swift-mt\d+|\/shipments\/{shipmentId}\/bol$|\/carbon-certificate|\/cbam-report|\/documents\/download\/|\/documents\/hbl\/|\/lcl\/manifest\/|^GET \/api\/events$)/;
 
 /**
  * JSON operations known to lack a response schema on main because another open
