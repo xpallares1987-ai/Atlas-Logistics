@@ -22,6 +22,7 @@ import {
   verifyPassword,
   invalidateSession,
   createSession,
+  hashSessionToken,
   createSessionCookie,
   createBlankSessionCookie,
   SESSION_COOKIE_NAME,
@@ -48,7 +49,15 @@ import {
   buildErrorResponses,
 } from "./openapi.schemas.js";
 import { randomBytes, createHash } from "node:crypto";
-import { issueMfaTicket, verifyMfaTicket } from "../lib/mfa-ticket.js";
+import {
+  claimTotpCode,
+  isMfaTicketSpent,
+  issueMfaTicket,
+  recordMfaFailure,
+  spendMfaTicket,
+  verifyMfaTicket,
+} from "../lib/mfa-ticket.js";
+import { resolveWebAuthnRpId } from "../lib/webauthn.js";
 
 const AUTH_TAG = ["Authentication"] as const;
 
@@ -249,6 +258,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             role: user.role,
             name: userName,
             companyId: user.companyId,
+            sid: hashSessionToken(session.id),
           },
           secret,
           { expiresIn: "24h" },
@@ -424,6 +434,22 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         if (sessionToken) {
           await invalidateSession(sessionToken);
         }
+        // A Bearer token bound to a session ends with it (see authMiddleware).
+        const authHeader = request.headers.authorization;
+        if (authHeader?.startsWith("Bearer ")) {
+          try {
+            const claims = jwt.verify(
+              authHeader.substring(7),
+              getJWTConfig().secret,
+              { algorithms: ["HS256"] },
+            ) as { sid?: unknown };
+            if (typeof claims.sid === "string") {
+              await invalidateSession(claims.sid);
+            }
+          } catch {
+            // an invalid or expired token has nothing left to revoke
+          }
+        }
         const blank = createBlankSessionCookie();
         reply.setCookie(blank.name, blank.value, blank.attributes);
 
@@ -465,11 +491,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       const user = request.user;
       if (!user) return reply.code(401).send({ error: "Unauthorized" });
 
-      const rawHost = request.hostname.split(":")[0];
-      const rpId =
-        rawHost === "127.0.0.1" || rawHost === "::1" || !rawHost
-          ? "localhost"
-          : rawHost;
+      const rpId = resolveWebAuthnRpId(request.hostname);
       const options = createRegistrationOptions(
         {
           id: user.id,
@@ -518,11 +540,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       }
 
       try {
-        const rawHost = request.hostname.split(":")[0];
-        const rpId =
-          rawHost === "127.0.0.1" || rawHost === "::1" || !rawHost
-            ? "localhost"
-            : rawHost;
+        const rpId = resolveWebAuthnRpId(request.hostname);
         const result = verifyRegistrationResponse(response, challenge, rpId);
 
         await db.insert(userPasskeys).values({
@@ -572,11 +590,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
-      const rawHost = request.hostname.split(":")[0];
-      const rpId =
-        rawHost === "127.0.0.1" || rawHost === "::1" || !rawHost
-          ? "localhost"
-          : rawHost;
+      const rpId = resolveWebAuthnRpId(request.hostname);
       const options = createAuthenticationOptions(rpId);
       return reply.send(options);
     },
@@ -630,11 +644,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         }
 
         const passkey = passkeyRows[0];
-        const rawHost = request.hostname.split(":")[0];
-        const rpId =
-          rawHost === "127.0.0.1" || rawHost === "::1" || !rawHost
-            ? "localhost"
-            : rawHost;
+        const rpId = resolveWebAuthnRpId(request.hostname);
 
         const verification = verifyAuthenticationResponse(
           response,
@@ -679,6 +689,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             email: user.email,
             role: user.role,
             companyId: user.companyId,
+            sid: hashSessionToken(session.id),
           },
           secret,
           { expiresIn: "24h" },
@@ -857,6 +868,12 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
   fastify.post<{ Body: { mfaTicket: string; code: string } }>(
     "/totp/validate",
     {
+      config: {
+        rateLimit: {
+          max: process.env.NODE_ENV === "test" || process.env.CI ? 10000 : 10,
+          timeWindow: "1 minute",
+        },
+      },
       schema: {
         tags: [...AUTH_TAG],
         summary:
@@ -878,7 +895,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
 
       try {
         const decoded = verifyMfaTicket(mfaTicket);
-        if (!decoded) {
+        if (!decoded || isMfaTicketSpent(mfaTicket)) {
           return reply.code(401).send({ error: "Invalid MFA ticket" });
         }
 
@@ -905,7 +922,9 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         });
 
         const cleanCode = code.trim();
-        let valid = verifyTotpCode(plainSecret, cleanCode);
+        let valid =
+          verifyTotpCode(plainSecret, cleanCode) &&
+          claimTotpCode(decoded.id, cleanCode);
 
         if (!valid) {
           // Check emergency backup recovery code
@@ -926,8 +945,12 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         }
 
         if (!valid) {
-          return reply.code(401).send({ error: "Invalid verification code" });
+          const attemptsLeft = recordMfaFailure(mfaTicket);
+          return reply
+            .code(401)
+            .send({ error: "Invalid verification code", attemptsLeft });
         }
+        spendMfaTicket(mfaTicket);
 
         // Issue full session
         const userRows = await db
@@ -955,6 +978,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             email: user.email,
             role: user.role,
             companyId: user.companyId,
+            sid: hashSessionToken(session.id),
           },
           getJWTConfig().secret,
           { expiresIn: "24h" },

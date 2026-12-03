@@ -306,6 +306,54 @@ export function createAuthenticationOptions(
 }
 
 // ============================================================================
+// RELYING PARTY & ORIGIN BINDING
+// ============================================================================
+
+/**
+ * The relying party id: WEBAUTHN_RP_ID when set (required when the API host
+ * differs from the site users sign in on), else the request host. Loopback
+ * hosts map to "localhost".
+ */
+export function resolveWebAuthnRpId(requestHostname: string): string {
+  const configured = process.env.WEBAUTHN_RP_ID?.trim().toLowerCase();
+  if (configured) return configured;
+  const host = (requestHostname || "").split(":")[0].toLowerCase();
+  return host === "127.0.0.1" || host === "::1" || !host ? "localhost" : host;
+}
+
+/**
+ * The browser-reported origin must be the RP id or a subdomain of it, over
+ * https (http only for localhost), exactly as browsers scope credentials.
+ */
+export function assertOriginMatchesRpId(origin: unknown, rpId: string): void {
+  if (typeof origin !== "string" || !origin) {
+    throw new Error("Missing origin in clientDataJSON");
+  }
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    throw new Error(`Malformed origin: ${origin}`);
+  }
+  const host = url.hostname.toLowerCase();
+  const isLocal = rpId === "localhost" && host === "localhost";
+  const schemeOk =
+    url.protocol === "https:" || (isLocal && url.protocol === "http:");
+  const hostOk = host === rpId || host.endsWith(`.${rpId}`);
+  if (!schemeOk || !hostOk || url.origin !== origin) {
+    throw new Error(`Origin mismatch: ${origin} is not within ${rpId}`);
+  }
+}
+
+/** authenticatorData starts with SHA-256(rpId); a credential for another RP fails here. */
+export function assertRpIdHash(authData: Buffer, rpId: string): void {
+  const expected = createHash("sha256").update(rpId).digest();
+  if (authData.length < 32 || !authData.subarray(0, 32).equals(expected)) {
+    throw new Error("rpIdHash mismatch: credential is scoped to another site");
+  }
+}
+
+// ============================================================================
 // 5. REGISTRATION VERIFICATION
 // ============================================================================
 
@@ -322,7 +370,7 @@ export function verifyRegistrationResponse(
     attestationObject: string;
   },
   expectedChallenge: string,
-  expectedOrigin: string,
+  rpId: string,
 ): RegistrationVerificationResult {
   // 1. Parse clientDataJSON
   const clientDataRaw = Buffer.from(
@@ -337,21 +385,7 @@ export function verifyRegistrationResponse(
   if (clientData.challenge !== expectedChallenge) {
     throw new Error("Challenge mismatch in registration");
   }
-  if (
-    expectedOrigin &&
-    clientData.origin &&
-    !clientData.origin.includes(expectedOrigin)
-  ) {
-    // Tolerant origin check for localhost dev
-    if (
-      !clientData.origin.includes("localhost") &&
-      !clientData.origin.includes("127.0.0.1")
-    ) {
-      throw new Error(
-        `Origin mismatch: expected ${expectedOrigin}, got ${clientData.origin}`,
-      );
-    }
-  }
+  assertOriginMatchesRpId(clientData.origin, rpId);
 
   // 2. Parse attestationObject
   const attestationBuffer = Buffer.from(
@@ -364,6 +398,7 @@ export function verifyRegistrationResponse(
   if (!authData || authData.length < 37) {
     throw new Error("Invalid authData in attestationObject");
   }
+  assertRpIdHash(authData, rpId);
 
   const flags = authData[32];
   const counter = authData.readUInt32BE(33);
@@ -410,7 +445,7 @@ export function verifyAuthenticationResponse(
   storedPublicKeyPem: string,
   storedCounter: number,
   expectedChallenge: string,
-  expectedOrigin: string,
+  rpId: string,
 ): { verified: boolean; newCounter: number } {
   // 1. Verify clientDataJSON
   const clientDataRaw = Buffer.from(
@@ -425,12 +460,14 @@ export function verifyAuthenticationResponse(
   if (clientData.challenge !== expectedChallenge) {
     throw new Error("Challenge mismatch in authentication");
   }
+  assertOriginMatchesRpId(clientData.origin, rpId);
 
   // 2. Verify authenticatorData
   const authData = Buffer.from(response.authenticatorData, "base64url");
   if (authData.length < 37) {
     throw new Error("Invalid authenticatorData length");
   }
+  assertRpIdHash(authData, rpId);
 
   const flags = authData[32];
   const userPresent = (flags & 0x01) !== 0;
