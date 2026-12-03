@@ -1,0 +1,1 @@
+export{t as Database,t as default}from"./Database-B3R7sM6W.js";
