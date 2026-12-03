@@ -1,3 +1,4 @@
+import { assertFeedStatusChange } from "../../../lib/shipment-status.js";
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
 import { shipments } from "../../../db/schema/index.js";
 import { eq } from "drizzle-orm";
@@ -42,12 +43,14 @@ class UpdateStatusWorker extends AtlasWorker<
       .limit(1);
 
     const previousStatus = current?.status || "UNKNOWN";
+    // Throws on an unknown status or an attempt to reopen a finished shipment.
+    const nextStatus = assertFeedStatusChange(current?.status, status);
 
     // Update status
     await this.db
       .update(shipments)
       .set({
-        status: status as (typeof shipments.$inferInsert)["status"],
+        status: nextStatus,
         updatedAt: new Date(),
       })
       .where(eq(shipments.id, shipmentId));
@@ -55,7 +58,7 @@ class UpdateStatusWorker extends AtlasWorker<
     return {
       statusUpdated: true,
       previousStatus,
-      newStatus: status,
+      newStatus: nextStatus,
       updatedAt: new Date().toISOString(),
     };
   }

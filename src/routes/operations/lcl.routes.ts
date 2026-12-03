@@ -411,9 +411,8 @@ export const lclOperationsRoutes: FastifyPluginAsync = async (fastify) => {
             id: c.id,
             clientId: c.shipmentId,
             clientName: `Shipment ${c.shipmentId.substring(0, 8)}`,
-            typeId: validTypes.includes(c.label || "")
-              ? c.label
-              : validTypes[Math.floor(Math.random() * validTypes.length)],
+            // Unknown labels fall back to a fixed type, not a random one (ADR-0010).
+            typeId: validTypes.includes(c.label || "") ? c.label : "heavy-box",
           };
         });
 

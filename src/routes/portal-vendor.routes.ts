@@ -23,6 +23,13 @@ import {
   openApiObject,
 } from "./openapi.schemas.js";
 import { vendorPortalActor } from "../lib/request-actor.js";
+import { db } from "../db/index.js";
+import { purchaseOrders } from "../db/schema/index.js";
+import { eq } from "drizzle-orm";
+import {
+  assertTenantAccess,
+  TenantAccessDeniedError,
+} from "../lib/tenancy/tenancy-context.js";
 import { authMiddleware, requireRole } from "../middleware/auth.js";
 
 // ============================================================================
@@ -170,9 +177,47 @@ export const portalVendorRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
+      // The token may only name the PO's own supplier, and only the buyer's
+      // staff (or super admins) may issue it.
+      const [po] = await db
+        .select({
+          buyerId: purchaseOrders.buyerId,
+          supplierId: purchaseOrders.supplierId,
+        })
+        .from(purchaseOrders)
+        .where(eq(purchaseOrders.id, request.body.poId))
+        .limit(1);
+      if (!po) {
+        return reply.code(404).send({
+          statusCode: 404,
+          error: "Not Found",
+          message: `Purchase order ${request.body.poId} not found`,
+        });
+      }
+      if (po.supplierId !== request.body.companyId) {
+        return reply.code(400).send({
+          statusCode: 400,
+          error: "Bad Request",
+          message: "companyId must be the purchase order's supplier",
+        });
+      }
+      try {
+        assertTenantAccess(po.buyerId);
+      } catch (err) {
+        if (err instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({
+            statusCode: 403,
+            error: "Forbidden",
+            message: err.message,
+            code: "TENANT_ACCESS_DENIED",
+          });
+        }
+        throw err;
+      }
+
       const result = await createMagicAccessToken({
         poId: request.body.poId,
-        companyId: request.body.companyId,
+        companyId: po.supplierId,
         ttlHours: request.body.ttlHours,
       });
 

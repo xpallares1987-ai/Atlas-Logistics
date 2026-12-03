@@ -119,6 +119,11 @@ export async function decryptData<T>(
   return JSON.parse(jsonStr) as T;
 }
 
+/**
+ * NOT a secret: this value ships in the browser bundle, so anyone can decrypt an
+ * envelope sealed with it. The envelope only obfuscates payloads; confidentiality
+ * comes from TLS. Do not rely on it for data protection or present it as E2EE.
+ */
 export const DEFAULT_TRANSPORT_SECRET =
   "AtlasLogistics#E2EE#EnterpriseTransport2026";
 
