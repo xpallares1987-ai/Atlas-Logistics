@@ -34,8 +34,8 @@ export type TenantResourceKind =
 
 /**
  * Owner lookup result: `undefined` when the record does not exist (the route
- * answers 404 itself), `null` when it exists without an owner, otherwise the
- * owning company id.
+ * answers 404 itself), `null` when it exists without an owner (refused for
+ * tenant-bound callers), otherwise the owning company id.
  */
 type OwnerLookup = (id: string) => Promise<string | null | undefined>;
 
@@ -144,6 +144,8 @@ export const TENANT_ID_ROUTE_PREFIXES: ReadonlyArray<
   ["/api/bookings/:id", "booking"],
   ["/api/operations/bookings/:id", "booking"],
   ["/api/quotes/:id", "quote"],
+  // quotesRoutes is also mounted under /api/rates (legacy alias).
+  ["/api/rates/:id", "quote"],
   ["/api/invoices/:id", "invoice"],
   ["/api/documents/:id", "document"],
   ["/api/claims/:id", "claim"],
@@ -242,7 +244,15 @@ export async function assertTenantReferences(
   }
   for (const ref of refs) {
     const owner = await TENANT_RESOURCE_OWNERS[ref.kind](ref.id);
-    if (owner === undefined || owner === null) continue;
+    // Unknown ids fall through to the route's own 404.
+    if (owner === undefined) continue;
+    // A record without an owning company (e.g. a claim or document not
+    // linked to a shipment) is never handed to a tenant-bound caller.
+    if (owner === null) {
+      throw new TenantAccessDeniedError(
+        `Access denied: ${ref.kind} is not linked to your organization`,
+      );
+    }
     if (owner !== context.organizationId) {
       throw new TenantAccessDeniedError(
         `Cross-tenant access violation: ${ref.kind} belongs to a different organization`,

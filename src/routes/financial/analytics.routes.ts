@@ -234,7 +234,11 @@ export const financialAnalyticsRoutes: FastifyPluginAsync = async (fastify) => {
           .from(invoices)
           .where(and(eq(invoices.status, "OVERDUE"), invoiceTenant));
 
-        const hasData = shipmentsCount.count > 0;
+        // Demo figures are only for an empty instance seen across tenants;
+        // a tenant-bound caller always gets its own (possibly zero) counts.
+        const hasData =
+          shipmentsCount.count > 0 ||
+          scopeByTenant(shipments.companyId) !== undefined;
 
         return reply.send({
           totalShipments: hasData ? shipmentsCount.count : 1250,

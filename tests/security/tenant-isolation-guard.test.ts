@@ -49,6 +49,7 @@ const ids = {
   invoice: `test_tenant_inv_${suffix}`,
   document: `test_tenant_doc_${suffix}`,
   claim: `test_tenant_clm_${suffix}`,
+  ownerlessClaim: `test_tenant_clm_none_${suffix}`,
 };
 
 function token(payload: { id: string; role: string; companyId?: string }) {
@@ -162,10 +163,30 @@ beforeAll(async () => {
     statutorySdrRate: 2,
     statutoryLimitEur: 1000,
   });
+  await db.insert(cargoClaims).values({
+    id: ids.ownerlessClaim,
+    claimNumber: `CLM-TG-NONE-${suffix}`,
+    shipmentId: null,
+    transportDocNumber: `BL-TG-${suffix}`,
+    transportMode: "OCEAN",
+    governingConvention: "HAGUE_VISBY",
+    incidentType: "WATER_DAMAGE",
+    incidentDate: now,
+    noticeDate: now,
+    incidentDescription: "Tenant guard fixture",
+    claimantName: "Tenant Guard Claimant",
+    carrierName: "Tenant Guard Carrier",
+    damagedWeightKg: 10,
+    claimedAmount: 500,
+    statutorySdrRate: 2,
+    statutoryLimitEur: 1000,
+  });
 }, 60_000);
 
 afterAll(async () => {
-  await db.delete(cargoClaims).where(eq(cargoClaims.id, ids.claim));
+  await db
+    .delete(cargoClaims)
+    .where(inArray(cargoClaims.id, [ids.claim, ids.ownerlessClaim]));
   await db.delete(documents).where(eq(documents.id, ids.document));
   await db.delete(invoices).where(eq(invoices.id, ids.invoice));
   await db.delete(quotes).where(eq(quotes.id, ids.quote));
@@ -243,6 +264,11 @@ const probes: Probe[] = [
     method: "POST",
     url: () => `/api/quotes/${ids.quote}/accept-and-book`,
     payload: () => ({}),
+  },
+  {
+    name: "quote by :id through the /api/rates alias (pdf)",
+    method: "GET",
+    url: () => `/api/rates/${ids.quote}/pdf`,
   },
   {
     name: "invoice by :id",
@@ -345,6 +371,21 @@ describe("Central tenant guard (ADR 0076)", () => {
       headers: { authorization: foreignAuth },
     });
     expect(res.statusCode).not.toBe(403);
+  });
+
+  it("refuses a tenant-bound caller a claim linked to no shipment", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/claims/${ids.ownerlessClaim}`,
+      headers: { authorization: foreignAuth },
+    });
+    expect(res.statusCode).toBe(403);
+    const admin = await app.inject({
+      method: "GET",
+      url: `/api/claims/${ids.ownerlessClaim}`,
+      headers: { authorization: adminAuth },
+    });
+    expect(admin.statusCode).not.toBe(403);
   });
 
   it("leaves unauthenticated public routes untouched", async () => {

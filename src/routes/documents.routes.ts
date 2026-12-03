@@ -18,7 +18,7 @@ import {
 import { storageService } from "../services/storage/storage.service.js";
 import { db } from "../db/index.js";
 import { shipments, locations, documents } from "../db/schema/index.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -34,6 +34,7 @@ import {
 } from "./openapi.schemas.js";
 import {
   assertTenantAccess,
+  scopeByTenant,
   TenantAccessDeniedError,
 } from "../lib/tenancy/index.js";
 import { ownerOfDocumentUrl } from "../lib/tenancy/tenant-guard.js";
@@ -535,10 +536,12 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
           assertTenantAccess(found[0].companyId);
           resolvedShipmentId = found[0].id;
         } else {
+          // Fall back only to a shipment the caller's company may use.
+          const tenantShipments = scopeByTenant(shipments.companyId);
           const demoOrFirst = await db
             .select({ id: shipments.id })
             .from(shipments)
-            .where(eq(shipments.id, "sh_demo_01"))
+            .where(and(eq(shipments.id, "sh_demo_01"), tenantShipments))
             .limit(1);
           if (demoOrFirst.length > 0) {
             resolvedShipmentId = demoOrFirst[0].id;
@@ -546,6 +549,7 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
             const anyShipment = await db
               .select({ id: shipments.id })
               .from(shipments)
+              .where(tenantShipments)
               .limit(1);
             if (anyShipment.length === 0) {
               return reply.code(400).send({
