@@ -1,0 +1,1 @@
+export{t as UnionRegistry}from"./UnionRegistry-BmRY9Gc1.js";
