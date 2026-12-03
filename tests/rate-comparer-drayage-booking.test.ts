@@ -326,6 +326,7 @@ describe("Rate-Comparer Port Drayage End-to-End Booking Lifecycle", () => {
       method: "POST",
       url: "/api/quotes/dynamic/accept-and-book",
       payload: {
+        customerId: "c-1",
         origin: "CNNGB",
         destination: "ESBCN",
         carrier: "Ocean Network Express (ONE)",

@@ -13,7 +13,6 @@ import { companies } from "../../db/schema/core.js";
 import { eq, sql } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { PDFService } from "../../services/pdf.service.js";
-import { ensureFinancialSeedData } from "./seed-data.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -57,8 +56,6 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (_request, reply) => {
       try {
-        await ensureFinancialSeedData();
-
         const settlements = await db
           .select({
             id: agentSettlements.id,

@@ -6,7 +6,6 @@
 export * from "../../routes/financial/invoices.routes.js";
 export * from "../../routes/financial/settlements.routes.js";
 export * from "../../routes/financial/analytics.routes.js";
-export * from "../../routes/financial/seed-data.js";
 export type {
   InvoiceData,
   AgentSettlementData,
