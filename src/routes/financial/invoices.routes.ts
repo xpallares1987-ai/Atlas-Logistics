@@ -6,6 +6,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
+import { roundMoney } from "../../lib/money.js";
 import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import { db } from "../../db/index.js";
 import {
@@ -330,8 +331,8 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             type: data.type || "AR",
             companyId,
             shipmentId: data.shipmentId || null,
-            amount: data.totalAmount || 0,
-            taxAmount: data.taxAmount || 0,
+            amount: roundMoney(data.totalAmount),
+            taxAmount: roundMoney(data.taxAmount),
             currency: data.currency || "USD",
             status: "Draft",
             dueDate: data.dueDate ? new Date(data.dueDate) : new Date(),
@@ -344,8 +345,8 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
               invoiceId,
               description: l.description,
               quantity: l.quantity || 1,
-              unitPrice: l.unitPrice || 0,
-              total: l.amount || 0,
+              unitPrice: roundMoney(l.unitPrice),
+              total: roundMoney(l.amount),
               createdAt: new Date(),
             }));
             await tx.insert(invoiceItems).values(itemsToInsert);
@@ -440,7 +441,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             paidInvoice[0].type === "AR" &&
             paidInvoice[0].shipmentId
           ) {
-            const profitShareAmount = paidInvoice[0].amount * 0.15;
+            const profitShareAmount = roundMoney(paidInvoice[0].amount * 0.15);
             const agentId = "comp-2";
             const apInvoiceId = `inv_ap_${uuidv4().substring(0, 8)}`;
 

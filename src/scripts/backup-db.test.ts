@@ -3,6 +3,7 @@ import os from "os";
 import path from "path";
 import { fileURLToPath } from "url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createClient } from "@libsql/client";
 import {
   backup,
   ensureBackupDir,
@@ -28,14 +29,21 @@ describe("Database Backup & Pruning Utility", () => {
     testBackupDir = getSafeBackupDir();
     testDbPath = getSafeDbPath();
 
-    await fs.writeFile(testDbPath, "dummy sqlite content for backup test");
+    const seedClient = createClient({ url: `file:${testDbPath}` });
+    await seedClient.execute(
+      "CREATE TABLE IF NOT EXISTS backup_probe (id INTEGER PRIMARY KEY, v TEXT)",
+    );
+    await seedClient.execute("INSERT INTO backup_probe (v) VALUES ('ok')");
+    seedClient.close();
     await fs.mkdir(testBackupDir, { recursive: true });
   });
 
   afterEach(async () => {
     process.chdir(originalCwd);
     try {
-      await fs.rm(testDbPath, { force: true });
+      for (const suffix of ["", "-wal", "-shm"]) {
+        await fs.rm(`${testDbPath}${suffix}`, { force: true });
+      }
       await fs.rm(testBackupDir, { recursive: true, force: true });
     } catch {}
   });
@@ -69,6 +77,16 @@ describe("Database Backup & Pruning Utility", () => {
       process.chdir(originalCwd);
       await fs.rm(callerDir, { recursive: true, force: true });
     }
+  });
+
+  it("backup fails instead of writing a placeholder when the database is missing", async () => {
+    await fs.rm(testDbPath, { force: true });
+    await expect(backup()).rejects.toThrow("Database not found");
+  });
+
+  it("backup refuses a file that is not a SQLite database", async () => {
+    await fs.writeFile(testDbPath, "not a sqlite database");
+    await expect(backup()).rejects.toThrow();
   });
 
   it("backup should create a copy of the database", async () => {

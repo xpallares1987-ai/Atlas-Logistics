@@ -24,6 +24,25 @@ import {
 } from "../lib/tenancy/index.js";
 import { alias } from "drizzle-orm/sqlite-core";
 import { validate } from "../middleware/validate.js";
+import { roundMoney } from "../lib/money.js";
+import { z } from "zod";
+import { EXTERNAL_ROLES } from "../middleware/route-rbac.js";
+
+/** Fields staff may change on an existing quote (audit finding M1). */
+const QuoteUpdateSchema = z
+  .object({
+    customerId: z.string().min(1),
+    originLocationId: z.string().min(1).nullable(),
+    destinationLocationId: z.string().min(1).nullable(),
+    equipment: z.string().min(1),
+    buyRateTotal: z.number().finite().nonnegative(),
+    sellMargin: z.number().finite(),
+    sellRateTotal: z.number().finite().nonnegative(),
+    status: z.enum(["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"]),
+    validTo: z.union([z.string().datetime(), z.string().date()]),
+  })
+  .partial()
+  .strict();
 import { CreateQuoteSchema } from "@atlas/shared/src/logistics-schemas.js";
 import { PDFService } from "../services/pdf.service.js";
 import { startWorkflow } from "../bpm/workflow-engine.service.js";
@@ -507,9 +526,9 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             originLocationId: data.originLocationId,
             destinationLocationId: data.destinationLocationId,
             equipment: data.equipment || "40HC",
-            buyRateTotal: data.buyRateTotal ?? 0,
-            sellMargin: data.sellMargin ?? 0,
-            sellRateTotal: data.sellRateTotal ?? 0,
+            buyRateTotal: roundMoney(data.buyRateTotal),
+            sellMargin: roundMoney(data.sellMargin),
+            sellRateTotal: roundMoney(data.sellRateTotal),
             status: data.status || "DRAFT",
             validTo: new Date(data.validTo),
             createdAt: new Date(),
@@ -552,7 +571,38 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const changes = { ...request.body };
+        const role = String(request.user?.role ?? "").toUpperCase();
+        if (EXTERNAL_ROLES.has(role)) {
+          // Customers accept or reject through accept-and-book, never by
+          // editing prices or status directly.
+          return reply.code(403).send({
+            error: "Forbidden: quotes are edited by staff only",
+            code: "EXTERNAL_ROLE_WRITE_DENIED",
+          });
+        }
+        const parsed = QuoteUpdateSchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return reply.code(400).send({
+            error: "Invalid quote update",
+            details: parsed.error.issues,
+          });
+        }
+        const changes: Record<string, unknown> = { ...parsed.data };
+        for (const key of [
+          "buyRateTotal",
+          "sellMargin",
+          "sellRateTotal",
+        ] as const) {
+          if (typeof changes[key] === "number") {
+            changes[key] = roundMoney(changes[key] as number);
+          }
+        }
+        if (changes.validTo !== undefined) {
+          changes.validTo = new Date(changes.validTo as string);
+        }
+        if (Object.keys(changes).length === 0) {
+          return reply.code(400).send({ error: "No editable fields given" });
+        }
         if ("customerId" in changes) {
           // A tenant-bound caller may not hand its quote to another company.
           changes.customerId = tenantOwnerForWrite(
@@ -654,16 +704,20 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
               originLocationId: body.originLocationId || null,
               destinationLocationId: body.destinationLocationId || null,
               equipment: body.equipment || "40HC",
-              buyRateTotal: Number(
-                body.buyRateTotal ??
-                  (body.rateAmount ? body.rateAmount * 0.85 : 2000),
+              buyRateTotal: roundMoney(
+                Number(
+                  body.buyRateTotal ??
+                    (body.rateAmount ? body.rateAmount * 0.85 : 2000),
+                ),
               ),
-              sellMargin: Number(
-                body.sellMargin ??
-                  (body.rateAmount ? body.rateAmount * 0.15 : 450),
+              sellMargin: roundMoney(
+                Number(
+                  body.sellMargin ??
+                    (body.rateAmount ? body.rateAmount * 0.15 : 450),
+                ),
               ),
-              sellRateTotal: Number(
-                body.sellRateTotal ?? (body.rateAmount || 2450),
+              sellRateTotal: roundMoney(
+                Number(body.sellRateTotal ?? (body.rateAmount || 2450)),
               ),
               status: "ACCEPTED",
               validTo: body.validTo
@@ -935,9 +989,9 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           destination: body.destination || "Destination Port",
           carrier: body.carrier || "Primary Alliances",
           equipment: body.equipment || "40HC Container",
-          buyRateTotal: body.buyRateTotal,
-          sellMargin: body.sellMargin,
-          sellRateTotal: body.sellRateTotal ?? 0,
+          buyRateTotal: roundMoney(body.buyRateTotal),
+          sellMargin: roundMoney(body.sellMargin),
+          sellRateTotal: roundMoney(body.sellRateTotal),
           currency: body.currency || "USD",
           validTo: body.validTo || "2026-12-31",
           serviceLine: body.serviceLine || "Standard",
