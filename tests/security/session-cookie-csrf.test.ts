@@ -160,6 +160,7 @@ describe("Stream route classification", () => {
       "/api/dashboard/live",
       "/api/ws/notifications",
       "/ws/notifications",
+      "/api/warehouse/ws",
       "/api/dashboard/live?ticket=x",
     ]) {
       expect(isTicketAuthStreamRoute(url), url).toBe(true);
@@ -188,6 +189,7 @@ describe("Live endpoints and CSRF (integration)", () => {
       "/api/dashboard/live",
       "/api/ws/notifications",
       "/ws/notifications",
+      "/api/warehouse/ws",
     ]) {
       const anonymous = await app.inject({ method: "GET", url });
       expect(anonymous.statusCode, `${url} anonymous`).toBe(401);
@@ -208,6 +210,7 @@ describe("Live endpoints and CSRF (integration)", () => {
       "/api/dashboard/live",
       "/api/ws/notifications",
       "/ws/notifications",
+      "/api/warehouse/ws",
     ]) {
       // A plain GET (no upgrade) reaches the WebSocket route once authenticated;
       // only the authentication outcome matters here.
@@ -216,6 +219,25 @@ describe("Live endpoints and CSRF (integration)", () => {
         url: `${url}?ticket=${ticket}`,
       });
       expect(res.statusCode, url).not.toBe(401);
+    }
+  });
+
+  it("refuses cookie-only stream handshakes from a foreign origin (CSWSH)", async () => {
+    for (const url of ["/api/dashboard/live", "/api/warehouse/ws"]) {
+      const foreign = await app.inject({
+        method: "GET",
+        url,
+        headers: { cookie: COOKIE, origin: "https://evil.test" },
+      });
+      expect(foreign.statusCode, `${url} foreign`).toBe(403);
+
+      // A trusted origin reaches normal session validation (bogus cookie -> 401)
+      const trusted = await app.inject({
+        method: "GET",
+        url,
+        headers: { cookie: COOKIE, origin: "http://localhost:5173" },
+      });
+      expect(trusted.statusCode, `${url} trusted`).toBe(401);
     }
   });
 

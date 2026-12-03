@@ -19,6 +19,7 @@ const TICKET_AUTH_STREAM_PATHS: ReadonlySet<string> = new Set([
   "/api/dashboard/live",
   "/api/ws/notifications",
   "/ws/notifications",
+  "/api/warehouse/ws",
 ]);
 
 const PUBLIC_EXACT_PATHS: ReadonlySet<string> = new Set([
@@ -45,7 +46,6 @@ const PUBLIC_SEGMENT_PREFIXES: readonly string[] = [
   "/api/documents/verify",
   "/api/ai/config-status",
   "/api/ai/status",
-  "/api/warehouse/ws",
   // Vendor portal: routes enforce their own magic-token auth (requireVendorAuth);
   // token issuance (/api/portal/vendor/tokens) requires an internal session.
   "/api/portal",

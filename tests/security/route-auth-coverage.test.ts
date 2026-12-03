@@ -41,7 +41,6 @@ const REVIEWED_PUBLIC_ROUTES: ReadonlySet<string> = new Set([
   "/api/portal/vendor/*",
   // Real-time: /api/events, /api/dashboard/live and the notifications sockets are
   // NOT listed: the global hook authenticates them (ticket or session, ADR 0074).
-  "/api/warehouse/ws/*",
   "/ws/*",
   // Swagger UI (disabled in production unless ENABLE_API_DOCS=true)
   "/docs",

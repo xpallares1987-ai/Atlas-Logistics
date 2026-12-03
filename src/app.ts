@@ -22,7 +22,7 @@ import {
   isTicketAuthStreamRoute,
   normalizeRequestPathname,
 } from "./middleware/public-routes.js";
-import { requireStreamAuth } from "./middleware/stream-auth.js";
+import { createStreamAuthGuard } from "./middleware/stream-auth.js";
 import { createCsrfOriginGuard } from "./middleware/csrf-origin.js";
 import { isMetricsRequestAllowed } from "./middleware/metrics-access.js";
 import { sanitizeServerErrorsHook } from "./middleware/error-sanitizer.js";
@@ -364,6 +364,7 @@ app.register(fastifyJwt, {
 // CSRF: a state-changing request authenticated only by the session cookie must
 // come from an allowlisted origin (see csrf-origin.ts).
 app.addHook("onRequest", createCsrfOriginGuard(corsAllowlist));
+const requireStreamAuth = createStreamAuthGuard(corsAllowlist);
 
 // Protect API routes with a hardened pathname-based onRequest hook
 app.addHook("onRequest", async (request, reply) => {

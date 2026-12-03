@@ -51,7 +51,18 @@ export function isCsrfSafeRequest(
     return true;
   }
   if (!hasSessionCookie(request as FastifyRequest)) return true;
+  return hasTrustedOrigin(request, trustedOrigins);
+}
 
+/**
+ * True when the request's `Origin` (or, when absent, the origin of `Referer`) is in
+ * `trustedOrigins` or equals the API's own host, or when neither header is present
+ * (non-browser client). `Origin: null` is never trusted.
+ */
+export function hasTrustedOrigin(
+  request: Pick<FastifyRequest, "headers">,
+  trustedOrigins: readonly string[],
+): boolean {
   const originHeader = request.headers.origin;
   const refererHeader = request.headers.referer;
   let origin: string | null;
