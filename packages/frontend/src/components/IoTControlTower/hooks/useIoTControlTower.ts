@@ -138,7 +138,6 @@ export function useIoTControlTower() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("atlas_token") || ""}`,
         },
         body: JSON.stringify({ resolvedBy: "Control Tower Operator" }),
       });
