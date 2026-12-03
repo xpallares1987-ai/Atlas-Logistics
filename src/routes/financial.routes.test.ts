@@ -94,6 +94,7 @@ describe("Modular Financial API Routes (/api)", () => {
         url: "/api/invoices",
         headers: authHeader,
         payload: {
+          partyId: "c-1",
           invoiceNumber: `INV-TEST-${Date.now()}`,
           type: "AR",
           totalAmount: 3200,
@@ -112,6 +113,46 @@ describe("Modular Financial API Routes (/api)", () => {
       expect(res.statusCode).toBe(201);
       const data = res.json();
       expect(data).toHaveProperty("id");
+    });
+
+    it("POST /api/invoices rejects an invoice without a party", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/invoices",
+        headers: authHeader,
+        payload: {
+          invoiceNumber: `INV-TEST-NOPARTY-${Date.now()}`,
+          type: "AR",
+          totalAmount: 100,
+          currency: "EUR",
+        },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/partyId is required/);
+    });
+
+    it("PUT /api/invoices/:id/status rejects an unknown destination agent before changing status", async () => {
+      const created = await app.inject({
+        method: "POST",
+        url: "/api/invoices",
+        headers: authHeader,
+        payload: {
+          partyId: "c-1",
+          invoiceNumber: `INV-TEST-AGENT-${Date.now()}`,
+          type: "AR",
+          totalAmount: 100,
+          currency: "EUR",
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      const res = await app.inject({
+        method: "PUT",
+        url: `/api/invoices/${created.json().id}/status`,
+        headers: authHeader,
+        payload: { status: "Paid", destinationAgentId: "test_no_such_agent" },
+      });
+      expect(res.statusCode).toBe(400);
+      expect(res.json().error).toMatch(/destinationAgentId/);
     });
   });
 

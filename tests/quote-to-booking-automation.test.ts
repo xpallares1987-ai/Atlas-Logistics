@@ -25,6 +25,7 @@ describe("Commercial Automation: Quote-to-Booking with Escrow & EDI Confirmation
       method: "POST",
       url: "/api/quotes/qt-test-escrow-01/accept-and-book",
       payload: {
+        customerId: "c-1",
         quoteNumber: "QT-2026-98124",
         origin: "CNSHA",
         destination: "NLRTM",
@@ -94,6 +95,7 @@ describe("Commercial Automation: Quote-to-Booking with Escrow & EDI Confirmation
       method: "POST",
       url: "/api/quotes/qt-test-net30-02/accept-and-book",
       payload: {
+        customerId: "c-1",
         quoteNumber: "QT-2026-55210",
         origin: "ESVLC",
         destination: "USNYC",
@@ -127,6 +129,7 @@ describe("Commercial Automation: Quote-to-Booking with Escrow & EDI Confirmation
       method: "POST",
       url: "/api/quotes/dynamic/accept-and-book",
       payload: {
+        customerId: "c-1",
         origin: "CNSHA",
         destination: "ESBCN",
         carrier: "CMA CGM",

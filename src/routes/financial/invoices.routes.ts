@@ -19,7 +19,6 @@ import { eq } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { pubsub } from "../../services/pubsub.service.js";
 import { PDFService, InvoiceData } from "../../services/pdf.service.js";
-import { ensureFinancialSeedData } from "./seed-data.js";
 import { GlSyncService } from "../../services/accounting/gl-sync.service.js";
 import {
   scopeByTenant,
@@ -76,6 +75,8 @@ interface InvoiceIdParams {
 
 interface UpdateInvoiceStatusBody {
   status: string;
+  /** Destination agent company that receives the 15% profit share when an AR invoice is paid. */
+  destinationAgentId?: string;
 }
 
 // ============================================================================
@@ -300,11 +301,10 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       try {
-        await ensureFinancialSeedData();
         const data = request.body;
         const invoiceId = uuidv4();
         const tenant = getCurrentTenant();
-        let companyId = data.partyId || "comp-2";
+        let companyId = data.partyId;
         if (tenant && !tenant.isSuperAdmin) {
           if (
             !tenant.organizationId ||
@@ -322,6 +322,11 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             });
           }
           companyId = tenant.organizationId;
+        }
+        if (!companyId) {
+          return reply
+            .code(400)
+            .send({ error: "partyId is required to create an invoice" });
         }
 
         await db.transaction(async (tx) => {
@@ -387,6 +392,11 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             description:
               "Target invoice lifecycle state (Draft, Issued, Paid).",
           },
+          destinationAgentId: {
+            type: "string",
+            description:
+              "Destination agent company for the 15% profit-share AP invoice. Without it, no profit share is booked.",
+          },
         }),
         response: {
           200: OPENAPI_SUCCESS_FLAG_SCHEMA,
@@ -397,7 +407,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const { status } = request.body;
+        const { status, destinationAgentId } = request.body;
 
         const existingRows = await db
           .select({ id: invoices.id, companyId: invoices.companyId })
@@ -408,6 +418,19 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(404).send({ error: "Invoice not found" });
         }
         assertTenantAccess(existingRows[0].companyId);
+
+        if (destinationAgentId) {
+          const agentRows = await db
+            .select({ id: companies.id })
+            .from(companies)
+            .where(eq(companies.id, destinationAgentId))
+            .limit(1);
+          if (agentRows.length === 0) {
+            return reply
+              .code(400)
+              .send({ error: "destinationAgentId is not a known company" });
+          }
+        }
 
         await db
           .update(invoices)
@@ -439,10 +462,11 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
           if (
             paidInvoice.length > 0 &&
             paidInvoice[0].type === "AR" &&
-            paidInvoice[0].shipmentId
+            paidInvoice[0].shipmentId &&
+            destinationAgentId
           ) {
             const profitShareAmount = roundMoney(paidInvoice[0].amount * 0.15);
-            const agentId = "comp-2";
+            const agentId = destinationAgentId;
             const apInvoiceId = `inv_ap_${uuidv4().substring(0, 8)}`;
 
             await db.transaction(async (tx) => {
