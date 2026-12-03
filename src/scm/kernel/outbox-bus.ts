@@ -63,7 +63,23 @@ export async function ensureScmFoundationTables(): Promise<void> {
       .map((s) => s.trim())
       .filter((s) => s.length > 0);
 
+    // Only run DDL for objects that are actually missing. Even
+    // `CREATE ... IF NOT EXISTS` takes SQLite's write lock, so running it on
+    // the shared client while a caller holds an open db.transaction (the
+    // first publish(..., tx) in a process) fails with SQLITE_BUSY. Checking
+    // sqlite_master is a plain read and does not conflict with that writer.
+    const existing = await client.execute(
+      "SELECT name FROM sqlite_master WHERE type IN ('table', 'index')",
+    );
+    const existingNames = new Set(existing.rows.map((row) => String(row.name)));
+
     for (const sql of statements) {
+      const match = sql.match(
+        /CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)\s+IF\s+NOT\s+EXISTS\s+[`"]?(\w+)[`"]?/i,
+      );
+      if (match && existingNames.has(match[1])) {
+        continue;
+      }
       await client.execute(sql);
     }
   }
