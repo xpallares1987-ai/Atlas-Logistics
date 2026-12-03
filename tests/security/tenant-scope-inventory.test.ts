@@ -101,7 +101,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/customs/ncts.routes.ts",
   "src/routes/dcsa-vgm.routes.ts",
   "src/routes/dcsa.routes.ts",
-  "src/routes/drayage.routes.ts",
   "src/routes/edi-reconciliation.routes.ts",
   "src/routes/edi.routes.ts",
   "src/routes/events.routes.ts",
@@ -114,10 +113,7 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/marine-telemetry.routes.ts",
   "src/routes/operations.routes.ts",
   "src/routes/operations/crossdock-cfs.routes.ts",
-  "src/routes/operations/demurrage.routes.ts",
   "src/routes/operations/intermodal.routes.ts",
-  "src/routes/operations/lcl.routes.ts",
-  "src/routes/operations/warehouse-traffic.routes.ts",
   "src/routes/organization.routes.ts",
   "src/routes/portal-vendor.routes.ts",
   "src/routes/purchase-orders.routes.ts",
@@ -126,11 +122,8 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/scm/resolution-plans.routes.ts",
   "src/routes/settings.routes.ts",
   "src/routes/supply-chain-visibility.routes.ts",
-  "src/routes/tasks.routes.ts",
   "src/routes/telemetry.routes.ts",
-  "src/routes/tracking.routes.ts",
   "src/routes/unece-transport.routes.ts",
-  "src/routes/warehouse.routes.ts",
 ];
 
 const TENANCY_HELPERS =

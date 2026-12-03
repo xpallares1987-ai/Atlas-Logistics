@@ -12,7 +12,8 @@ import {
   shipments,
   demurrageAlerts,
 } from "../../db/schema/operations.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import { ensureOperationsSeedData } from "./seed-data.js";
 import {
   DemurrageEngineService,
@@ -87,6 +88,7 @@ export const demurrageOperationsRoutes: FastifyPluginAsync = async (
           })
           .from(shipmentContainers)
           .leftJoin(shipments, eq(shipmentContainers.shipmentId, shipments.id))
+          .where(scopeToTenantShipments(shipmentContainers.shipmentId))
           .limit(50);
 
         const existingAlerts = await db.select().from(demurrageAlerts);
@@ -162,7 +164,12 @@ export const demurrageOperationsRoutes: FastifyPluginAsync = async (
         const sc = await db
           .select()
           .from(shipmentContainers)
-          .where(eq(shipmentContainers.id, containerId));
+          .where(
+            and(
+              eq(shipmentContainers.id, containerId),
+              scopeToTenantShipments(shipmentContainers.shipmentId),
+            ),
+          );
         if (sc.length > 0 && sc[0].containerNumber) {
           await db
             .update(demurrageAlerts)
@@ -198,7 +205,12 @@ export const demurrageOperationsRoutes: FastifyPluginAsync = async (
         const sc = await db
           .select()
           .from(shipmentContainers)
-          .where(eq(shipmentContainers.id, containerId));
+          .where(
+            and(
+              eq(shipmentContainers.id, containerId),
+              scopeToTenantShipments(shipmentContainers.shipmentId),
+            ),
+          );
         if (sc.length > 0 && sc[0].containerNumber) {
           await db
             .update(demurrageAlerts)

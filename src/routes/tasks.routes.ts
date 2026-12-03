@@ -8,7 +8,8 @@
 import { FastifyPluginAsync } from "fastify";
 import { db } from "../db/index.js";
 import { tasks } from "../db/schema/support.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_ID_PARAMS_SCHEMA,
@@ -35,7 +36,12 @@ const tasksRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     },
     async (_request, reply) => {
       try {
-        const records = await db.select().from(tasks).limit(50);
+        // Tasks inherit their tenant from their shipment.
+        const records = await db
+          .select()
+          .from(tasks)
+          .where(scopeToTenantShipments(tasks.shipmentId))
+          .limit(50);
         return reply.send(records);
       } catch (error: unknown) {
         const message =
@@ -61,7 +67,7 @@ const tasksRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         }),
         response: {
           200: OPENAPI_SUCCESS_FLAG_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -74,10 +80,16 @@ const tasksRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           return reply.code(400).send({ error: "Invalid state" });
         }
 
-        await db
+        const updated = await db
           .update(tasks)
           .set({ status: state, updatedAt: new Date() })
-          .where(eq(tasks.id, id));
+          .where(
+            and(eq(tasks.id, id), scopeToTenantShipments(tasks.shipmentId)),
+          )
+          .returning({ id: tasks.id });
+        if (updated.length === 0) {
+          return reply.code(404).send({ error: "Task not found" });
+        }
 
         return reply.send({ success: true, id, state });
       } catch (error: unknown) {

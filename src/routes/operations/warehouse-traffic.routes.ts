@@ -9,7 +9,8 @@ import { FastifyPluginAsync } from "fastify";
 import { db } from "../../db/index.js";
 import { warehouseTraffic } from "../../db/schema/operations.js";
 import { warehouseInventory } from "../../db/schema/support.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import { logger } from "../../config/logger.js";
 import { ensureOperationsSeedData } from "./seed-data.js";
 import {
@@ -75,7 +76,10 @@ export const warehouseTrafficOperationsRoutes: FastifyPluginAsync = async (
     async (_request, reply) => {
       try {
         await ensureOperationsSeedData();
-        const traffic = await db.select().from(warehouseTraffic);
+        const traffic = await db
+          .select()
+          .from(warehouseTraffic)
+          .where(scopeToTenantShipments(warehouseTraffic.shipmentId));
         return { success: true, data: traffic };
       } catch (error: unknown) {
         logger.error(error, "Failed to fetch warehouse traffic");
@@ -107,7 +111,12 @@ export const warehouseTrafficOperationsRoutes: FastifyPluginAsync = async (
         const updated = await db
           .update(warehouseTraffic)
           .set({ status, assignedDock, eta, updatedAt: new Date() })
-          .where(eq(warehouseTraffic.id, id))
+          .where(
+            and(
+              eq(warehouseTraffic.id, id),
+              scopeToTenantShipments(warehouseTraffic.shipmentId),
+            ),
+          )
           .returning();
 
         if (updated.length === 0) {
