@@ -3,8 +3,8 @@
  * @description CSRF defence for cookie-authenticated requests. The SPA authenticates
  * with the httpOnly `auth_session` cookie, which the browser attaches on its own, so a
  * state-changing request that relies on that cookie must come from a trusted origin.
- * Requests that carry a Bearer token are not exposed to CSRF (a foreign page cannot
- * set that header) and are not checked.
+ * A Bearer header does not exempt a request that also carries the cookie: an invalid
+ * Bearer token falls back to the cookie in authMiddleware, so the origin is checked.
  * @module @atlas/api/middleware/csrf-origin
  * @see {@link docs/adr/0023-native-web-crypto-session-migration.md}
  */
@@ -34,8 +34,8 @@ function hasSessionCookie(request: FastifyRequest): boolean {
 /**
  * Decides whether a cookie-authenticated, state-changing request may proceed.
  *
- * - Safe methods, requests without the session cookie, and requests with a Bearer
- *   token pass.
+ * - Safe methods and requests without the session cookie pass. A Bearer header
+ *   alone does not exempt a request that also carries the cookie.
  * - Otherwise the `Origin` header (or, when absent, the origin of `Referer`) must be
  *   in `trustedOrigins` or equal the API's own host. `Origin: null` is rejected.
  * - A request with neither header passes: browsers always send `Origin` on
@@ -46,10 +46,6 @@ export function isCsrfSafeRequest(
   trustedOrigins: readonly string[],
 ): boolean {
   if (SAFE_METHODS.has(request.method.toUpperCase())) return true;
-  const authHeader = request.headers.authorization;
-  if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
-    return true;
-  }
   if (!hasSessionCookie(request as FastifyRequest)) return true;
   return hasTrustedOrigin(request, trustedOrigins);
 }

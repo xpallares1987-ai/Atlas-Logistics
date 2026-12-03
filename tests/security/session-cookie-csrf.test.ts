@@ -42,7 +42,7 @@ function csrfRequest(
 }
 
 describe("CSRF origin guard (unit)", () => {
-  it("lets safe methods, cookie-less and Bearer requests through", () => {
+  it("lets safe methods and cookie-less (incl. Bearer-only) requests through", () => {
     expect(
       isCsrfSafeRequest(
         csrfRequest("GET", { cookie: COOKIE, origin: "https://evil.test" }),
@@ -58,13 +58,26 @@ describe("CSRF origin guard (unit)", () => {
     expect(
       isCsrfSafeRequest(
         csrfRequest("POST", {
-          cookie: COOKIE,
           origin: "https://evil.test",
           authorization: "Bearer x.y.z",
         }),
         TRUSTED,
       ),
     ).toBe(true);
+  });
+
+  it("checks the origin when a Bearer header comes with the session cookie", () => {
+    // An invalid Bearer token falls back to the cookie, so it must not exempt CSRF.
+    expect(
+      isCsrfSafeRequest(
+        csrfRequest("POST", {
+          cookie: COOKIE,
+          origin: "https://evil.test",
+          authorization: "Bearer x.y.z",
+        }),
+        TRUSTED,
+      ),
+    ).toBe(false);
   });
 
   it("rejects cookie-authenticated writes from untrusted or opaque origins", () => {
