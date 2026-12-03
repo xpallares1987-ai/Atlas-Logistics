@@ -24,6 +24,7 @@ import {
 } from "./middleware/public-routes.js";
 import { createStreamAuthGuard } from "./middleware/stream-auth.js";
 import { createCsrfOriginGuard } from "./middleware/csrf-origin.js";
+import { routeRbacPlugin } from "./middleware/route-rbac.js";
 import { isMetricsRequestAllowed } from "./middleware/metrics-access.js";
 import { sanitizeServerErrorsHook } from "./middleware/error-sanitizer.js";
 import { correlationIdPlugin } from "./middleware/correlation-id.js";
@@ -406,6 +407,10 @@ app.register(tenancyPlugin);
 // Central cross-tenant guard: refuses requests naming another company's
 // shipment, booking, quote, invoice, document or claim (ADR 0076)
 app.register(tenantGuardPlugin);
+
+// Central role floor for authenticated writes (route-rbac.ts), after the tenant
+// guard so cross-tenant requests keep their TENANT_ACCESS_DENIED answer.
+app.register(routeRbacPlugin);
 
 // Register all application routes
 app.register(registerAllRoutes);

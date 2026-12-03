@@ -17,7 +17,7 @@ import {
   openApiArray,
   openApiObject,
 } from "./openapi.schemas.js";
-import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
+import { actorFromRequest } from "../lib/request-actor.js";
 
 // ============================================================================
 // 1. OPENAPI TYPEBOX SCHEMAS
@@ -113,7 +113,7 @@ export const dcsaVgmRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       try {
-        const actor = DEFAULT_OPERATOR_ACTOR;
+        const actor = actorFromRequest(request);
         const result = await dcsaVgmService.declareVgm({
           ...request.body,
           actor,
@@ -202,7 +202,7 @@ export const dcsaVgmRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       try {
-        const actor = DEFAULT_OPERATOR_ACTOR;
+        const actor = actorFromRequest(request);
         const result = await dcsaVgmService.processVermasAck(
           request.params.id,
           request.body.rawPayload,
@@ -258,7 +258,7 @@ export const dcsaVgmRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       try {
-        const actor = DEFAULT_OPERATOR_ACTOR;
+        const actor = actorFromRequest(request);
         const event = await dcsaVgmService.ingestDcsaEvent({
           ...request.body,
           actor,

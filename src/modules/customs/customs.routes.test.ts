@@ -8,7 +8,7 @@ vi.mock("../../middleware/auth.js", () => ({
       if (typeof orgHeader === "string" && orgHeader.trim()) {
         req.user = {
           id: "test-tenant-user",
-          role: "CUSTOMER",
+          role: "CUSTOMS",
           companyId: orgHeader.trim(),
         };
       } else {

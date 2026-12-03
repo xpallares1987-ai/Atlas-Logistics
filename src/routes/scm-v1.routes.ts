@@ -5,7 +5,7 @@
  * @see {@link docs/superpowers/plans/2026-11-15-issue-9-strict-eslint-restoration-routes.md}
  */
 
-import { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
+import { FastifyPluginAsync, FastifyReply } from "fastify";
 import { desc, eq } from "drizzle-orm";
 import { scmOperationalCockpitWorkItemsV2 } from "../db/schema/scm_operational_bff_sqlite.js";
 import { validateStationWriteAccess } from "../middleware/station-context.js";
@@ -17,9 +17,8 @@ import {
 import {
   DomainInvariantError,
   AuthorizationAbacError,
-  SecurityActorContext,
-  DEFAULT_OPERATOR_ACTOR,
 } from "../scm/kernel/primitives.js";
+import { actorFromRequest as extractActorFromRequest } from "../lib/request-actor.js";
 import {
   ensureScmFoundationTables,
   outboxBus,
@@ -149,65 +148,6 @@ import {
 
 const SCM_TAG = ["SCM v1 Operational Kernel"] as const;
 const SCM_ERROR_RESPONSES = buildErrorResponses([400, 401, 403, 404, 422, 500]);
-
-function extractActorFromRequest(
-  request: FastifyRequest,
-): SecurityActorContext {
-  if (request.user && request.user.id) {
-    const rawRoles = (request.user as Record<string, unknown>).roles;
-    const roles = Array.isArray(rawRoles)
-      ? rawRoles.map((r) => String(r).trim()).filter(Boolean)
-      : [String(request.user.role || "USER").trim()];
-    const orgId =
-      request.user.companyId ||
-      (request.user.organizationId as string | undefined) ||
-      "";
-    return {
-      userId: request.user.id,
-      organizationId: orgId,
-      legalEntityId: DEFAULT_OPERATOR_ACTOR.legalEntityId,
-      branchId:
-        request.stationContext?.stationId ||
-        (process.env.NODE_ENV === "test"
-          ? (request.headers["x-branch-id"] as string)
-          : undefined) ||
-        DEFAULT_OPERATOR_ACTOR.branchId,
-      departmentId: DEFAULT_OPERATOR_ACTOR.departmentId,
-      teamIds: DEFAULT_OPERATOR_ACTOR.teamIds,
-      roles,
-    };
-  }
-
-  if (process.env.NODE_ENV === "test") {
-    const headers = request.headers;
-    const orgId =
-      (headers["x-org-id"] as string) ||
-      (headers["x-organization-id"] as string) ||
-      DEFAULT_OPERATOR_ACTOR.organizationId;
-    const branchId =
-      (headers["x-branch-id"] as string) || DEFAULT_OPERATOR_ACTOR.branchId;
-    const userId =
-      (headers["x-user-id"] as string) || DEFAULT_OPERATOR_ACTOR.userId;
-    const rolesHeader = headers["x-roles"] as string | undefined;
-    const roles = rolesHeader
-      ? rolesHeader.split(",").map((r) => r.trim())
-      : DEFAULT_OPERATOR_ACTOR.roles;
-
-    return {
-      userId,
-      organizationId: orgId,
-      legalEntityId: DEFAULT_OPERATOR_ACTOR.legalEntityId,
-      branchId,
-      departmentId: DEFAULT_OPERATOR_ACTOR.departmentId,
-      teamIds: DEFAULT_OPERATOR_ACTOR.teamIds,
-      roles,
-    };
-  }
-
-  throw new AuthorizationAbacError(
-    "Authentication required: verified user session is missing.",
-  );
-}
 
 function handleDomainError(error: unknown, reply: FastifyReply) {
   if (error instanceof DomainInvariantError) {
