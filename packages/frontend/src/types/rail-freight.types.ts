@@ -13,7 +13,8 @@ export type RailFreightTab =
   | "INTERMODAL_DISPATCH"
   | "INLAND_BARGE"
   | "GAUGE_AXLE_DISPATCH"
-  | "CIM_SMGS_CONSIGNMENT";
+  | "CIM_SMGS_CONSIGNMENT"
+  | "DRY_PORT_SLOTS";
 
 export interface RailTerminalSlot {
   id: string;
