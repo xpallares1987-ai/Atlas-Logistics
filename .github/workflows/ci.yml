@@ -18,23 +18,14 @@ on:
       - '.github/workflows/label.yml'
       - '.github/workflows/project-sync.yml'
       - '.github/workflows/db-push.yml'
+  # No paths-ignore on pull_request: the ruleset requires these checks, and a
+  # workflow skipped by path filters leaves them pending forever. Docs-only PRs
+  # are detected by the `changes` job below and the heavy jobs are skipped
+  # (a skipped job satisfies a required check).
   pull_request:
     branches:
       - main
       - develop
-    paths-ignore:
-      - 'docs/**'
-      - '*.md'
-      - 'LICENSE'
-      - '.github/workflows/wiki-sync.yml'
-      - '.github/workflows/cache-clean.yml'
-      - '.github/workflows/dependency-review.yml'
-      - '.github/workflows/scorecard.yml'
-      - '.github/workflows/stale.yml'
-      - '.github/workflows/release.yml'
-      - '.github/workflows/label.yml'
-      - '.github/workflows/project-sync.yml'
-      - '.github/workflows/db-push.yml'
   workflow_dispatch:
 
 concurrency:
@@ -50,8 +41,42 @@ permissions:
   contents: read
 
 jobs:
-  lint-and-build:
-    name: Lint, Type Check, Build & Test
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      # 'false' only when a pull request touches nothing but docs/meta files.
+      # Any other value (including an empty one if this job fails) runs the
+      # full pipeline, so a broken detector can never skip a required check.
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      - name: Classify changed files
+        id: filter
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|LICENSE$|[^/]*\.md$|\.github/workflows/(wiki-sync|cache-clean|dependency-review|scorecard|stale|release|label|project-sync|db-push)\.yml$)' | head -n1 || true)
+          if [ -z "$files" ] || [ -n "$code" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Docs/meta-only change: heavy jobs will be skipped."
+            echo "code=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  static-checks:
+    name: Lint, Type Check & Build
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,7 +98,6 @@ jobs:
 
       - name: Lint with ESLint
         run: pnpm run lint
-        continue-on-error: false
 
       - name: Type check
         run: |
@@ -132,31 +156,82 @@ jobs:
       - name: Verify SQLite WAL concurrency & multi-station stress test
         run: pnpm run test:concurrency
 
-      - name: Run Vitest unit & integration tests with coverage
-        run: pnpm test -- --coverage
+  unit-tests:
+    name: Vitest (shard ${{ matrix.shard }}/${{ strategy.job-total }})
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Publish native coverage summary
-        if: always()
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch Secrets from Bitwarden Secrets Manager
+        uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2.1.0
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: eu
+          secrets: |
+            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
+            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
+            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
+            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
+
+      - name: Prepare database for tests
         run: |
-          if [ -f coverage/coverage-summary.json ]; then
-            node -e '
-              const fs = require("node:fs");
-              const t = JSON.parse(fs.readFileSync("coverage/coverage-summary.json", "utf8")).total;
-              const lines = [
-                "### Native Vitest Coverage Summary (Zero External SaaS)",
-                "| Metric | Covered / Total | Percentage |",
-                "| :--- | :---: | :---: |",
-                `| Lines | ${t.lines.covered} / ${t.lines.total} | **${t.lines.pct}%** |`,
-                `| Statements | ${t.statements.covered} / ${t.statements.total} | **${t.statements.pct}%** |`,
-                `| Functions | ${t.functions.covered} / ${t.functions.total} | **${t.functions.pct}%** |`,
-                `| Branches | ${t.branches.covered} / ${t.branches.total} | **${t.branches.pct}%** |`
-              ].join("\n") + "\n";
-              if (process.env.GITHUB_STEP_SUMMARY) {
-                fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines);
-              }
-              console.log(lines);
-            '
-          fi
+          mkdir -p data
+          cat <<EOF > .env.local
+          NODE_ENV=test
+          DATABASE_URL=file:./data/dev.db
+          JWT_SECRET=${JWT_SECRET}
+          COOKIE_SECRET=${COOKIE_SECRET}
+          GEMINI_API_KEY=${GEMINI_API_KEY}
+          CARTO_API_KEY=${CARTO_API_KEY}
+          USE_REDIS_MOCK=true
+          EOF
+          pnpm run db:migrate
+          pnpm run db:seed
+
+      # Each shard runs on its own runner with its own seeded SQLite file, and
+      # files inside a shard still run serially (fileParallelism: false), so
+      # tests keep the same one-writer-per-database guarantee as before.
+      # Same flags as the old `pnpm test -- --coverage` step: that `--` made
+      # vitest treat --coverage as a file filter, so coverage was never
+      # collected or enforced there.
+      - name: Run Vitest shard
+        run: pnpm exec vitest run --fileParallelism=false --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+
+  # Required status check. Keeps its historical name so the ruleset is
+  # unchanged; it passes only if the static checks AND every test shard
+  # passed. A skipped upstream job (docs-only PR) skips this one too, which
+  # GitHub treats as passing.
+  lint-and-build:
+    name: Lint, Type Check, Build & Test
+    needs: [changes, static-checks, unit-tests]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require static checks and all test shards to have passed
+        env:
+          STATIC: ${{ needs.static-checks.result }}
+          TESTS: ${{ needs.unit-tests.result }}
+        run: |
+          echo "static-checks=$STATIC unit-tests=$TESTS"
+          [ "$STATIC" = "success" ] && [ "$TESTS" = "success" ]
 
   build-images:
     name: Build & Publish ${{ matrix.component }} Image
@@ -264,7 +339,9 @@ jobs:
 
   e2e-tests:
     name: End-to-End Playwright Tests
-    needs: lint-and-build
+    # Runs in parallel with the unit/static jobs instead of after them.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -298,9 +375,10 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: npx playwright install-deps chromium
 
-      - name: Build project
-        run: pnpm run build
-
+      # No `pnpm run build` here: the Playwright webServer runs the backend with
+      # tsx and the frontend with the Vite dev server, and workspace packages
+      # resolve to src/, so build output was never used. The build itself is
+      # verified by the static-checks job.
       - name: Fetch Secrets from Bitwarden Secrets Manager for E2E
         uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2.1.0
         with:

@@ -116,17 +116,32 @@ test.describe("Supply Chain Digital Twin & Scope 3 Carbon Insetting (/carbon-ins
     // Modify allocated shipment ref
     await page.fill("#allocatedShipmentRef", "SHP-BCN-TEST-999");
 
-    // Submit form
-    await page
-      .locator(
-        'button:has-text("Firmar Digitalmente & Expedir Token de Insetting")',
-      )
-      .click();
+    // Submit form and capture the persisted token from the backend response
+    const [issueResponse] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/carbon-insetting/tokens/issue") &&
+          res.request().method() === "POST",
+      ),
+      page
+        .locator(
+          'button:has-text("Firmar Digitalmente & Expedir Token de Insetting")',
+        )
+        .click(),
+    ]);
+    expect(issueResponse.status()).toBe(201);
+    const issued = (await issueResponse.json()) as {
+      token: { tokenId: string; allocatedShipmentRef: string };
+    };
+    expect(issued.token.allocatedShipmentRef).toBe("SHP-BCN-TEST-999");
 
-    // 2. Verify redirected to Ledger and new shipment appears
-    await expect(page.locator("text=SHP-BCN-TEST-999")).toBeVisible({
-      timeout: 10000,
-    });
+    // 2. Verify redirected to Ledger and the newly sealed token is listed.
+    // Assert on the persisted token id, not the shipment ref: the ledger
+    // refetches GET /tokens right after issuing, and that list does not carry
+    // the per-request shipment ref, so asserting on the ref raced the refetch.
+    await expect(
+      page.locator(`text=${issued.token.tokenId}`).first(),
+    ).toBeVisible({ timeout: 10000 });
 
     // 3. Test FuelEU pooling execution
     await page
