@@ -1,1 +1,0 @@
-export{t as Manifest,t as default}from"./Manifest-C3Ls6nyW.js";
