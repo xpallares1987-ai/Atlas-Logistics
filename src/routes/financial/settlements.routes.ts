@@ -10,7 +10,8 @@ import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import { db } from "../../db/index.js";
 import { invoices, agentSettlements } from "../../db/schema/finance.js";
 import { companies } from "../../db/schema/core.js";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
+import { scopeByTenant } from "../../lib/tenancy/index.js";
 import { v4 as uuidv4 } from "uuid";
 import { PDFService } from "../../services/pdf.service.js";
 import { ensureFinancialSeedData } from "./seed-data.js";
@@ -72,6 +73,8 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
           })
           .from(agentSettlements)
           .leftJoin(companies, eq(agentSettlements.agentId, companies.id))
+          // An agent company sees only its own statements.
+          .where(scopeByTenant(agentSettlements.agentId))
           .orderBy(sql`${agentSettlements.createdAt} DESC`);
 
         return reply.send(settlements);
@@ -156,7 +159,12 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
         const settlementRecord = await db
           .select()
           .from(agentSettlements)
-          .where(eq(agentSettlements.id, id))
+          .where(
+            and(
+              eq(agentSettlements.id, id),
+              scopeByTenant(agentSettlements.agentId),
+            ),
+          )
           .limit(1);
 
         if (settlementRecord.length === 0) {
@@ -219,7 +227,12 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
           })
           .from(agentSettlements)
           .leftJoin(companies, eq(agentSettlements.agentId, companies.id))
-          .where(eq(agentSettlements.id, id))
+          .where(
+            and(
+              eq(agentSettlements.id, id),
+              scopeByTenant(agentSettlements.agentId),
+            ),
+          )
           .limit(1);
 
         if (records.length === 0) {

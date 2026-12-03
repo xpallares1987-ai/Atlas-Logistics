@@ -12,7 +12,9 @@ import {
   treasuryFxPositions,
   fxRates,
 } from "../../db/schema/index.js";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
+import { scopeByTenant } from "../../lib/tenancy/index.js";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import {
   CarrierReconciliationService,
   LineMatchInput,
@@ -77,6 +79,8 @@ export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
         const invoices = await db
           .select()
           .from(carrierInvoices)
+          // A carrier company sees only the invoices it issued.
+          .where(scopeByTenant(carrierInvoices.carrierId))
           .orderBy(desc(carrierInvoices.createdAt));
 
         let filtered = invoices;
@@ -130,7 +134,12 @@ export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
         const invoice = await db
           .select()
           .from(carrierInvoices)
-          .where(eq(carrierInvoices.id, id))
+          .where(
+            and(
+              eq(carrierInvoices.id, id),
+              scopeByTenant(carrierInvoices.carrierId),
+            ),
+          )
           .get();
 
         if (!invoice) {
@@ -232,7 +241,12 @@ export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
         const invoice = await db
           .select()
           .from(carrierInvoices)
-          .where(eq(carrierInvoices.id, id))
+          .where(
+            and(
+              eq(carrierInvoices.id, id),
+              scopeByTenant(carrierInvoices.carrierId),
+            ),
+          )
           .get();
 
         if (!invoice) {
@@ -283,7 +297,12 @@ export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
         const invoice = await db
           .select()
           .from(carrierInvoices)
-          .where(eq(carrierInvoices.id, id))
+          .where(
+            and(
+              eq(carrierInvoices.id, id),
+              scopeByTenant(carrierInvoices.carrierId),
+            ),
+          )
           .get();
 
         if (!invoice) {
@@ -328,6 +347,8 @@ export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (req, reply) => {
       try {
+        // FX positions are the operator's own books.
+        if (refuseTenantBoundCaller(reply, "Treasury positions")) return reply;
         const positions = await db.select().from(treasuryFxPositions);
         const rates = await db.select().from(fxRates);
 
@@ -377,6 +398,8 @@ export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (req, reply) => {
       try {
+        // FX positions are the operator's own books.
+        if (refuseTenantBoundCaller(reply, "Treasury positions")) return reply;
         const positions = await db.select().from(treasuryFxPositions);
         const rates = await db.select().from(fxRates);
 
@@ -431,7 +454,12 @@ export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
         const invoice = await db
           .select()
           .from(carrierInvoices)
-          .where(eq(carrierInvoices.id, id))
+          .where(
+            and(
+              eq(carrierInvoices.id, id),
+              scopeByTenant(carrierInvoices.carrierId),
+            ),
+          )
           .get();
 
         if (!invoice) {
@@ -489,7 +517,12 @@ export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
         const invoice = await db
           .select()
           .from(carrierInvoices)
-          .where(eq(carrierInvoices.id, id))
+          .where(
+            and(
+              eq(carrierInvoices.id, id),
+              scopeByTenant(carrierInvoices.carrierId),
+            ),
+          )
           .get();
 
         if (!invoice) {

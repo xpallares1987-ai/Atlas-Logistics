@@ -6,6 +6,7 @@
  */
 
 import { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import { authMiddleware } from "../middleware/auth.js";
 import {
   verifyEdiWebhook,
@@ -662,6 +663,7 @@ export const ediRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (_request, reply) => {
       try {
+        if (refuseTenantBoundCaller(reply, "EDI interchanges")) return reply;
         const interchanges = await EdiDispatcherService.listInterchanges(
           100,
           0,
@@ -700,6 +702,8 @@ export const ediRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (_request, reply) => {
       try {
+        if (refuseTenantBoundCaller(reply, "EDI trading partners"))
+          return reply;
         const partners = await EdiDispatcherService.listPartners();
         return reply.send({
           success: true,
