@@ -158,6 +158,8 @@ export class SqliteLibsqlRepositoryAdapter implements IDatabaseRepositoryAdapter
     this.client = createClient({
       url: this.config.url,
       authToken: this.config.authToken || undefined,
+      // Applied to every pooled connection, unlike a PRAGMA run once (ADR-0009).
+      timeout: 5000,
     });
 
     if (

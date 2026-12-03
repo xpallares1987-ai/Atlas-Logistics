@@ -126,6 +126,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         broadcastEvent({
           id: crypto.randomUUID(),
           type: "AIS_UPDATE",
+          companyId: shipment.companyId,
           message: `Shipment ${payload.trackingNumber} is now ${newStatus}`,
           timestamp: new Date().toISOString(),
           metadata: {

@@ -44,13 +44,16 @@ export const databaseUrl = getDatabaseUrl();
 
 const clientPragmasMap = new WeakMap<Client, Promise<void>>();
 
+/** busy_timeout for every pooled connection (ADR-0009). */
+export const SQLITE_BUSY_TIMEOUT_MS = 5000;
+
 /**
  * Applies mandatory SQLite PRAGMAs sequentially and returns an awaitable Promise.
  */
 export async function applyMandatorySqlitePragmas(
   sqlClient: Client,
 ): Promise<void> {
-  await sqlClient.execute("PRAGMA busy_timeout = 5000;");
+  await sqlClient.execute(`PRAGMA busy_timeout = ${SQLITE_BUSY_TIMEOUT_MS};`);
   await sqlClient.execute("PRAGMA journal_mode = WAL;");
   await sqlClient.execute("PRAGMA synchronous = NORMAL;");
   await sqlClient.execute("PRAGMA foreign_keys = ON;");
@@ -89,6 +92,10 @@ export function createConfiguredSqliteClient(
   const sqlClient = createClient({
     url: targetUrl,
     authToken,
+    // The pool opens extra connections (e.g. while a transaction holds one), and
+    // PRAGMAs run below reach only the first. `timeout` is applied to every
+    // connection the pool opens, so busy_timeout holds on all of them.
+    timeout: SQLITE_BUSY_TIMEOUT_MS,
   });
 
   if (targetUrl.startsWith("file:")) {
