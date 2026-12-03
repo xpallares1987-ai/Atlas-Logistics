@@ -172,6 +172,13 @@ const adminSeedRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { phase } = request.params as { phase: string };
+      // Seeding writes demo data over real tables: never in production.
+      if (process.env.NODE_ENV === "production") {
+        return reply.code(403).send({
+          error: "Seeding is disabled in production",
+          code: "SEED_DISABLED_IN_PRODUCTION",
+        });
+      }
       const startTime = Date.now();
 
       logger.info(`Admin initiated manual seed trigger for [Phase: ${phase}]`);

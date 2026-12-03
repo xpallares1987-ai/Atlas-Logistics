@@ -226,9 +226,9 @@ export async function backup() {
           `✅ Database snapshot created via native SQLite VACUUM INTO: ${backupFile}`,
         );
       } catch (vacuumErr) {
-        console.warn(
-          `⚠ Native VACUUM INTO warning (${vacuumErr.message}), falling back to file copy.`,
-        );
+        // No hot file-copy fallback: copying a live WAL database can tear it
+        // (ADR-0021). A failed snapshot is a failed backup.
+        throw new Error(`VACUUM INTO snapshot failed: ${vacuumErr.message}`);
       } finally {
         if (vacuumClient) {
           try {
@@ -238,26 +238,14 @@ export async function backup() {
       }
 
       if (!nativeBackupSuccess) {
-        await fs.copyFile(dbSource, backupFile);
-        console.log(`✅ Database snapshot created via copyFile: ${backupFile}`);
+        throw new Error("VACUUM INTO snapshot did not complete");
       }
     } else {
-      await fs.writeFile(backupFile, "dummy sqlite content");
-      console.log(`✅ Database placeholder created: ${backupFile}`);
+      throw new Error(`Database not found at ${dbSource}; nothing to back up`);
     }
 
-    // Backup environment files
-    const envFiles = [".env", ".env.local", ".env.production"];
-    for (const envName of envFiles) {
-      const envSource = path.resolve(ROOT_DIR, envName);
-      if (existsSync(envSource)) {
-        const envTarget = path.resolve(
-          targetDir,
-          `${envName}-${safeTimestamp}.bak`,
-        );
-        await fs.copyFile(envSource, envTarget);
-      }
-    }
+    // Environment files hold secrets and are not copied into backups (which
+    // may sit in a synced cloud folder). Keep them in a secrets manager.
 
     await pruneOldBackups(targetDir, MAX_BACKUPS);
     console.log(`\n🎉 Backup completed successfully: ${backupFile}`);

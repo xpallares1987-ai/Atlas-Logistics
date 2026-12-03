@@ -5,6 +5,10 @@
  * @see {@link docs/adr/0019-centralized-correlation-and-distributed-tracing.md}
  */
 
+import {
+  assertFeedStatusChange,
+  ShipmentStatusError,
+} from "../lib/shipment-status.js";
 import { FastifyPluginAsync } from "fastify";
 import crypto from "node:crypto";
 import { logger } from "../config/logger.js";
@@ -56,7 +60,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_SUCCESS_FLAG_SCHEMA,
-          ...buildErrorResponses([400, 401, 404, 500, 503]),
+          ...buildErrorResponses([400, 401, 404, 422, 500, 503]),
         },
       },
     },
@@ -111,7 +115,15 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         }
 
         const shipment = shipmentRes[0];
-        const newStatus = payload.status;
+        let newStatus: string;
+        try {
+          newStatus = assertFeedStatusChange(shipment.status, payload.status);
+        } catch (err) {
+          if (err instanceof ShipmentStatusError) {
+            return reply.code(422).send({ error: err.message });
+          }
+          throw err;
+        }
 
         // Update the shipment
         await db

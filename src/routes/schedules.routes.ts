@@ -172,7 +172,7 @@ const schedulesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         params: OPENAPI_ID_PARAMS_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([401, 403, 500]),
+          ...buildErrorResponses([401, 403, 404, 500]),
         },
       },
     },
@@ -186,29 +186,33 @@ const schedulesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           .where(eq(schedules.id, id))
           .limit(1);
 
-        let basePrice = 1200;
-        if (sch.length > 0 && sch[0].laneId) {
-          const rateRec = await db
-            .select()
-            .from(rates)
-            .where(eq(rates.laneId, sch[0].laneId))
-            .limit(1);
-          if (rateRec.length > 0) {
-            basePrice =
-              rateRec[0].baseRate +
-              rateRec[0].baf +
-              rateRec[0].pss +
-              rateRec[0].thc;
-          }
+        // Price comes only from the lane's stored rate (ADR-0010): no default
+        // price and no random "load factor".
+        if (sch.length === 0 || !sch[0].laneId) {
+          return reply
+            .code(404)
+            .send({ error: "Schedule not found or has no lane" });
         }
-
-        // Simulate dynamic pricing based on random load on top of the base rate from the DB
-        const loadFactor = Math.random() * 0.5 + 0.8; // Random multiplier between 0.8 and 1.3
-        const dynamicPrice = Math.round(basePrice * loadFactor);
+        const rateRec = await db
+          .select()
+          .from(rates)
+          .where(eq(rates.laneId, sch[0].laneId))
+          .limit(1);
+        if (rateRec.length === 0) {
+          return reply
+            .code(404)
+            .send({ error: "No rate on file for this schedule's lane" });
+        }
+        const price = Math.round(
+          rateRec[0].baseRate +
+            rateRec[0].baf +
+            rateRec[0].pss +
+            rateRec[0].thc,
+        );
 
         return reply.send({
           scheduleId: id,
-          price: dynamicPrice,
+          price,
           currency: "USD",
           validUntil: addDays(new Date(), 1).toISOString(), // valid for 24 hours
         });
