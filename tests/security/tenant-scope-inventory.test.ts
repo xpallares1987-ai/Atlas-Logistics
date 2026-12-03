@@ -119,7 +119,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/operations/lcl.routes.ts",
   "src/routes/operations/warehouse-traffic.routes.ts",
   "src/routes/organization.routes.ts",
-  "src/routes/portal-vendor.routes.ts",
   "src/routes/purchase-orders.routes.ts",
   "src/routes/schedules.routes.ts",
   "src/routes/scm-v1.routes.ts",

@@ -13,6 +13,7 @@ import {
   validateSession,
   createSessionCookie,
   createBlankSessionCookie,
+  resolveTokenSession,
   SESSION_COOKIE_NAME,
   type Session,
 } from "../lib/auth.js";
@@ -66,7 +67,28 @@ export const authMiddleware = async (
             .code(401)
             .send({ error: "Invalid or expired authorization token" });
         }
-        request.user = decoded as unknown as AuthUserContext;
+        const claims = decoded as unknown as AuthUserContext & {
+          sid?: unknown;
+        };
+        // A token bound to a session (`sid`) lives only as long as that session:
+        // logout, password change and admin revocation end it, and the role and
+        // company come from the user record, not from the token.
+        if (typeof claims.sid === "string") {
+          const live = await resolveTokenSession(claims.sid);
+          if (!live || live.userId !== claims.id) {
+            return reply
+              .code(401)
+              .send({ error: "Invalid or expired authorization token" });
+          }
+          request.user = {
+            ...claims,
+            email: live.email,
+            role: live.role,
+            companyId: live.companyId,
+          };
+          return;
+        }
+        request.user = claims;
         return;
       } catch (tokenErr) {
         logger.debug(

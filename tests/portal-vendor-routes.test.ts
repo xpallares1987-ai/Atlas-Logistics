@@ -244,6 +244,26 @@ describe("Zero-Trust B2B Vendor Portal API (ADR 0035)", () => {
     magicTokenPoA = body.rawToken;
   });
 
+  it("2b. refuses a token naming a company that is not the PO's supplier", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/portal/vendor/tokens",
+      headers: internalOperatorAuth(),
+      payload: { poId: testPoIdA, companyId: testSupplierB },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+
+  it("2c. refuses a token for a PO that does not exist", async () => {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/portal/vendor/tokens",
+      headers: internalOperatorAuth(),
+      payload: { poId: "po_test_portal_missing", companyId: testSupplierA },
+    });
+    expect(response.statusCode).toBe(404);
+  });
+
   it("3. generates a cryptographic Magic Access Token for Supplier B", async () => {
     const response = await app.inject({
       method: "POST",

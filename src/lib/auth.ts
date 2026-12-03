@@ -177,6 +177,45 @@ export async function createSession(
 }
 
 /**
+ * Looks up the live session that an access token is bound to (its `sid` claim,
+ * the stored session hash). Returns the user's current role and company, or null
+ * when the session was logged out, revoked or has expired.
+ */
+export async function resolveTokenSession(sessionHash: string): Promise<{
+  userId: string;
+  email: string;
+  role: string;
+  companyId: string | null;
+} | null> {
+  if (!sessionHash || typeof sessionHash !== "string") return null;
+  const rows = await db
+    .select({
+      userId: sessions.userId,
+      expiresAt: sessions.expiresAt,
+      email: users.email,
+      role: users.role,
+      companyId: users.companyId,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(sessions.userId, users.id))
+    .where(eq(sessions.id, sessionHash))
+    .limit(1);
+  const row = rows[0];
+  if (!row) return null;
+  const expiresAtSec =
+    row.expiresAt > 10_000_000_000
+      ? Math.floor(row.expiresAt / 1000)
+      : row.expiresAt;
+  if (Math.floor(Date.now() / 1000) >= expiresAtSec) return null;
+  return {
+    userId: row.userId,
+    email: row.email,
+    role: row.role,
+    companyId: row.companyId ?? null,
+  };
+}
+
+/**
  * Validates a session token, handles sliding window expiration, and retrieves user attributes.
  *
  * @param token - Raw session token extracted from request cookies.
