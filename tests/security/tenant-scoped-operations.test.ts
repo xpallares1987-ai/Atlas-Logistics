@@ -60,6 +60,18 @@ const foreignAuth = token({
   role: "CUSTOMER",
   companyId: FOREIGN_CO,
 });
+// Write routes require a staff role (route-rbac), so writes are probed with
+// staff of the owner and of another company; both are bound to their company.
+const ownerStaffAuth = token({
+  id: "test_tenant_ops_owner_staff",
+  role: "OPERATIONS",
+  companyId: OWNER_CO,
+});
+const foreignStaffAuth = token({
+  id: "test_tenant_ops_foreign_staff",
+  role: "OPERATIONS",
+  companyId: FOREIGN_CO,
+});
 const operatorStaffAuth = token({
   id: "test_tenant_ops_staff",
   role: "OPERATIONS",
@@ -248,7 +260,7 @@ describe("Operations lookups refuse another company's records", () => {
     const res = await app.inject({
       method: "PUT",
       url: `/api/tasks/${ids.task}/state`,
-      headers: { authorization: foreignAuth },
+      headers: { authorization: foreignStaffAuth },
       payload: { state: "DONE" },
     });
     expect(res.statusCode).toBe(404);
@@ -263,7 +275,7 @@ describe("Operations lookups refuse another company's records", () => {
     const res = await app.inject({
       method: "PUT",
       url: `/api/tasks/${ids.task}/state`,
-      headers: { authorization: ownerAuth },
+      headers: { authorization: ownerStaffAuth },
       payload: { state: "IN_PROGRESS" },
     });
     expect(res.statusCode).toBe(200);
@@ -277,7 +289,7 @@ describe("Operations lookups refuse another company's records", () => {
       const res = await app.inject({
         method: "PUT",
         url,
-        headers: { authorization: foreignAuth },
+        headers: { authorization: foreignStaffAuth },
         payload: { status: "DISPATCHED" },
       });
       expect(res.statusCode).toBe(404);
