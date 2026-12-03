@@ -48,6 +48,7 @@ import {
   buildErrorResponses,
 } from "./openapi.schemas.js";
 import { randomBytes, createHash } from "node:crypto";
+import { issueMfaTicket, verifyMfaTicket } from "../lib/mfa-ticket.js";
 
 const AUTH_TAG = ["Authentication"] as const;
 
@@ -199,11 +200,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
 
         if (totpRecords.length > 0) {
           // Require second factor
-          const mfaTicket = jwt.sign(
-            { id: user.id, step: "mfa_pending" },
-            secret,
-            { expiresIn: "5m" },
-          );
+          const mfaTicket = issueMfaTicket(user.id);
 
           await db.insert(authAuditLogs).values({
             id: `audit_${randomBytes(12).toString("hex")}`,
@@ -880,13 +877,8 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       }
 
       try {
-        const { secret } = getJWTConfig();
-        const decoded = jwt.verify(mfaTicket, secret) as {
-          id: string;
-          step: string;
-        };
-
-        if (decoded.step !== "mfa_pending" || !decoded.id) {
+        const decoded = verifyMfaTicket(mfaTicket);
+        if (!decoded) {
           return reply.code(401).send({ error: "Invalid MFA ticket" });
         }
 
@@ -964,7 +956,7 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             role: user.role,
             companyId: user.companyId,
           },
-          secret,
+          getJWTConfig().secret,
           { expiresIn: "24h" },
         );
 
@@ -1067,6 +1059,13 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         return reply.code(404).send({ error: "User not found" });
       }
 
+      // NIST SP 800-63B step-up: a password account must re-enter its password.
+      if (userRows[0].hashedPassword && !password) {
+        return reply
+          .code(400)
+          .send({ error: "Password is required for step-up confirmation" });
+      }
+
       if (password && userRows[0].hashedPassword) {
         const isPasswordValid = await verifyPassword(
           password,
@@ -1153,6 +1152,13 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
 
       if (userRows.length === 0) {
         return reply.code(404).send({ error: "User not found" });
+      }
+
+      // NIST SP 800-63B step-up: a password account must re-enter its password.
+      if (userRows[0].hashedPassword && !password) {
+        return reply
+          .code(400)
+          .send({ error: "Password is required for step-up confirmation" });
       }
 
       if (password && userRows[0].hashedPassword) {

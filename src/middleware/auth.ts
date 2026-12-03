@@ -53,9 +53,20 @@ export const authMiddleware = async (
         const decoded = jwt.verify(token, getJWTConfig().secret, {
           algorithms: ["HS256"],
         });
-        if (typeof decoded === "object" && decoded !== null) {
-          request.user = decoded as unknown as AuthUserContext;
+        // Purpose-bound tokens (MFA tickets, stream tickets) are never access
+        // tokens: anything carrying a `step` or an audience is refused here.
+        if (
+          typeof decoded !== "object" ||
+          decoded === null ||
+          "step" in decoded ||
+          "aud" in decoded ||
+          typeof (decoded as { id?: unknown }).id !== "string"
+        ) {
+          return reply
+            .code(401)
+            .send({ error: "Invalid or expired authorization token" });
         }
+        request.user = decoded as unknown as AuthUserContext;
         return;
       } catch (tokenErr) {
         logger.debug(
