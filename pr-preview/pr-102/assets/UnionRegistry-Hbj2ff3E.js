@@ -1,0 +1,1 @@
+export{t as UnionRegistry}from"./UnionRegistry-KzuFO_m8.js";
