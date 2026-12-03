@@ -27,6 +27,7 @@ import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   OPENAPI_ID_PARAMS_SCHEMA,
+  OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
   buildParamSchema,
   openApiObject,
@@ -721,6 +722,7 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         summary: "Confirm direct client upload and mark document AVAILABLE",
         params: buildParamSchema("id", "Target document UUID."),
         response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
           ...buildErrorResponses([400, 404, 500]),
         },
       },
@@ -789,6 +791,7 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         summary: "Get a temporary presigned GET URL for secure download",
         params: buildParamSchema("id", "Target document UUID."),
         response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
           ...buildErrorResponses([400, 404, 500]),
         },
       },

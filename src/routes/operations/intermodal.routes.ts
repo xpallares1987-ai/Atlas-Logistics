@@ -9,6 +9,10 @@
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { intermodalDispatchService } from "../../services/operations/intermodal-dispatch.service.js";
 import { RoutingEvaluationRequest } from "../../scm/engines/intermodal-dispatch.engine.js";
+import {
+  OPENAPI_RESULT_ENVELOPE_SCHEMA,
+  buildErrorResponses,
+} from "../openapi.schemas.js";
 
 export const intermodalRoutes: FastifyPluginAsync = async (
   app: FastifyInstance,
@@ -21,6 +25,10 @@ export const intermodalRoutes: FastifyPluginAsync = async (
         summary:
           "List all TEN-T inland waterway corridors and river gauge benchmarks",
         tags: ["Intermodal & Rail Operations"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -46,6 +54,10 @@ export const intermodalRoutes: FastifyPluginAsync = async (
         summary:
           "List all inland container barges with ENI numbers and draught capacities",
         tags: ["Intermodal & Rail Operations"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -71,6 +83,10 @@ export const intermodalRoutes: FastifyPluginAsync = async (
         summary:
           "List scheduled inland barge voyage rotations and water gauge readings",
         tags: ["Intermodal & Rail Operations"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -96,6 +112,10 @@ export const intermodalRoutes: FastifyPluginAsync = async (
         summary:
           "Evaluate and compare Road vs Rail vs Barge multimodal route alternatives",
         tags: ["Intermodal & Rail Operations"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -145,6 +165,10 @@ export const intermodalRoutes: FastifyPluginAsync = async (
         summary:
           "Book and confirm a multimodal dispatch order across selected legs",
         tags: ["Intermodal & Rail Operations"],
+        response: {
+          201: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
@@ -174,6 +198,10 @@ export const intermodalRoutes: FastifyPluginAsync = async (
       schema: {
         summary: "List all active and completed multimodal dispatch orders",
         tags: ["Intermodal & Rail Operations"],
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 500]),
+        },
       },
     },
     async (request, reply) => {
