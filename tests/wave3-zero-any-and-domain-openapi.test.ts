@@ -258,7 +258,10 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
     // or through a src/routes/*.routes.ts shim that re-exports it) AND passes the
     // imported binding to fastify.register(...). An import alone is not enough:
     // dropping the register() call would silently remove the module's API.
-    const moduleRef = /["']\.\.\/modules\/([^"']+?\.routes)\.js["']/g;
+    // Only `export ... from "../modules/..."` counts as a shim re-export; a shim that
+    // merely imports a helper from a module does not register that module's routes.
+    const shimReExportRef =
+      /export\s+(?:\*|\{[^}]*\})\s+from\s+["']\.\.\/modules\/([^"']+?\.routes)\.js["']/g;
     const importRe =
       /import\s+(?:(\w+)|\{([^}]*)\})\s+from\s+["'](\.\.\/modules\/[^"']+?\.routes|\.\/[^"'/]+?\.routes)\.js["']/g;
     const isRegistered = (binding: string) =>
@@ -286,7 +289,7 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
             ...readFileSync(
               resolve(process.cwd(), "src/routes", `${specifier.slice(2)}.ts`),
               "utf8",
-            ).matchAll(moduleRef),
+            ).matchAll(shimReExportRef),
           ].map((r) => `${r[1]}.ts`);
       const registered = bindings.some(isRegistered);
       for (const mod of modules) {
