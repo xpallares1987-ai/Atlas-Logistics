@@ -56,6 +56,7 @@ const ids = {
   claim: `test_tenant_clm_${suffix}`,
   ownerlessClaim: `test_tenant_clm_none_${suffix}`,
   logicalShipment: `test_tenant_lshp_${suffix}`,
+  logicalClaim: `test_tenant_clm_lshp_${suffix}`,
 };
 
 function token(payload: { id: string; role: string; companyId?: string }) {
@@ -177,6 +178,25 @@ beforeAll(async () => {
     statutorySdrRate: 2,
     statutoryLimitEur: 1000,
   });
+  // A claim on an SCM logical shipment that has no legacy shipment row.
+  await db.insert(cargoClaims).values({
+    id: ids.logicalClaim,
+    claimNumber: `CLM-TG-LSHP-${suffix}`,
+    shipmentId: ids.logicalShipment,
+    transportDocNumber: `BL-TG-${suffix}`,
+    transportMode: "OCEAN",
+    governingConvention: "HAGUE_VISBY",
+    incidentType: "WATER_DAMAGE",
+    incidentDate: now,
+    noticeDate: now,
+    incidentDescription: "Tenant guard fixture",
+    claimantName: "Tenant Guard Claimant",
+    carrierName: "Tenant Guard Carrier",
+    damagedWeightKg: 10,
+    claimedAmount: 500,
+    statutorySdrRate: 2,
+    statutoryLimitEur: 1000,
+  });
   await db.insert(cargoClaims).values({
     id: ids.ownerlessClaim,
     claimNumber: `CLM-TG-NONE-${suffix}`,
@@ -200,7 +220,13 @@ beforeAll(async () => {
 afterAll(async () => {
   await db
     .delete(cargoClaims)
-    .where(inArray(cargoClaims.id, [ids.claim, ids.ownerlessClaim]));
+    .where(
+      inArray(cargoClaims.id, [
+        ids.claim,
+        ids.ownerlessClaim,
+        ids.logicalClaim,
+      ]),
+    );
   await db.delete(documents).where(eq(documents.id, ids.document));
   await db.delete(invoices).where(eq(invoices.id, ids.invoice));
   await db.delete(quotes).where(eq(quotes.id, ids.quote));
@@ -457,6 +483,12 @@ const listProbes: ListProbe[] = [
     fixtureId: () => ids.claim,
   },
   {
+    name: "claims on SCM logical shipments",
+    url: "/api/claims",
+    ids: (b) => asArray(b).map((r) => String(r.id)),
+    fixtureId: () => ids.logicalClaim,
+  },
+  {
     name: "operations bookings",
     url: "/api/operations/bookings",
     ids: (b) => asArray(b).map((r) => String(r.id)),
@@ -561,6 +593,26 @@ describe("List endpoints scoped to the caller's company", () => {
       expect(res.statusCode).toBe(400);
       expect(res.json().error).toBe("shipmentId is required");
     }
+  });
+
+  it("requires a shipment when a tenant-bound caller creates a claim", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/claims",
+      headers: { authorization: ownerAuth },
+      payload: {
+        transportDocNumber: `BL-TG-${suffix}`,
+        transportMode: "OCEAN",
+        governingConvention: "HAGUE_VISBY",
+        incidentType: "WATER_DAMAGE",
+        claimantName: "Tenant Guard Claimant",
+        carrierName: "Tenant Guard Carrier",
+        damagedWeightKg: 10,
+        claimedAmount: 500,
+      },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toBe("shipmentId is required");
   });
 
   it("refuses a dynamic accept-and-book for another company", async () => {

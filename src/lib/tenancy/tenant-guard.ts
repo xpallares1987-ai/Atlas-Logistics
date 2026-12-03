@@ -9,7 +9,7 @@
  * @see {@link docs/adr/0076-central-tenant-isolation-guard.md}
  */
 
-import { eq, inArray, type Column, type SQL } from "drizzle-orm";
+import { eq, inArray, or, type Column, type SQL } from "drizzle-orm";
 import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { db } from "../../db/index.js";
 import { shipments, bookings } from "../../db/schema/operations.js";
@@ -336,6 +336,8 @@ export const tenantGuardPlugin = tenantGuardPluginAsync;
 /**
  * Scopes a table that references `shipments.id` to the shipments of the
  * caller's company, e.g. `where(scopeToTenantShipments(cargoClaims.shipmentId))`.
+ * SCM logical shipments the company owns count too, matching the owner lookup
+ * the guard applies to single records.
  * Returns `undefined` outside a request or for super admins (no filter), and a
  * condition that matches nothing when a tenant-bound caller has no company.
  */
@@ -348,11 +350,20 @@ export function scopeToTenantShipments(
   if (!orgId || orgId === "org_default") {
     return eq(shipmentIdColumn, "__UNBOUNDED_TENANT_DENIED__");
   }
-  return inArray(
-    shipmentIdColumn,
-    db
-      .select({ id: shipments.id })
-      .from(shipments)
-      .where(eq(shipments.companyId, orgId)),
+  return or(
+    inArray(
+      shipmentIdColumn,
+      db
+        .select({ id: shipments.id })
+        .from(shipments)
+        .where(eq(shipments.companyId, orgId)),
+    ),
+    inArray(
+      shipmentIdColumn,
+      db
+        .select({ id: scmLogicalShipments.shipmentId })
+        .from(scmLogicalShipments)
+        .where(eq(scmLogicalShipments.owningOrganizationId, orgId)),
+    ),
   );
 }
