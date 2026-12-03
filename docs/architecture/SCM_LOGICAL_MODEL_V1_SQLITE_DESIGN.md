@@ -177,8 +177,8 @@ flowchart TD
 
 * **Definición de Esquema Drizzle:**  
   [`src/db/schema/core.ts`](../../src/db/schema/core.ts)
-* **Bootstrap DDL en Kernel:**  
-  [`src/scm/kernel/operational-core-tables.ts`](../../src/scm/kernel/operational-core-tables.ts) (función `ensureScmOperationalCoreTables()`)
+* **DDL versionado (migraciones Drizzle):**  
+  [`drizzle/`](../../drizzle) (la app ya no crea tablas en tiempo de ejecución; `pnpm run db:migrate` las crea)
 * **Suite de Pruebas Unitarias / Integración:**  
   [`tests/scm-entity-model-sqlite.test.ts`](../../tests/scm-entity-model-sqlite.test.ts) (pruebas exhaustivas verificando los bounded contexts y sus invariantes).
 * **Índice Global de Esquemas:**  

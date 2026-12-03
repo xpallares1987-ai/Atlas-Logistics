@@ -20,7 +20,6 @@ import {
   DEFAULT_OPERATOR_ACTOR,
   assertInvariant,
 } from "../../kernel/primitives.js";
-import { ensureWorkflowEngineTables } from "../../kernel/workflow-engine-tables.js";
 import { outboxBus } from "../../kernel/outbox-bus.js";
 
 // ============================================================================
@@ -168,8 +167,6 @@ export async function createWorkflowDefinition(
   },
   _actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<WorkflowDefinitionRecord> {
-  await ensureWorkflowEngineTables();
-
   const existing = await db
     .select()
     .from(scmWorkflowDefinitions)
@@ -218,8 +215,6 @@ export async function createWorkflowDefinitionVersion(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<WorkflowVersionRecord> {
-  await ensureWorkflowEngineTables();
-
   const defRows = await db
     .select()
     .from(scmWorkflowDefinitions)
@@ -300,8 +295,6 @@ export async function addTaskDefinitionToVersion(
   },
   _actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<TaskDefinitionRecord> {
-  await ensureWorkflowEngineTables();
-
   const verRows = await db
     .select()
     .from(scmWorkflowDefinitionVersions)
@@ -372,8 +365,6 @@ export async function addDependencyDefinitionToVersion(
   },
   _actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<DependencyDefinitionRecord> {
-  await ensureWorkflowEngineTables();
-
   const verRows = await db
     .select()
     .from(scmWorkflowDefinitionVersions)
@@ -428,8 +419,6 @@ export async function publishWorkflowDefinitionVersion(
   versionId: string,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<WorkflowVersionRecord> {
-  await ensureWorkflowEngineTables();
-
   const verRows = await db
     .select()
     .from(scmWorkflowDefinitionVersions)
@@ -537,8 +526,6 @@ export async function publishWorkflowDefinitionVersion(
 export async function getWorkflowVersionWithDAG(
   versionId: string,
 ): Promise<WorkflowVersionRecord> {
-  await ensureWorkflowEngineTables();
-
   const verRows = await db
     .select()
     .from(scmWorkflowDefinitionVersions)
@@ -605,7 +592,6 @@ export async function getWorkflowVersionWithDAG(
 export async function listWorkflowDefinitions(): Promise<
   WorkflowDefinitionRecord[]
 > {
-  await ensureWorkflowEngineTables();
   const rows = await db
     .select()
     .from(scmWorkflowDefinitions)
@@ -632,8 +618,6 @@ export async function instantiateWorkflow(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<WorkflowInstanceRecord> {
-  await ensureWorkflowEngineTables();
-
   // 1. Resolve active published workflow version
   let defId = input.workflowDefinitionId;
   if (!defId && input.definitionKey) {
@@ -817,8 +801,6 @@ export async function instantiateWorkflow(
 export async function getWorkflowInstanceById(
   instanceId: string,
 ): Promise<WorkflowInstanceRecord> {
-  await ensureWorkflowEngineTables();
-
   const instRows = await db
     .select()
     .from(scmWorkflowInstances)
@@ -1060,8 +1042,6 @@ async function seedWorkflowDefinitionFromSpec(
  * Returns the Ocean definition for backward compatibility with existing callers.
  */
 export async function seedStandardWorkflowDefinitions(): Promise<WorkflowDefinitionRecord> {
-  await ensureWorkflowEngineTables();
-
   let oceanDef: WorkflowDefinitionRecord | null = null;
   for (const spec of STANDARD_WORKFLOW_SEED_SPECS) {
     const rec = await seedWorkflowDefinitionFromSpec(spec);

@@ -150,6 +150,53 @@ async function runCheck() {
       hasFailed = true;
     }
 
+    // D. Snapshot parity: every table, column and index the latest snapshot
+    // declares must exist after replaying the SQL. drizzle-kit only diffs the
+    // schema against snapshots, so a snapshot can claim objects that no
+    // migration ever created (which the app used to patch in at runtime).
+    const latestSnapshotDir = fs
+      .readdirSync(DRIZZLE_DIR)
+      .filter((f) => fs.existsSync(path.join(DRIZZLE_DIR, f, "snapshot.json")))
+      .sort()
+      .pop();
+    if (latestSnapshotDir) {
+      const snapshot = JSON.parse(
+        fs.readFileSync(path.join(DRIZZLE_DIR, latestSnapshotDir, "snapshot.json"), "utf-8")
+      );
+      const objects = await client.execute(
+        "SELECT type, name FROM sqlite_master WHERE type IN ('table', 'index', 'view')"
+      );
+      const present = new Set(objects.rows.map((r) => `${r.type}:${r.name}`));
+      const columnCache = new Map();
+      const missing = [];
+      for (const entity of snapshot.ddl ?? []) {
+        if (entity.entityType === "tables" && !present.has(`table:${entity.name}`)) {
+          missing.push(`table ${entity.name}`);
+        } else if (entity.entityType === "views" && !present.has(`view:${entity.name}`)) {
+          missing.push(`view ${entity.name}`);
+        } else if (entity.entityType === "indexes" && !present.has(`index:${entity.name}`)) {
+          missing.push(`index ${entity.table}.${entity.name}`);
+        } else if (entity.entityType === "columns" && present.has(`table:${entity.table}`)) {
+          if (!columnCache.has(entity.table)) {
+            const info = await client.execute(`PRAGMA table_info("${entity.table}")`);
+            columnCache.set(entity.table, new Set(info.rows.map((r) => String(r.name))));
+          }
+          if (!columnCache.get(entity.table).has(entity.name)) {
+            missing.push(`column ${entity.table}.${entity.name}`);
+          }
+        }
+      }
+      if (missing.length > 0) {
+        console.error(
+          `  ✗ ${missing.length} object(s) in snapshot ${latestSnapshotDir} are not created by any migration:`
+        );
+        for (const m of missing.slice(0, 50)) console.error(`    - ${m}`);
+        hasFailed = true;
+      } else {
+        console.log(`  ✓ Snapshot parity: replayed database has every object in ${latestSnapshotDir}`);
+      }
+    }
+
     await client.close();
   } catch (err) {
     console.error("  ✗ Error during scratch migration replay:", err.message);

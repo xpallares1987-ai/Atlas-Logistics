@@ -8,7 +8,6 @@ import {
   DEFAULT_OPERATOR_ACTOR,
   assertInvariant,
 } from "../../kernel/primitives.js";
-import { ensureOperationalBffTables } from "../../kernel/operational-bff-tables.js";
 import { outboxBus } from "../../kernel/outbox-bus.js";
 
 // ============================================================================
@@ -108,8 +107,6 @@ export async function raiseOperationalException(
   input: RaiseOperationalExceptionInput,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<OperationalExceptionRecord> {
-  await ensureOperationalBffTables();
-
   assertInvariant(
     Boolean(input.shipmentId && input.title && input.description),
     "operational_intelligence",
@@ -215,8 +212,6 @@ export async function assignOperationalException(
   input: AssignOperationalExceptionInput,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<OperationalExceptionRecord> {
-  await ensureOperationalBffTables();
-
   const rows = await db
     .select()
     .from(scmOperationalExceptionsV2)
@@ -296,8 +291,6 @@ export async function resolveOperationalException(
   input: ResolveOperationalExceptionInput,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<OperationalExceptionRecord> {
-  await ensureOperationalBffTables();
-
   assertInvariant(
     Boolean(input.resolutionNotes && input.resolutionNotes.trim()),
     "operational_intelligence",
@@ -382,8 +375,6 @@ export async function resolveOperationalException(
 export async function getOperationalExceptionById(
   exceptionId: string,
 ): Promise<OperationalExceptionRecord> {
-  await ensureOperationalBffTables();
-
   const rows = await db
     .select()
     .from(scmOperationalExceptionsV2)
@@ -403,8 +394,6 @@ export async function getOperationalExceptionById(
 export async function listOperationalExceptionsForShipment(
   shipmentId: string,
 ): Promise<OperationalExceptionRecord[]> {
-  await ensureOperationalBffTables();
-
   const rows = await db
     .select()
     .from(scmOperationalExceptionsV2)
@@ -421,8 +410,6 @@ export async function listAllOperationalExceptions(params?: {
   category?: string;
   assignedTeam?: string;
 }): Promise<OperationalExceptionRecord[]> {
-  await ensureOperationalBffTables();
-
   const conditions = [];
 
   if (params?.status) {

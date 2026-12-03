@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "../src/db/index.js";
-import { ensureScmEntityTables } from "../src/scm/kernel/operational-core-tables.js";
 import {
   scmParties,
   scmPartyAddresses,
@@ -34,9 +33,7 @@ import {
 describe("SCM Logical Entity Model v1 — Physical SQLite Schema & Invariants", () => {
   const suffix = Date.now().toString();
 
-  beforeAll(async () => {
-    await ensureScmEntityTables();
-  });
+  beforeAll(async () => {});
 
   it("1. Party & CRM: persists Party Aggregate Root with owned Addresses, Contacts, Roles, Relationships & ExternalIdentifiers", async () => {
     const now = Date.now();

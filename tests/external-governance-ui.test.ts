@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
-import externalGovernanceRoutes, {
-  ensureExternalGovernanceTables,
-} from "../src/routes/external-governance.routes.js";
+import externalGovernanceRoutes from "../src/routes/external-governance.routes.js";
 import { seedExternalGovernance } from "../src/db/seeds/external-governance.seed.js";
 import {
   ingestSourceRecordRequestSchema,
@@ -13,7 +11,6 @@ describe("External Data Governance UI & Living Persistence Integration", () => {
   let app: FastifyInstance;
 
   beforeAll(async () => {
-    await ensureExternalGovernanceTables();
     await seedExternalGovernance();
 
     app = Fastify();

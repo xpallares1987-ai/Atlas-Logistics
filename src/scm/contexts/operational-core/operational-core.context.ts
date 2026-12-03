@@ -21,11 +21,7 @@ import {
   assertInvariant,
   DomainInvariantError,
 } from "../../kernel/primitives.js";
-import { ensureScmEntityTables } from "../../kernel/operational-core-tables.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import { getTasksForSubject } from "../work-management/work-management.context.js";
 import {
   seedStandardWorkflowDefinitions,
@@ -161,8 +157,6 @@ export async function createOperationalShipment(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<OperationalShipmentRecord> {
-  await ensureScmEntityTables();
-
   // Command Idempotency Check: By shipmentReference
   const existing = await db
     .select()
@@ -268,8 +262,6 @@ export async function updateOperationalShipment(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<OperationalShipmentRecord> {
-  await ensureScmEntityTables();
-
   const existing = await db
     .select()
     .from(scmLogicalShipments)
@@ -362,8 +354,6 @@ export async function createInitialRoutePlan(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<OperationalRoutePlanRecord> {
-  await ensureScmEntityTables();
-
   // Command Idempotency Check: if route plan already exists for shipment
   const existing = await db
     .select()
@@ -527,7 +517,6 @@ export function registerOperationalSubscribers(): void {
     "transport_planning.RoutePlanned.v2",
     "tracking.MilestonePlanGenerator.OnRoutePlanned",
     async (event) => {
-      await ensureScmEntityTables();
       const p = event.payload;
       const milestonePlanId = `mpl_${uuidv4()}`;
       const now = new Date();
@@ -598,7 +587,6 @@ export function registerOperationalSubscribers(): void {
     "tracking.MilestonePlanCreated.v2",
     "work_mgmt.InitialTasksGenerator.OnMilestonePlanCreated",
     async (event) => {
-      await ensureScmEntityTables();
       const p = event.payload;
 
       // Seed standard workflow catalog if needed
@@ -654,8 +642,6 @@ registerOperationalSubscribers();
 export async function getOperationalShipmentById(
   shipmentId: string,
 ): Promise<OperationalShipmentRecord> {
-  await ensureScmEntityTables();
-
   let shp = await db
     .select()
     .from(scmLogicalShipments)
@@ -893,8 +879,6 @@ export async function getOperationalShipmentById(
 export async function getShipment360OperationalModel(
   shipmentId: string,
 ): Promise<Shipment360OperationalModel> {
-  await ensureScmEntityTables();
-
   const shipment = await getOperationalShipmentById(shipmentId);
 
   // Fetch RoutePlan & RouteVersion
@@ -1015,8 +999,6 @@ export interface OperationalAuditStep {
 export async function getOperationalAuditTrail(
   shipmentId: string,
 ): Promise<OperationalAuditStep[]> {
-  await ensureScmFoundationTables();
-
   const allMessages = await db
     .select()
     .from(scmOutboxMessages)

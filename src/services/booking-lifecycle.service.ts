@@ -239,52 +239,6 @@ function toBlContactInput(
 // 2. SCHEMA GUARD & B/L PARTY RESOLUTION
 // ============================================================================
 
-let bookingsColumnsEnsured = false;
-export async function ensureBookingsColumns() {
-  if (bookingsColumnsEnsured) return;
-  const requiredCols: Array<[string, string]> = [
-    [
-      "shipper_address_id",
-      "ALTER TABLE bookings ADD COLUMN shipper_address_id TEXT REFERENCES addresses(id);",
-    ],
-    [
-      "consignee_address_id",
-      "ALTER TABLE bookings ADD COLUMN consignee_address_id TEXT REFERENCES addresses(id);",
-    ],
-    [
-      "notify_address_id",
-      "ALTER TABLE bookings ADD COLUMN notify_address_id TEXT REFERENCES addresses(id);",
-    ],
-    [
-      "discharge_agent_address_id",
-      "ALTER TABLE bookings ADD COLUMN discharge_agent_address_id TEXT REFERENCES addresses(id);",
-    ],
-    [
-      "is_to_order",
-      "ALTER TABLE bookings ADD COLUMN is_to_order INTEGER DEFAULT 0;",
-    ],
-    ["order_of", "ALTER TABLE bookings ADD COLUMN order_of TEXT;"],
-    [
-      "bl_parties_snapshot",
-      "ALTER TABLE bookings ADD COLUMN bl_parties_snapshot TEXT;",
-    ],
-  ];
-  try {
-    const info = await client.execute(`PRAGMA table_info("bookings");`);
-    const existing = new Set(info.rows.map((r) => String(r.name)));
-    for (const [colName, ddl] of requiredCols) {
-      if (!existing.has(colName)) {
-        try {
-          await client.execute(ddl);
-        } catch {}
-      }
-    }
-  } catch {
-    // Table may not exist yet before migrations
-  }
-  bookingsColumnsEnsured = true;
-}
-
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function resolveBlPartiesSnapshot(
@@ -532,7 +486,6 @@ export function formatBookingRecord(b: typeof bookings.$inferSelect) {
 
 export async function createBookingRequest(input: CreateBookingInput) {
   await ensureOperationsSeedData();
-  await ensureBookingsColumns();
 
   const now = new Date();
   const yyyymm = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -651,7 +604,6 @@ export async function listBookings(filters?: {
   limit?: number;
 }) {
   await ensureOperationsSeedData();
-  await ensureBookingsColumns();
   const limit = filters?.limit || 100;
   const rows = await db
     .select()
@@ -676,7 +628,6 @@ export async function listBookings(filters?: {
 
 export async function getBookingById(idOrRef: string) {
   await ensureOperationsSeedData();
-  await ensureBookingsColumns();
   const rows = await db
     .select()
     .from(bookings)
@@ -723,7 +674,6 @@ export async function confirmBookingToShipment(
   input: ConfirmBookingInput = {},
 ) {
   await ensureOperationsSeedData();
-  await ensureBookingsColumns();
 
   const existing = await db
     .select()

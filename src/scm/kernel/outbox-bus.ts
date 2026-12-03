@@ -1,8 +1,5 @@
-import fs from "fs";
-import path from "path";
 import { and, eq, desc } from "drizzle-orm";
-import * as dbModule from "../../db/index.js";
-const { client, db } = dbModule;
+import { db } from "../../db/index.js";
 import {
   scmOutboxMessages,
   scmInboxProcessedMessages,
@@ -27,64 +24,6 @@ interface RegisteredSubscriber {
   eventType: string;
   consumerName: string;
   handler: DomainEventHandler<unknown>;
-}
-
-let tablesInitialized = false;
-
-/**
- * Ensures SCM foundation tables exist by applying the versioned Drizzle migration
- * `drizzle/0026_scm_foundation_tables.sql` (single source of truth with `scm_foundation.ts`).
- */
-export async function ensureScmFoundationTables(): Promise<void> {
-  if (tablesInitialized) return;
-  if (Object.keys(dbModule).includes("dbReady") && dbModule.dbReady) {
-    await dbModule.dbReady;
-  }
-
-  const folderMigrationPath = path.resolve(
-    process.cwd(),
-    "drizzle",
-    "20261106171600_scm_foundation_tables",
-    "migration.sql",
-  );
-  const legacyFlatPath = path.resolve(
-    process.cwd(),
-    "drizzle",
-    "0026_scm_foundation_tables.sql",
-  );
-  const migrationPath = fs.existsSync(folderMigrationPath)
-    ? folderMigrationPath
-    : legacyFlatPath;
-
-  if (fs.existsSync(migrationPath)) {
-    const rawSql = fs.readFileSync(migrationPath, "utf-8");
-    const statements = rawSql
-      .split("--> statement-breakpoint")
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0);
-
-    // Only run DDL for objects that are actually missing. Even
-    // `CREATE ... IF NOT EXISTS` takes SQLite's write lock, so running it on
-    // the shared client while a caller holds an open db.transaction (the
-    // first publish(..., tx) in a process) fails with SQLITE_BUSY. Checking
-    // sqlite_master is a plain read and does not conflict with that writer.
-    const existing = await client.execute(
-      "SELECT name FROM sqlite_master WHERE type IN ('table', 'index')",
-    );
-    const existingNames = new Set(existing.rows.map((row) => String(row.name)));
-
-    for (const sql of statements) {
-      const match = sql.match(
-        /CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)\s+IF\s+NOT\s+EXISTS\s+[`"]?(\w+)[`"]?/i,
-      );
-      if (match && existingNames.has(match[1])) {
-        continue;
-      }
-      await client.execute(sql);
-    }
-  }
-
-  tablesInitialized = true;
 }
 
 class TransactionalOutboxBus {
@@ -121,7 +60,6 @@ class TransactionalOutboxBus {
     tx?: DbOrTx,
   ): Promise<void> {
     if (events.length === 0) return;
-    await ensureScmFoundationTables();
 
     const clientToUse = tx || db;
     for (const evt of events) {
@@ -217,8 +155,6 @@ class TransactionalOutboxBus {
         "outbox.operation": "relay_pending_events",
       },
       async (span) => {
-        await ensureScmFoundationTables();
-
         let relayedEventsCount = 0;
         let consumerDeliveriesCount = 0;
         let failedEventsCount = 0;
@@ -341,7 +277,6 @@ class TransactionalOutboxBus {
       payload: unknown;
     }>
   > {
-    await ensureScmFoundationTables();
     const rows = await db
       .select()
       .from(scmOutboxMessages)
@@ -364,7 +299,6 @@ class TransactionalOutboxBus {
    * Replays a dead-lettered message from DLQ by resetting its status to PENDING and triggering relay.
    */
   public async replayDeadLetterMessage(eventId: string): Promise<boolean> {
-    await ensureScmFoundationTables();
     const existing = await db
       .select()
       .from(scmOutboxMessages)
@@ -405,7 +339,6 @@ class TransactionalOutboxBus {
         "aggregate.id": envelope.aggregateId,
       },
       async (span) => {
-        await ensureScmFoundationTables();
         const inboxKey = `${sub.consumerName}:${envelope.eventId}`;
 
         const alreadyProcessed = await db
@@ -456,7 +389,6 @@ export async function executeWithIdempotency<T>(
     return res.result;
   }
 
-  await ensureScmFoundationTables();
   const dbClient = tx || db;
 
   const existing = await dbClient

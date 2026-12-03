@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import ediRoutes from "../src/routes/edi.routes.js";
-import { ensureScmFoundationTables } from "../src/scm/kernel/outbox-bus.js";
 import {
   EdifactDesadvService,
   DespatchAdvice,
@@ -15,7 +14,6 @@ describe("EDIFACT DESADV D96A & IFTSTA / CONTRL Gateway", () => {
     app = Fastify();
     await app.register(ediRoutes, { prefix: "/api/edi" });
     await app.ready();
-    await ensureScmFoundationTables();
   });
 
   afterAll(async () => {

@@ -1,11 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import scmV1Routes from "../src/routes/scm-v1.routes.js";
-import { ensureOperationalBffTables } from "../src/scm/kernel/operational-bff-tables.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../src/scm/kernel/outbox-bus.js";
+import { outboxBus } from "../src/scm/kernel/outbox-bus.js";
 import {
   createOperationalShipment,
   createInitialRoutePlan,
@@ -25,8 +21,6 @@ describe("SCM Green Compliance, EU CBAM and Customs DUA Integration Suite", () =
     app = Fastify();
     await app.register(scmV1Routes, { prefix: "/api/scm/v1" });
     await app.ready();
-    await ensureOperationalBffTables();
-    await ensureScmFoundationTables();
   });
 
   afterAll(async () => {

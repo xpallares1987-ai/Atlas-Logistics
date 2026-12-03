@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import scmV1Routes from "../src/routes/scm-v1.routes.js";
-import { ensureWorkflowEngineTables } from "../src/scm/kernel/workflow-engine-tables.js";
 import {
   isSolasVgmApplicable,
   resolveModeFromLegs,
@@ -140,7 +139,6 @@ describe("SOLAS VGM is scoped exclusively to Ocean shipment files", () => {
       app = Fastify();
       await app.register(scmV1Routes, { prefix: "/api/scm/v1" });
       await app.ready();
-      await ensureWorkflowEngineTables();
     });
 
     afterAll(async () => {

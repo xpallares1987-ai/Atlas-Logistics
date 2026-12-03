@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import dcsaRoutes from "../src/routes/dcsa.routes.js";
-import { ensureScmFoundationTables } from "../src/scm/kernel/outbox-bus.js";
 import { MletrLedgerService } from "../src/services/mletr/mletr-ledger.service.js";
 
 describe("DCSA e-BL v3.0 Maritime Lifecycle & UNCITRAL MLETR", () => {
@@ -11,9 +10,6 @@ describe("DCSA e-BL v3.0 Maritime Lifecycle & UNCITRAL MLETR", () => {
     app = Fastify();
     await app.register(dcsaRoutes, { prefix: "/api/dcsa" });
     await app.ready();
-
-    await ensureScmFoundationTables();
-    await MletrLedgerService.ensureTables();
   });
 
   afterAll(async () => {

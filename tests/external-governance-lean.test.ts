@@ -1,8 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
-import externalGovernanceRoutes, {
-  ensureExternalGovernanceTables,
-} from "../src/routes/external-governance.routes.js";
+import externalGovernanceRoutes from "../src/routes/external-governance.routes.js";
 import { seedExternalGovernance } from "../src/db/seeds/external-governance.seed.js";
 import { db } from "../src/db/index.js";
 import {
@@ -19,7 +17,6 @@ describe("External Data Governance & Licensing (Lean 3-Table Model, ADR 0021)", 
 
   beforeAll(async () => {
     // 1. Ensure SQLite schema tables exist defensively
-    await ensureExternalGovernanceTables();
 
     // 2. Run deterministic seeds
     await seedExternalGovernance();

@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import drayageRoutes from "../src/routes/drayage.routes.js";
-import { ensureAddressesTables } from "../src/routes/addresses.routes.js";
 import {
   calculateHaversineDistanceKm,
   estimateTruckTransitMinutes,
@@ -32,7 +31,6 @@ describe("Container Drayage Road Haulage & Carbon Engine (GLEC v3.0)", () => {
   const portDeBarcelonaTerminal = { lat: 41.3463, lon: 2.1699 };
 
   beforeAll(async () => {
-    await ensureAddressesTables();
     const now = new Date();
 
     // 1. Seed test company

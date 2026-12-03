@@ -17,8 +17,6 @@ import {
   DEFAULT_OPERATOR_ACTOR,
   assertInvariant,
 } from "../../kernel/primitives.js";
-import { ensureScmEntityTables } from "../../kernel/operational-core-tables.js";
-import { ensureWorkflowEngineTables } from "../../kernel/workflow-engine-tables.js";
 import { outboxBus } from "../../kernel/outbox-bus.js";
 
 // ============================================================================
@@ -122,8 +120,6 @@ export async function createTask(
   },
   _actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<TaskRecord> {
-  await ensureScmEntityTables();
-
   const taskId = input.taskId || `tsk_${uuidv4()}`;
   const now = new Date();
 
@@ -160,8 +156,6 @@ export async function addTaskDependency(
   },
   _actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<TaskDependencyRecord> {
-  await ensureScmEntityTables();
-
   // Enforce domain invariant: no cycles in the DAG
   await assertNoTransitiveCycle(input.predecessorTaskId, input.successorTaskId);
 
@@ -224,9 +218,6 @@ export async function completeTask(
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
   options?: { idempotencyKey?: string },
 ): Promise<TaskRecord> {
-  await ensureScmEntityTables();
-  await ensureWorkflowEngineTables();
-
   const tasks = await db
     .select()
     .from(scmLogicalTasks)
@@ -492,8 +483,6 @@ export async function getTasksForSubject(
     }
   >
 > {
-  await ensureScmEntityTables();
-
   const tasks = await db
     .select()
     .from(scmLogicalTasks)

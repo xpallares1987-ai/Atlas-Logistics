@@ -11,10 +11,7 @@ import {
   assertInvariant,
   DEFAULT_OPERATOR_ACTOR,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 
 export interface RouteStopNode {
   stopId: string;
@@ -209,8 +206,6 @@ export async function publishShipmentRoutePlan(
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
   correlationId: string = uuidv4(),
 ): Promise<RoutePlanAggregate> {
-  await ensureScmFoundationTables();
-
   const normalizedLegs: TransportLegSpec[] = input.legs.map((l, idx) => ({
     ...l,
     legId: l.legId || `leg_${uuidv4().substring(0, 8)}`,

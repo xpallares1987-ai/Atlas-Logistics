@@ -2,8 +2,6 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import scmV1Routes from "../src/routes/scm-v1.routes.js";
 import documentsRoutes from "../src/routes/documents.routes.js";
-import { ensureOperationalBffTables } from "../src/scm/kernel/operational-bff-tables.js";
-import { ensureWorkflowEngineTables } from "../src/scm/kernel/workflow-engine-tables.js";
 import {
   createOperationalShipment,
   createInitialRoutePlan,
@@ -21,8 +19,6 @@ describe("Multimodal Document Execution E2E — e-AWB, e-CMR & Ocean HBL (Zero M
     await app.register(scmV1Routes, { prefix: "/api/scm/v1" });
     await app.register(documentsRoutes, { prefix: "/api/documents" });
     await app.ready();
-    await ensureOperationalBffTables();
-    await ensureWorkflowEngineTables();
   });
 
   afterAll(async () => {
