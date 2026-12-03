@@ -10,6 +10,8 @@
 // ============================================================================
 
 const PUBLIC_EXACT_PATHS: ReadonlySet<string> = new Set([
+  // SSE stream: EventSource cannot send headers; the route itself requires a
+  // short-lived ?ticket= or a session (requireSseAuth in events.routes.ts).
   "/api/events",
   "/api/dashboard/live",
   "/api/ws/notifications",
@@ -19,10 +21,12 @@ const PUBLIC_EXACT_PATHS: ReadonlySet<string> = new Set([
   "/health",
   "/healthz",
   "/readyz",
-  "/metrics",
   "/favicon.ico",
   "/favicon.png",
   "/api/tracking/webhook/ais",
+  // DCSA carrier webhook (HMAC enforced in the route). Exact match only, so that
+  // sibling paths such as /api/dcsa/v3/events/ingest stay authenticated.
+  "/api/dcsa/v3/events",
 ]);
 
 /**
@@ -31,39 +35,17 @@ const PUBLIC_EXACT_PATHS: ReadonlySet<string> = new Set([
 const PUBLIC_SEGMENT_PREFIXES: readonly string[] = [
   "/api/auth",
   "/api/edi/inbound",
-  "/api/dcsa/v3/events",
-  "/api/dcsa/v3/events/ingest",
   "/api/documents/verify",
   "/api/ai/config-status",
   "/api/ai/status",
   "/api/warehouse/ws",
+  // Vendor portal: routes enforce their own magic-token auth (requireVendorAuth);
+  // token issuance (/api/portal/vendor/tokens) requires an internal session.
   "/api/portal",
-  "/api/sync",
   "/ws",
-  "/docs",
-];
-
-/**
- * Confidential financial, document-vault, and customs export prefixes that must ALWAYS
- * require authenticated sessions (auth_session cookie or Bearer JWT), even when ending in
- * an export suffix like `/pdf` or `/xml`.
- */
-const CONFIDENTIAL_EXPORT_PREFIXES: readonly string[] = [
-  "/api/invoices/",
-  "/api/agent-settlements/",
-  "/api/documents/",
-  "/api/scm/v1/",
-  "/api/customs-declarations/",
 ];
 
 const PUBLIC_TRACKING_LOOKUP_REGEX = /^\/api\/tracking\/([^/]+)$/i;
-
-/**
- * Terminal document/export pathname suffixes allowed without session headers.
- * Evaluated strictly against the end of the normalized pathname (never query strings).
- */
-const PUBLIC_EXPORT_SUFFIX_REGEX =
-  /(?:\/pdf|-pdf|\/xml|-xml|\/csv|-csv|\/xfwb|\/fwb)$/i;
 
 const SUSPICIOUS_ENCODING_REGEX = /(?:%2e|%5c|%00|\\)/i;
 
@@ -163,14 +145,6 @@ export function isPublicRoute(rawUrl: string): boolean {
     trackingMatch[1].toLowerCase() !== "my-shipments" &&
     trackingMatch[1].toLowerCase() !== "webhook"
   ) {
-    return true;
-  }
-
-  const lowerPathname = pathname.toLowerCase();
-  const isConfidentialExport = CONFIDENTIAL_EXPORT_PREFIXES.some((prefix) =>
-    lowerPathname.startsWith(prefix),
-  );
-  if (!isConfidentialExport && PUBLIC_EXPORT_SUFFIX_REGEX.test(pathname)) {
     return true;
   }
 

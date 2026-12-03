@@ -5,7 +5,12 @@
  * @see {@link docs/superpowers/plans/2026-11-15-issue-9-strict-eslint-restoration-routes.md}
  */
 
-import { FastifyPluginAsync } from "fastify";
+import { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
+import { authMiddleware } from "../middleware/auth.js";
+import {
+  verifyEdiWebhook,
+  EdiWebhookRejection,
+} from "../lib/edi-webhook-signature.js";
 import {
   EdiTokenizer,
   EdifactService,
@@ -48,6 +53,55 @@ const inboundSchema = z.object({
   rawPayload: z.string().min(10, "EDI payload must be at least 10 characters"),
 });
 
+const EDI_REJECTION_MESSAGES: Record<EdiWebhookRejection, string> = {
+  missing_secret: "EDI webhook signing is not configured on this server",
+  missing_timestamp: "Missing x-edi-timestamp header",
+  invalid_timestamp: "x-edi-timestamp must be a Unix time in seconds",
+  timestamp_out_of_window:
+    "x-edi-timestamp is outside the accepted window; check the sender clock",
+  invalid_signature: "Invalid EDI HMAC signature",
+  replayed: "This signed EDI request was already received",
+  replay_store_unavailable:
+    "EDI replay protection is temporarily unavailable; retry with a new signature",
+};
+
+/**
+ * Inbound EDI is reachable without a session (carriers post to it), so it must
+ * prove origin: either an authenticated internal user (Bearer JWT / session
+ * cookie), or a signed webhook. Signed webhooks send `x-edi-timestamp` (Unix
+ * seconds) and `x-edi-signature`, the HMAC-SHA256 of `<timestamp>.<rawPayload>`
+ * keyed with EDI_WEBHOOK_SECRET (hex, optionally prefixed with `sha256=`).
+ * Each signed request is accepted once across all replicas, within a 5-minute
+ * window (ADR 0073).
+ */
+async function requireEdiInboundAuth(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<FastifyReply | void> {
+  const signature = request.headers["x-edi-signature"];
+  if (signature !== undefined) {
+    const verdict = await verifyEdiWebhook({
+      rawPayload: (request.body as { rawPayload?: unknown } | undefined)
+        ?.rawPayload,
+      signatureHeader: signature,
+      timestampHeader: request.headers["x-edi-timestamp"],
+    });
+    if (verdict.ok) return;
+    const status =
+      verdict.reason === "replayed"
+        ? 409
+        : verdict.reason === "replay_store_unavailable"
+          ? 503
+          : 401;
+    return reply.code(status).send({
+      success: false,
+      error: EDI_REJECTION_MESSAGES[verdict.reason],
+      code: verdict.reason,
+    });
+  }
+  return authMiddleware(request, reply);
+}
+
 const generateSchema = z.object({
   format: z.enum(["IFTMIN", "204", "304", "310", "315", "IFTSTA"]),
   bookingReference: z.string().min(1),
@@ -73,6 +127,7 @@ export const ediRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/inbound",
     {
+      preHandler: [requireEdiInboundAuth],
       schema: {
         tags: [...EDI_TAG],
         summary:
@@ -80,7 +135,7 @@ export const ediRoutes: FastifyPluginAsync = async (fastify) => {
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 409, 500, 503]),
         },
       },
     },

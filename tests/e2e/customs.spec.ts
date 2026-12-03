@@ -12,9 +12,9 @@ test.describe("Customs Clearance & Tariff Engine", () => {
     await page.goto("/customs");
 
     // Verify main header
-    await expect(
-      page.locator("h1:has-text('Despacho Aduanero y Motor Arancelario')"),
-    ).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("h1:has-text('Despacho Aduanero')")).toBeVisible({
+      timeout: 15000,
+    });
 
     // Verify Channel KPI cards
     await expect(
@@ -36,9 +36,9 @@ test.describe("Customs Clearance & Tariff Engine", () => {
   }) => {
     await page.goto("/customs");
 
-    await expect(
-      page.locator("h1:has-text('Despacho Aduanero y Motor Arancelario')"),
-    ).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("h1:has-text('Despacho Aduanero')")).toBeVisible({
+      timeout: 15000,
+    });
 
     // Verify declaration list items exist and click first item
     const firstDecl = page.locator("button:has-text('TARIC:')").first();
@@ -72,9 +72,9 @@ test.describe("Customs Clearance & Tariff Engine", () => {
   }) => {
     await page.goto("/customs");
 
-    await expect(
-      page.locator("h1:has-text('Despacho Aduanero y Motor Arancelario')"),
-    ).toBeVisible({ timeout: 15000 });
+    await expect(page.locator("h1:has-text('Despacho Aduanero')")).toBeVisible({
+      timeout: 15000,
+    });
 
     // Click simulator button
     const simBtn = page

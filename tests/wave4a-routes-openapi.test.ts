@@ -3,7 +3,7 @@
  * @description Contract, AST static-analysis, Fastify Swagger compilation, and runtime edge-case verification tests
  * for P1-A Wave 4A (T-24): enforces 100% OpenAPI schema coverage, zero explicit `any`, AGENTS.md §6 headers,
  * non-stripping JSON serialization, binary/streaming route safety, and error payload contracts across all
- * 24 unlocked route files (154 endpoints) in `src/routes/`.
+ * 24 unlocked route files (155 endpoints) in `src/routes/`.
  * @module @atlas/tests/wave4a-routes-openapi
  */
 
@@ -20,7 +20,7 @@ import {
 } from "../src/routes/openapi.schemas.js";
 
 // ============================================================================
-// 1. WAVE 4A UNLOCKED ROUTE MANIFEST (24 FILES / 154 ENDPOINTS)
+// 1. WAVE 4A UNLOCKED ROUTE MANIFEST (24 FILES / 155 ENDPOINTS)
 // ============================================================================
 
 interface Wave4ARouteSpec {
@@ -87,7 +87,7 @@ const WAVE4A_T24_ROUTE_FILES: readonly Wave4ARouteSpec[] = [
   },
   {
     relativePath: "src/routes/events.routes.ts",
-    expectedEndpoints: 5,
+    expectedEndpoints: 6, // + POST /events/ticket (SSE ticket)
     expectedTag: "Real-Time Events & Streaming",
   },
   {
@@ -373,7 +373,7 @@ describe("P1-A Wave 4A — Unlocked Route OpenAPI Contracts & AST Gates", () => 
     expect(zodAnyViolations).toEqual([]);
   });
 
-  it("enforces 1:1 AST OpenAPI schema coverage, tags, summaries, and AGENTS.md §6 headers on all 24 unlocked route files (154 endpoints)", () => {
+  it("enforces 1:1 AST OpenAPI schema coverage, tags, summaries, and AGENTS.md §6 headers on all 24 unlocked route files (155 endpoints)", () => {
     let totalT24 = 0;
     let totalAll = 0;
 
@@ -418,8 +418,8 @@ describe("P1-A Wave 4A — Unlocked Route OpenAPI Contracts & AST Gates", () => 
       }
     }
 
-    expect(totalT24).toBe(148);
-    expect(totalAll).toBe(161);
+    expect(totalT24).toBe(149);
+    expect(totalAll).toBe(162);
   });
 
   it("intentionally omits 200 JSON schemas on binary PDF, SSE, and WebSocket routes to prevent fast-json-stringify corruption", () => {

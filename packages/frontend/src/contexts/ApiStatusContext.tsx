@@ -7,6 +7,7 @@ import React, {
 } from "react";
 import type { Notification } from "../store/useAppStore";
 import { resolveApiUrl } from "../hooks/useApiQuery";
+import { withSseTicket } from "@atlas/shared";
 
 type ApiStatus = "connected" | "reconnecting" | "disconnected";
 
@@ -39,6 +40,7 @@ export function ApiStatusProvider({
 
     const healthUrl = resolveApiUrl("/api/health");
     const eventsUrl = resolveApiUrl("/api/events");
+    const ticketUrl = resolveApiUrl("/api/events/ticket");
 
     const scheduleReconnect = () => {
       if (!mounted) return;
@@ -74,11 +76,14 @@ export function ApiStatusProvider({
         return;
       }
 
+      // A fresh short-lived ticket on every (re)connect: EventSource cannot send headers.
+      const streamUrl = await withSseTicket(eventsUrl, ticketUrl);
+      if (!mounted) return;
       if (eventSourceRef.current) {
         eventSourceRef.current.close();
       }
 
-      const eventSource = new EventSource(eventsUrl);
+      const eventSource = new EventSource(streamUrl, { withCredentials: true });
       eventSourceRef.current = eventSource;
 
       eventSource.onopen = () => {
