@@ -71,10 +71,8 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
     "/tanks",
     {
       schema: {
-        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
-        summary: "List monitored shore tanks",
-        description:
-          "Lists monitored bonded shore tanks and commodity correction coefficients.",
+        tags: ["Pipeline Liquid Bulk Ullage"],
+        summary: "Lists all monitored bonded shore tanks and ASTM coefficients",
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
           ...buildErrorResponses([401, 403, 500]),
@@ -103,10 +101,9 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
     "/calculate-gsv",
     {
       schema: {
-        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
-        summary: "Calculate tank gross standard volume",
-        description:
-          "Evaluates a tank dip reading and returns ASTM D1250 gross standard volume and mass.",
+        tags: ["Pipeline Liquid Bulk Ullage"],
+        summary: "Evaluates tank dip reading and calculates ASTM D1250 GSV",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
           ...buildErrorResponses([400, 401, 403, 500]),
@@ -152,10 +149,10 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
     "/reconcile-batch",
     {
       schema: {
-        tags: ["Bulk Operations", "Liquid Bulk", "Ullage"],
-        summary: "Reconcile a pipeline batch",
-        description:
-          "Reconciles pipeline batch dispatch against receipt within the statutory tolerance.",
+        tags: ["Pipeline Liquid Bulk Ullage"],
+        summary:
+          "Reconciles pipeline batch dispatch vs receipt under statutory ±0.5% tolerance",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
           ...buildErrorResponses([400, 401, 403, 500]),

@@ -186,6 +186,11 @@ export const Header: React.FC<HeaderProps> = ({
               label:
                 "Carta de Porte Común CIM/SMGS & Tránsito NCTS P5 (ADR 0071)",
             },
+            {
+              id: "DRY_PORT_SLOTS",
+              label:
+                "Puertos Secos (ICD) & Asignación Shuttle Ferrocarril-Marítimo (ADR 0072)",
+            },
           ] as const
         ).map((tab) => (
           <button

@@ -241,13 +241,12 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
     expect(wave3TotalEndpoints).toBe(215);
   });
 
-  it("enforces 100% OpenAPI schema coverage across every domain route module in src/modules/", () => {
+  it("enforces 100% OpenAPI schema coverage across all domain route modules in src/modules/ (45 route files, 386 endpoints)", () => {
     const modulesRoot = resolve(process.cwd(), "src/modules");
     const allRouteFiles = collectSourceTsFiles(modulesRoot).filter((f) =>
       f.endsWith(".routes.ts"),
     );
-    // Coverage is the invariant; module and endpoint counts grow with every feature.
-    expect(allRouteFiles.length).toBeGreaterThanOrEqual(35);
+    expect(allRouteFiles.length).toBeGreaterThanOrEqual(45);
 
     let totalRoutes = 0;
     let totalSchemas = 0;
@@ -270,7 +269,7 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
     }
 
     expect(mismatches).toEqual([]);
-    expect(totalRoutes).toBeGreaterThanOrEqual(355);
+    expect(totalRoutes).toBeGreaterThanOrEqual(386);
     expect(totalSchemas).toBe(totalRoutes);
   });
 

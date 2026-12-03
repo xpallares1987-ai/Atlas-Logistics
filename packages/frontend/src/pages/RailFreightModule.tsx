@@ -16,6 +16,7 @@ import {
   InlandBargeWaterway,
   RailGaugeAxleDispatch,
   CimSmgsConsignment,
+  DryPortSlotAllocator,
   UpdateConsignmentStatus,
   ConvertToEcmrDialog,
   useRailFreight,
@@ -174,6 +175,8 @@ export default function RailFreightModule() {
       {activeTab === "GAUGE_AXLE_DISPATCH" && <RailGaugeAxleDispatch />}
 
       {activeTab === "CIM_SMGS_CONSIGNMENT" && <CimSmgsConsignment />}
+
+      {activeTab === "DRY_PORT_SLOTS" && <DryPortSlotAllocator />}
 
       <UpdateConsignmentStatus
         show={showStatusModal}

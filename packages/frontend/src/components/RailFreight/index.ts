@@ -24,6 +24,7 @@ export { IntermodalDispatch } from "./Tab/IntermodalDispatch";
 export { InlandBargeWaterway } from "./Tab/InlandBargeWaterway";
 export { default as RailGaugeAxleDispatch } from "./Tab/RailGaugeAxleDispatch";
 export { CimSmgsConsignment } from "./Tab/CimSmgsConsignment";
+export { DryPortSlotAllocator } from "./Tab/DryPortSlotAllocator";
 
 export { UpdateConsignmentStatus } from "./Modal/UpdateConsignmentStatus";
 export type { UpdateConsignmentStatusProps } from "./Modal/UpdateConsignmentStatus";
