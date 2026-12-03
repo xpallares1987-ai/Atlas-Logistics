@@ -1,1 +1,0 @@
-export{t as Manifest,t as default}from"./Manifest-B6U-Fkc4.js";
