@@ -1,1 +1,0 @@
-export{t as UnionRegistry}from"./UnionRegistry-dvx2wcar.js";

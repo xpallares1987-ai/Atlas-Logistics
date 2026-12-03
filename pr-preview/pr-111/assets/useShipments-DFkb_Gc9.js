@@ -1,1 +1,0 @@
-import{r as e}from"./useApiQuery-CLoQzt44.js";function t(){return e([`shipments`],`/shipments`)}export{t};
