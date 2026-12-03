@@ -1,1 +1,0 @@
-export{t as Dossier,t as default}from"./Dossier-kOtdAw0O.js";
