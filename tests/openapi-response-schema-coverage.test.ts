@@ -30,12 +30,7 @@ const NON_JSON_OPERATION =
  * pull request fixes them. Each entry must still be missing: once the fix lands
  * this test fails until the entry is removed, so the list can only shrink.
  */
-const KNOWN_GAPS_FIXED_ELSEWHERE = new Set<string>([
-  // Fixed by PR #81 (liquid bulk ullage routes from ADR 0069).
-  "GET /api/bulk-operations/liquid-ullage/tanks",
-  "POST /api/bulk-operations/liquid-ullage/calculate-gsv",
-  "POST /api/bulk-operations/liquid-ullage/reconcile-batch",
-]);
+const KNOWN_GAPS_FIXED_ELSEWHERE = new Set<string>([]);
 
 function operationsWithoutSuccessSchema(spec: OpenApiSpec): string[] {
   const missing: string[] = [];
