@@ -16,6 +16,7 @@ import {
   getErrorMessage,
   openApiObject,
 } from "../../routes/openapi.schemas.js";
+import { isTenantBoundCaller } from "../../lib/tenancy/tenancy-context.js";
 
 // ============================================================================
 // 1. DOMAIN PAYLOAD & QUERY INTERFACES
@@ -237,6 +238,12 @@ export const claimsRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.code(400).send({
           error: "Missing required fields for cargo claim registration",
         });
+      }
+
+      // Claims inherit their tenant from the shipment; without one a
+      // tenant-bound caller could never read the claim back.
+      if (!body.shipmentId && isTenantBoundCaller()) {
+        return reply.code(400).send({ error: "shipmentId is required" });
       }
 
       try {
