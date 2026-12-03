@@ -1,0 +1,1 @@
+export{t as UnionRegistry}from"./UnionRegistry-Q-PEO48_.js";
