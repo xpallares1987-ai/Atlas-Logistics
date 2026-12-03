@@ -10,6 +10,11 @@ import { db } from "../db/index.js";
 import { shipments, invoices } from "../db/schema/index.js";
 import { sql, eq, desc, and, gte, lte } from "drizzle-orm";
 import {
+  resolveTenantFromRequest,
+  scopeByTenant,
+  type TenantContext,
+} from "../lib/tenancy/index.js";
+import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   buildErrorResponses,
   openApiObject,
@@ -21,6 +26,26 @@ interface WebSocketConnection {
   readyState: number;
   send: (data: string) => void;
   on: (event: string, callback: (...args: unknown[]) => void) => void;
+}
+
+/**
+ * In-transit shipment count pushed on the live dashboard stream, limited to
+ * the caller's company unless the caller crosses tenants (ADR 0076).
+ */
+export async function countLiveInTransitShipments(
+  tenant: TenantContext,
+): Promise<number> {
+  const tenantScope = tenant.isSuperAdmin
+    ? undefined
+    : scopeByTenant(
+        shipments.companyId,
+        tenant.organizationId || "org_default",
+      );
+  const rows = await db
+    .select({ count: sql<number>`COUNT(*)` })
+    .from(shipments)
+    .where(and(eq(shipments.status, "IN_TRANSIT"), tenantScope));
+  return Number(rows[0]?.count || 0);
 }
 
 const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
@@ -63,6 +88,16 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
         const shipmentConditions = [];
         const activeShipmentConditions = [eq(shipments.status, "IN_TRANSIT")];
         const completedShipmentConditions = [eq(shipments.status, "DELIVERED")];
+
+        // Tenant-bound callers only aggregate their own company's records.
+        const invoiceTenant = scopeByTenant(invoices.companyId);
+        const shipmentTenant = scopeByTenant(shipments.companyId);
+        if (invoiceTenant) invoiceConditions.push(invoiceTenant);
+        if (shipmentTenant) {
+          shipmentConditions.push(shipmentTenant);
+          activeShipmentConditions.push(shipmentTenant);
+          completedShipmentConditions.push(shipmentTenant);
+        }
 
         if (start) {
           const startDate = new Date(start);
@@ -231,6 +266,9 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
         connection) as unknown as WebSocketConnection;
       req.log.info("Client connected to dashboard live stream");
 
+      // Resolved once at connect: the interval runs outside the request's
+      // tenant context, so the caller's company is passed explicitly.
+      const tenant = resolveTenantFromRequest(req);
       let active = true;
 
       if (socket && socket.readyState === 1) {
@@ -250,11 +288,7 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
       const interval = setInterval(async () => {
         if (!active || !socket || socket.readyState !== 1) return;
         try {
-          const activeShipmentsResult = await db
-            .select({ count: sql<number>`COUNT(*)` })
-            .from(shipments)
-            .where(eq(shipments.status, "IN_TRANSIT"));
-          const activeShipments = activeShipmentsResult[0]?.count || 0;
+          const activeShipments = await countLiveInTransitShipments(tenant);
 
           if (socket.readyState === 1) {
             socket.send(
