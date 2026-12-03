@@ -310,15 +310,8 @@ export async function resolveVendorAuth(
     };
   }
 
-  // For testing or simple bearer mock tokens: 'vendor_comp_xxx'
-  if (rawToken.startsWith("company_") || rawToken.startsWith("c-")) {
-    return {
-      vendorCompanyId: rawToken,
-      allowedPoId: null,
-      authType: "JWT",
-    };
-  }
-
+  // Only magic access tokens are accepted here: a bare company id
+  // ("c-1", "company_*") is not a credential.
   return null;
 }
 

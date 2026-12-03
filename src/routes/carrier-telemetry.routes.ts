@@ -17,7 +17,7 @@ import {
   openApiArray,
   openApiObject,
 } from "./openapi.schemas.js";
-import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
+import { actorFromRequest } from "../lib/request-actor.js";
 
 // ============================================================================
 // 1. OPENAPI RESPONSE & REQUEST SCHEMAS
@@ -169,7 +169,7 @@ export const carrierTelemetryRoutes: FastifyPluginAsync = async (app) => {
       const processed =
         await CarrierTelemetryIngestionService.processTelemetryEvent(
           request.params.id,
-          DEFAULT_OPERATOR_ACTOR,
+          actorFromRequest(request),
         );
 
       if (!processed) {
@@ -215,7 +215,7 @@ export const carrierTelemetryRoutes: FastifyPluginAsync = async (app) => {
       const stats =
         await CarrierTelemetryIngestionService.processQueuedTelemetry(
           batchSize,
-          DEFAULT_OPERATOR_ACTOR,
+          actorFromRequest(request),
         );
 
       return reply.send(stats);
@@ -284,7 +284,7 @@ export const carrierTelemetryRoutes: FastifyPluginAsync = async (app) => {
       const processedResult =
         await CarrierTelemetryIngestionService.processTelemetryEvent(
           ingressResult.eventId,
-          DEFAULT_OPERATOR_ACTOR,
+          actorFromRequest(request),
         );
 
       return reply.send({

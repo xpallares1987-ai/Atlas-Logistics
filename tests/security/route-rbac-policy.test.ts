@@ -1,0 +1,128 @@
+/**
+ * @file route-rbac-policy.test.ts
+ * @description Central write-role floor (audit finding H2, 2026-12-03) and real
+ * request actors on audited writes (H4).
+ */
+
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  process.env.JWT_SECRET = "atlas-route-rbac-test-jwt-secret-32chars-minimum";
+}
+
+import { describe, it, expect, beforeAll } from "vitest";
+import jwt from "jsonwebtoken";
+import type { FastifyRequest } from "fastify";
+import app from "../../src/app.js";
+import { getJWTConfig } from "../../src/config/jwt.js";
+import { decideWriteAccess } from "../../src/middleware/route-rbac.js";
+import {
+  actorFromRequest,
+  vendorPortalActor,
+} from "../../src/lib/request-actor.js";
+
+function bearer(role?: string): string {
+  return `Bearer ${jwt.sign(
+    { id: "usr_rbac_floor", role, companyId: "c-rbac" },
+    getJWTConfig().secret,
+    { expiresIn: "1h" },
+  )}`;
+}
+
+describe("decideWriteAccess", () => {
+  it.each([
+    ["/api/financial/iso20022/payments/generate", "OPERATIONS"],
+    ["/api/financial/iso20022/payments/generate", "CUSTOMER"],
+    ["/api/treasury/invoices/x/match", "SALES"],
+    ["/api/customs/filings/submit", "SALES"],
+    ["/api/customs/filings/submit", "CUSTOMER"],
+    ["/api/ai/configure-key", "OPERATIONS"],
+    ["/admin/queues/api/queues/q/clean", "OPERATIONS"],
+    ["/api/shipments", "CUSTOMER"],
+    ["/api/scm/v1/shipments", "CARRIER"],
+  ])("refuses %s for %s", (path, role) => {
+    expect(decideWriteAccess(path, role).allowed).toBe(false);
+  });
+
+  it.each([
+    ["/api/financial/iso20022/payments/generate", "ACCOUNTING"],
+    ["/api/financial/iso20022/payments/generate", "ROLE_FINANCIAL_CONTROLLER"],
+    ["/api/customs/filings/submit", "CUSTOMS_BROKER"],
+    ["/api/customs/filings/submit", "OPERATIONS"],
+    ["/api/ai/configure-key", "ADMIN"],
+    ["/api/treasury/invoices/x/match", "SUPER_ADMIN"],
+    ["/api/shipments", "OPERATIONS"],
+    ["/api/bookings", "CUSTOMER"],
+    ["/api/auth/totp/setup", "CUSTOMER"],
+  ])("allows %s for %s", (path, role) => {
+    expect(decideWriteAccess(path, role).allowed).toBe(true);
+  });
+
+  it("refuses a write with no role", () => {
+    expect(decideWriteAccess("/api/shipments", undefined)).toEqual({
+      allowed: false,
+      reason: "MISSING_ROLE",
+    });
+  });
+
+  it("matches whole segments only", () => {
+    expect(decideWriteAccess("/api/customsx/anything", "SALES").allowed).toBe(
+      true,
+    );
+  });
+});
+
+describe("routeRbacGuard on the real app", () => {
+  beforeAll(async () => {
+    await app.ready();
+  }, 120_000);
+
+  it("returns 403 for a customer generating ISO 20022 payments", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/financial/iso20022/payments/generate",
+      headers: { authorization: bearer("CUSTOMER") },
+      payload: {},
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("INSUFFICIENT_ROLE");
+  });
+
+  it("returns 403 for an operator setting the AI provider key", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/ai/configure-key",
+      headers: { authorization: bearer("OPERATIONS") },
+      payload: { apiKey: "x" },
+    });
+    expect(res.statusCode).toBe(403);
+  });
+
+  it("leaves reads alone", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/health",
+    });
+    expect(res.statusCode).not.toBe(403);
+  });
+});
+
+describe("request actors", () => {
+  it("names the authenticated user", () => {
+    const actor = actorFromRequest({
+      user: { id: "u-42", role: "CUSTOMS", companyId: "c-9" },
+      headers: {},
+    } as unknown as FastifyRequest);
+    expect(actor.userId).toBe("u-42");
+    expect(actor.organizationId).toBe("c-9");
+    expect(actor.roles).toEqual(["CUSTOMS"]);
+  });
+
+  it("names the vendor token, not a staff operator", () => {
+    const actor = vendorPortalActor({
+      vendorCompanyId: "comp_supplier",
+      tokenRecord: { id: "tok_1" },
+    });
+    expect(actor.userId).toBe("vendor_token:tok_1");
+    expect(actor.organizationId).toBe("comp_supplier");
+    expect(actor.roles).toEqual(["VENDOR"]);
+  });
+});

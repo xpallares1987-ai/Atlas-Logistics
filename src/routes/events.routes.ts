@@ -10,6 +10,11 @@ import { issueSseTicket, SSE_TICKET_TTL_SECONDS } from "../lib/sse-ticket.js";
 import EventEmitter from "events";
 import { logger } from "../config/logger.js";
 import crypto from "crypto";
+import { TENANT_RESOURCE_OWNERS } from "../lib/tenancy/tenant-guard.js";
+import {
+  resolveTenantFromRequest,
+  type TenantContext,
+} from "../lib/tenancy/tenancy-context.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   OPENAPI_SUCCESS_FLAG_SCHEMA,
@@ -31,6 +36,10 @@ export interface OperationalEvent {
   workItemId?: string;
   shipmentId?: string;
   unlockedWorkItems?: unknown[];
+  /** Company that owns the event. Resolved from `shipmentId` when left out. */
+  companyId?: string | null;
+  /** Non-tenant data (e.g. demo vessel positions) that every subscriber may see. */
+  global?: boolean;
   [key: string]: unknown;
 }
 
@@ -53,9 +62,66 @@ interface SyncBatchBody {
 const emitter = new EventEmitter();
 const MAX_CLIENTS = 100;
 
-export const broadcastEvent = (event: OperationalEvent) => {
-  emitter.emit("newEvent", event);
+interface RoutedEvent {
+  event: OperationalEvent;
+  companyId: string | null;
+  global: boolean;
+}
+
+async function resolveEventCompany(
+  event: OperationalEvent,
+): Promise<string | null> {
+  if (typeof event.companyId === "string" && event.companyId) {
+    return event.companyId;
+  }
+  if (typeof event.shipmentId === "string" && event.shipmentId) {
+    return (await TENANT_RESOURCE_OWNERS.shipment(event.shipmentId)) ?? null;
+  }
+  return null;
+}
+
+/**
+ * Publishes an event to live subscribers. Delivery is tenant-scoped: a
+ * subscriber sees an event only when it belongs to their company, the event
+ * is marked `global`, or they are a super admin / operator-company member.
+ * Events with no resolvable owner reach super admins only (fail closed).
+ */
+export const broadcastEvent = (event: OperationalEvent): void => {
+  const { companyId: _companyId, global, ...payload } = event;
+  void resolveEventCompany(event)
+    .then((companyId) => {
+      emitter.emit("newEvent", {
+        event: payload,
+        companyId,
+        global: global === true,
+      } satisfies RoutedEvent);
+    })
+    .catch((err: unknown) => {
+      logger.warn({ err }, "Dropped live event: owner lookup failed");
+    });
 };
+
+/** Whether a subscriber bound to `tenant` may receive `routed`. */
+export function canReceiveEvent(
+  tenant: TenantContext,
+  routed: Pick<RoutedEvent, "companyId" | "global">,
+): boolean {
+  if (routed.global || tenant.isSuperAdmin) return true;
+  return (
+    Boolean(routed.companyId) && routed.companyId === tenant.organizationId
+  );
+}
+
+/** Builds an emitter listener that forwards only the events `request` may see. */
+function tenantScopedListener(
+  request: FastifyRequest,
+  deliver: (event: OperationalEvent) => void,
+): (routed: RoutedEvent) => void {
+  const tenant = resolveTenantFromRequest(request);
+  return (routed) => {
+    if (canReceiveEvent(tenant, routed)) deliver(routed.event);
+  };
+}
 
 // ============================================================================
 // ROUTE PLUGIN
@@ -63,17 +129,16 @@ export const broadcastEvent = (event: OperationalEvent) => {
 
 export const handleNotificationsWebSocket = (
   rawSocket: unknown,
-  _req: FastifyRequest,
+  req: FastifyRequest,
 ): void => {
   const socket = rawSocket as WebSocketClient;
   logger.info("New WebSocket connection established");
 
-  // Broadcast function wrapper
-  const onEvent = (data: unknown) => {
+  const onEvent = tenantScopedListener(req, (data) => {
     if (socket.readyState === 1 /* OPEN */) {
       socket.send(JSON.stringify(data));
     }
-  };
+  });
 
   // Listen to global emitter
   emitter.on("newEvent", onEvent);
@@ -174,9 +239,9 @@ const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       reply.raw.setHeader("Cache-Control", "no-cache");
       reply.raw.setHeader("Connection", "keep-alive");
 
-      const onEvent = (data: unknown) => {
+      const onEvent = tenantScopedListener(request, (data) => {
         reply.raw.write(`data: ${JSON.stringify(data)}\n\n`);
-      };
+      });
 
       emitter.on("newEvent", onEvent);
 
@@ -203,53 +268,59 @@ const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     handleNotificationsWebSocket,
   );
 
-  fastify.post(
-    "/demo/trigger-alert",
-    {
-      schema: {
-        tags: [...EVENTS_TAG],
-        summary: "Broadcast a diagnostic operational delay alert event",
-        response: {
-          200: OPENAPI_SUCCESS_FLAG_SCHEMA,
-          ...buildErrorResponses([401, 403, 500]),
+  // Demo broadcasts and the vessel simulator are fake data (ADR-0010): never
+  // registered in production, where any user could push alerts to everyone.
+  if (process.env.NODE_ENV !== "production") {
+    fastify.post(
+      "/demo/trigger-alert",
+      {
+        schema: {
+          tags: [...EVENTS_TAG],
+          summary: "Broadcast a diagnostic operational delay alert event",
+          response: {
+            200: OPENAPI_SUCCESS_FLAG_SCHEMA,
+            ...buildErrorResponses([401, 403, 500]),
+          },
         },
       },
-    },
-    async (_request, _reply) => {
-      broadcastEvent({
-        id: crypto.randomUUID(),
-        type: "ALERT",
-        message: "Custom delay in Singapore Hub detected.",
-        timestamp: new Date().toISOString(),
-        metadata: { location: "SGSIN" },
-      });
-      return { success: true };
-    },
-  );
+      async (_request, _reply) => {
+        broadcastEvent({
+          id: crypto.randomUUID(),
+          type: "ALERT",
+          message: "Custom delay in Singapore Hub detected.",
+          timestamp: new Date().toISOString(),
+          metadata: { location: "SGSIN" },
+          global: true,
+        });
+        return { success: true };
+      },
+    );
 
-  fastify.post(
-    "/demo/trigger-milestone",
-    {
-      schema: {
-        tags: [...EVENTS_TAG],
-        summary: "Broadcast a diagnostic vessel departure milestone event",
-        response: {
-          200: OPENAPI_SUCCESS_FLAG_SCHEMA,
-          ...buildErrorResponses([401, 403, 500]),
+    fastify.post(
+      "/demo/trigger-milestone",
+      {
+        schema: {
+          tags: [...EVENTS_TAG],
+          summary: "Broadcast a diagnostic vessel departure milestone event",
+          response: {
+            200: OPENAPI_SUCCESS_FLAG_SCHEMA,
+            ...buildErrorResponses([401, 403, 500]),
+          },
         },
       },
-    },
-    async (_request, _reply) => {
-      broadcastEvent({
-        id: crypto.randomUUID(),
-        type: "MILESTONE",
-        message: "Vessel CMA CGM TITAN has departed Port of Shanghai",
-        timestamp: new Date().toISOString(),
-        metadata: { milestone: "DEPARTURE", vessel: "CMA CGM TITAN" },
-      });
-      return { success: true };
-    },
-  );
+      async (_request, _reply) => {
+        broadcastEvent({
+          id: crypto.randomUUID(),
+          type: "MILESTONE",
+          message: "Vessel CMA CGM TITAN has departed Port of Shanghai",
+          timestamp: new Date().toISOString(),
+          metadata: { milestone: "DEPARTURE", vessel: "CMA CGM TITAN" },
+          global: true,
+        });
+        return { success: true };
+      },
+    );
+  }
 
   fastify.post<{ Body: SyncBatchBody }>(
     "/sync/batch",
@@ -278,6 +349,8 @@ const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       }
     },
   );
+  if (process.env.NODE_ENV === "production") return;
+
   const vesselSimInterval = setInterval(() => {
     if (emitter.listenerCount("newEvent") > 0) {
       vesselPositions.forEach((v) => {
@@ -296,6 +369,7 @@ const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             lng: v.lng,
             heading: v.heading,
           },
+          global: true,
         });
       });
     }

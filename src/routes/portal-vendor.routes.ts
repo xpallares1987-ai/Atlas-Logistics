@@ -22,7 +22,7 @@ import {
   openApiArray,
   openApiObject,
 } from "./openapi.schemas.js";
-import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
+import { vendorPortalActor } from "../lib/request-actor.js";
 import { authMiddleware, requireRole } from "../middleware/auth.js";
 
 // ============================================================================
@@ -278,7 +278,7 @@ export const portalVendorRoutes: FastifyPluginAsync = async (fastify) => {
           poId: request.params.id,
           promisedCargoReadyDate: request.body.promisedCargoReadyDate,
           confirmationNotes: request.body.confirmationNotes,
-          actor: DEFAULT_OPERATOR_ACTOR,
+          actor: vendorPortalActor(request.vendorAuth!),
         });
 
         return reply.code(200).send(updated);
@@ -331,7 +331,7 @@ export const portalVendorRoutes: FastifyPluginAsync = async (fastify) => {
           milestoneCode: request.body.milestoneCode,
           actualDate: request.body.actualDate,
           notes: request.body.notes,
-          actor: DEFAULT_OPERATOR_ACTOR,
+          actor: vendorPortalActor(request.vendorAuth!),
         });
 
         return reply.code(200).send(updated);

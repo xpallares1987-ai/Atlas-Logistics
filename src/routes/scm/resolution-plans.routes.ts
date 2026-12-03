@@ -23,7 +23,7 @@ import {
   openApiArray,
   openApiObject,
 } from "../openapi.schemas.js";
-import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
+import { actorFromRequest } from "../../lib/request-actor.js";
 
 // ============================================================================
 // 1. OPENAPI SCHEMA DEFINITIONS
@@ -201,7 +201,7 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
       try {
         const plans = await synthesizeResolutionPlansForException(
           request.body,
-          DEFAULT_OPERATOR_ACTOR,
+          actorFromRequest(request),
         );
         return reply.send(plans);
       } catch (err: unknown) {
@@ -250,7 +250,7 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
             tenantId: request.body?.tenantId,
             notes: request.body?.notes,
           },
-          DEFAULT_OPERATOR_ACTOR,
+          actorFromRequest(request),
         );
         return reply.send(executed);
       } catch (err: unknown) {
@@ -300,7 +300,7 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
             reason: request.body.reason,
             tenantId: request.body.tenantId,
           },
-          DEFAULT_OPERATOR_ACTOR,
+          actorFromRequest(request),
         );
         return reply.send(rejected);
       } catch (err: unknown) {
