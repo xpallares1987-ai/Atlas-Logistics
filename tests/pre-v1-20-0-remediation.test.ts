@@ -352,6 +352,13 @@ describe("Pre-v1.20.0 Remediation Suite (ATL-01..ATL-12)", () => {
       "/api/scm/v1/operational/shipments/sh_demo_01/dua-pdf",
       "/api/scm/v1/operational/shipments/sh_demo_01/cbam-xml",
     ];
+    // Document/export downloads are no longer public by URL suffix.
+    mustRequireAuth.push(
+      "/api/shipments/sh_demo_01/pdf",
+      "/api/air-cargo/awb/awb_01/cargo-xml",
+      "/api/quotes/q_01/pdf",
+      "/api/financial/iso20022/transmissions/t_01/xml",
+    );
     for (const url of mustRequireAuth) {
       expect(
         requiresGlobalApiAuth(url),
@@ -365,8 +372,6 @@ describe("Pre-v1.20.0 Remediation Suite (ATL-01..ATL-12)", () => {
       "/api/tracking/BK-2026-67116",
       "/api/tracking/webhook/ais",
       "/api/documents/verify/abc123",
-      "/api/shipments/sh_demo_01/pdf",
-      "/api/air-cargo/awb/awb_01/cargo-xml",
     ];
     for (const url of mustRemainPublic) {
       expect(

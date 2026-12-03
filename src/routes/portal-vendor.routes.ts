@@ -23,6 +23,7 @@ import {
   openApiObject,
 } from "./openapi.schemas.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
+import { authMiddleware, requireRole } from "../middleware/auth.js";
 
 // ============================================================================
 // 1. OPENAPI ROUTE SCHEMAS
@@ -155,13 +156,16 @@ export const portalVendorRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/tokens",
     {
+      // Issuing vendor access is an internal action: /api/portal is excluded from
+      // the global auth hook, so this route authenticates explicitly.
+      preHandler: [authMiddleware, requireRole(["OPERATIONS", "MANAGEMENT"])],
       schema: {
         tags: ["Portal Vendor"],
         summary: "Generate a cryptographic Magic Access Token for a PO",
         body: CREATE_TOKEN_BODY_SCHEMA,
         response: {
           201: CREATE_TOKEN_RESPONSE_SCHEMA,
-          ...buildErrorResponses([400, 500]),
+          ...buildErrorResponses([400, 401, 403, 500]),
         },
       },
     },

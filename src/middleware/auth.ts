@@ -50,7 +50,9 @@ export const authMiddleware = async (
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.substring(7);
       try {
-        const decoded = jwt.verify(token, getJWTConfig().secret);
+        const decoded = jwt.verify(token, getJWTConfig().secret, {
+          algorithms: ["HS256"],
+        });
         if (typeof decoded === "object" && decoded !== null) {
           request.user = decoded as unknown as AuthUserContext;
         }
