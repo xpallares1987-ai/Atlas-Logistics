@@ -158,6 +158,7 @@ docs/
 | [**0072**](adr/0072-autonomous-dry-port-intermodal-slot-allocator.md) | Autonomous Inland Logistics Hub Dry Port (ICD) Rail-Sea Intermodal Slot Allocator | `Accepted` | 2026-12-01 | Intermodal / Rail / Dry Port / ICD / Port Cut-Off | Maritime vessel closing time synchronization, shuttle train TEU/tonnage constraints, customs bonded ADT gate holds, and stack move optimization |
 | [**0073**](adr/0073-edi-webhook-replay-protection.md) | Replay Protection for Signed Inbound EDI Webhooks | `Accepted` | 2026-12-01 | Security / EDI / Webhooks / HMAC | Timestamp bound into the HMAC, 5-minute window and single-use signatures on POST /api/edi/inbound, shared across replicas through Redis |
 | [**0074**](adr/0074-sse-ticket-authentication-contract.md) | SSE Ticket Authentication Contract for the Event Stream | `Accepted` | 2026-12-01 | Security / Authentication / SSE / EventSource | Short-lived (60 s) audience-scoped tickets signed with a key derived from JWT_SECRET, query-parameter transport for cross-site EventSource, and log/trace redaction of the ticket |
+| [**0076**](adr/0076-central-tenant-isolation-guard.md) | Central Tenant Isolation Guard | `Accepted` | 2026-12-03 | Security / Multi-Tenancy / Authorization | Global preHandler refuses requests naming another company's shipment, booking, quote, invoice, document or claim; list endpoints scoped with `scopeByTenant` / `scopeToTenantShipments` and tracked by a shrinking inventory |
 
 
 

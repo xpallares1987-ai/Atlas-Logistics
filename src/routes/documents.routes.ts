@@ -18,7 +18,7 @@ import {
 import { storageService } from "../services/storage/storage.service.js";
 import { db } from "../db/index.js";
 import { shipments, locations, documents } from "../db/schema/index.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -32,6 +32,13 @@ import {
   buildParamSchema,
   openApiObject,
 } from "./openapi.schemas.js";
+import {
+  assertTenantAccess,
+  isTenantBoundCaller,
+  scopeByTenant,
+  TenantAccessDeniedError,
+} from "../lib/tenancy/index.js";
+import { ownerOfDocumentUrl } from "../lib/tenancy/tenant-guard.js";
 
 const DOCUMENTS_TAG = ["Documents & Digital Signing"] as const;
 
@@ -190,6 +197,11 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
             error: "Invalid document generation payload",
             details: parsed.error.issues,
           });
+        }
+        // Documents inherit their tenant from the shipment; without one a
+        // tenant-bound caller could never read the document back.
+        if (!parsed.data.shipmentId && isTenantBoundCaller()) {
+          return reply.status(400).send({ error: "shipmentId is required" });
         }
 
         const result = await DocumentSignerService.emitDocument({
@@ -517,7 +529,7 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         let resolvedShipmentId = "";
         if (requestedShipmentId && requestedShipmentId !== "sh_general") {
           const found = await db
-            .select({ id: shipments.id })
+            .select({ id: shipments.id, companyId: shipments.companyId })
             .from(shipments)
             .where(eq(shipments.id, requestedShipmentId))
             .limit(1);
@@ -526,12 +538,16 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
               error: `Shipment '${requestedShipmentId}' does not exist`,
             });
           }
+          // Multipart fields bypass the central guard, so check here.
+          assertTenantAccess(found[0].companyId);
           resolvedShipmentId = found[0].id;
         } else {
+          // Fall back only to a shipment the caller's company may use.
+          const tenantShipments = scopeByTenant(shipments.companyId);
           const demoOrFirst = await db
             .select({ id: shipments.id })
             .from(shipments)
-            .where(eq(shipments.id, "sh_demo_01"))
+            .where(and(eq(shipments.id, "sh_demo_01"), tenantShipments))
             .limit(1);
           if (demoOrFirst.length > 0) {
             resolvedShipmentId = demoOrFirst[0].id;
@@ -539,6 +555,7 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
             const anyShipment = await db
               .select({ id: shipments.id })
               .from(shipments)
+              .where(tenantShipments)
               .limit(1);
             if (anyShipment.length === 0) {
               return reply.code(400).send({
@@ -547,6 +564,15 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
             }
             resolvedShipmentId = anyShipment[0].id;
           }
+        }
+
+        if (resolvedShipmentId) {
+          const owner = await db
+            .select({ companyId: shipments.companyId })
+            .from(shipments)
+            .where(eq(shipments.id, resolvedShipmentId))
+            .limit(1);
+          assertTenantAccess(owner[0]?.companyId);
         }
 
         const fileUrl = `/api/documents/download/${safeFilename}`;
@@ -578,6 +604,9 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
           name: cleanBaseName,
         });
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
         const message =
           error instanceof Error ? error.message : "Internal Server Error";
         return reply.code(500).send({ error: message });
@@ -622,6 +651,11 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(404).send({ error: "File not found" });
         }
 
+        // Uploaded files belong to the shipment their document row names.
+        assertTenantAccess(
+          await ownerOfDocumentUrl(`/api/documents/download/${baseFilename}`),
+        );
+
         const fileBuffer = await fs.promises.readFile(filePath);
         const safeHeaderName = sanitizeHeaderFilename(baseFilename);
         reply.header(
@@ -641,6 +675,9 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         );
         return reply.send(fileBuffer);
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
         const message =
           error instanceof Error ? error.message : "Internal Server Error";
         return reply.code(500).send({ error: message });
@@ -676,6 +713,9 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         const { name, type, mimeType, shipmentId, fileSize } = parseRes.data;
+        if (!shipmentId && isTenantBoundCaller()) {
+          return reply.status(400).send({ error: "shipmentId is required" });
+        }
         const docId = `doc_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
         const sanitizedBaseName = path
           .basename(name)

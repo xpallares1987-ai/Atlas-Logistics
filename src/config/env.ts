@@ -66,6 +66,16 @@ export const ENV_CONTRACT_CATALOG: Record<string, EnvVarDescriptor> = {
     environments: ["development", "test", "production"],
     secret: false,
   },
+  ATLAS_OPERATOR_COMPANY_ID: {
+    description:
+      "Company id of the organization operating this Atlas instance; its users see every tenant's data (ADR 0076)",
+    type: "string",
+    scope: "backend-config",
+    requiredInProduction: false,
+    defaultValue: "c-1",
+    environments: ["development", "test", "production"],
+    secret: false,
+  },
   BACKEND_PORT: {
     description: "Fastify HTTP server listening port",
     type: "number",
