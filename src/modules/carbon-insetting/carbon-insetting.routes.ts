@@ -4,6 +4,9 @@
  * @module @atlas/api/modules/carbon-insetting/routes
  */
 
+import * as schema from "../../db/schema/index.js";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { CarbonInsettingService } from "./carbon-insetting.service.js";
 import {
@@ -57,6 +60,17 @@ type MappedRetirementStatus = "ACTIVE_AVAILABLE" | "ALLOCATED_RETIRED";
 const CARBON_INSETTING_TAG = ["Carbon Insetting & Book-and-Claim"] as const;
 
 export default async function carbonInsettingRoutes(fastify: FastifyInstance) {
+  // Insetting tokens, ledger audits and FuelEU pools are the operator's own
+  // fuel certificates. Tenant-bound callers may only read the fuel catalog and
+  // the allocations made to their own company's shipments.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (route.endsWith("/fuels") || route.endsWith("/allocations")) return;
+    if (refuseTenantBoundCaller(reply, "Carbon insetting ledgers")) {
+      return reply;
+    }
+  });
+
   const legacyService = new CarbonInsettingService();
 
   // 1. GET /api/carbon-insetting/fuels - Alternative Fuels Catalog
@@ -360,6 +374,7 @@ export default async function carbonInsettingRoutes(fastify: FastifyInstance) {
     async (req, reply) => {
       const allocations = await CarbonInsettingLedgerService.getAllocations(
         req.query.shipmentId,
+        scopeToTenantShipments(schema.carbonInsettingAllocations.shipmentId),
       );
       return reply.send({
         success: true,

@@ -4,6 +4,7 @@
  * @module @atlas/api/modules/dangerous-goods/routes
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { eq, desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
@@ -55,6 +56,14 @@ interface CalculateAdrPointsBody {
 export const dangerousGoodsRoutes: FastifyPluginAsync = async (
   fastify: FastifyInstance,
 ) => {
+  // DG consignments name their shipper by name and carry no owning company id,
+  // so the dangerous goods book is operator-only: tenant-bound callers are
+  // refused.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Dangerous goods declarations"))
+      return reply;
+  });
+
   // 1. List Dangerous Goods Shipments
   fastify.get(
     "/shipments",
@@ -803,12 +812,10 @@ export const dangerousGoodsRoutes: FastifyPluginAsync = async (
           .where(eq(schema.dgShipments.id, id));
 
         if (!shipment) {
-          return reply
-            .status(404)
-            .send({
-              success: false,
-              error: "Dangerous goods shipment not found",
-            });
+          return reply.status(404).send({
+            success: false,
+            error: "Dangerous goods shipment not found",
+          });
         }
 
         const items = await db

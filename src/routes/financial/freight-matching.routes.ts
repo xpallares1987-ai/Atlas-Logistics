@@ -5,6 +5,7 @@
  * @see {@link docs/adr/0045-freight-invoice-ocr-extraction-and-3way-match-reconciler.md}
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { threeWayMatchService } from "../../services/financial/three-way-match.service.js";
 import {
@@ -15,6 +16,13 @@ import {
 export const freightMatchingRoutes: FastifyPluginAsync = async (
   app: FastifyInstance,
 ) => {
+  // Three-way matching reconciles carrier invoices the operator pays, so it is
+  // operator-only: tenant-bound callers are refused.
+  app.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Freight invoice matching"))
+      return reply;
+  });
+
   // 1. List All Freight Extractions
   app.get(
     "/extractions",

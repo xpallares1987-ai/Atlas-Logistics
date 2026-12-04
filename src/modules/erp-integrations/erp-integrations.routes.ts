@@ -4,6 +4,7 @@
  * @module @atlas/api/modules/erp-integrations/routes
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { createHash } from "node:crypto";
@@ -124,6 +125,13 @@ const DynamicsBcJournalSchema = z.object({
 const ERP_TAG = ["ERP Integrations"] as const;
 
 export const erpIntegrationsRoutes: FastifyPluginAsync = async (fastify) => {
+  // SAP and NetSuite connectors post into the operator's own ERP, so the
+  // purchase order mirror and sync log are operator-only: tenant-bound
+  // callers are refused.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "ERP integrations")) return reply;
+  });
+
   // 1. Telemetry and Connector Health Status
   fastify.get(
     "/status",
