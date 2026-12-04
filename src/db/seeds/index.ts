@@ -3,7 +3,6 @@
  * Coordinates deterministic seed injection in strict relational order.
  */
 
-export * from "./triggers.seed.js";
 export * from "./core.seed.js";
 export * from "./operations.seed.js";
 export * from "./finance.seed.js";
@@ -50,7 +49,6 @@ export * from "./organization.seed.js";
 export * from "./po.seed.js";
 export * from "./banking.seed.js";
 
-import { seedTriggers } from "./triggers.seed.js";
 import { seedCore } from "./core.seed.js";
 import { seedOperations } from "./operations.seed.js";
 import { seedFinance } from "./finance.seed.js";
@@ -114,7 +112,6 @@ export async function seedPhase1(): Promise<SeedContext> {
   console.log(
     "🚀 [PHASE 1] Inyectando Operaciones Multimodales, Fletes y Control Tower...",
   );
-  await seedTriggers();
   await seedContainerIsoTypes();
   await seedUnlocodeLocations();
   const coreCtx = await seedCore();
