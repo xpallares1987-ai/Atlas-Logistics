@@ -14,7 +14,7 @@ import {
   shipments,
   scmLogicalShipments,
 } from "../../db/schema/index.js";
-import { eq, desc, sql } from "drizzle-orm";
+import { eq, desc, sql, type SQL } from "drizzle-orm";
 import { raiseOperationalException } from "../../scm/contexts/operational-intelligence/operational-exceptions.context.js";
 import { ingestOperationalTrackingEvent } from "../../scm/contexts/tracking-events/tracking-events.context.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
@@ -478,11 +478,12 @@ export class DcsaHubService {
   /**
    * List logged DCSA events
    */
-  public static async listEvents(limit: number = 50) {
+  public static async listEvents(limit: number = 50, scope?: SQL) {
     try {
       const rows = await db
         .select()
         .from(dcsaEventsLog)
+        .where(scope)
         .orderBy(desc(dcsaEventsLog.createdAt))
         .limit(limit);
 

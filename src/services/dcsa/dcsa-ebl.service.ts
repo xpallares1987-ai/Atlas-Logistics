@@ -10,7 +10,7 @@ import {
   mletrEndorsementsLedger,
   shipments,
 } from "../../db/schema/index.js";
-import { eq, desc, and } from "drizzle-orm";
+import { eq, desc, and, type SQL } from "drizzle-orm";
 import {
   MletrLedgerService,
   MletrHolderRole,
@@ -181,23 +181,26 @@ export class DcsaEblService {
   /**
    * List all DCSA e-BL records with optional shipment filter
    */
-  public static async listEbls(shipmentId?: string) {
+  public static async listEbls(shipmentId?: string, scope?: SQL) {
     const query = db
       .select()
       .from(mletrTransferableRecords)
       .where(
-        shipmentId
-          ? and(
-              eq(mletrTransferableRecords.shipmentId, shipmentId),
-              eq(
+        and(
+          scope,
+          shipmentId
+            ? and(
+                eq(mletrTransferableRecords.shipmentId, shipmentId),
+                eq(
+                  mletrTransferableRecords.registryType,
+                  "ELECTRONIC_BILL_OF_LADING",
+                ),
+              )
+            : eq(
                 mletrTransferableRecords.registryType,
                 "ELECTRONIC_BILL_OF_LADING",
               ),
-            )
-          : eq(
-              mletrTransferableRecords.registryType,
-              "ELECTRONIC_BILL_OF_LADING",
-            ),
+        ),
       )
       .orderBy(desc(mletrTransferableRecords.createdAt));
 
