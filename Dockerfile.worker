@@ -16,7 +16,7 @@ ENV npm_config_fetch_retry_maxtimeout=120000
 ENV npm_config_network_timeout=120000
 
 RUN apk add --no-cache git python3 make g++ && \
-    (corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate || npm install -g pnpm@${PNPM_VERSION})
+    corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
 
 WORKDIR /app
 
