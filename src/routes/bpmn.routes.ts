@@ -10,6 +10,7 @@ import { bpmnDiagrams, bpmnVersions } from "../db/schema/support.js";
 import { eq, desc } from "drizzle-orm";
 import crypto from "crypto";
 import { logger } from "../config/logger.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   OPENAPI_ID_PARAMS_SCHEMA,
@@ -35,6 +36,12 @@ interface CreateVersionBody {
 }
 
 const bpmnRoutes: FastifyPluginAsync = async (fastify, _opts) => {
+  // BPMN diagrams are the operator's own workflow designs and carry no owning
+  // company, so only operator staff may read or change them.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "BPMN workflow diagrams")) return reply;
+  });
+
   fastify.get(
     "/bpmn/diagrams",
     {

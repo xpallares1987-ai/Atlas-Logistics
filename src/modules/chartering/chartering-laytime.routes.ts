@@ -6,6 +6,7 @@
 
 import { domainEventBus } from "../../lib/events/domain-event-bus.js";
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { eq, desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
@@ -65,6 +66,16 @@ type CalculateOffHireRequestBody = Partial<CalculateHireInput>;
 export const charteringLaytimeRoutes: FastifyPluginAsync = async (
   fastify: FastifyInstance,
 ) => {
+  // Fixtures, statements of facts and laytime calculations carry no owning company, so only operator staff may use them. The calculators only work
+  // on the request body.
+  fastify.addHook("preHandler", async (request, reply) => {
+    if (/\/(calculate|evaluate)-[^/]+$/.test(request.routeOptions.url ?? "")) {
+      return;
+    }
+    if (refuseTenantBoundCaller(reply, "Charter parties and laytime"))
+      return reply;
+  });
+
   // 1. List Charter Parties / Fixtures
   fastify.get(
     "/fixtures",

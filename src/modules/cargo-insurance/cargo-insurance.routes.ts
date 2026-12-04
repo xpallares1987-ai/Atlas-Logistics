@@ -5,6 +5,7 @@
  */
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { eq, desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
@@ -48,6 +49,15 @@ type CreateCertificateBody = Partial<CertificateInsert> & {
 export const cargoInsuranceRoutes: FastifyPluginAsync = async (
   fastify: FastifyInstance,
 ) => {
+  // Open cover policies, certificates, bordereaux and claim settlements are the operator's own insurance book and carry no owning company, so only operator staff may use them. The calculators only work
+  // on the request body.
+  fastify.addHook("preHandler", async (request, reply) => {
+    if (/\/(calculate|evaluate)-[^/]+$/.test(request.routeOptions.url ?? "")) {
+      return;
+    }
+    if (refuseTenantBoundCaller(reply, "Cargo insurance books")) return reply;
+  });
+
   // 1. List Open Cover Policies
   fastify.get(
     "/open-policies",
