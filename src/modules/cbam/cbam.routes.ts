@@ -15,7 +15,24 @@ import {
   cbamCertificateInventory,
   cbamCertificateSurrenders,
 } from "../../db/schema/index.js";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc, inArray, type SQL } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
+
+/**
+ * CBAM declarations have no owner column; a tenant-bound caller sees the
+ * declarations that carry at least one line on its own company's shipments.
+ */
+function scopeCbamDeclarations(): SQL | undefined {
+  const lineScope = scopeToTenantShipments(cbamDeclarationLines.shipmentId);
+  if (!lineScope) return undefined;
+  return inArray(
+    cbamDeclarations.id,
+    db
+      .select({ id: cbamDeclarationLines.declarationId })
+      .from(cbamDeclarationLines)
+      .where(lineScope),
+  );
+}
 import {
   CbamCalculatorService,
   CbamEmissionInput,
@@ -143,6 +160,7 @@ export const cbamRoutes: FastifyPluginAsync = async (fastify) => {
         const declarationsList = await db
           .select()
           .from(cbamDeclarations)
+          .where(scopeCbamDeclarations())
           .orderBy(desc(cbamDeclarations.createdAt));
 
         let filtered = declarationsList;
@@ -196,7 +214,7 @@ export const cbamRoutes: FastifyPluginAsync = async (fastify) => {
         const declaration = await db
           .select()
           .from(cbamDeclarations)
-          .where(eq(cbamDeclarations.id, id))
+          .where(and(eq(cbamDeclarations.id, id), scopeCbamDeclarations()))
           .get();
 
         if (!declaration) {
@@ -332,7 +350,7 @@ export const cbamRoutes: FastifyPluginAsync = async (fastify) => {
         const declaration = await db
           .select()
           .from(cbamDeclarations)
-          .where(eq(cbamDeclarations.id, id))
+          .where(and(eq(cbamDeclarations.id, id), scopeCbamDeclarations()))
           .get();
 
         if (!declaration) {
@@ -382,7 +400,7 @@ export const cbamRoutes: FastifyPluginAsync = async (fastify) => {
         const declaration = await db
           .select()
           .from(cbamDeclarations)
-          .where(eq(cbamDeclarations.id, id))
+          .where(and(eq(cbamDeclarations.id, id), scopeCbamDeclarations()))
           .get();
 
         if (!declaration) {
@@ -437,7 +455,7 @@ export const cbamRoutes: FastifyPluginAsync = async (fastify) => {
         const declaration = await db
           .select()
           .from(cbamDeclarations)
-          .where(eq(cbamDeclarations.id, id))
+          .where(and(eq(cbamDeclarations.id, id), scopeCbamDeclarations()))
           .get();
 
         if (!declaration) {

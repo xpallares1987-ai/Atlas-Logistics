@@ -13,7 +13,8 @@ import {
   temperatureReadings,
   cargoClaims,
 } from "../../db/schema/index.js";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   MktCalculatorService,
   MktEvaluationInput,
@@ -114,6 +115,8 @@ export const coldChainRoutes: FastifyPluginAsync = async (fastify) => {
         const shipmentsList = await db
           .select()
           .from(coldChainShipments)
+          // Cold-chain records inherit their tenant from their shipment.
+          .where(scopeToTenantShipments(coldChainShipments.shipmentId))
           .orderBy(desc(coldChainShipments.createdAt));
 
         let filtered = shipmentsList;
@@ -167,7 +170,12 @@ export const coldChainRoutes: FastifyPluginAsync = async (fastify) => {
         const shipment = await db
           .select()
           .from(coldChainShipments)
-          .where(eq(coldChainShipments.id, id))
+          .where(
+            and(
+              eq(coldChainShipments.id, id),
+              scopeToTenantShipments(coldChainShipments.shipmentId),
+            ),
+          )
           .get();
 
         if (!shipment) {
@@ -377,7 +385,12 @@ export const coldChainRoutes: FastifyPluginAsync = async (fastify) => {
         const shipment = await db
           .select()
           .from(coldChainShipments)
-          .where(eq(coldChainShipments.id, id))
+          .where(
+            and(
+              eq(coldChainShipments.id, id),
+              scopeToTenantShipments(coldChainShipments.shipmentId),
+            ),
+          )
           .get();
 
         if (!shipment) {
@@ -429,7 +442,12 @@ export const coldChainRoutes: FastifyPluginAsync = async (fastify) => {
         const shipment = await db
           .select()
           .from(coldChainShipments)
-          .where(eq(coldChainShipments.id, id))
+          .where(
+            and(
+              eq(coldChainShipments.id, id),
+              scopeToTenantShipments(coldChainShipments.shipmentId),
+            ),
+          )
           .get();
 
         if (!shipment) {
@@ -530,7 +548,12 @@ export const coldChainRoutes: FastifyPluginAsync = async (fastify) => {
         const shipment = await db
           .select()
           .from(coldChainShipments)
-          .where(eq(coldChainShipments.id, coldChainShipmentId))
+          .where(
+            and(
+              eq(coldChainShipments.id, coldChainShipmentId),
+              scopeToTenantShipments(coldChainShipments.shipmentId),
+            ),
+          )
           .get();
 
         if (!shipment) {
@@ -656,7 +679,12 @@ export const coldChainRoutes: FastifyPluginAsync = async (fastify) => {
         const shipment = await db
           .select()
           .from(coldChainShipments)
-          .where(eq(coldChainShipments.id, id))
+          .where(
+            and(
+              eq(coldChainShipments.id, id),
+              scopeToTenantShipments(coldChainShipments.shipmentId),
+            ),
+          )
           .get();
 
         if (!shipment) {

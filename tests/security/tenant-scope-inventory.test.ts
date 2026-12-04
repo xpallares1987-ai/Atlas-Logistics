@@ -48,9 +48,7 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/carbon-insetting/carbon-insetting.routes.ts",
   "src/modules/carbon/carbon-insetting-glec.routes.ts",
   "src/modules/cargo-insurance/cargo-insurance.routes.ts",
-  "src/modules/cbam/cbam.routes.ts",
   "src/modules/chartering/chartering-laytime.routes.ts",
-  "src/modules/cold-chain/cold-chain.routes.ts",
   "src/modules/cross-border/cross-border.routes.ts",
   "src/modules/customs-warehouse/customs-warehouse.routes.ts",
   "src/modules/customs/customs-pca.routes.ts",
@@ -85,7 +83,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/smart-contracts/smart-contracts.routes.ts",
   "src/modules/stowage/stowage.routes.ts",
   "src/modules/trade-finance/trade-finance.routes.ts",
-  "src/modules/treasury/treasury.routes.ts",
   "src/routes/addresses.routes.ts",
   "src/routes/ai.routes.ts",
   "src/routes/air-cargo/air-cargo-clearing.routes.ts",
@@ -102,14 +99,12 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/dcsa-vgm.routes.ts",
   "src/routes/dcsa.routes.ts",
   "src/routes/edi-reconciliation.routes.ts",
-  "src/routes/edi.routes.ts",
   "src/routes/events.routes.ts",
   "src/routes/exceptions.routes.ts",
   "src/routes/external-governance.routes.ts",
   "src/routes/financial.routes.ts",
   "src/routes/financial/freight-matching.routes.ts",
   "src/routes/financial/iso20022.routes.ts",
-  "src/routes/financial/settlements.routes.ts",
   "src/routes/marine-telemetry.routes.ts",
   "src/routes/operations.routes.ts",
   "src/routes/operations/crossdock-cfs.routes.ts",
@@ -126,7 +121,7 @@ const PENDING_LIST_SCOPING: readonly string[] = [
 ];
 
 const TENANCY_HELPERS =
-  /\b(scopeByTenant|scopeToTenantShipments|assertTenantAccess)\b/;
+  /\b(scopeByTenant|scopeToTenantShipments|assertTenantAccess|refuseTenantBoundCaller)\b/;
 
 // ============================================================================
 // 2. DISCOVERY
