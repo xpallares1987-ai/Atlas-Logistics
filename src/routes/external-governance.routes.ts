@@ -6,6 +6,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import { v4 as uuidv4 } from "uuid";
 import crypto from "node:crypto";
 import { db } from "../db/index.js";
@@ -47,6 +48,17 @@ interface UnlocodeLookupQuery {
 }
 
 export const externalGovernanceRoutes: FastifyPluginAsync = async (fastify) => {
+  // External data sources, their records and entity links are the
+  // operator's master data governance book, so only operator staff may use
+  // it. UN/LOCODE lookups are public reference data.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (/\/unlocode\/(lookup|countries)$/.test(route)) return;
+    if (refuseTenantBoundCaller(reply, "External data governance")) {
+      return reply;
+    }
+  });
+
   // 1. List Data Sources
   fastify.get(
     "/sources",
