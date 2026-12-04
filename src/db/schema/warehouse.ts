@@ -1,6 +1,12 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import {
+  sqliteTable,
+  text,
+  integer,
+  real,
+  index,
+} from "drizzle-orm/sqlite-core";
 import { commonAuditFields } from "./_common.js";
-import { users } from "./core.js";
+import { users, companies } from "./core.js";
 
 export const inventoryItems = sqliteTable("inventory_items", {
   id: text("id").primaryKey(),
@@ -11,13 +17,24 @@ export const inventoryItems = sqliteTable("inventory_items", {
   ...commonAuditFields,
 });
 
-export const orders = sqliteTable("orders", {
-  id: text("id").primaryKey(),
-  customerName: text("customer_name").notNull(),
-  status: text("status").notNull().default("PENDING"),
-  totalAmount: real("total_amount"),
-  ...commonAuditFields,
-});
+export const orders = sqliteTable(
+  "orders",
+  {
+    id: text("id").primaryKey(),
+    // Company that owns the fulfillment order (tenant key, ADR 0076). Its
+    // fulfillment tasks belong to the same company through order_id.
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id),
+    customerName: text("customer_name").notNull(),
+    status: text("status").notNull().default("PENDING"),
+    totalAmount: real("total_amount"),
+    ...commonAuditFields,
+  },
+  (table) => ({
+    companyIdx: index("idx_orders_company").on(table.companyId),
+  }),
+);
 
 export const fulfillmentTasks = sqliteTable("fulfillment_tasks", {
   id: text("id").primaryKey(),

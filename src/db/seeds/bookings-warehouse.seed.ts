@@ -54,6 +54,7 @@ export async function seedBookingsWarehouse(ctx: {
     const customerName = faker.company.name();
     await db.insert(schema.orders).values({
       id: orderId,
+      companyId: faker.helpers.arrayElement(companyIds),
       customerName,
       status: i < 4 ? "PENDING" : i < 8 ? "PROCESSING" : "COMPLETED",
       totalAmount: faker.number.float({

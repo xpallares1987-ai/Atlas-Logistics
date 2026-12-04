@@ -1,6 +1,12 @@
-import { sqliteTable, text, integer, real, index } from "drizzle-orm/sqlite-core";
+import {
+  sqliteTable,
+  text,
+  integer,
+  real,
+  index,
+} from "drizzle-orm/sqlite-core";
 import { commonAuditFields } from "./_common.js";
-import { users, locations } from "./core.js";
+import { users, locations, companies } from "./core.js";
 import { shipments } from "./operations.js";
 
 export const tasks = sqliteTable("tasks", {
@@ -25,23 +31,34 @@ export const notifications = sqliteTable("notifications", {
   ...commonAuditFields,
 });
 
-export const warehouseInventory = sqliteTable("warehouse_inventory", {
-  id: text("id").primaryKey(),
-  locationId: text("location_id")
-    .notNull()
-    .references(() => locations.id),
-  ownership: text("ownership").notNull().default("INTERNAL"), // INTERNAL, EXTERNAL
-  customer: text("customer"),
-  buyer: text("buyer"),
-  productCode: text("product_code"),
-  itemDescription: text("item_description").notNull(),
-  quantity: integer("quantity").notNull(),
-  weight: real("weight"),
-  volume: real("volume"),
-  zone: text("zone").notNull().default("DRY"), // DRY, COLD, HAZMAT, CROSS_DOCK
-  status: text("status").notNull().default("IN_STOCK"), // IN_STOCK, RESERVED, DISPATCHED
-  ...commonAuditFields,
-});
+export const warehouseInventory = sqliteTable(
+  "warehouse_inventory",
+  {
+    id: text("id").primaryKey(),
+    // Company that owns the stock (tenant key, ADR 0076). Stock the operator
+    // holds for itself belongs to the operator company.
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id),
+    locationId: text("location_id")
+      .notNull()
+      .references(() => locations.id),
+    ownership: text("ownership").notNull().default("INTERNAL"), // INTERNAL, EXTERNAL
+    customer: text("customer"),
+    buyer: text("buyer"),
+    productCode: text("product_code"),
+    itemDescription: text("item_description").notNull(),
+    quantity: integer("quantity").notNull(),
+    weight: real("weight"),
+    volume: real("volume"),
+    zone: text("zone").notNull().default("DRY"), // DRY, COLD, HAZMAT, CROSS_DOCK
+    status: text("status").notNull().default("IN_STOCK"), // IN_STOCK, RESERVED, DISPATCHED
+    ...commonAuditFields,
+  },
+  (table) => ({
+    companyIdx: index("idx_warehouse_inventory_company").on(table.companyId),
+  }),
+);
 
 export const equipments = sqliteTable("equipments", {
   id: text("id").primaryKey(),

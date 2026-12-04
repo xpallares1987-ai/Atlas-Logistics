@@ -29,6 +29,7 @@ describe("Warehouse API Routes", () => {
     testOrderId = `test_ord_${Date.now()}`;
     await db.insert(orders).values({
       id: testOrderId,
+      companyId: "c-1",
       customerName: "Integration Test Logistics",
       status: "PENDING",
       totalAmount: 4500.0,

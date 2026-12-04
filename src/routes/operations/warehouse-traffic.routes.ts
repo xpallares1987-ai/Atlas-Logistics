@@ -11,6 +11,11 @@ import { warehouseTraffic } from "../../db/schema/operations.js";
 import { warehouseInventory } from "../../db/schema/support.js";
 import { and, eq } from "drizzle-orm";
 import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
+import {
+  getOperatorCompanyId,
+  tenantOwnerForWrite,
+  TenantAccessDeniedError,
+} from "../../lib/tenancy/tenancy-context.js";
 import { logger } from "../../config/logger.js";
 import { ensureOperationsSeedData } from "./seed-data.js";
 import {
@@ -38,6 +43,8 @@ interface UpdateTrafficBody {
 
 interface InventoryItemPayload {
   id: string;
+  /** Owner company; tenant-bound callers may only name their own. */
+  companyId?: string;
   warehouseId?: string;
   ownership?: string;
   customer?: string;
@@ -205,11 +212,18 @@ export const warehouseTrafficOperationsRoutes: FastifyPluginAsync = async (
     async (request, reply) => {
       const items = request.body?.items || [];
       try {
-        for (const item of items) {
+        // Resolve every owner before writing, so a refused item leaves no
+        // partial batch behind.
+        const owners = items.map(
+          (item) =>
+            tenantOwnerForWrite(item.companyId) ?? getOperatorCompanyId(),
+        );
+        for (const [index, item] of items.entries()) {
           await db
             .insert(warehouseInventory)
             .values({
               id: item.id,
+              companyId: owners[index],
               locationId: item.warehouseId || "loc-default",
               ownership: item.ownership || "INTERNAL",
               customer: item.customer,
@@ -233,6 +247,14 @@ export const warehouseTrafficOperationsRoutes: FastifyPluginAsync = async (
         }
         return { success: true };
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({
+            success: false,
+            error: "Forbidden",
+            code: "TENANT_ACCESS_DENIED",
+            message: error.message,
+          });
+        }
         logger.error(error, "Failed to sync warehouse inventory");
         const message =
           error instanceof Error ? error.message : "Internal Server Error";
