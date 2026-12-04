@@ -1,1 +1,0 @@
-export{t as Manifest,t as default}from"./Manifest-CW_7Ac42.js";
