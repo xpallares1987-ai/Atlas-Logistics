@@ -1,1 +1,0 @@
-export{t as UsmcaImmex}from"./UsmcaImmex-DavU_7CE.js";
