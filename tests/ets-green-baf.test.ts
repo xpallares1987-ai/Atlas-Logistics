@@ -110,7 +110,7 @@ describe("EU ETS Maritime Phase-In & Green BAF Settlement", () => {
       type: "AR",
       shipmentId: "sh_demo_01",
       companyId: "c-1",
-      amount: initialAmount,
+      amountCents: Math.round(initialAmount * 100),
       currency: "EUR",
       status: "ISSUED",
       createdAt: new Date(),
@@ -144,7 +144,9 @@ describe("EU ETS Maritime Phase-In & Green BAF Settlement", () => {
       .from(schema.invoices)
       .where(eq(schema.invoices.id, testInvoiceId));
 
-    expect(updatedInvoice.amount).toBe(result.updatedInvoiceAmountEur);
+    expect(updatedInvoice.amountCents / 100).toBe(
+      result.updatedInvoiceAmountEur,
+    );
 
     // 5. Cleanup test records in correct FK dependency order:
     // green_baf_surcharges references invoice_items(id) and invoices(id), so delete surcharge first!

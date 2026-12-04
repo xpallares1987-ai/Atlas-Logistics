@@ -1,5 +1,6 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
 import { invoices } from "../../../db/schema/index.js";
+import { toCents } from "../../../lib/money.js";
 
 interface GenerateInvoiceInput {
   shipmentId: string;
@@ -69,8 +70,8 @@ class GenerateARWorker extends AtlasWorker<
         invoiceNumber,
         type: invoiceType,
         companyId: customerId || "default-company",
-        amount: totalAmount,
-        taxAmount,
+        amountCents: toCents(totalAmount),
+        taxAmountCents: toCents(taxAmount),
         currency,
         status: "ISSUED",
         dueDate: dueDate,

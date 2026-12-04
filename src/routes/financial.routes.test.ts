@@ -1,6 +1,9 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import app from "../app.js";
 import jwt from "jsonwebtoken";
+import { eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { invoices } from "../db/schema/index.js";
 
 const JWT_SECRET =
   process.env.JWT_SECRET || "atlas-logistics-jwt-secret-key-super-secure";
@@ -113,6 +116,52 @@ describe("Modular Financial API Routes (/api)", () => {
       expect(res.statusCode).toBe(201);
       const data = res.json();
       expect(data).toHaveProperty("id");
+    });
+
+    it("stores invoice money as integer cents and still returns major units", async () => {
+      const created = await app.inject({
+        method: "POST",
+        url: "/api/invoices",
+        headers: authHeader,
+        payload: {
+          partyId: "c-1",
+          invoiceNumber: `INV-TEST-CENTS-${Date.now()}`,
+          type: "AR",
+          totalAmount: 0.1 + 0.2 + 1200,
+          taxAmount: 252.06,
+          currency: "EUR",
+          lines: [
+            {
+              description: "Freight",
+              quantity: 1,
+              unitPrice: 1200.3,
+              amount: 1200.3,
+            },
+          ],
+        },
+      });
+      expect(created.statusCode).toBe(201);
+      const id = created.json().id;
+
+      const [row] = await db
+        .select({
+          amountCents: invoices.amountCents,
+          taxAmountCents: invoices.taxAmountCents,
+        })
+        .from(invoices)
+        .where(eq(invoices.id, id));
+      expect(row).toEqual({ amountCents: 120030, taxAmountCents: 25206 });
+
+      const res = await app.inject({
+        method: "GET",
+        url: `/api/invoices/${id}`,
+        headers: authHeader,
+      });
+      expect(res.statusCode).toBe(200);
+      const body = res.json();
+      expect(body.amount).toBe(1200.3);
+      expect(body.lines[0].unitPrice).toBe(1200.3);
+      expect(body.lines[0].total).toBe(1200.3);
     });
 
     it("POST /api/invoices rejects an invoice without a party", async () => {

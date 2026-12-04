@@ -12,8 +12,8 @@ export const shipmentFinancialSummary = sqliteView(
     .select({
       shipmentId: shipments.id,
       vesselName: shipments.vesselName,
-      totalInvoicedAmount: sql<number>`SUM(${invoiceItems.total})`.as(
-        "total_invoiced_amount",
+      totalInvoicedCents: sql<number>`SUM(${invoiceItems.totalCents})`.as(
+        "total_invoiced_cents",
       ),
       invoiceCount: sql<number>`COUNT(DISTINCT ${invoices.id})`.as(
         "invoice_count",

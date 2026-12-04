@@ -649,7 +649,7 @@ describe("Pre-v1.20.0 Remediation Suite (ATL-01..ATL-12)", () => {
       invoiceNumber: `INV-ISO-${suf}`,
       type: "AR",
       companyId: "c-1",
-      amount: 1200,
+      amountCents: 120000,
       currency: "EUR",
       status: "Draft",
       dueDate: new Date(),
