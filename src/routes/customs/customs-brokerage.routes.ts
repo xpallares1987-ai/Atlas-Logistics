@@ -5,6 +5,7 @@
  * @see {@link docs/adr/0028-customs-brokerage-dua-mrn-disbursements-and-cbam-compliance.md}
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { CustomsClearanceService } from "../../services/customs/customs-clearance.service.js";
@@ -124,6 +125,13 @@ const createCbamDeclarationSchema = z.object({
 // ============================================================================
 
 export const customsBrokerageRoutes: FastifyPluginAsync = async (fastify) => {
+  // Clearances, disbursements and CBAM filings are the operator's brokerage
+  // book, so they are operator-only: tenant-bound callers are refused.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Customs brokerage records"))
+      return reply;
+  });
+
   const clearanceService = new CustomsClearanceService();
   const cbamService = new CbamComplianceService();
 

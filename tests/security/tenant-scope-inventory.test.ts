@@ -49,6 +49,17 @@ const SCOPED_IN_SERVICE: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Route files whose services keep their own tenantId column and are always
+ * called with the caller's organization from getCurrentTenant(), never with a
+ * tenant id the client sends.
+ */
+const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
+  "src/routes/purchase-orders.routes.ts": "purchase orders by tenantId",
+  "src/routes/supply-chain-visibility.routes.ts":
+    "PO timelines and supply chain exceptions by tenantId",
+};
+
+/**
  * Route files whose by-id access is covered by the central guard but whose
  * list endpoints are not yet scoped to the caller's company. Remove a file
  * from this list in the PR that scopes it.
@@ -89,8 +100,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/commercial/spot-marketplace.routes.ts",
   "src/routes/control-tower.routes.ts",
   "src/routes/crdt-sync.routes.ts",
-  "src/routes/customs-filing.routes.ts",
-  "src/routes/customs/customs-brokerage.routes.ts",
   "src/routes/dcsa-vgm.routes.ts",
   "src/routes/dcsa.routes.ts",
   "src/routes/events.routes.ts",
@@ -102,16 +111,13 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/operations.routes.ts",
   "src/routes/operations/crossdock-cfs.routes.ts",
   "src/routes/organization.routes.ts",
-  "src/routes/purchase-orders.routes.ts",
   "src/routes/scm-v1.routes.ts",
-  "src/routes/scm/resolution-plans.routes.ts",
-  "src/routes/supply-chain-visibility.routes.ts",
   "src/routes/telemetry.routes.ts",
   "src/routes/unece-transport.routes.ts",
 ];
 
 const TENANCY_HELPERS =
-  /\b(scopeByTenant|scopeToTenantShipments|assertTenantAccess|refuseTenantBoundCaller)\b/;
+  /\b(scopeByTenant|scopeToTenantShipments|assertTenantAccess|refuseTenantBoundCaller|isTenantBoundCaller)\b/;
 
 // ============================================================================
 // 2. DISCOVERY
@@ -159,6 +165,7 @@ describe("Tenant scope inventory (ADR 0076)", () => {
       return (
         !(file in NO_TENANT_DATA) &&
         !(file in SCOPED_IN_SERVICE) &&
+        !(file in SCOPED_BY_CALLER_ORGANIZATION) &&
         !PENDING_LIST_SCOPING.includes(file)
       );
     });
@@ -184,6 +191,15 @@ describe("Tenant scope inventory (ADR 0076)", () => {
       .filter(([, service]) => !TENANCY_HELPERS.test(read(service)))
       .map(([route]) => route);
     expect(unscoped).toEqual([]);
+  });
+
+  it("checks that organization-scoped files take the tenant from the caller", () => {
+    const unpinned = Object.keys(SCOPED_BY_CALLER_ORGANIZATION).filter(
+      (file) =>
+        !/getCurrentTenant\(\)/.test(read(file)) ||
+        /request\.(query|body)\??\.tenantId/.test(read(file)),
+    );
+    expect(unpinned).toEqual([]);
   });
 
   it("never lists a file both as pending and as holding no tenant data", () => {
