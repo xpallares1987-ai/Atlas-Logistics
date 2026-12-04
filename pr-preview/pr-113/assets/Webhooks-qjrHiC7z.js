@@ -1,1 +1,0 @@
-export{t as Webhooks,t as default}from"./Webhooks-C7gBhU8Y.js";
