@@ -1,0 +1,1 @@
+export{t as DdSuspension,t as default}from"./DdSuspension-Clk_gUBg.js";
