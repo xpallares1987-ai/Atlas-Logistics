@@ -63,7 +63,7 @@
   - **Fastify v5 Hook Reply & Return Semantics**: In `onRequest` and `preHandler` hooks, if a reply is dispatched (e.g. `reply.code(401).send(...)`), the hook handler MUST `return reply`. Omitting `return reply` allows Fastify to proceed into route handlers, causing `ERR_HTTP_HEADERS_SENT` and `"Reply was already sent"`. In `onSend` hooks (`async (request, reply, payload) => payload`), the hook MUST return `payload`. Omitting the return replaces the HTTP response body with `undefined`.
   - **Fastify v5 OpenAPI Route Schemas (`src/routes/openapi.schemas.ts`)**: When declaring `schema.response`, preserve literal HTTP status-code keys (`{ [K in T[number]]: ... }` via `buildErrorResponses`) so `reply.code(400|404|500)` satisfies Fastify v5 strict type inference. Use `additionalProperties: true` on object response schemas so `fast-json-stringify` does not strip relational fields, and omit `200` JSON object schemas on binary PDF (`Buffer`) and XML endpoints. Avoid union arrays like `type: ["string", "number"]` which fail Ajv strict mode; use `anyOf: [{ type: "string" }, { type: "number" }]` instead. Every array schema (`type: "array"`) in responses MUST include an explicit `items` definition (e.g. `items: { type: "object", additionalProperties: true }`); omitting `items` causes `fast-json-stringify` to reject payloads at runtime with 500 Internal Server Error (`The value of '#/properties/...' does not match schema definition.`).
   - **SCM Transactional Outbox Security Actor Context**: When invoking `outboxBus.publish()`, the `actor` field strictly requires a full `SecurityActorContext` (`{ userId, organizationId, legalEntityId, branchId, teamIds, roles }`). Never construct partial actor literals (`{ userId, role }`); use `DEFAULT_OPERATOR_ACTOR` from `src/scm/kernel/primitives.js` or map the complete authenticated user context.
-- **TDD & Verification**: Always run unit and integration tests (`pnpm vitest run ...`) before declaring a task complete.
+- **Proportional TDD & Verification**: Match verification scope to change risk—run targeted `pnpm vitest run <file>` + `tsc --noEmit` for isolated edits, mandatory `check-ddl-drift.mjs` for schema/migration changes, and full static guardrails + `pnpm run build` + test suites before dependency bumps or `git push origin main`. Read-only audits and pure doc edits do not require redundant full builds.
 - **Auth Mocks in Fastify Controller Tests**: In controller test suites (`app.inject()`), explicitly mock `../../middleware/auth.js` (`authMiddleware: vi.fn()`, `requireRole: vi.fn()`) to prevent `401 Unauthorized` failures on protected routes.
 - **Prometheus Registry Ownership**: Metrics use `@prometheus-io/client` (not `prom-client`). `fastify-metrics` owns `http_request_duration_seconds` on the shared global registry — never re-declare it; resolve it via `register.getSingleMetric()`. Proxy wrappers around metric methods must narrow arguments (`typeof x === "number"`) before calling `observe`/`inc`, because the library's strict overloads reject `any` pass-through.
 - **Environment Contract Parity (`src/config/env.ts`)**: Enforce strict 3-bucket separation across `ENV_CONTRACT_CATALOG` and `.env.example`: `frontend-public` (`VITE_*`, plaintext in browser — NEVER secrets), `backend-config` (non-secret runtime/dev settings using `FRONTEND_PORT` instead of `VITE_PORT`), and `backend-secret` (encrypted in Secret Manager / gitignored `.env.local`). `tests/env-contract-validation.test.ts` enforces 100% parity, zero secrets in `VITE_*`, and an anti-zombie guard failing CI if any catalogued variable has zero active code references. Pure domain engines (`src/scm/engines/**`) must never import `drizzle-orm`, `@libsql/client`, or `fastify` (enforced by ESLint `no-restricted-imports`).
@@ -80,112 +80,36 @@
 - **Exclusive Consumption of SQLite/Fastify**: Every action, mutation, or visualization in the UI must query and send data to real Fastify endpoints backed by Drizzle ORM and SQLite.
 - **Elimination of Artificial Mock Buttons**: Prohibited from adding or maintaining mock/simulation data buttons when operational domain endpoints exist.
 - **Dynamic Entity Selectors**: Views requiring an active shipment or operational entity must provide dynamic selectors populated from the database (with fallback to the canonical shipment `sh_demo_01`), rather than hardcoded IDs or static states.
-- **Vite 8 (Rolldown) + Module Federation Chunk Isolation (`packages/frontend/vite.config.ts`)**: Always keep `federation-runtime` (`__federation_fn_import` / `__federation_fn_satisfy`), `react-core` (`react` + `scheduler`), and `react-dom-core` isolated in `manualChunks` so `__federation_shared_*` chunks never statically import TLA vendor chunks (`recharts-vendor`, `lucide-icons`, etc.) and cause silent production deadlocks (enforced by `.github/workflows/pages-deploy.yml`). Keep `NODE_ENV=production` in `vercel.json`, `engines.node: "22.x"`, and `VitePWA({ useCredentials: true })`.
+- **Vite 8 (Rolldown) + Module Federation Chunk Isolation (`packages/frontend/vite.config.ts`)**: Always keep `federation-runtime` (`__federation_fn_import` / `__federation_fn_satisfy`), `react-core` (`react` + `scheduler`), and `react-dom-core` isolated in `manualChunks` so `__federation_shared_*` chunks never statically import TLA vendor chunks (`recharts-vendor`, `lucide-icons`, etc.) and cause silent production deadlocks (enforced by `.github/workflows/pages-deploy.yml`). Keep `NODE_ENV=production` in `vercel.json`, `engines.node: ">=22.0.0"`, and `VitePWA({ useCredentials: true })`.
 - **Strict Zero-innerHTML Standard & Safe DOM Construction**:
   - When rendering dynamic, library, or model-derived data in frontend, sidebar, or canvas extension views, NEVER interpolate raw concatenated strings directly into `innerHTML` sinks (violates CWE-79 / CWE-116 and flags `js/html-constructed-from-input`).
   - Prohibited from using `dangerouslySetInnerHTML` in React or string concatenation into `innerHTML` in vanilla DOM helpers.
   - Always construct DOM nodes programmatically using `document.createElement()` and assign untrusted or external strings to `element.textContent`, or use `setAttribute()` with sanitized attributes. `textContent` is a native browser boundary that guarantees zero script execution and permanently severs taint-tracking flows in CodeQL AST analysis.
 
 ## 5. Diátaxis Documentation Governance & Root Hygiene
-- **Root Directory Hygiene**: The repository root contains only six canonical documentation files (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`), alongside required source, build, workspace and tool configuration files. Prohibited from accumulating specs, scratch files, or loose guides in the root.
-- **Four-Quadrant Diátaxis Structure**: All technical documentation must reside in its corresponding quadrant within `docs/`:
-  - **Tutorials**: `docs/tutorials/` (developer learning-oriented).
-  - **How-To Guides**: `docs/setup-guides/`, `docs/runbooks/`, and `docs/deployment/` (task-oriented recipes).
-  - **Reference**: `docs/reference/`, `docs/api/`, and `docs/superpowers/specs/` (technical contracts and specifications).
-  - **Explanation & Decisions**: `docs/architecture/` and `docs/adr/` (conceptual deep-dives and numbered ADRs `0001-...`).
-- **Architectural Decision Records (ADRs)**: Any architectural change or technical standard must be documented via a numbered ADR in `docs/adr/`.
-- **Markdown Relative Link Integrity & Indexing**:
-  - All relative links in `README.md` and `docs/` must resolve strictly to physical files or directories on disk. Local machine absolute URIs (`file:///...`) are strictly prohibited.
-  - Any newly authored documentation or Architectural Decision Record (ADR) must be indexed in `docs/README.md` (or `docs/adr/`) and verified via `pnpm run audit:links` (`scripts/check-markdown-links.mjs`) prior to commit.
-- **Tripartite Architectural Distinction**:
-  - Maintain a strict conceptual and operational distinction between:
-    1. **GitHub Pages Deployment**: The live production SPA web application build (`https://xpallares1987-ai.github.io/Atlas-Logistics/`).
-    2. **Diátaxis Documentation (`docs/`)**: The in-repo technical source of truth.
-    3. **GitHub Wiki**: The synchronized public mirror updated via `pnpm run wiki:sync`.
+- **Root Directory Hygiene**: Keep only the 6 canonical markdown docs at root (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`); no loose specs or scratch files.
+- **Four-Quadrant Diátaxis (`docs/`)**: Tutorials (`docs/tutorials/`), How-To (`docs/setup-guides/`, `docs/runbooks/`, `docs/deployment/`), Reference (`docs/reference/`, `docs/api/`, `docs/superpowers/specs/`), Explanation & numbered ADRs (`docs/architecture/`, `docs/adr/`).
+- **Relative Link Integrity & ADRs**: Document architectural decisions via sequential ADRs in `docs/adr/`, index new docs in `docs/README.md`, use strictly relative links (never `file:///...`), and verify via `pnpm run audit:links` prior to commit.
+- **Tripartite Distinction**: Keep distinct: (1) **GitHub Pages** (live production SPA), (2) **Diátaxis `docs/`** (technical source of truth), and (3) **GitHub Wiki** (public mirror synced via `pnpm run wiki:sync`).
 
 ## 6. Language Standards & Code Documentation
-- **Strict English Technical Standard**: 100% of codebase files, JSDoc/TSDoc comments, Architectural Decision Records (ADRs), Diátaxis documentation (`docs/`), GitHub Wiki pages, and git commit messages must be authored strictly in standard technical English.
-- **File Utility Header Standard**: Every source file (`.ts`, `.tsx`, `.mjs`) must begin with a descriptive JSDoc block declaring its utility:
-  ```typescript
-  /**
-   * @file ComponentName.tsx
-   * @description Operational summary of the module's utility and single responsibility.
-   * @module @atlas/package-name/submodule
-   * @see {@link docs/adr/XXXX-title.md}
-   */
-  ```
-- **In-Situ Sectional Commenting**: Maintain clear structural dividers across components and backend services:
-  ```typescript
-  // ============================================================================
-  // 1. STATE & HOOKS
-  // ============================================================================
-  ```
-- **Self-Documenting Complex Domain Logic**: Algorithmic transformations, financial formulas (e.g., BAF fuel surcharges, EU ETS Maritime calculations), and cryptographic operations must document parameters, return values, and domain assumptions.
+- **Strict English Technical Standard**: 100% of source code, comments, ADRs, `docs/`, Wiki pages, and commit messages must use standard technical English.
+- **Headers, Sections & Domain Formulas**: Begin every `.ts`/`.tsx`/`.mjs` file with a JSDoc header (`@file`, `@description`, `@module`, `@see`), organize long files with `// ==== N. SECTION ====` banners, and document parameters, return values, and assumptions on complex financial/ESG/crypto logic.
 
 ## 7. Frontend Architecture & Non-Redundant (DRY) Hierarchy
-- **Semantic Subdirectory Segregation**: Allocate repetitive or specialized components into dedicated semantic subdirectories:
-  - `Tab/`: Tab views and navigational panels.
-  - `Modal/`: Dialogs, interactive popups, and confirmation screens.
-  - `Banner/`: Hero banners, summary KPI strips, and execution confirmation bars.
-  - `Drawer/`: Contextual side panels and payload inspectors.
-  - `Queue/` & `Panel/`: Work item triage cards, filter controls, and action execution forms.
-- **Non-Redundant (DRY) File & Folder Naming**: Child files and subdirectories must NEVER repeat the parent directory name or category within their filename:
-  - *Correct*: `components/Shipment/Tab/Overview.tsx`, `components/ControlTower/Modal/ResolveIncident.tsx`, `components/Cockpit/Queue/ItemCard.tsx`.
-  - *Prohibited*: `components/Shipment/Tab/ShipmentOverviewTab.tsx`, `components/ControlTower/Modal/ResolveIncidentModal.tsx`, `components/Cockpit/CockpitHeader.tsx`.
-- **Canonical Barrel Exports (`index.ts`)**: Every component module root must provide a barrel `index.ts` exporting clean atomic names, while maintaining backwards-compatible aliases where needed.
-- **Modular File Size Guardrails (ADR 0020)**: Page module files (`packages/frontend/src/pages/*.tsx`) must remain strictly under 1,000 lines (target <700 lines). Enforced continuously via `node scripts/check-file-sizes.mjs`.
+- **Semantic Subdirectories & DRY Naming**: Segregate components into `Tab/`, `Modal/`, `Banner/`, `Drawer/`, `Queue/`, and `Panel/` without repeating parent folder or bucket names in child filenames (e.g., `components/Shipment/Tab/Overview.tsx`, NOT `ShipmentOverviewTab.tsx`), re-exported via barrel `index.ts`.
+- **Modular File Size Guardrails (ADR 0020)**: Keep `packages/frontend/src/pages/*.tsx` strictly `< 1,000` lines (target `< 700`), enforced by `node scripts/check-file-sizes.mjs`.
 
 ## 8. Windows Process & Concurrency Guardrails (Daemons & File Locks)
-- **Filesystem Locking during Refactorings**: Background Vite dev server processes lock source directories on Windows, causing `git mv` or directory renames to fail with `Permission denied`. Always terminate Vite dev daemons before moving or renaming component directories, and restart them afterwards.
-- **SQLite Concurrency & Test Isolation**: Long-running Fastify backend daemons hold open WAL connections on `data/dev.db`. Running full database integration tests (such as authoritative projection rebuilds) concurrently against the locked database causes lock contention and test timeouts. Always suspend background backend daemons before executing heavy database integration test suites (`pnpm vitest run ...`), and restart them upon test completion.
+- **Filesystem Locking & SQLite Concurrency**: Stop background Vite dev daemons before `git mv`/renaming directories on Windows, and suspend background Fastify backend daemons before heavy SQLite WAL integration tests (`data/dev.db`), restarting them afterwards.
 
 ## 9. Documentation & Diagramming Formatting Guardrails (GitHub & Wiki)
-- **Quoted Node Labels in Mermaid Diagrams**: When generating Mermaid diagrams for GitHub Wiki, READMEs, or Diátaxis docs, node labels containing special characters (parentheses `()`, brackets `[]`, slashes `/`, colons, hyphens) must ALWAYS be enclosed in double quotes:
-  - *Correct*: `D["Append Log (data/dev.db-wal)"]` or `T1["Tarea 1: ShipmentWorkspace360Module (2,125 -> <800 lns)"]`
-  - *Prohibited*: `D[Append Log (data/dev.db-wal)]` (causes GitHub Mermaid parser syntax errors).
-- **Strict ADR Sequential Indexing**:
-  - Before authoring a new ADR in `docs/adr/`, query the filesystem to determine the true highest numbered ADR (e.g. `node -e "console.log(Math.max(...fs.readdirSync('docs/adr').filter(f => /^\d{4}/.test(f)).map(f => parseInt(f.slice(0,4), 10))))"`).
-  - Prohibited from assigning an index without verifying that the file does not already exist.
+- **Quoted Node Labels in Mermaid**: Enclose Mermaid labels containing `()`, `[]`, `/`, `:`, or `-` in double quotes (e.g., `D["Append Log (data/dev.db-wal)"]`) to avoid GitHub Mermaid parser errors.
+- **Strict ADR Sequential Indexing**: Always query `docs/adr/` for the highest existing `NNNN` prefix before creating a new ADR so indices never collide.
 
 ## 10. Logistics Entity Taxonomy & Master Catalog Governance
-- **Corporate Holding Groups vs. Operational Addresses**:
-  - Corporate Groups (e.g., A.P. Moller - Maersk, CMA CGM Group, MSC Group, Evergreen Group) are financial and ownership holding entities residing strictly in `companies` with `company_type = 'HOLDING'`.
-  - Corporate groups are linked to physical subsidiary addresses and operational accounts exclusively through authorized accounting, finance, controlling, or admin roles.
-  - **Prohibited**: Corporate groups must NEVER be selectable or displayed as operational addresses, pickup/delivery locations, or terminal facilities across shipment workflows.
-- **Single Canonical Registry for Logistics Entities (`addresses`)**:
-  - Logistics trading partners must NEVER be scattered across isolated legacy tables (`carriers`, `customs_brokers`, `destination_agents`).
-  - All operational logistics entities and gateway locations belong strictly to `addresses` with explicit, unique 3-letter `address_type` tags:
-    - **`'MCC'`**: Main Customer Company (Beneficial Cargo Owner / Shipper / Consignee / Merchant)
-    - **`'OCA'`**: Ocean Carrier (Vessel-Operating Common Carrier / Shipping Line)
-    - **`'ACA'`**: Airline Carrier (Commercial Air Cargo Carrier / Cargo Airline)
-    - **`'RCA'`**: Rail Carrier (Intermodal Freight Rail Operator / Railway Undertaking)
-    - **`'CLA'`**: Carrier Line Agency (Authorized Liner Shipping Agency / Agencia Consignataria)
-    - **`'CBA'`**: Customs Broker Agency (AEO-Licensed Customs House Broker / Fiscal Representative)
-    - **`'OAG'`**: Representative Agent for the country of Origin (Origin Forwarding Agent)
-    - **`'DAG'`**: Representative Agent for the country of Destination (Destination Delivery Agent)
-    - **`'FFC'`**: Freight Forwarding Company (NVOCC / Freight Forwarder / 3PL Orchestrator)
-    - **`'SPT'`**: Seaport Terminal (Deep-sea Container Terminal / Stevedoring Port Facility)
-    - **`'RST'`**: Railway Station Terminal (Intermodal Railhead Freight Depot / Rail Container Terminal)
-    - **`'OIC'`**: Inland Container Terminal at Origin (Origin Dry Port / Inland Container Yard)
-    - **`'DIC'`**: Inland Container Terminal at Destination (Destination Dry Port / Inland Container Depot)
-    - **`'OEW'`**: External Warehouse at Origin (Third-party 3PL Contracted Warehouse at Origin)
-    - **`'DEW'`**: External Warehouse at Destination (Third-party 3PL Contracted Warehouse at Destination)
-    - **`'OWO'`**: Owned Warehouse at Origin (Company-owned & Operated Warehouse at Origin)
-    - **`'DWO'`**: Owned Warehouse at Destination (Company-owned & Operated Warehouse at Destination)
-    - **`'OHA'`**: Haulier at Origin (Pre-carriage Drayage / Trucking Fleet at Origin)
-    - **`'DHA'`**: Haulier at Destination (On-carriage Drayage / Delivery Trucking Fleet at Destination)
-    - **`'INS'`**: Marine Cargo Insurer (Cargo Underwriter / P&I Club / Claims Adjuster)
-    - **`'PLL'`**: Place of Loading Location (Factory / Farm / Consolidation Loading Point)
-    - **`'PDL'`**: Place of Delivery Location (Consignee Facility / Final Receiver Delivery Point)
-    - **`'POL'`**: Port of Loading (Origin Seaport / Airport of Loading)
-    - **`'POD'`**: Port of Discharge (Destination Seaport / Airport of Discharge)
-    - **`'TSP'`**: Transhipment Port (Intermediate Transshipment Port / Hub)
-  - **Strict Code Uniqueness**: Every entity code in this taxonomy MUST be strictly unique across the system without collisions.
-  - Official industry codes (SCAC, IATA, EORI, AEO, UN/LOCODE, IMO, UIC) must be stored in `address_identifiers`.
-- **Top-Tier Realistic Domain Entities**:
-  - Master catalogs and seeders must prioritize top-tier, realistic industry actors (e.g., Top 10 ocean container carriers, verified AEO customs brokers) over arbitrary synthetic Faker noise.
-- **Master Logistics Catalogs**:
-  - Standard container types must reference `container_iso_types` (ISO 668/6346). Container identifiers must be validated via standard ISO 6346 modulus-11 check-digit algorithms (`@atlas/shared/iso6346`).
-  - Gateway locations must reference canonical UNECE UN/LOCODE entries (`unlocodes`) preserving official standard publication fields.
+- **Corporate Holding Groups vs. Operational Addresses**: Holding entities reside strictly in `companies` (`company_type = 'HOLDING'`) and must NEVER be selectable or displayed as operational addresses, pickup/delivery facilities, or terminals.
+- **Single Canonical Registry (`addresses`)**: Never scatter trading partners into legacy tables (`carriers`, `customs_brokers`, `destination_agents`). Store all operational entities in `addresses` with unique 3-letter `address_type` tags from the 25-code canonical taxonomy (`MCC`, `OCA`, `ACA`, `RCA`, `CLA`, `CBA`, `OAG`, `DAG`, `FFC`, `SPT`, `RST`, `OIC`, `DIC`, `OEW`, `DEW`, `OWO`, `DWO`, `OHA`, `DHA`, `INS`, `PLL`, `PDL`, `POL`, `POD`, `TSP`), with official codes (`SCAC`, `IATA`, `EORI`, `AEO`, `UN/LOCODE`, `IMO`, `UIC`) in `address_identifiers`. See skill `atlas-master-data-governance` for full definitions.
+- **Master Catalogs & Seeding**: Reference `container_iso_types` (validated via `@atlas/shared/iso6346` modulus-11) and `unlocodes`, prioritizing top-tier realistic carriers and AEO brokers over synthetic noise.
 
 

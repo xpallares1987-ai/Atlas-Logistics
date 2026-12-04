@@ -22,6 +22,7 @@ import {
   buildErrorResponses,
   getErrorMessage,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 const FTZ_OPTIMIZER_TAG = [
   "Free-Trade Zone (FTZ) Inventory & Inverted Tariff Optimizer",
@@ -51,6 +52,8 @@ const BomComponentItemSchema = z.object({
 });
 
 const FinishedGoodBomSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   productId: z.string().min(1),
   productName: z.string().min(1),
   hsCode: z.string().min(4),
@@ -64,6 +67,8 @@ const FinishedGoodBomSchema = z.object({
 });
 
 const WeeklyEntryMpfSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   annualShipmentCount: z.number().positive(),
   averageShipmentValue: z.number().nonnegative(),
   mpfAdValoremRatePercentage: z.number().nonnegative().default(0.3464),
@@ -73,6 +78,8 @@ const WeeklyEntryMpfSchema = z.object({
 });
 
 const FtzDossierRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   companyName: z.string().min(1),
   ftzZoneNumber: z.string().min(1),
   customsAuthorityCode: z.enum(["US_CBP", "EU_CUSTOMS"]).default("US_CBP"),
@@ -156,10 +163,24 @@ export const ftzOptimizerRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
+        const { shipmentId, dryRun, ...bomPayload } = parsed.data;
         const evaluation = evaluateInvertedTariffArbitrage(
-          parsed.data as FinishedGoodBom,
+          bomPayload as FinishedGoodBom,
         );
-        return reply.code(200).send(evaluation);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "FTZ_OPTIMIZER",
+          engineAction: "evaluate-bom",
+          referenceCode: evaluation.productId,
+          status: "EVALUATED",
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: evaluation as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...evaluation,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(500).send({
           error: "FTZ_BOM_EVALUATION_FAILED",
@@ -196,10 +217,24 @@ export const ftzOptimizerRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
+        const { shipmentId, dryRun, ...mpfPayload } = parsed.data;
         const result = calculateWeeklyEntryMpfSavings(
-          parsed.data as WeeklyEntryMpfInput,
+          mpfPayload as WeeklyEntryMpfInput,
         );
-        return reply.code(200).send(result);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "FTZ_OPTIMIZER",
+          engineAction: "weekly-entry-savings",
+          referenceCode: `MPF-${result.annualShipmentCount}`,
+          status: "EVALUATED",
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: result as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...result,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(500).send({
           error: "MPF_CALCULATION_FAILED",
@@ -236,7 +271,7 @@ export const ftzOptimizerRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
-        const { bom, mpfInput, ...meta } = parsed.data;
+        const { shipmentId, dryRun, bom, mpfInput, ...meta } = parsed.data;
         const bomEvaluation = bom
           ? evaluateInvertedTariffArbitrage(bom as FinishedGoodBom)
           : undefined;
@@ -251,7 +286,23 @@ export const ftzOptimizerRoutes: FastifyPluginAsync = async (fastify) => {
         };
 
         const dossier = synthesizeFtzOptimizationDossier(dossierParams);
-        return reply.code(200).send(dossier);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "FTZ_OPTIMIZER",
+          engineAction: "dossier",
+          referenceCode: dossier.dossierReference,
+          status: "DRAFT_DOSSIER",
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: dossier as unknown as Record<string, unknown>,
+          xmlEnvelope: dossier.xmlDeclarationEnvelope,
+          auditSealSha256: dossier.auditTrailHash,
+          publishOutboxEvent: true,
+        });
+        return reply.code(200).send({
+          ...dossier,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(500).send({
           error: "DOSSIER_SYNTHESIS_FAILED",

@@ -100,6 +100,7 @@ import { liquidUllageRoutes } from "../modules/bulk-operations/liquid-ullage.rou
 import { dualUseControlRoutes } from "../modules/customs/dual-use-control.routes.js";
 import { cimSmgsRoutes } from "../modules/rail/cim-smgs.routes.js";
 import { dryPortAllocatorRoutes } from "../modules/intermodal/dry-port-allocator.routes.js";
+import { engineEvaluationsRoutes } from "./engine-evaluations.routes.js";
 
 export {
   shipmentsRoutes,
@@ -408,6 +409,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(dryPortAllocatorRoutes, {
     prefix: "/api/intermodal/dry-port",
+  });
+  await fastify.register(engineEvaluationsRoutes, {
+    prefix: "/api/engine-evaluations",
   });
 };
 
