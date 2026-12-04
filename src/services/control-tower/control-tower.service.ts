@@ -231,7 +231,7 @@ export class ControlTowerService {
       impactAmountEur: impactEur,
       delayHours: delayHrs,
       slaDeadline,
-      assignedTo: input.assignedTo || "usr_ops_01",
+      assignedTo: input.assignedTo || null,
       resolutionAction,
       resolvedAt: isAutoResolvable ? now : null,
       resolvedBy: isAutoResolvable ? "AUTONOMOUS_ENGINE" : null,

@@ -14,54 +14,6 @@ export async function seedDocuments(): Promise<void> {
     "🌱 Initializing and seeding Multimodal Official Document Center & Vault...",
   );
 
-  // 1. Create table or alter if missing new columns
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS documents (
-      id TEXT PRIMARY KEY,
-      shipment_id TEXT,
-      name TEXT NOT NULL,
-      type TEXT NOT NULL,
-      document_reference TEXT,
-      sha256_hash TEXT,
-      status TEXT NOT NULL DEFAULT 'EMITTED',
-      signed_by TEXT,
-      signer_title TEXT,
-      signer_certificate TEXT,
-      signed_at INTEGER,
-      payload_data TEXT,
-      file_size INTEGER,
-      url TEXT NOT NULL,
-      uploaded_by TEXT,
-      created_at INTEGER NOT NULL DEFAULT (strftime('%s', 'now')),
-      updated_at INTEGER,
-      is_deleted INTEGER NOT NULL DEFAULT 0,
-      is_active INTEGER NOT NULL DEFAULT 1,
-      metadata TEXT,
-      tags TEXT
-    );
-  `);
-
-  // Safe ALTER TABLE for SQLite if table previously existed without the new columns
-  const alterColumns = [
-    `ALTER TABLE documents ADD COLUMN document_reference TEXT;`,
-    `ALTER TABLE documents ADD COLUMN sha256_hash TEXT;`,
-    `ALTER TABLE documents ADD COLUMN status TEXT NOT NULL DEFAULT 'EMITTED';`,
-    `ALTER TABLE documents ADD COLUMN signed_by TEXT;`,
-    `ALTER TABLE documents ADD COLUMN signer_title TEXT;`,
-    `ALTER TABLE documents ADD COLUMN signer_certificate TEXT;`,
-    `ALTER TABLE documents ADD COLUMN signed_at INTEGER;`,
-    `ALTER TABLE documents ADD COLUMN payload_data TEXT;`,
-    `ALTER TABLE documents ADD COLUMN file_size INTEGER;`,
-  ];
-
-  for (const alterSql of alterColumns) {
-    try {
-      await db.run(sql.raw(alterSql));
-    } catch {
-      // Column already exists, safe to ignore in SQLite
-    }
-  }
-
   // 1b. Ensure company and canonical multimodal shipment (sh_demo_01) exist
   // to satisfy FOREIGN KEY (shipment_id) REFERENCES shipments(id)
   const existingComp = await db

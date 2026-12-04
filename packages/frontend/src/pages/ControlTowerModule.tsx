@@ -71,7 +71,7 @@ export default function ControlTowerModule() {
     impactAmountEur: 1200,
     delayHours: 12,
     locationName: "",
-    shipmentId: "SH-1001",
+    shipmentId: "sh_demo_01",
   });
 
   // 3-Way Match Freight Audit
@@ -87,7 +87,7 @@ export default function ControlTowerModule() {
   const [ics2Form, setIcs2Form] = useState({
     declarantEori: "ESB99482716",
     customsOfficeCode: "ES004611",
-    shipmentId: "SH-1001",
+    shipmentId: "sh_demo_01",
     notes: "Despacho anticipado de mercancía general.",
   });
 

@@ -30,7 +30,9 @@ describe("Autonomous Logistics Control Tower & Intelligent Operations Suite", ()
         (i) => i.rerouteOptions && i.rerouteOptions.length > 0,
       );
       expect(withOptions).toBeDefined();
-      expect(withOptions?.rerouteOptions[0].feasibilityScore).toBeGreaterThan(0);
+      expect(withOptions?.rerouteOptions[0].feasibilityScore).toBeGreaterThan(
+        0,
+      );
     });
 
     it("should filter incidents by severity", async () => {
@@ -45,7 +47,8 @@ describe("Autonomous Logistics Control Tower & Intelligent Operations Suite", ()
         incidentType: "ROAD_ACCIDENT",
         severity: "LOW",
         title: "Pinchazo menor en semirremolque",
-        description: "Reparación de urgencia completada en arcén por taller móvil.",
+        description:
+          "Reparación de urgencia completada en arcén por taller móvil.",
         impactAmountEur: 220,
         delayHours: 1.5,
         locationName: "A-3 Km 140",
@@ -62,7 +65,8 @@ describe("Autonomous Logistics Control Tower & Intelligent Operations Suite", ()
         incidentType: "PORT_CONGESTION",
         severity: "CRITICAL",
         title: "Bloqueo por niebla densa en Canal de la Mancha",
-        description: "Ferrys suspendidos durante 18 horas entre Dover y Calais.",
+        description:
+          "Ferrys suspendidos durante 18 horas entre Dover y Calais.",
         impactAmountEur: 1800,
         delayHours: 18,
         locationName: "Port of Dover",
@@ -85,7 +89,8 @@ describe("Autonomous Logistics Control Tower & Intelligent Operations Suite", ()
         incidentType: "VESSEL_DELAY",
         severity: "HIGH",
         title: "Avería propulsión buque feeder Algeciras",
-        description: "Retraso de 24 horas en conexión marítima hacia Barcelona.",
+        description:
+          "Retraso de 24 horas en conexión marítima hacia Barcelona.",
         impactAmountEur: 1200,
         delayHours: 24,
       });
@@ -115,9 +120,10 @@ describe("Autonomous Logistics Control Tower & Intelligent Operations Suite", ()
 
     it("should raise formal dispute with Debit Note generation", async () => {
       const dispute = await ControlTowerService.createFreightDispute({
-        invoiceLineId: "line_sample_01",
+        invoiceLineId: "line_msk_01",
         reason: "UNJUSTIFIED_DEMURRAGE",
-        resolutionNote: "Contenedor retirado dentro de los 14 días libres pactados.",
+        resolutionNote:
+          "Contenedor retirado dentro de los 14 días libres pactados.",
       });
 
       expect(dispute.disputeCode).toContain("DSP-2026-");
@@ -190,7 +196,9 @@ describe("Autonomous Logistics Control Tower & Intelligent Operations Suite", ()
       });
 
       expect(railQuote.co2eKg).toBeLessThan(roadQuote.co2eKg);
-      expect(railQuote.fuelSurchargeBaf).toBeLessThan(roadQuote.fuelSurchargeBaf);
+      expect(railQuote.fuelSurchargeBaf).toBeLessThan(
+        roadQuote.fuelSurchargeBaf,
+      );
     });
   });
 });
