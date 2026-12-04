@@ -1,0 +1,1 @@
+import{r as e}from"./useApiQuery-BsmslciA.js";function t(){return e([`shipments`],`/shipments`)}export{t};
