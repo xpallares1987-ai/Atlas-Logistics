@@ -8,7 +8,9 @@ import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
+import { isTenantBoundCaller } from "../../lib/tenancy/tenancy-context.js";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   EFirmaDocumentType,
   EFirmaAuditStamp,
@@ -83,6 +85,10 @@ export const AuditStampRequestSchema = z.object({
 // ============================================================================
 
 const EFIRMA_TAG = ["SAT e.firma Digital Signatures"] as const;
+
+/** e.firma stamps visible to the caller: its company's shipments only (ADR 0076). */
+const stampScope = () =>
+  scopeToTenantShipments(schema.efirmaAuditStamps.shipmentId);
 
 export const efirmaRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. GET /api/efirma/presets
@@ -211,7 +217,12 @@ export const efirmaRoutes: FastifyPluginAsync = async (fastify) => {
             shipmentId: schema.documents.shipmentId,
           })
           .from(schema.documents)
-          .where(eq(schema.documents.id, documentId))
+          .where(
+            and(
+              eq(schema.documents.id, documentId),
+              scopeToTenantShipments(schema.documents.shipmentId),
+            ),
+          )
           .limit(1);
 
         if (existingDoc) {
@@ -227,7 +238,12 @@ export const efirmaRoutes: FastifyPluginAsync = async (fastify) => {
             shipmentId: schema.cartaPorteDeclarations.shipmentId,
           })
           .from(schema.cartaPorteDeclarations)
-          .where(eq(schema.cartaPorteDeclarations.id, documentId))
+          .where(
+            and(
+              eq(schema.cartaPorteDeclarations.id, documentId),
+              scopeToTenantShipments(schema.cartaPorteDeclarations.shipmentId),
+            ),
+          )
           .limit(1);
 
         if (existingCp) {
@@ -241,7 +257,12 @@ export const efirmaRoutes: FastifyPluginAsync = async (fastify) => {
           const [existingShipment] = await db
             .select({ id: schema.shipments.id })
             .from(schema.shipments)
-            .where(eq(schema.shipments.id, resolvedShipmentId))
+            .where(
+              and(
+                eq(schema.shipments.id, resolvedShipmentId),
+                scopeToTenantShipments(schema.shipments.id),
+              ),
+            )
             .limit(1);
           if (!existingShipment) {
             resolvedShipmentId = null;
@@ -324,11 +345,17 @@ export const efirmaRoutes: FastifyPluginAsync = async (fastify) => {
       const dbStamps = await db
         .select()
         .from(schema.efirmaAuditStamps)
+        .where(stampScope())
         .orderBy(desc(schema.efirmaAuditStamps.createdAt))
         .limit(50);
+      // The in-memory ledger is shared by every company, so only operator
+      // staff fall back to it.
       return reply.status(200).send({
         success: true,
-        stamps: dbStamps.length > 0 ? dbStamps : auditStampLedger,
+        stamps:
+          dbStamps.length > 0 || isTenantBoundCaller()
+            ? dbStamps
+            : auditStampLedger,
       });
     },
   );
@@ -360,7 +387,12 @@ export const efirmaRoutes: FastifyPluginAsync = async (fastify) => {
         const stamps = await db
           .select()
           .from(schema.efirmaAuditStamps)
-          .where(eq(schema.efirmaAuditStamps.shipmentId, shipmentId))
+          .where(
+            and(
+              eq(schema.efirmaAuditStamps.shipmentId, shipmentId),
+              stampScope(),
+            ),
+          )
           .orderBy(desc(schema.efirmaAuditStamps.createdAt));
         return reply.send({ success: true, stamps });
       }
@@ -368,13 +400,19 @@ export const efirmaRoutes: FastifyPluginAsync = async (fastify) => {
         const stamps = await db
           .select()
           .from(schema.efirmaAuditStamps)
-          .where(eq(schema.efirmaAuditStamps.documentId, documentId))
+          .where(
+            and(
+              eq(schema.efirmaAuditStamps.documentId, documentId),
+              stampScope(),
+            ),
+          )
           .orderBy(desc(schema.efirmaAuditStamps.createdAt));
         return reply.send({ success: true, stamps });
       }
       const all = await db
         .select()
         .from(schema.efirmaAuditStamps)
+        .where(stampScope())
         .orderBy(desc(schema.efirmaAuditStamps.createdAt))
         .limit(50);
       return reply.send({ success: true, stamps: all });

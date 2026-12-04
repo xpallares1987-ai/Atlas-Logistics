@@ -8,7 +8,7 @@
  */
 
 import crypto from "node:crypto";
-import { eq, desc, asc } from "drizzle-orm";
+import { and, eq, desc, asc, type SQL } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
 import { domainEventBus } from "../../lib/events/domain-event-bus.js";
@@ -351,18 +351,16 @@ export class CarbonInsettingLedgerService {
   /**
    * Retrieves allocations, optionally filtered by shipment ID
    */
-  public static async getAllocations(shipmentId?: string) {
-    const query = db.select().from(schema.carbonInsettingAllocations);
-
-    if (shipmentId && shipmentId !== "ALL") {
-      return await query
-        .where(eq(schema.carbonInsettingAllocations.shipmentId, shipmentId))
-        .orderBy(desc(schema.carbonInsettingAllocations.allocatedAt));
-    }
-
-    return await query.orderBy(
-      desc(schema.carbonInsettingAllocations.allocatedAt),
-    );
+  public static async getAllocations(shipmentId?: string, scope?: SQL) {
+    const byShipment =
+      shipmentId && shipmentId !== "ALL"
+        ? eq(schema.carbonInsettingAllocations.shipmentId, shipmentId)
+        : undefined;
+    return await db
+      .select()
+      .from(schema.carbonInsettingAllocations)
+      .where(and(byShipment, scope))
+      .orderBy(desc(schema.carbonInsettingAllocations.allocatedAt));
   }
 
   /**

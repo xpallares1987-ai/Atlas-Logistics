@@ -6,6 +6,7 @@
  * @see {@link docs/adr/0058-b2b-edi-310-315-214-gateway-and-discrepancy-reconciliation.md}
  */
 
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import {
@@ -92,6 +93,13 @@ const ResolveDiscrepancySchema = z.object({
 // ============================================================================
 
 export const ediReconciliationRoutes: FastifyPluginAsync = async (fastify) => {
+  // Carrier EDI 310 invoices and status milestones reconcile the operator's
+  // own payables, so they are operator-only like the EDI interchanges.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "EDI carrier reconciliation"))
+      return reply;
+  });
+
   /**
    * POST /api/edi/reconciliation/milestone - Ingest status event (315 or 214)
    */
