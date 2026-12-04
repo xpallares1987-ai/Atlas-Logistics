@@ -35,7 +35,7 @@ async function verifyGovernance() {
       id: crypto.randomUUID(),
       invoiceNumber: "INV-TEST-001",
       companyId: "company_id_that_exists", // Mock or fails foreign key
-      amount: -500, // Should trigger CHECK constraint failure
+      amountCents: -50000, // Should trigger CHECK constraint failure
       currency: "USD",
       status: "DRAFT",
     });

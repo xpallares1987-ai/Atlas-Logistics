@@ -13,10 +13,7 @@ import {
   DEFAULT_OPERATOR_ACTOR,
   assertInvariant,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import { raiseOrDeduplicateException } from "../control-engines/control-engines.context.js";
 
 // ============================================================================
@@ -211,8 +208,6 @@ export async function getShipmentFinanceReadModel(
   shipmentId: string,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<ShipmentFinanceReadModel> {
-  await ensureScmFoundationTables();
-
   let finRows = await db
     .select()
     .from(scmShipmentFinances)
@@ -693,7 +688,6 @@ export async function attemptModifyIssuedSalesInvoice(input: {
   invoiceId: string;
   newNetAmountEur: number;
 }): Promise<never> {
-  await ensureScmFoundationTables();
   const rows = await db
     .select()
     .from(scmSalesInvoices)
@@ -725,8 +719,6 @@ export async function issueSalesCreditNote(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<SalesInvoiceReadModel> {
-  await ensureScmFoundationTables();
-
   assertInvariant(
     Boolean(input.creditReason) && input.creditReason.trim().length >= 5,
     "billing",
@@ -1022,8 +1014,6 @@ export async function approvePurchaseInvoicePayment(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<PurchaseInvoiceReadModel> {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmPurchaseInvoices)

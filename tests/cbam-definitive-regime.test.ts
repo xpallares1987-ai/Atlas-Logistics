@@ -21,7 +21,6 @@ import {
   CbamEexService,
   CbamCertificateService,
 } from "../src/modules/cbam/index.js";
-import { bootstrapCbamDefinitiveTables } from "../src/modules/cbam/cbam-bootstrap.js";
 import { eq } from "drizzle-orm";
 
 const JWT_SECRET =
@@ -34,7 +33,6 @@ describe("CBAM Definitive Regime (2026+) & ISO 20022 Financial Settlement Suite"
   const testDeclarationNumber = `CBAM-2026-TEST-${Date.now().toString(36).toUpperCase()}`;
 
   beforeAll(async () => {
-    await bootstrapCbamDefinitiveTables();
     await app.ready();
     const token = jwt.sign(
       {

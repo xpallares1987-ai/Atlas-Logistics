@@ -2,6 +2,7 @@ import { db } from "../index.js";
 import * as schema from "../schema/index.js";
 import { faker } from "@faker-js/faker";
 import { sql } from "drizzle-orm";
+import { toCents } from "../../lib/money.js";
 
 export async function seedFinance(ctx: {
   companyIds: string[];
@@ -60,8 +61,8 @@ export async function seedFinance(ctx: {
         type: invType,
         shipmentId,
         companyId: faker.helpers.arrayElement(companyIds),
-        amount,
-        taxAmount,
+        amountCents: toCents(amount),
+        taxAmountCents: toCents(taxAmount),
         taxRate,
         currency: curr,
         status,
@@ -80,8 +81,8 @@ export async function seedFinance(ctx: {
           invoiceId,
           description: concept.desc,
           quantity: 1,
-          unitPrice: lineTotal,
-          total: lineTotal,
+          unitPriceCents: toCents(lineTotal),
+          totalCents: toCents(lineTotal),
         })
         .onConflictDoNothing();
     }
@@ -161,7 +162,7 @@ export async function seedFinance(ctx: {
         agentId: companyIds[i],
         periodStart: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
         periodEnd: new Date(),
-        netBalance: (i + 1) * 15000,
+        netBalanceCents: (i + 1) * 15000 * 100,
         currency: "USD",
         status: i === 0 ? "Pending" : "Paid",
       })

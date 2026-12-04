@@ -14,7 +14,6 @@ import {
   addresses,
   lanes,
   locations,
-  companies,
 } from "../db/schema/index.js";
 import { eq, and, sql } from "drizzle-orm";
 import {
@@ -24,7 +23,7 @@ import {
 } from "../lib/tenancy/index.js";
 import { alias } from "drizzle-orm/sqlite-core";
 import { validate } from "../middleware/validate.js";
-import { roundMoney } from "../lib/money.js";
+import { roundMoney, toCents, fromCents } from "../lib/money.js";
 import { z } from "zod";
 import { EXTERNAL_ROLES } from "../middleware/route-rbac.js";
 
@@ -77,6 +76,21 @@ interface RatesQuerystring {
   origin?: string;
   destination?: string;
   containerType?: string;
+}
+
+/**
+ * Quotes store integer cents; the API keeps returning major units under the
+ * original field names (buyRateTotal, sellMargin, sellRateTotal).
+ */
+function quoteToApi(row: typeof quotes.$inferSelect) {
+  const { buyRateTotalCents, sellMarginCents, sellRateTotalCents, ...rest } =
+    row;
+  return {
+    ...rest,
+    buyRateTotal: fromCents(buyRateTotalCents),
+    sellMargin: fromCents(sellMarginCents),
+    sellRateTotal: fromCents(sellRateTotalCents),
+  };
 }
 
 interface AnalyticsQuerystring {
@@ -199,7 +213,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, _reply) => {
+    async (request, reply) => {
       try {
         if (request.url.includes("/api/rates")) {
           const { origin, destination, containerType } = request.query;
@@ -270,73 +284,12 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           .select()
           .from(quotes)
           .where(scopeByTenant(quotes.customerId));
-        return allQuotes;
-      } catch (_error: unknown) {
-        fastify.log.warn(
-          "DB/Redis unavailable for quotes/rates, returning fallback data",
-        );
-        return [
-          {
-            id: "rate-001",
-            carrier: "Maersk",
-            origin: "CNSHA",
-            destination: "NLRTM",
-            containerType: "40HC",
-            baseRate: 2450,
-            currency: "USD",
-            validFrom: "2026-07-01",
-            validTo: "2026-09-30",
-            transitDays: 28,
-          },
-          {
-            id: "rate-002",
-            carrier: "MSC",
-            origin: "CNSHA",
-            destination: "NLRTM",
-            containerType: "40HC",
-            baseRate: 2320,
-            currency: "USD",
-            validFrom: "2026-07-01",
-            validTo: "2026-09-30",
-            transitDays: 30,
-          },
-          {
-            id: "rate-003",
-            carrier: "CMA CGM",
-            origin: "SGSIN",
-            destination: "DEHAM",
-            containerType: "20GP",
-            baseRate: 1850,
-            currency: "USD",
-            validFrom: "2026-07-01",
-            validTo: "2026-09-30",
-            transitDays: 25,
-          },
-          {
-            id: "rate-004",
-            carrier: "Hapag-Lloyd",
-            origin: "KRPUS",
-            destination: "ESBCN",
-            containerType: "40HC",
-            baseRate: 2680,
-            currency: "USD",
-            validFrom: "2026-07-01",
-            validTo: "2026-09-30",
-            transitDays: 32,
-          },
-          {
-            id: "rate-005",
-            carrier: "ONE",
-            origin: "JPYOK",
-            destination: "USNYC",
-            containerType: "40HC",
-            baseRate: 3100,
-            currency: "USD",
-            validFrom: "2026-07-01",
-            validTo: "2026-09-30",
-            transitDays: 22,
-          },
-        ];
+        return allQuotes.map(quoteToApi);
+      } catch (error: unknown) {
+        fastify.log.error({ err: error }, "Failed to load quotes/rates");
+        return reply
+          .code(500)
+          .send({ error: "Failed to load quotes or rates" });
       }
     },
   );
@@ -354,8 +307,14 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         response: {
           200: openApiObject({
             months: { type: "array", items: { type: "string" } },
-            marketRates: { type: "array", items: { type: "number" } },
-            atlasRates: { type: "array", items: { type: "number" } },
+            marketRates: {
+              type: "array",
+              items: { anyOf: [{ type: "number" }, { type: "null" }] },
+            },
+            atlasRates: {
+              type: "array",
+              items: { anyOf: [{ type: "number" }, { type: "null" }] },
+            },
           }),
           ...buildErrorResponses([401, 403, 500]),
         },
@@ -369,22 +328,84 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, _reply) => {
-      // Mock realistic 6-month data for RouteAnalyticsChart
+      // Six calendar months ending with the current one. marketRates is the
+      // average all-in carrier rate (base + BAF + PSS + THC) valid on the lane
+      // during each month; atlasRates is the average sell rate of the
+      // caller's quotes on the lane created that month. Months without data
+      // are null so the chart shows a gap instead of an invented number.
       const { origin, destination } = request.query;
-      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun"];
-
-      // Calculate a base rate using simple hash of origin/destination
-      const str = `${origin || "ORIG"}-${destination || "DEST"}`;
-      let hash = 0;
-      for (let i = 0; i < str.length; i++) {
-        hash = str.charCodeAt(i) + ((hash << 5) - hash);
-      }
-      const baseRate = 2000 + (Math.abs(hash) % 1500);
-
-      const marketRates = months.map((_, i) =>
-        Math.round(baseRate + Math.sin(i) * 200 + (Math.random() * 100 - 50)),
+      const now = new Date();
+      const windows = Array.from({ length: 6 }, (_, k) => {
+        const start = new Date(
+          Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - (5 - k), 1),
+        );
+        const end = new Date(
+          Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1),
+        );
+        return { start, end };
+      });
+      const months = windows.map(({ start }) =>
+        start.toLocaleString("en-US", { month: "short", timeZone: "UTC" }),
       );
-      const atlasRates = marketRates.map((rate) => Math.round(rate * 0.85));
+
+      const laneRates = await db
+        .select({
+          allIn: sql<number>`${rates.baseRate} + ${rates.baf} + ${rates.pss} + ${rates.thc}`,
+          validFrom: rates.validFrom,
+          validTo: rates.validTo,
+        })
+        .from(rates)
+        .innerJoin(lanes, eq(rates.laneId, lanes.id))
+        .where(
+          and(
+            origin ? eq(lanes.originLocationId, origin) : undefined,
+            destination
+              ? eq(lanes.destinationLocationId, destination)
+              : undefined,
+          ),
+        );
+
+      const laneQuotes = await db
+        .select({
+          sellRateTotalCents: quotes.sellRateTotalCents,
+          createdAt: quotes.createdAt,
+        })
+        .from(quotes)
+        .where(
+          and(
+            scopeByTenant(quotes.customerId),
+            origin ? eq(quotes.originLocationId, origin) : undefined,
+            destination
+              ? eq(quotes.destinationLocationId, destination)
+              : undefined,
+          ),
+        );
+
+      const average = (values: number[]): number | null =>
+        values.length === 0
+          ? null
+          : Math.round(values.reduce((a, b) => a + b, 0) / values.length);
+
+      const marketRates = windows.map(({ start, end }) =>
+        average(
+          laneRates
+            .filter(
+              (r) =>
+                (!r.validFrom || r.validFrom < end) &&
+                (!r.validTo || r.validTo >= start),
+            )
+            .map((r) => Number(r.allIn)),
+        ),
+      );
+      const atlasRates = windows.map(({ start, end }) =>
+        average(
+          laneQuotes
+            .filter(
+              (q) => q.createdAt && q.createdAt >= start && q.createdAt < end,
+            )
+            .map((q) => fromCents(q.sellRateTotalCents)),
+        ),
+      );
 
       return {
         months,
@@ -407,7 +428,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         }),
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 500, 503]),
         },
       },
       config: {
@@ -418,7 +439,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, _reply) => {
+    async (request, reply) => {
       try {
         const { origin, destination, containerType } = request.body;
 
@@ -432,44 +453,14 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           success: true,
           processInstanceKey: workflowId,
         };
-      } catch (_error: unknown) {
-        fastify.log.warn(
-          "Workflow engine unavailable, returning mock comparison",
+      } catch (error: unknown) {
+        fastify.log.error(
+          { err: error },
+          "Rate comparison workflow could not be started",
         );
-        const { origin, destination, containerType } = request.body;
-        return {
-          success: true,
-          processInstanceKey: `mock-${Date.now()}`,
-          results: [
-            {
-              carrier: "Maersk",
-              rate: 2450,
-              transit: 28,
-              currency: "USD",
-              origin,
-              destination,
-              containerType: containerType || "40HC",
-            },
-            {
-              carrier: "MSC",
-              rate: 2320,
-              transit: 30,
-              currency: "USD",
-              origin,
-              destination,
-              containerType: containerType || "40HC",
-            },
-            {
-              carrier: "CMA CGM",
-              rate: 2580,
-              transit: 26,
-              currency: "USD",
-              origin,
-              destination,
-              containerType: containerType || "40HC",
-            },
-          ],
-        };
+        return reply.code(503).send({
+          error: "Rate comparison workflow engine is unavailable",
+        });
       }
     },
   );
@@ -509,13 +500,11 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     async (request, reply) => {
       try {
         const data = request.body;
-        let customerId = tenantOwnerForWrite(data.customerId);
+        const customerId = tenantOwnerForWrite(data.customerId);
         if (!customerId) {
-          const firstCompany = await db
-            .select({ id: companies.id })
-            .from(companies)
-            .limit(1);
-          customerId = firstCompany[0]?.id || uuidv4();
+          return reply
+            .code(400)
+            .send({ error: "customerId is required to create a quote" });
         }
         const newQuote = await db
           .insert(quotes)
@@ -526,16 +515,16 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             originLocationId: data.originLocationId,
             destinationLocationId: data.destinationLocationId,
             equipment: data.equipment || "40HC",
-            buyRateTotal: roundMoney(data.buyRateTotal),
-            sellMargin: roundMoney(data.sellMargin),
-            sellRateTotal: roundMoney(data.sellRateTotal),
+            buyRateTotalCents: toCents(data.buyRateTotal),
+            sellMarginCents: toCents(data.sellMargin),
+            sellRateTotalCents: toCents(data.sellRateTotal),
             status: data.status || "DRAFT",
             validTo: new Date(data.validTo),
             createdAt: new Date(),
             updatedAt: new Date(),
           })
           .returning();
-        return newQuote[0];
+        return quoteToApi(newQuote[0]);
       } catch (error: unknown) {
         if (error instanceof TenantAccessDeniedError) {
           return reply.code(403).send({ error: error.message });
@@ -588,13 +577,18 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           });
         }
         const changes: Record<string, unknown> = { ...parsed.data };
+        // Prices arrive in major units and are stored as integer cents.
         for (const key of [
           "buyRateTotal",
           "sellMargin",
           "sellRateTotal",
         ] as const) {
-          if (typeof changes[key] === "number") {
-            changes[key] = roundMoney(changes[key] as number);
+          if (key in changes) {
+            const value = changes[key];
+            delete changes[key];
+            if (typeof value === "number") {
+              changes[`${key}Cents`] = toCents(value);
+            }
           }
         }
         if (changes.validTo !== undefined) {
@@ -614,7 +608,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           .set(changes)
           .where(eq(quotes.id, id))
           .returning();
-        return updatedQuote[0];
+        return updatedQuote[0] ? quoteToApi(updatedQuote[0]) : updatedQuote[0];
       } catch (error: unknown) {
         if (error instanceof TenantAccessDeniedError) {
           return reply.code(403).send({ error: error.message });
@@ -686,13 +680,11 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             `QT-2026-${Math.floor(10000 + Math.random() * 90000)}`;
 
           // A tenant-bound caller can only book a new quote for itself.
-          let customerId = tenantOwnerForWrite(body.customerId);
+          const customerId = tenantOwnerForWrite(body.customerId);
           if (!customerId) {
-            const firstCompany = await db
-              .select({ id: companies.id })
-              .from(companies)
-              .limit(1);
-            customerId = firstCompany[0]?.id || "c-1";
+            return reply.code(400).send({
+              error: "customerId is required to book a quote that is not saved",
+            });
           }
 
           const newQuote = await db
@@ -704,19 +696,19 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
               originLocationId: body.originLocationId || null,
               destinationLocationId: body.destinationLocationId || null,
               equipment: body.equipment || "40HC",
-              buyRateTotal: roundMoney(
+              buyRateTotalCents: toCents(
                 Number(
                   body.buyRateTotal ??
                     (body.rateAmount ? body.rateAmount * 0.85 : 2000),
                 ),
               ),
-              sellMargin: roundMoney(
+              sellMarginCents: toCents(
                 Number(
                   body.sellMargin ??
                     (body.rateAmount ? body.rateAmount * 0.15 : 450),
                 ),
               ),
-              sellRateTotal: roundMoney(
+              sellRateTotalCents: toCents(
                 Number(body.sellRateTotal ?? (body.rateAmount || 2450)),
               ),
               status: "ACCEPTED",
@@ -744,7 +736,9 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         const consignee =
           body.consigneeName || "Continental Distribution Hub Ltd";
         const rateAmount = Number(
-          body.rateAmount || quoteRecord?.sellRateTotal || 2450,
+          body.rateAmount ||
+            (quoteRecord ? fromCents(quoteRecord.sellRateTotalCents) : 0) ||
+            2450,
         );
         const currency = body.currency || "USD";
         const paymentMode: "ESCROW_SMART_CONTRACT" | "NET_30_CREDIT" =
@@ -934,9 +928,9 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           origin: q.originLocationId || "Origin Port",
           destination: q.destinationLocationId || "Destination Port",
           equipment: q.equipment,
-          buyRateTotal: q.buyRateTotal,
-          sellMargin: q.sellMargin,
-          sellRateTotal: q.sellRateTotal,
+          buyRateTotal: fromCents(q.buyRateTotalCents),
+          sellMargin: fromCents(q.sellMarginCents),
+          sellRateTotal: fromCents(q.sellRateTotalCents),
           validTo: q.validTo
             ? new Date(q.validTo).toISOString().split("T")[0]
             : "2026-12-31",

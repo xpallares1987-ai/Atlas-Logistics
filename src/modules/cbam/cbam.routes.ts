@@ -44,7 +44,6 @@ import {
 import { CbamXmlService } from "./cbam-xml.service.js";
 import { CbamEexService } from "./cbam-eex.service.js";
 import { CbamCertificateService } from "./cbam-certificate.service.js";
-import { bootstrapCbamDefinitiveTables } from "./cbam-bootstrap.js";
 import { PDFService } from "../../services/pdf.service.js";
 import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import {
@@ -64,7 +63,6 @@ const CBAM_TAG = ["EU CBAM Compliance"] as const;
 
 export const cbamRoutes: FastifyPluginAsync = async (fastify) => {
   // Ensure definitive regime tables exist in SQLite WAL
-  await bootstrapCbamDefinitiveTables();
 
   // Authentication hook (parent app.ts authMiddleware already enforces authentication)
   fastify.addHook("onRequest", async (req) => {

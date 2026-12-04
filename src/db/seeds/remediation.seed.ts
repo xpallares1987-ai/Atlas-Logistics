@@ -511,7 +511,7 @@ async function seedEmptyTables(): Promise<void> {
   // 13. payments & 14. invoice_event_logs
   for (let i = 0; i < Math.min(6, invoiceRows.length); i++) {
     const invId = String(invoiceRows[i].id);
-    const amt = Number(invoiceRows[i].total || invoiceRows[i].amount || 2450);
+    const amt = Number(invoiceRows[i].amount_cents ?? 0) / 100 || 2450;
 
     await client.execute({
       sql: `INSERT INTO payments (id, invoice_id, amount, payment_date, reference, created_at, updated_at, is_deleted, is_active)

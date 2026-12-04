@@ -14,6 +14,7 @@ import {
   invoiceItems,
 } from "../../db/schema/index.js";
 import { eq, desc } from "drizzle-orm";
+import { fromCents } from "../../lib/money.js";
 
 /**
  * Escapes XML reserved characters to guarantee well-formed, injection-safe UN/CEFACT XML output.
@@ -101,8 +102,10 @@ export async function generateCrossIndustryInvoiceXml(
       ? lines
           .map((line, idx) => {
             const qty = Number(line.quantity || 1);
-            const unitPrice = Number(line.unitPrice || 0);
-            const lineTotal = Number(line.total || qty * unitPrice);
+            const unitPrice = fromCents(line.unitPriceCents);
+            const lineTotal = line.totalCents
+              ? fromCents(line.totalCents)
+              : qty * unitPrice;
             return `    <ram:IncludedSupplyChainTradeLineItem>
       <ram:AssociatedDocumentLineDocument>
         <ram:LineID>${idx + 1}</ram:LineID>
@@ -140,7 +143,7 @@ export async function generateCrossIndustryInvoiceXml(
       </ram:SpecifiedTradeProduct>
       <ram:SpecifiedLineTradeAgreement>
         <ram:NetPriceProductTradePrice>
-          <ram:ChargeAmount>${Number(inv?.amount || 0).toFixed(2)}</ram:ChargeAmount>
+          <ram:ChargeAmount>${fromCents(inv?.amountCents).toFixed(2)}</ram:ChargeAmount>
         </ram:NetPriceProductTradePrice>
       </ram:SpecifiedLineTradeAgreement>
       <ram:SpecifiedLineTradeDelivery>
@@ -153,16 +156,17 @@ export async function generateCrossIndustryInvoiceXml(
           <ram:RateApplicablePercent>0.00</ram:RateApplicablePercent>
         </ram:ApplicableTradeTax>
         <ram:SpecifiedTradeSettlementLineMonetarySummation>
-          <ram:LineTotalAmount>${Number(inv?.amount || 0).toFixed(2)}</ram:LineTotalAmount>
+          <ram:LineTotalAmount>${fromCents(inv?.amountCents).toFixed(2)}</ram:LineTotalAmount>
         </ram:SpecifiedTradeSettlementLineMonetarySummation>
       </ram:SpecifiedLineTradeSettlement>
     </ram:IncludedSupplyChainTradeLineItem>`;
 
-  const netAmount = Number(
-    inv?.amount ?? lines.reduce((acc, l) => acc + Number(l.total || 0), 0),
-  );
-  const taxAmount = Number(inv?.taxAmount || 0);
-  const grandTotal = netAmount + taxAmount;
+  const netCents =
+    inv?.amountCents ?? lines.reduce((acc, l) => acc + (l.totalCents || 0), 0);
+  const taxCents = inv?.taxAmountCents ?? 0;
+  const netAmount = fromCents(netCents);
+  const taxAmount = fromCents(taxCents);
+  const grandTotal = fromCents(netCents + taxCents);
 
   const namespaceUri =
     "urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100";

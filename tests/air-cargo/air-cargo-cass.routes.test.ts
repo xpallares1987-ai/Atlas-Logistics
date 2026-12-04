@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import airCargoClearingRoutes from "../../src/routes/air-cargo/air-cargo-clearing.routes.js";
-import { ensureScmFoundationTables } from "../../src/scm/kernel/outbox-bus.js";
 
 describe("IATA Cargo-XML & CASS Billing Routes (ADR 0048)", () => {
   let app: FastifyInstance;
@@ -10,7 +9,6 @@ describe("IATA Cargo-XML & CASS Billing Routes (ADR 0048)", () => {
     app = Fastify();
     await app.register(airCargoClearingRoutes, { prefix: "/api/air" });
     await app.ready();
-    await ensureScmFoundationTables();
   });
 
   afterAll(async () => {

@@ -11,10 +11,7 @@ import {
   assertInvariant,
   DomainEventEnvelope,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import {
   resolveModeFromLegs,
   resolvePreDepartureCutoffMilestone,
@@ -125,8 +122,6 @@ export async function syncMilestonePlanFromRouteVersion(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<MilestoneItem[]> {
-  await ensureScmFoundationTables();
-
   const existingRows = await db
     .select()
     .from(scmMilestonePlans)
@@ -354,8 +349,6 @@ export async function ingestOperationalTrackingEvent(
   input: IngestTrackingEventInput,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ) {
-  await ensureScmFoundationTables();
-
   const incomingRank = SOURCE_TRUST_RANK[input.sourceType] ?? 1;
   const nowIso = new Date().toISOString();
   const streamEventId = `tev_${uuidv4()}`;

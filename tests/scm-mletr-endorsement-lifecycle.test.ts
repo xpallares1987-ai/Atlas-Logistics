@@ -19,7 +19,6 @@ describe("UNCITRAL MLETR & UCP 600 Electronic Transferable Records Lifecycle (Ze
       prefix: "/api/smart-contracts",
     });
     await app.ready();
-    await MletrLedgerService.ensureTables();
 
     // Clean up sh_demo_01 test record if left from previous runs to ensure test idempotency
     const existing = await db

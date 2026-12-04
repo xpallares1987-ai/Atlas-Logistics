@@ -7,9 +7,7 @@ vi.mock("../src/middleware/auth.js", () => ({
 }));
 
 import bookingsRoutes from "../src/routes/bookings.routes.js";
-import addressesRoutes, {
-  ensureAddressesTables,
-} from "../src/routes/addresses.routes.js";
+import addressesRoutes from "../src/routes/addresses.routes.js";
 import { db } from "../src/db/index.js";
 import {
   companies,
@@ -29,7 +27,6 @@ describe("Booking Lifecycle & Canonical Addresses Integration", () => {
   let createdBookingId: string;
 
   beforeAll(async () => {
-    await ensureAddressesTables();
     const now = new Date();
 
     // 1. Seed tenant company

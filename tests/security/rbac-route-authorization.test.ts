@@ -420,7 +420,7 @@ describe("P1-C: Domain-Tiered Route RBAC Security Suite", () => {
       const accountantToken = signTestToken({
         id: "acct-01",
         role: "ACCOUNTING",
-        companyId: "comp-2",
+        companyId: "c-1",
       });
 
       const res = await app.inject({
@@ -428,7 +428,7 @@ describe("P1-C: Domain-Tiered Route RBAC Security Suite", () => {
         url: "/api/invoices",
         headers: { authorization: `Bearer ${accountantToken}` },
         payload: {
-          partyId: "comp-2",
+          partyId: "c-1",
           invoiceNumber: `INV-2026-AUTH-${Date.now()}`,
           type: "AR",
           totalAmount: 2500,

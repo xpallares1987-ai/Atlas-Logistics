@@ -16,10 +16,7 @@ import {
   assertInvariant,
   DEFAULT_OPERATOR_ACTOR,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import {
   MilestoneItem,
   syncMilestonePlanFromRouteVersion,
@@ -214,8 +211,6 @@ async function updateProjectionForShipment(
   event: DomainEventEnvelope,
   mutator: (current: Shipment360ReadModel) => void,
 ): Promise<void> {
-  await ensureScmFoundationTables();
-
   const existing = await db
     .select()
     .from(scmShipment360Views)
@@ -284,7 +279,6 @@ export function registerShipment360Projectors(): void {
     "shipment_execution.ShipmentCreated.v1",
     "op_intelligence.Shipment360Projector.OnShipmentCreated",
     async (event) => {
-      await ensureScmFoundationTables();
       const p = event.payload;
       const nowIso = new Date().toISOString();
 
@@ -1027,7 +1021,6 @@ export async function getShipment360ReadModel(
   shipmentId: string,
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ): Promise<Shipment360ReadModel> {
-  await ensureScmFoundationTables();
   registerShipment360Projectors();
 
   const rows = await db

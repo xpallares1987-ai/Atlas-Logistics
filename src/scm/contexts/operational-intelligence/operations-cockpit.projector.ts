@@ -12,10 +12,7 @@ import {
   assertInvariant,
   assertAbacScope,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import { createCustomerOrder } from "../orders/order.context.js";
 import { createShipmentExecution } from "../shipment-execution/shipment.context.js";
 import { publishShipmentRoutePlan } from "../transport-planning/route-plan.context.js";
@@ -116,7 +113,6 @@ let seedInitialized = false;
 
 export async function ensureScmDemoSeedData(): Promise<void> {
   if (seedInitialized) return;
-  await ensureScmFoundationTables();
   registerShipment360Projectors();
 
   const existingSeedItem = await db

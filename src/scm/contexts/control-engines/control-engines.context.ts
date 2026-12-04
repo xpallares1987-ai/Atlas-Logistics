@@ -15,10 +15,7 @@ import {
   DEFAULT_OPERATOR_ACTOR,
   assertInvariant,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 import {
   isSolasVgmApplicable,
   resolveModeFromLegs,
@@ -94,8 +91,6 @@ export async function initializeSlaClocksForShipment(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ) {
-  await ensureScmFoundationTables();
-
   const existing = await db
     .select()
     .from(scmSlaInstances)
@@ -208,8 +203,6 @@ export async function toggleSlaStopClock(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ) {
-  await ensureScmFoundationTables();
-
   const rows = await db
     .select()
     .from(scmSlaInstances)
@@ -384,8 +377,6 @@ export async function raiseOrDeduplicateException(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ) {
-  await ensureScmFoundationTables();
-
   const dedupKey = `${input.shipmentId}:${input.category}:${input.milestoneCode}`;
   const nowIso = new Date().toISOString();
 
@@ -639,8 +630,6 @@ export async function promoteExceptionsToMacroIncident(
   },
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ) {
-  await ensureScmFoundationTables();
-
   assertInvariant(
     input.exceptionIds && input.exceptionIds.length > 0,
     "exception_mgmt",
@@ -743,8 +732,6 @@ export async function evaluateShipmentDataQuality(
   targetStage: DataQualityStage = "PRE_DEPARTURE_EXPORT",
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
 ) {
-  await ensureScmFoundationTables();
-
   const viewRows = await db
     .select()
     .from(scmShipment360Views)

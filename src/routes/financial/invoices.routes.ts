@@ -6,7 +6,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
-import { roundMoney } from "../../lib/money.js";
+import { toCents, fromCents } from "../../lib/money.js";
 import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import { db } from "../../db/index.js";
 import {
@@ -15,11 +15,10 @@ import {
   agentSettlements,
 } from "../../db/schema/finance.js";
 import { companies } from "../../db/schema/core.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { pubsub } from "../../services/pubsub.service.js";
 import { PDFService, InvoiceData } from "../../services/pdf.service.js";
-import { ensureFinancialSeedData } from "./seed-data.js";
 import { GlSyncService } from "../../services/accounting/gl-sync.service.js";
 import {
   scopeByTenant,
@@ -76,6 +75,8 @@ interface InvoiceIdParams {
 
 interface UpdateInvoiceStatusBody {
   status: string;
+  /** Destination agent company that receives the 15% profit share when an AR invoice is paid. */
+  destinationAgentId?: string;
 }
 
 // ============================================================================
@@ -105,7 +106,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             type: invoices.type,
             party: companies.name,
             partyId: invoices.companyId,
-            amount: invoices.amount,
+            amount: sql<number>`${invoices.amountCents} / 100.0`,
             currency: invoices.currency,
             status: invoices.status,
             dueDate: invoices.dueDate,
@@ -159,7 +160,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             type: invoices.type,
             party: companies.name,
             partyId: invoices.companyId,
-            amount: invoices.amount,
+            amount: sql<number>`${invoices.amountCents} / 100.0`,
             currency: invoices.currency,
             status: invoices.status,
             dueDate: invoices.dueDate,
@@ -183,7 +184,11 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
 
         return reply.send({
           ...invoiceRecords[0],
-          lines: items,
+          lines: items.map(({ unitPriceCents, totalCents, ...item }) => ({
+            ...item,
+            unitPrice: fromCents(unitPriceCents),
+            total: fromCents(totalCents),
+          })),
         });
       } catch (error: unknown) {
         if (error instanceof TenantAccessDeniedError) {
@@ -220,7 +225,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             party: companies.name,
             dueDate: invoices.dueDate,
             currency: invoices.currency,
-            amount: invoices.amount,
+            amount: sql<number>`${invoices.amountCents} / 100.0`,
           })
           .from(invoices)
           .leftJoin(companies, eq(invoices.companyId, companies.id))
@@ -247,8 +252,8 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
           items: items.map((i) => ({
             description: i.description,
             quantity: i.quantity,
-            unitPrice: i.unitPrice,
-            total: i.total,
+            unitPrice: fromCents(i.unitPriceCents),
+            total: fromCents(i.totalCents),
           })),
         };
 
@@ -300,11 +305,10 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       try {
-        await ensureFinancialSeedData();
         const data = request.body;
         const invoiceId = uuidv4();
         const tenant = getCurrentTenant();
-        let companyId = data.partyId || "comp-2";
+        let companyId = data.partyId;
         if (tenant && !tenant.isSuperAdmin) {
           if (
             !tenant.organizationId ||
@@ -323,6 +327,11 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
           }
           companyId = tenant.organizationId;
         }
+        if (!companyId) {
+          return reply
+            .code(400)
+            .send({ error: "partyId is required to create an invoice" });
+        }
 
         await db.transaction(async (tx) => {
           await tx.insert(invoices).values({
@@ -331,8 +340,8 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             type: data.type || "AR",
             companyId,
             shipmentId: data.shipmentId || null,
-            amount: roundMoney(data.totalAmount),
-            taxAmount: roundMoney(data.taxAmount),
+            amountCents: toCents(data.totalAmount),
+            taxAmountCents: toCents(data.taxAmount),
             currency: data.currency || "USD",
             status: "Draft",
             dueDate: data.dueDate ? new Date(data.dueDate) : new Date(),
@@ -345,8 +354,8 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
               invoiceId,
               description: l.description,
               quantity: l.quantity || 1,
-              unitPrice: roundMoney(l.unitPrice),
-              total: roundMoney(l.amount),
+              unitPriceCents: toCents(l.unitPrice),
+              totalCents: toCents(l.amount),
               createdAt: new Date(),
             }));
             await tx.insert(invoiceItems).values(itemsToInsert);
@@ -387,6 +396,11 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             description:
               "Target invoice lifecycle state (Draft, Issued, Paid).",
           },
+          destinationAgentId: {
+            type: "string",
+            description:
+              "Destination agent company for the 15% profit-share AP invoice. Without it, no profit share is booked.",
+          },
         }),
         response: {
           200: OPENAPI_SUCCESS_FLAG_SCHEMA,
@@ -397,7 +411,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const { id } = request.params;
-        const { status } = request.body;
+        const { status, destinationAgentId } = request.body;
 
         const existingRows = await db
           .select({ id: invoices.id, companyId: invoices.companyId })
@@ -408,6 +422,19 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(404).send({ error: "Invoice not found" });
         }
         assertTenantAccess(existingRows[0].companyId);
+
+        if (destinationAgentId) {
+          const agentRows = await db
+            .select({ id: companies.id })
+            .from(companies)
+            .where(eq(companies.id, destinationAgentId))
+            .limit(1);
+          if (agentRows.length === 0) {
+            return reply
+              .code(400)
+              .send({ error: "destinationAgentId is not a known company" });
+          }
+        }
 
         await db
           .update(invoices)
@@ -439,10 +466,14 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
           if (
             paidInvoice.length > 0 &&
             paidInvoice[0].type === "AR" &&
-            paidInvoice[0].shipmentId
+            paidInvoice[0].shipmentId &&
+            destinationAgentId
           ) {
-            const profitShareAmount = roundMoney(paidInvoice[0].amount * 0.15);
-            const agentId = "comp-2";
+            // 15% of the AR total, rounded half up to the cent.
+            const profitShareCents = Math.round(
+              (paidInvoice[0].amountCents * 15) / 100,
+            );
+            const agentId = destinationAgentId;
             const apInvoiceId = `inv_ap_${uuidv4().substring(0, 8)}`;
 
             await db.transaction(async (tx) => {
@@ -452,7 +483,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
                 type: "AP",
                 shipmentId: paidInvoice[0].shipmentId,
                 companyId: agentId,
-                amount: profitShareAmount,
+                amountCents: profitShareCents,
                 currency: paidInvoice[0].currency,
                 status: "Draft",
                 dueDate: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000),
@@ -465,8 +496,8 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
                 invoiceId: apInvoiceId,
                 description: `Destination Agent Profit Share (15%) - Ref: ${paidInvoice[0].shipmentId}`,
                 quantity: 1,
-                unitPrice: profitShareAmount,
-                total: profitShareAmount,
+                unitPriceCents: profitShareCents,
+                totalCents: profitShareCents,
                 createdAt: new Date(),
                 updatedAt: new Date(),
               });
@@ -477,7 +508,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
                 agentId: agentId,
                 periodStart: new Date(),
                 periodEnd: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-                netBalance: profitShareAmount,
+                netBalanceCents: profitShareCents,
                 currency: paidInvoice[0].currency,
                 status: "Pending",
                 createdAt: new Date(),

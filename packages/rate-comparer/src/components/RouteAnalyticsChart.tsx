@@ -56,8 +56,8 @@ export default function RouteAnalyticsChart({
 
   const [data, setData] = useState<{
     months: string[];
-    marketRates: number[];
-    atlasRates: number[];
+    marketRates: (number | null)[];
+    atlasRates: (number | null)[];
   } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -88,14 +88,15 @@ export default function RouteAnalyticsChart({
     let { months, marketRates, atlasRates } = data;
 
     // Apply currency conversions
-    marketRates = marketRates.map(convertAmount);
-    atlasRates = atlasRates.map(convertAmount);
+    // Months without rate or quote data come back as null and render as gaps.
+    marketRates = marketRates.map((v) => (v == null ? null : convertAmount(v)));
+    atlasRates = atlasRates.map((v) => (v == null ? null : convertAmount(v)));
 
     // Ensure the last point matches the actual current lowest rate precisely
     const convertedCurrentLowest = convertAmount(currentLowestRate);
     atlasRates[atlasRates.length - 1] = convertedCurrentLowest;
 
-    const currentMarketRate = marketRates[marketRates.length - 1];
+    const currentMarketRate = marketRates[marketRates.length - 1] ?? 0;
     const savingsPercent =
       currentMarketRate > 0
         ? Math.round(

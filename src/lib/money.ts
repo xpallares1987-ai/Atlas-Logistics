@@ -1,7 +1,8 @@
 /**
  * @file money.ts
- * @description Rounds money to the cent before it is stored. Money columns are
- * still REAL; until they move to integer cents, every write goes through
+ * @description Money helpers. Invoices, invoice items, quotes and agent
+ * settlements store integer cents (toCents / fromCents at the API boundary).
+ * Other money columns are still REAL, so every write to them goes through
  * roundMoney so float drift (0.1 + 0.2) never reaches a stored total.
  */
 
@@ -11,4 +12,19 @@ export function roundMoney(amount: number | null | undefined): number {
   const sign = amount < 0 ? -1 : 1;
   const cents = Math.round(Math.abs(amount) * 100 + 1e-9);
   return (sign * cents) / 100 || 0;
+}
+
+/**
+ * Converts a major-unit amount (12.34) to integer cents (1234), half away
+ * from zero. Invoices, invoice items, quotes and agent settlements store
+ * cents; the API keeps exchanging major units, so convert at the boundary.
+ */
+export function toCents(amount: number | null | undefined): number {
+  return Math.round(roundMoney(amount) * 100);
+}
+
+/** Converts integer cents (1234) back to major units (12.34). */
+export function fromCents(cents: number | null | undefined): number {
+  if (typeof cents !== "number" || !Number.isFinite(cents)) return 0;
+  return cents / 100;
 }

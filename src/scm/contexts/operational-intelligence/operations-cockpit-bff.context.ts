@@ -36,7 +36,6 @@ import {
   DEFAULT_OPERATOR_ACTOR,
   assertInvariant,
 } from "../../kernel/primitives.js";
-import { ensureOperationalBffTables } from "../../kernel/operational-bff-tables.js";
 import { outboxBus } from "../../kernel/outbox-bus.js";
 import {
   resolveStandardWorkflowDefinitionKey,
@@ -613,8 +612,6 @@ export function computeAttentionScoreAndUrgency(
 export async function computeShipment360View(
   shipmentId: string,
 ): Promise<OperationalShipment360View> {
-  await ensureOperationalBffTables();
-
   const shipment = await getOperationalShipmentById(shipmentId);
 
   // Fetch RoutePlan & RouteVersion
@@ -1325,7 +1322,6 @@ export async function persistShipmentProjections(
 export async function refreshShipmentProjections(
   shipmentId: string,
 ): Promise<OperationalShipment360View> {
-  await ensureOperationalBffTables();
   const view = await computeShipment360View(shipmentId);
   return persistShipmentProjections(shipmentId, view, db);
 }
@@ -1387,7 +1383,6 @@ export function registerOperationalBffSubscribers(): void {
 export async function getShipment360View(
   shipmentId: string,
 ): Promise<OperationalShipment360View> {
-  await ensureOperationalBffTables();
   registerOperationalBffSubscribers();
 
   let rows = await db
@@ -1430,7 +1425,6 @@ export async function listShipment360Views(params?: {
   limit?: number;
   offset?: number;
 }): Promise<{ total: number; items: OperationalShipment360View[] }> {
-  await ensureOperationalBffTables();
   registerOperationalBffSubscribers();
 
   const query = db.select().from(scmOperationalShipment360ViewsV2);
@@ -1485,7 +1479,6 @@ export async function listOperationsCockpitItems(params?: {
   branchId?: string;
   departmentId?: string;
 }): Promise<{ total: number; items: OperationalCockpitWorkItem[] }> {
-  await ensureOperationalBffTables();
   registerOperationalBffSubscribers();
 
   const query = db.select().from(scmOperationalCockpitWorkItemsV2);
@@ -1569,8 +1562,6 @@ export async function getCockpitSummary(query?: {
   branchId?: string;
   departmentId?: string;
 }): Promise<CockpitSummaryMetrics> {
-  await ensureOperationalBffTables();
-
   const allRows = await db.select().from(scmOperationalCockpitWorkItemsV2);
   let allItems = allRows.map(
     (r) => JSON.parse(r.itemJson) as OperationalCockpitWorkItem,
@@ -1934,8 +1925,6 @@ export async function executeCockpitWorkItem(
     downloadUrl: string;
   } | null;
 }> {
-  await ensureOperationalBffTables();
-
   // 1. Check if the work item is an Operational Exception
   const excRows = await db
     .select()
@@ -2139,8 +2128,6 @@ export async function executeCockpitWorkItem(
 export async function getShipmentOperationalTimeline(
   shipmentId: string,
 ): Promise<OperationalTimelineEvent[]> {
-  await ensureOperationalBffTables();
-
   const timeline: OperationalTimelineEvent[] = [];
 
   // 1. Fetch Outbox messages for this shipment
@@ -2281,8 +2268,6 @@ export async function getShipmentOperationalTimeline(
 // ============================================================================
 
 export async function getProjectionsHealth(): Promise<ProjectionsHealthReport> {
-  await ensureOperationalBffTables();
-
   const [outboxStats, shp360Stats, cockpitStats, excStats] = await Promise.all([
     db
       .select({
@@ -2398,7 +2383,6 @@ export async function rebuildAllOperationalProjections(): Promise<{
   durationMs: number;
 }> {
   const startTime = Date.now();
-  await ensureOperationalBffTables();
 
   const shipments = await db.select().from(scmLogicalShipments);
   let cockpitItemsCount = 0;

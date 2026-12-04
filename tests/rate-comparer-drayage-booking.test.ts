@@ -9,7 +9,6 @@ vi.mock("../src/middleware/auth.js", () => ({
 import bookingsRoutes from "../src/routes/bookings.routes.js";
 import drayageRoutes from "../src/routes/drayage.routes.js";
 import quotesRoutes from "../src/routes/quotes.routes.js";
-import { ensureAddressesTables } from "../src/routes/addresses.routes.js";
 import {
   createBookingRequest,
   confirmBookingToShipment,
@@ -35,7 +34,6 @@ describe("Rate-Comparer Port Drayage End-to-End Booking Lifecycle", () => {
   const testHaulierId = "addr_haul_transmaritim_test";
 
   beforeAll(async () => {
-    await ensureAddressesTables();
     const now = new Date();
 
     // 1. Seed Company
@@ -328,6 +326,7 @@ describe("Rate-Comparer Port Drayage End-to-End Booking Lifecycle", () => {
       method: "POST",
       url: "/api/quotes/dynamic/accept-and-book",
       payload: {
+        customerId: "c-1",
         origin: "CNNGB",
         destination: "ESBCN",
         carrier: "Ocean Network Express (ONE)",

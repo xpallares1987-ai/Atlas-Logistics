@@ -115,9 +115,10 @@ export const quotes = sqliteTable(
       () => locations.id,
     ),
     equipment: text("equipment").notNull(),
-    buyRateTotal: real("buy_rate_total").notNull(),
-    sellMargin: real("sell_margin").notNull(),
-    sellRateTotal: real("sell_rate_total").notNull(),
+    /** Integer cents. */
+    buyRateTotalCents: integer("buy_rate_total_cents").notNull(),
+    sellMarginCents: integer("sell_margin_cents").notNull(),
+    sellRateTotalCents: integer("sell_rate_total_cents").notNull(),
     status: text("status").notNull().default("DRAFT"), // DRAFT, SENT, ACCEPTED, REJECTED, EXPIRED
     validTo: integer("valid_to", { mode: "timestamp" }).notNull(),
     createdBy: text("created_by").references(() => users.id),
@@ -126,11 +127,11 @@ export const quotes = sqliteTable(
   (table) => ({
     sellAmountCheck: check(
       "quotes_sell_amount_check",
-      sql`${table.sellRateTotal} >= 0`,
+      sql`${table.sellRateTotalCents} >= 0`,
     ),
     buyAmountCheck: check(
       "quotes_buy_amount_check",
-      sql`${table.buyRateTotal} >= 0`,
+      sql`${table.buyRateTotalCents} >= 0`,
     ),
   }),
 );

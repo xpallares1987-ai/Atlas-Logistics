@@ -10,10 +10,7 @@ import {
   assertInvariant,
   DEFAULT_OPERATOR_ACTOR,
 } from "../../kernel/primitives.js";
-import {
-  ensureScmFoundationTables,
-  outboxBus,
-} from "../../kernel/outbox-bus.js";
+import { outboxBus } from "../../kernel/outbox-bus.js";
 
 export interface GoodsSpecification {
   goodsId: string;
@@ -219,8 +216,6 @@ export async function declareShipmentCargo(
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
   correlationId: string = uuidv4(),
 ): Promise<CargoAggregate> {
-  await ensureScmFoundationTables();
-
   const normalizedPackages: PackageEntity[] = (input.packages || []).map(
     (p) => ({
       packageId: p.packageId || `pkg_${uuidv4().substring(0, 8)}`,
@@ -326,8 +321,6 @@ export async function assignShipmentEquipment(
   actor: SecurityActorContext = DEFAULT_OPERATOR_ACTOR,
   correlationId: string = uuidv4(),
 ): Promise<EquipmentAssignmentAggregate> {
-  await ensureScmFoundationTables();
-
   const equip = new EquipmentAssignmentAggregate({
     id: `eqp_${uuidv4().substring(0, 8)}`,
     ...input,
