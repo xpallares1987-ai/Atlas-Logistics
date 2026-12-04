@@ -6,6 +6,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { z } from "zod";
 import { v4 as uuidv4 } from "uuid";
 import { CarrierSchedulesService } from "../../services/carrier/carrier-schedules.service.js";
@@ -154,6 +155,20 @@ const trackAndTraceWebhookSchema = z.object({
 export const carrierIntegrationsRoutes: FastifyPluginAsync = async (
   fastify,
 ) => {
+  // Carrier master data, booking dispatch, eBL issuance and carrier webhooks
+  // are the operator's own carrier channel, so only operator staff may use
+  // them. Vessels, services and the sailing schedule search stay readable.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (
+      request.method === "GET" &&
+      /\/(vessels|services|schedules\/search)$/.test(route)
+    ) {
+      return;
+    }
+    if (refuseTenantBoundCaller(reply, "Carrier integrations")) return reply;
+  });
+
   // --------------------------------------------------------------------------
   // 1. CARRIER MASTER DATA & SCHEDULES
   // --------------------------------------------------------------------------

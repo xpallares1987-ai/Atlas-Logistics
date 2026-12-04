@@ -5,6 +5,7 @@
  */
 
 import { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
 import { eq, desc } from "drizzle-orm";
@@ -98,6 +99,20 @@ const UPDATE_VOYAGE_STATUS_SCHEMA = {
 // ============================================================================
 
 export const fuelEuRoutes: FastifyPluginAsync = async (fastify) => {
+  // Vessels, voyages, FuelEU compliance accounts, pools and the EU ETS
+  // registry are the operator's own fleet compliance book and carry no
+  // owning company, so only operator staff may use them. The fuel catalogue,
+  // calculators and simulators only work on the request body.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (/\/(fuels|calculate-[^/]+|simulate[^/]*(\/[^/]+)?)$/.test(route)) {
+      return;
+    }
+    if (refuseTenantBoundCaller(reply, "FuelEU and EU ETS compliance")) {
+      return reply;
+    }
+  });
+
   // Authentication hook (parent app.ts authMiddleware already enforces authentication)
   fastify.addHook("onRequest", async (request) => {
     try {
