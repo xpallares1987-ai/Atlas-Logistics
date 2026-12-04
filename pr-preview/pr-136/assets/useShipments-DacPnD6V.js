@@ -1,1 +1,0 @@
-import{r as e}from"./useApiQuery-SKq-FH-x.js";function t(){return e([`shipments`],`/shipments`)}export{t};
