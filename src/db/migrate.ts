@@ -1,7 +1,7 @@
 import { existsSync } from "fs";
 import type { Client } from "@libsql/client";
 import { readMigrationFiles } from "drizzle-orm/migrator";
-import { client, databaseUrl } from "./index.js";
+import { client, databaseUrl, ensureSqlitePragmas } from "./index.js";
 
 export async function runMigrations(
   targetClient: Client = client,
@@ -18,6 +18,11 @@ export async function runMigrations(
 
   console.log(`Running database migrations on ${targetUrl}...`);
   try {
+    // Wait for the connection PRAGMAs first: their trailing `foreign_keys = ON`
+    // would otherwise land mid-migration and undo a table rebuild's
+    // `PRAGMA foreign_keys=OFF`.
+    await ensureSqlitePragmas(targetClient);
+
     // 1. Ensure __drizzle_migrations table exists with Drizzle v1 standard schema
     await targetClient.execute(`
       CREATE TABLE IF NOT EXISTS "__drizzle_migrations" (

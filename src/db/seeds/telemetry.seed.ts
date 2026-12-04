@@ -5,6 +5,7 @@ import {
   telemetryReadings,
   geofences,
   telemetryAlerts,
+  controlTowerIncidents,
 } from "../schema/index.js";
 import { sql } from "drizzle-orm";
 
@@ -13,101 +14,15 @@ export async function seedTelemetry(): Promise<void> {
     "🌱 Initializing and seeding IoT Control Tower & Telemetry Module...",
   );
 
-  // 1. Create tables if not exist
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS iot_devices (
-      id TEXT PRIMARY KEY,
-      device_code TEXT NOT NULL UNIQUE,
-      device_type TEXT NOT NULL,
-      battery_level_pct INTEGER NOT NULL DEFAULT 100,
-      firmware_version TEXT NOT NULL DEFAULT 'v2.4.1',
-      status TEXT NOT NULL DEFAULT 'ACTIVE',
-      last_heartbeat_at TEXT NOT NULL,
-      created_at TEXT NOT NULL
-    );
-  `);
-
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS tracked_assets (
-      id TEXT PRIMARY KEY,
-      asset_code TEXT NOT NULL UNIQUE,
-      name TEXT NOT NULL,
-      asset_type TEXT NOT NULL,
-      device_id TEXT REFERENCES iot_devices(id),
-      current_lat REAL NOT NULL,
-      current_lng REAL NOT NULL,
-      current_speed_knots REAL NOT NULL DEFAULT 0,
-      current_heading_deg REAL NOT NULL DEFAULT 0,
-      current_altitude_meters REAL NOT NULL DEFAULT 0,
-      origin_name TEXT NOT NULL,
-      destination_name TEXT NOT NULL,
-      cargo_description TEXT NOT NULL,
-      cargo_category TEXT NOT NULL DEFAULT 'GENERAL',
-      min_temp_celsius REAL,
-      max_temp_celsius REAL,
-      planned_eta TEXT NOT NULL,
-      predicted_eta TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'IN_TRANSIT',
-      updated_at TEXT NOT NULL
-    );
-  `);
-
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS telemetry_readings (
-      id TEXT PRIMARY KEY,
-      asset_id TEXT NOT NULL REFERENCES tracked_assets(id),
-      device_id TEXT REFERENCES iot_devices(id),
-      timestamp TEXT NOT NULL,
-      lat REAL NOT NULL,
-      lng REAL NOT NULL,
-      speed_knots REAL NOT NULL DEFAULT 0,
-      heading_deg REAL NOT NULL DEFAULT 0,
-      altitude_meters REAL NOT NULL DEFAULT 0,
-      temperature_celsius REAL,
-      humidity_pct REAL,
-      shock_g_force REAL NOT NULL DEFAULT 0.0,
-      door_open INTEGER NOT NULL DEFAULT 0,
-      seal_tampered INTEGER NOT NULL DEFAULT 0,
-      battery_pct INTEGER NOT NULL DEFAULT 100
-    );
-  `);
-
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS geofences (
-      id TEXT PRIMARY KEY,
-      name TEXT NOT NULL,
-      type TEXT NOT NULL,
-      center_lat REAL NOT NULL,
-      center_lng REAL NOT NULL,
-      radius_meters REAL NOT NULL,
-      polygon_coordinates_json TEXT,
-      trigger_on TEXT NOT NULL DEFAULT 'BOTH',
-      created_at TEXT NOT NULL
-    );
-  `);
-
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS telemetry_alerts (
-      id TEXT PRIMARY KEY,
-      asset_id TEXT NOT NULL REFERENCES tracked_assets(id),
-      severity TEXT NOT NULL,
-      alert_type TEXT NOT NULL,
-      message TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'ACTIVE',
-      metric_value TEXT,
-      threshold_value TEXT,
-      created_at TEXT NOT NULL,
-      resolved_at TEXT,
-      resolved_by TEXT
-    );
-  `);
-
   const now = new Date();
   const isoNow = now.toISOString();
 
   // 2. Clear old data
   await db.delete(telemetryAlerts);
   await db.delete(telemetryReadings);
+  // Control tower incidents keep a foreign key to tracked assets (the
+  // remediation seed links them), so unlink them before the assets go.
+  await db.update(controlTowerIncidents).set({ assetId: null });
   await db.delete(trackedAssets);
   await db.delete(iotDevices);
   await db.delete(geofences);

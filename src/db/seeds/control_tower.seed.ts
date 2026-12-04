@@ -1,104 +1,32 @@
 import { db } from "../index.js";
-import { sql } from "drizzle-orm";
+import { asc, sql } from "drizzle-orm";
+import { shipments } from "../schema/index.js";
 
 export async function seedControlTower(): Promise<void> {
   console.log(
     "🌱 Initializing and seeding Autonomous Logistics Control Tower...",
   );
 
-  await db.run(sql`DROP TABLE IF EXISTS incident_reroute_options;`);
-  await db.run(sql`DROP TABLE IF EXISTS control_tower_incidents;`);
-  await db.run(sql`DROP TABLE IF EXISTS customs_ics2_declarations;`);
-  await db.run(sql`DROP TABLE IF EXISTS freight_audit_disputes;`);
-
-  // 1. Create SQLite tables if not exists
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS control_tower_incidents (
-      id TEXT PRIMARY KEY,
-      incident_number TEXT NOT NULL UNIQUE,
-      shipment_id TEXT,
-      asset_id TEXT,
-      incident_type TEXT NOT NULL,
-      severity TEXT NOT NULL,
-      title TEXT NOT NULL,
-      description TEXT NOT NULL,
-      location_name TEXT,
-      location_lat REAL,
-      location_lng REAL,
-      status TEXT NOT NULL DEFAULT 'OPEN',
-      auto_resolved INTEGER NOT NULL DEFAULT 0,
-      impact_amount_eur REAL NOT NULL DEFAULT 0,
-      delay_hours REAL NOT NULL DEFAULT 0,
-      sla_deadline TEXT,
-      assigned_to TEXT,
-      resolution_action TEXT,
-      resolved_at TEXT,
-      resolved_by TEXT,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
-      updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-  `);
-
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS incident_reroute_options (
-      id TEXT PRIMARY KEY,
-      incident_id TEXT NOT NULL REFERENCES control_tower_incidents(id) ON DELETE CASCADE,
-      option_name TEXT NOT NULL,
-      transport_mode TEXT NOT NULL,
-      corridor_description TEXT NOT NULL,
-      eta_delta_hours REAL NOT NULL,
-      cost_delta_eur REAL NOT NULL,
-      co2_delta_kg REAL NOT NULL,
-      feasibility_score INTEGER NOT NULL DEFAULT 85,
-      is_recommended INTEGER NOT NULL DEFAULT 0,
-      execution_status TEXT NOT NULL DEFAULT 'PROPOSED',
-      legs_json TEXT,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-  `);
-
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS customs_ics2_declarations (
-      id TEXT PRIMARY KEY,
-      mrn TEXT NOT NULL UNIQUE,
-      shipment_id TEXT,
-      declaration_type TEXT NOT NULL DEFAULT 'ENS',
-      filing_status TEXT NOT NULL DEFAULT 'SUBMITTED',
-      risk_circuit TEXT NOT NULL DEFAULT 'GREEN',
-      declarant_eori TEXT NOT NULL,
-      customs_office_code TEXT NOT NULL,
-      security_assessment_score INTEGER NOT NULL DEFAULT 98,
-      submitted_at TEXT NOT NULL,
-      cleared_at TEXT,
-      notes TEXT,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-  `);
-
-  await db.run(sql`
-    CREATE TABLE IF NOT EXISTS freight_audit_disputes (
-      id TEXT PRIMARY KEY,
-      dispute_code TEXT NOT NULL UNIQUE,
-      invoice_line_id TEXT,
-      carrier_invoice_id TEXT,
-      shipment_id TEXT,
-      claimed_amount REAL NOT NULL,
-      expected_amount REAL NOT NULL,
-      disputed_amount REAL NOT NULL,
-      reason TEXT NOT NULL,
-      status TEXT NOT NULL DEFAULT 'OPEN',
-      carrier_response_date TEXT,
-      resolution_note TEXT,
-      debit_note_number TEXT,
-      created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-    );
-  `);
-
   // Clear existing to avoid duplicate conflicts during re-seed
   await db.run(sql`DELETE FROM incident_reroute_options;`);
   await db.run(sql`DELETE FROM control_tower_incidents;`);
   await db.run(sql`DELETE FROM customs_ics2_declarations;`);
   await db.run(sql`DELETE FROM freight_audit_disputes;`);
+
+  // The tables keep their foreign keys to shipments and users, so the demo rows
+  // point at shipments the operations seed already created.
+  const demoShipments = await db
+    .select({ id: shipments.id })
+    .from(shipments)
+    .orderBy(asc(shipments.createdAt), asc(shipments.id))
+    .limit(18);
+  if (demoShipments.length === 0) {
+    throw new Error(
+      "Control tower seed needs shipments: run the operations seed first.",
+    );
+  }
+  const demoShipment = (n: number): string =>
+    demoShipments[(n - 1) % demoShipments.length].id;
 
   // 2. Pre-seed Incidents
   const now = new Date();
@@ -118,7 +46,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_001',
       'INC-2026-0814',
-      'SH-1001',
+      ${demoShipment(1)},
       'PORT_CONGESTION',
       'CRITICAL',
       'Huelga de Estibadores y Bloqueo de Muelles en Puerto de Valencia',
@@ -131,7 +59,7 @@ export async function seedControlTower(): Promise<void> {
       1850.00,
       48.0,
       ${sla1},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -139,7 +67,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_002',
       'INC-2026-0815',
-      'SH-1002',
+      ${demoShipment(2)},
       'COLD_CHAIN_BREACH',
       'HIGH',
       'Alarma de Temperatura en Contenedor Reefer Farma GDP (+9.2°C)',
@@ -152,7 +80,7 @@ export async function seedControlTower(): Promise<void> {
       3200.00,
       4.5,
       ${sla2},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -160,7 +88,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_003',
       'INC-2026-0816',
-      'SH-1003',
+      ${demoShipment(3)},
       'CUSTOMS_HOLD',
       'MEDIUM',
       'Retención Aduanera Circuito Naranja - Falta Certificado EUR.1',
@@ -173,7 +101,7 @@ export async function seedControlTower(): Promise<void> {
       450.00,
       8.0,
       ${sla3},
-      'usr_customs_01',
+      'customs_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -181,7 +109,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_004',
       'INC-2026-0817',
-      'SH-1004',
+      ${demoShipment(4)},
       'ROAD_ACCIDENT',
       'LOW',
       'Avería Menor Neumático de Tractora - Auto-Resuelto por Protocolo',
@@ -194,17 +122,17 @@ export async function seedControlTower(): Promise<void> {
       280.00,
       2.0,
       ${sla3},
-      'usr_ops_01',
+      'operator_user_id',
       'CORRECTIVE_CMR — Electronic e-CMR & Gate Stamped: Digital e-CMR electronic signature and Carta de Porte validated with haulier and terminal gate agent.',
       ${resolvedTime},
-      'usr_ops_01',
+      'operator_user_id',
       ${now.toISOString()},
       ${now.toISOString()}
     ),
     (
       'inc_005',
       'INC-2026-0818',
-      'SH-1005',
+      ${demoShipment(5)},
       'CANAL_BLOCKAGE',
       'CRITICAL',
       'Restricción Severa de Tránsito y Congestión en Canal de Suez',
@@ -217,7 +145,7 @@ export async function seedControlTower(): Promise<void> {
       6400.00,
       192.0,
       ${sla1},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -225,7 +153,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_006',
       'INC-2026-0819',
-      'SH-1006',
+      ${demoShipment(6)},
       'SEVERE_WEATHER',
       'HIGH',
       'Temporal Fuerza 9 en Golfo de Vizcaya y Desvío Preventivo',
@@ -238,7 +166,7 @@ export async function seedControlTower(): Promise<void> {
       2400.00,
       36.0,
       ${sla1},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -246,7 +174,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_007',
       'INC-2026-0820',
-      'SH-1007',
+      ${demoShipment(7)},
       'RAIL_DISRUPTION',
       'HIGH',
       'Avería de Catenaria y Bloqueo en Corredor Mediterráneo RFC 6',
@@ -259,7 +187,7 @@ export async function seedControlTower(): Promise<void> {
       1650.00,
       14.0,
       ${sla2},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -267,7 +195,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_008',
       'INC-2026-0821',
-      'SH-1008',
+      ${demoShipment(8)},
       'CANAL_RESTRICTION',
       'CRITICAL',
       'Restricción de Calado en Canal de Panamá (Lago Gatún)',
@@ -280,7 +208,7 @@ export async function seedControlTower(): Promise<void> {
       8900.00,
       72.0,
       ${sla1},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -288,7 +216,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_009',
       'INC-2026-0822',
-      'SH-1009',
+      ${demoShipment(9)},
       'COLD_CHAIN_EXCURSION',
       'CRITICAL',
       'Alarma de Excursión Térmica en Bodega Aérea Frankfurt (+14°C)',
@@ -301,17 +229,17 @@ export async function seedControlTower(): Promise<void> {
       14500.00,
       6.0,
       ${sla2},
-      'usr_customs_01',
+      'customs_user_id',
       'GDP_THERMAL_RELEASE — Mean Kinetic Temperature (MKT) verified within stability budget; Responsible Person QP certified batch release.',
       ${resolvedTime},
-      'usr_customs_01',
+      'customs_user_id',
       ${now.toISOString()},
       ${now.toISOString()}
     ),
     (
       'inc_010',
       'INC-2026-0823',
-      'SH-1010',
+      ${demoShipment(10)},
       'DANGEROUS_GOODS_LEAK',
       'HIGH',
       'Micro-Goteo en Válvula de Cisterna Química ADR Clase 8 (UN 1824)',
@@ -324,7 +252,7 @@ export async function seedControlTower(): Promise<void> {
       2100.00,
       8.5,
       ${sla3},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -332,7 +260,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_011',
       'INC-2026-0824',
-      'SH-1011',
+      ${demoShipment(11)},
       'TOS_CYBER_OUTAGE',
       'HIGH',
       'Caída Informática de Sistema Operativo (TOS) en Eurogate Hamburgo',
@@ -345,7 +273,7 @@ export async function seedControlTower(): Promise<void> {
       3800.00,
       18.0,
       ${sla1},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -353,7 +281,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_012',
       'INC-2026-0825',
-      'SH-1012',
+      ${demoShipment(12)},
       'SECURITY_SEAL_TAMPER',
       'HIGH',
       'Apertura No Autorizada de Precinto Inteligente ISO 17712 en Lyon',
@@ -366,17 +294,17 @@ export async function seedControlTower(): Promise<void> {
       5200.00,
       5.0,
       ${sla2},
-      'usr_ops_01',
+      'operator_user_id',
       'SEAL_VERIFICATION — ISO 17712 high-security seal verified intact with 7-point container inspection; chain of custody unbroken.',
       ${resolvedTime},
-      'usr_ops_01',
+      'operator_user_id',
       ${now.toISOString()},
       ${now.toISOString()}
     ),
     (
       'inc_013',
       'INC-2026-0826',
-      'SH-1013',
+      ${demoShipment(13)},
       'PHYTO_HOLD',
       'MEDIUM',
       'Retención Sanidad Vegetal SOIVRE en Algeciras (Cítricos Import)',
@@ -389,17 +317,17 @@ export async function seedControlTower(): Promise<void> {
       1750.00,
       48.0,
       ${sla3},
-      'usr_customs_01',
+      'customs_user_id',
       'CUSTOMS_RELEASE — Physical inspection cleared by AEAT customs authorities with zero discrepancy; release levante generated.',
       ${resolvedTime},
-      'usr_customs_01',
+      'customs_user_id',
       ${now.toISOString()},
       ${now.toISOString()}
     ),
     (
       'inc_014',
       'INC-2026-0827',
-      'SH-1014',
+      ${demoShipment(14)},
       'AIR_CARGO_CONGESTION',
       'HIGH',
       'Congestión Crítica y Retraso en Rampa de PVG Shanghai Pudong',
@@ -412,7 +340,7 @@ export async function seedControlTower(): Promise<void> {
       7600.00,
       72.0,
       ${sla1},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -420,7 +348,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_015',
       'INC-2026-0828',
-      'SH-1015',
+      ${demoShipment(15)},
       'RIVER_LOW_WATER',
       'MEDIUM',
       'Bajamar Severa en el Rin (Paso Kaub < 40 cm) y Restricción Fluvial',
@@ -433,7 +361,7 @@ export async function seedControlTower(): Promise<void> {
       2900.00,
       36.0,
       ${sla3},
-      'usr_ops_01',
+      'operator_user_id',
       NULL, NULL, NULL,
       ${now.toISOString()},
       ${now.toISOString()}
@@ -441,7 +369,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'inc_016',
       'INC-2026-0829',
-      'SH-1016',
+      ${demoShipment(16)},
       'DEMURRAGE_EXPOSURE',
       'HIGH',
       'Riesgo de Expiración de Días Libres de Demora (Día 6 de 7) en RWG Rotterdam',
@@ -454,17 +382,17 @@ export async function seedControlTower(): Promise<void> {
       1420.00,
       24.0,
       ${sla2},
-      'usr_ops_01',
+      'operator_user_id',
       'DEMURRAGE_WAIVER — Demurrage & detention waiver authorized by carrier management due to port terminal berth congestion.',
       ${resolvedTime},
-      'usr_ops_01',
+      'operator_user_id',
       ${now.toISOString()},
       ${now.toISOString()}
     ),
     (
       'inc_017',
       'INC-2026-0830',
-      'SH-1017',
+      ${demoShipment(17)},
       'FORCE_MAJEURE_WEATHER',
       'MEDIUM',
       'Cierre Temporal de Puerto de Brest por Borrasca Atlántica',
@@ -477,17 +405,17 @@ export async function seedControlTower(): Promise<void> {
       1890.00,
       18.0,
       ${sla3},
-      'usr_ops_01',
+      'operator_user_id',
       'FORCE_MAJEURE_WAIVER — Force majeure weather delay acknowledged; customer signed transit schedule and demurrage liability waiver.',
       ${resolvedTime},
-      'usr_ops_01',
+      'operator_user_id',
       ${now.toISOString()},
       ${now.toISOString()}
     ),
     (
       'inc_018',
       'INC-2026-0831',
-      'SH-1018',
+      ${demoShipment(18)},
       'CORRIDOR_BLOCKAGE',
       'HIGH',
       'Corte de Autovía A-2 por Desprendimiento y Desvío a Lanzadera tmZ',
@@ -500,10 +428,10 @@ export async function seedControlTower(): Promise<void> {
       2150.00,
       12.0,
       ${sla1},
-      'usr_ops_01',
+      'operator_user_id',
       'ALTERNATIVE_RAIL — Alternative intermodal rail corridor activated (tmZ-BEST Zaragoza-Barcelona shuttle) bypassing motorway stoppage.',
       ${resolvedTime},
-      'usr_ops_01',
+      'operator_user_id',
       ${now.toISOString()},
       ${now.toISOString()}
     );
@@ -680,7 +608,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_001',
       '26ES000001928472B3',
-      'SH-1001',
+      ${demoShipment(1)},
       'ENS',
       'CLEARED',
       'GREEN',
@@ -693,7 +621,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_002',
       '26ES000002819401C9',
-      'SH-1003',
+      ${demoShipment(3)},
       'ENS',
       'HELD_FOR_INSPECTION',
       'ORANGE',
@@ -706,7 +634,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_003',
       '26ES000003719284D1',
-      'SH-1005',
+      ${demoShipment(5)},
       'ENS',
       'HELD_FOR_INSPECTION',
       'RED',
@@ -719,7 +647,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_004',
       '26NL000004928172E4',
-      'SH-1006',
+      ${demoShipment(6)},
       'ENS',
       'CLEARED',
       'GREEN',
@@ -732,7 +660,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_005',
       '26DE000005829103F5',
-      'SH-1009',
+      ${demoShipment(9)},
       'ENS',
       'CLEARED',
       'GREEN',
@@ -745,7 +673,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_006',
       '26FR000006738291G6',
-      'SH-1010',
+      ${demoShipment(10)},
       'ENS',
       'HELD_FOR_INSPECTION',
       'ORANGE',
@@ -758,7 +686,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_007',
       '26ES000007819204H7',
-      'SH-1011',
+      ${demoShipment(11)},
       'SSD',
       'CLEARED',
       'GREEN',
@@ -771,7 +699,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_008',
       '26ES000008920193J8',
-      'SH-1013',
+      ${demoShipment(13)},
       'ENS',
       'HELD_FOR_INSPECTION',
       'RED',
@@ -784,7 +712,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_009',
       '26BE000009182736K9',
-      'SH-1014',
+      ${demoShipment(14)},
       'ENS',
       'CLEARED',
       'GREEN',
@@ -797,7 +725,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'ics2_010',
       '26ES000010293847L0',
-      'SH-1015',
+      ${demoShipment(15)},
       'ENS',
       'CLEARED',
       'GREEN',
@@ -818,7 +746,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'dsp_001',
       'DSP-2026-0042',
-      'SH-1001',
+      ${demoShipment(1)},
       5450.00,
       4000.00,
       1450.00,
@@ -831,7 +759,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'dsp_002',
       'DSP-2026-0043',
-      'SH-1004',
+      ${demoShipment(4)},
       2185.00,
       1800.00,
       385.00,
@@ -844,7 +772,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'dsp_003',
       'DSP-2026-0044',
-      'SH-1006',
+      ${demoShipment(6)},
       1250.00,
       950.00,
       300.00,
@@ -857,7 +785,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'dsp_004',
       'DSP-2026-0045',
-      'SH-1007',
+      ${demoShipment(7)},
       3400.00,
       2800.00,
       600.00,
@@ -870,7 +798,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'dsp_005',
       'DSP-2026-0046',
-      'SH-1008',
+      ${demoShipment(8)},
       4200.00,
       3200.00,
       1000.00,
@@ -883,7 +811,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'dsp_006',
       'DSP-2026-0047',
-      'SH-1009',
+      ${demoShipment(9)},
       850.00,
       450.00,
       400.00,
@@ -896,7 +824,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'dsp_007',
       'DSP-2026-0048',
-      'SH-1011',
+      ${demoShipment(11)},
       1890.00,
       1420.00,
       470.00,
@@ -909,7 +837,7 @@ export async function seedControlTower(): Promise<void> {
     (
       'dsp_008',
       'DSP-2026-0049',
-      'SH-1014',
+      ${demoShipment(14)},
       2450.00,
       1980.00,
       470.00,
