@@ -1,1 +1,0 @@
-export{t as Security,t as default}from"./Security-YPEu8T3y.js";
