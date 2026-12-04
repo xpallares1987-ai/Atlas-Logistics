@@ -1,0 +1,1 @@
+export{t as Dossier,t as default}from"./Dossier-pjAQ_Nts.js";
