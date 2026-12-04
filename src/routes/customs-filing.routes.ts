@@ -6,6 +6,7 @@
  * @see {@link docs/adr/0038-customs-mtls-and-regulatory-filing-gateway.md}
  */
 
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
 import {
   customsGatewayService,
@@ -86,6 +87,16 @@ const TRANSMISSION_SCHEMA = openApiObject(TRANSMISSION_PROPERTIES);
 // ============================================================================
 
 export const customsFilingRoutes: FastifyPluginAsync = async (fastify) => {
+  // Customs filings are lodged with the operator's own PKI certificates, and
+  // the gateway keys them by a tenantId the client sends, so the whole
+  // gateway is operator-only: tenant-bound callers are refused.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (
+      refuseTenantBoundCaller(reply, "Customs filings and signing certificates")
+    )
+      return reply;
+  });
+
   /**
    * POST /api/customs/certificates
    * Registers a PKI digital certificate in the secure catalog.

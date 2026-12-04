@@ -24,6 +24,22 @@ import {
   openApiObject,
 } from "../openapi.schemas.js";
 import { actorFromRequest } from "../../lib/request-actor.js";
+import {
+  getCurrentTenant,
+  isTenantBoundCaller,
+} from "../../lib/tenancy/tenancy-context.js";
+
+/**
+ * The tenant whose plans a request reads or changes. A tenant-bound caller is
+ * pinned to its own company whatever tenantId it sends (ADR 0076); operator
+ * staff may name any tenant.
+ */
+function pinTenant(requested?: string): string | undefined {
+  if (isTenantBoundCaller()) {
+    return getCurrentTenant()?.organizationId ?? "__UNBOUNDED_TENANT_DENIED__";
+  }
+  return requested;
+}
 
 // ============================================================================
 // 1. OPENAPI SCHEMA DEFINITIONS
@@ -122,7 +138,10 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request, reply) => {
-      const plans = await listResolutionPlans(request.query);
+      const plans = await listResolutionPlans({
+        ...request.query,
+        tenantId: pinTenant(request.query.tenantId),
+      });
       return reply.send(plans);
     },
   );
@@ -155,7 +174,7 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
       },
     },
     async (request, reply) => {
-      const tenantId = request.query.tenantId ?? "tenant_default";
+      const tenantId = pinTenant(request.query.tenantId) ?? "tenant_default";
       const result = await getResolutionPlanDetail(request.params.id, tenantId);
 
       if (!result) {
@@ -200,7 +219,7 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
     async (request, reply) => {
       try {
         const plans = await synthesizeResolutionPlansForException(
-          request.body,
+          { ...request.body, tenantId: pinTenant(request.body.tenantId) },
           actorFromRequest(request),
         );
         return reply.send(plans);
@@ -247,7 +266,7 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
         const executed = await executeResolutionPlan(
           {
             planId: request.params.id,
-            tenantId: request.body?.tenantId,
+            tenantId: pinTenant(request.body?.tenantId),
             notes: request.body?.notes,
           },
           actorFromRequest(request),
@@ -298,7 +317,7 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
           {
             planId: request.params.id,
             reason: request.body.reason,
-            tenantId: request.body.tenantId,
+            tenantId: pinTenant(request.body.tenantId),
           },
           actorFromRequest(request),
         );
