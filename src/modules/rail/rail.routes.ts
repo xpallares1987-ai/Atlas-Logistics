@@ -4,6 +4,7 @@
  * @module @atlas/api/modules/rail/routes
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
 import { db } from "../../db/index.js";
 import {
@@ -41,6 +42,12 @@ import {
 const RAIL_TAG = ["Intermodal Rail Freight"] as const;
 
 export const railRoutes: FastifyPluginAsync = async (fastify) => {
+  // Rail consignments, wagons and train consists carry no owning company, so
+  // the whole rail book is operator-only: tenant-bound callers are refused.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Rail operations")) return reply;
+  });
+
   // Authentication hook (parent app.ts authMiddleware enforces authentication;
   // fail closed on malformed Bearer headers even when mounted standalone)
   fastify.addHook("onRequest", async (req, reply) => {

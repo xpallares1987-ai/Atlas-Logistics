@@ -26,6 +26,10 @@ const NO_TENANT_DATA: Readonly<Record<string, string>> = {
   "src/routes/auth.routes.ts": "the caller's own identity and sessions",
   "src/modules/passkeys/passkeys.routes.ts":
     "the caller's own WebAuthn credentials",
+  "src/routes/settings.routes.ts":
+    "the caller's own profile, password and company",
+  "src/routes/schedules.routes.ts":
+    "shared carrier sailing schedules and lane rates",
 };
 
 /** Route files whose list queries are scoped inside the service they call. */
@@ -49,8 +53,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/carbon/carbon-insetting-glec.routes.ts",
   "src/modules/cargo-insurance/cargo-insurance.routes.ts",
   "src/modules/chartering/chartering-laytime.routes.ts",
-  "src/modules/cross-border/cross-border.routes.ts",
-  "src/modules/customs-warehouse/customs-warehouse.routes.ts",
   "src/modules/customs/customs-pca.routes.ts",
   "src/modules/customs/customs-valuation.routes.ts",
   "src/modules/customs/dual-use-control.routes.ts",
@@ -77,14 +79,11 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/port-congestion/port-congestion.routes.ts",
   "src/modules/rail/cim-smgs.routes.ts",
   "src/modules/rail/rail-gauge-axle.routes.ts",
-  "src/modules/rail/rail.routes.ts",
   "src/modules/reefer/reefer-cold-treatment.routes.ts",
-  "src/modules/road-freight/road-freight.routes.ts",
   "src/modules/smart-contracts/smart-contracts.routes.ts",
   "src/modules/stowage/stowage.routes.ts",
   "src/modules/trade-finance/trade-finance.routes.ts",
   "src/routes/addresses.routes.ts",
-  "src/routes/ai.routes.ts",
   "src/routes/air-cargo/air-cargo-clearing.routes.ts",
   "src/routes/bpmn.routes.ts",
   "src/routes/carbon.routes.ts",
@@ -111,10 +110,8 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/operations/intermodal.routes.ts",
   "src/routes/organization.routes.ts",
   "src/routes/purchase-orders.routes.ts",
-  "src/routes/schedules.routes.ts",
   "src/routes/scm-v1.routes.ts",
   "src/routes/scm/resolution-plans.routes.ts",
-  "src/routes/settings.routes.ts",
   "src/routes/supply-chain-visibility.routes.ts",
   "src/routes/telemetry.routes.ts",
   "src/routes/unece-transport.routes.ts",

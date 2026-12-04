@@ -4,6 +4,7 @@
  * @module @atlas/api/modules/customs-warehouse/routes
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyInstance } from "fastify";
 import { db } from "../../db/index.js";
 import {
@@ -32,6 +33,13 @@ import {
 const CUSTOMS_WAREHOUSE_TAG = ["Customs Bonded Warehouse"] as const;
 
 export async function customsWarehouseRoutes(app: FastifyInstance) {
+  // Bonded lots name their depositor by name and EORI, not by company id, so
+  // the customs warehouse book is operator-only: tenant-bound callers are refused.
+  app.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Customs warehouse records"))
+      return reply;
+  });
+
   // 1. List Customs Facilities (DA, DDA, ADT, ZF) with 1:1 address resolution
   app.get(
     "/facilities",
