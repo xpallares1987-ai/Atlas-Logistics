@@ -12,6 +12,25 @@ import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
 import { eq, and } from "drizzle-orm";
 import { randomUUID } from "crypto";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
+
+/**
+ * Whether the caller may act on a carrier demurrage invoice: operator staff
+ * see every invoice, everyone else only those of its company's shipments.
+ */
+async function demurrageInvoiceVisible(invoiceId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: schema.demurrageInvoices.id })
+    .from(schema.demurrageInvoices)
+    .where(
+      and(
+        eq(schema.demurrageInvoices.id, invoiceId),
+        scopeToTenantShipments(schema.demurrageInvoices.shipmentId),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -176,7 +195,9 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
         };
 
         const query = db.select().from(schema.demurrageInvoices);
-        const conditions = [];
+        const conditions = [
+          scopeToTenantShipments(schema.demurrageInvoices.shipmentId),
+        ];
         if (shipmentId) {
           conditions.push(eq(schema.demurrageInvoices.shipmentId, shipmentId));
         }
@@ -186,10 +207,7 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
           );
         }
 
-        const invoices =
-          conditions.length > 0
-            ? await query.where(and(...conditions))
-            : await query;
+        const invoices = await query.where(and(...conditions));
 
         const enrichedInvoices = await Promise.all(
           invoices.map(async (inv) => {
@@ -244,7 +262,7 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
         }),
         response: {
           201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -272,6 +290,11 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
             message:
               "invoiceId, startDate, endDate, daysSuspended, and reason are required.",
           });
+        }
+        if (!(await demurrageInvoiceVisible(invoiceId))) {
+          return reply
+            .status(404)
+            .send({ error: "Demurrage invoice not found" });
         }
 
         const suspensionId = `dsusp_${randomUUID().substring(0, 8)}`;
@@ -320,7 +343,7 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
         }),
         response: {
           201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -345,6 +368,11 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
             message:
               "invoiceId, disputedAmountUsd, revisedPayableUsd, and fmcRuleClause are required.",
           });
+        }
+        if (!(await demurrageInvoiceVisible(invoiceId))) {
+          return reply
+            .status(404)
+            .send({ error: "Demurrage invoice not found" });
         }
 
         const disputeId = `ddisp_${randomUUID().substring(0, 8)}`;

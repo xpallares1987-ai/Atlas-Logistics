@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
+// The caller is operator staff, who see every company's shipments (ADR 0076).
 vi.mock("../../middleware/auth.js", () => ({
-  authMiddleware: vi.fn(async () => {}),
+  authMiddleware: vi.fn(async (req: { user?: unknown }) => {
+    req.user = { id: "test-admin", role: "ADMIN", companyId: "c-1" };
+  }),
   requireRole: vi.fn(() => async () => {}),
 }));
 

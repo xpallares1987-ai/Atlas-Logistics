@@ -8,6 +8,8 @@
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { intermodalDispatchService } from "../../services/operations/intermodal-dispatch.service.js";
+import { intermodalDispatchOrders } from "../../db/schema/index.js";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import { RoutingEvaluationRequest } from "../../scm/engines/intermodal-dispatch.engine.js";
 import {
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
@@ -206,7 +208,10 @@ export const intermodalRoutes: FastifyPluginAsync = async (
     },
     async (request, reply) => {
       try {
-        const orders = await intermodalDispatchService.listDispatchOrders();
+        // Tenant-bound callers only see dispatch orders of their shipments.
+        const orders = await intermodalDispatchService.listDispatchOrders(
+          scopeToTenantShipments(intermodalDispatchOrders.shipmentId),
+        );
         return reply.send({ data: orders });
       } catch (err: unknown) {
         request.log.error(err, "Failed to list dispatch orders");

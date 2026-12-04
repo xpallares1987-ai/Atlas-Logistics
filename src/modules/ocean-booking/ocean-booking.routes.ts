@@ -10,7 +10,8 @@ import { ContainerIsoType } from "@atlas/shared";
 import { oceanBookingService } from "./ocean-booking.service.js";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
-import { eq, or } from "drizzle-orm";
+import { and, eq, or } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -93,7 +94,30 @@ interface RateLocksQuery {
 
 const OCEAN_BOOKING_TAG = ["Ocean Booking & DCSA"] as const;
 
+/** Ocean booking details visible to the caller: its company's shipments only (ADR 0076). */
+const detailsScope = () =>
+  scopeToTenantShipments(schema.oceanBookingDetails.shipmentId);
+
 export const oceanBookingRoutes: FastifyPluginAsync = async (fastify) => {
+  // The /:id routes (shipping instructions, draft B/L) answer 404 when the
+  // ocean booking belongs to another company's shipment.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const id = (request.params as { id?: string } | undefined)?.id;
+    const scope = detailsScope();
+    if (!id || !scope) return;
+    const [visible] = await db
+      .select({ id: schema.oceanBookingDetails.id })
+      .from(schema.oceanBookingDetails)
+      .where(and(eq(schema.oceanBookingDetails.id, id), scope))
+      .limit(1);
+    if (!visible) {
+      return reply.status(404).send({
+        error: "OCEAN_BOOKING_NOT_FOUND",
+        message: "No ocean booking details found matching criteria.",
+      });
+    }
+  });
+
   // 1. GET /api/ocean-booking/details
   fastify.get(
     "/details",
@@ -125,9 +149,12 @@ export const oceanBookingRoutes: FastifyPluginAsync = async (fastify) => {
             .select()
             .from(schema.oceanBookingDetails)
             .where(
-              or(
-                eq(schema.oceanBookingDetails.bookingId, bookingId),
-                eq(schema.oceanBookingDetails.shipmentId, shipmentId),
+              and(
+                or(
+                  eq(schema.oceanBookingDetails.bookingId, bookingId),
+                  eq(schema.oceanBookingDetails.shipmentId, shipmentId),
+                ),
+                detailsScope(),
               ),
             )
             .limit(1);
@@ -135,18 +162,29 @@ export const oceanBookingRoutes: FastifyPluginAsync = async (fastify) => {
           [details] = await db
             .select()
             .from(schema.oceanBookingDetails)
-            .where(eq(schema.oceanBookingDetails.bookingId, bookingId))
+            .where(
+              and(
+                eq(schema.oceanBookingDetails.bookingId, bookingId),
+                detailsScope(),
+              ),
+            )
             .limit(1);
         } else if (shipmentId) {
           [details] = await db
             .select()
             .from(schema.oceanBookingDetails)
-            .where(eq(schema.oceanBookingDetails.shipmentId, shipmentId))
+            .where(
+              and(
+                eq(schema.oceanBookingDetails.shipmentId, shipmentId),
+                detailsScope(),
+              ),
+            )
             .limit(1);
         } else {
           [details] = await db
             .select()
             .from(schema.oceanBookingDetails)
+            .where(detailsScope())
             .limit(1);
         }
 

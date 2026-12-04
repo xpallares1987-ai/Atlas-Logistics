@@ -18,7 +18,8 @@ import {
 } from "@atlas/shared";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -122,6 +123,10 @@ const AxleEvaluationRequestSchema = z.object({
 
 const STOWAGE_TAG = ["3D Stowage & Load Optimization"] as const;
 
+/** Stowage plans visible to the caller: its company's shipments only (ADR 0076). */
+const planScope = () =>
+  scopeToTenantShipments(schema.containerStowagePlans.shipmentId);
+
 export const stowageRoutes: FastifyPluginAsync = async (fastify) => {
   // 1. GET /api/stowage/plans
   fastify.get(
@@ -138,7 +143,10 @@ export const stowageRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       try {
-        const plans = await db.select().from(schema.containerStowagePlans);
+        const plans = await db
+          .select()
+          .from(schema.containerStowagePlans)
+          .where(planScope());
         return reply.status(200).send(plans);
       } catch (err: unknown) {
         request.log.error(err, "Failed to list stowage plans");
@@ -180,18 +188,29 @@ export const stowageRoutes: FastifyPluginAsync = async (fastify) => {
           [plan] = await db
             .select()
             .from(schema.containerStowagePlans)
-            .where(eq(schema.containerStowagePlans.containerId, containerId))
+            .where(
+              and(
+                eq(schema.containerStowagePlans.containerId, containerId),
+                planScope(),
+              ),
+            )
             .limit(1);
         } else if (shipmentId) {
           [plan] = await db
             .select()
             .from(schema.containerStowagePlans)
-            .where(eq(schema.containerStowagePlans.shipmentId, shipmentId))
+            .where(
+              and(
+                eq(schema.containerStowagePlans.shipmentId, shipmentId),
+                planScope(),
+              ),
+            )
             .limit(1);
         } else {
           [plan] = await db
             .select()
             .from(schema.containerStowagePlans)
+            .where(planScope())
             .limit(1);
         }
 
@@ -205,7 +224,12 @@ export const stowageRoutes: FastifyPluginAsync = async (fastify) => {
         const dbCargoItems = await db
           .select()
           .from(schema.cargoItems)
-          .where(eq(schema.cargoItems.containerId, plan.containerId));
+          .where(
+            and(
+              eq(schema.cargoItems.containerId, plan.containerId),
+              scopeToTenantShipments(schema.cargoItems.shipmentId),
+            ),
+          );
 
         const parsedItems: unknown[] =
           dbCargoItems.length > 0
@@ -279,7 +303,10 @@ export const stowageRoutes: FastifyPluginAsync = async (fastify) => {
           .select()
           .from(schema.containerStowagePlans)
           .where(
-            eq(schema.containerStowagePlans.containerId, targetContainerId),
+            and(
+              eq(schema.containerStowagePlans.containerId, targetContainerId),
+              planScope(),
+            ),
           )
           .limit(1);
 

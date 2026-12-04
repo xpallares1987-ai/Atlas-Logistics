@@ -7,12 +7,22 @@
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { nctsTransitService } from "../../services/customs/ncts-transit.service.js";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import {
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
 } from "../openapi.schemas.js";
 
 export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
+  // NCTS transit operations are lodged by the operator as customs principal
+  // and draw on its guarantees, so they are operator-only: tenant-bound
+  // callers are refused.
+  app.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "NCTS transit operations")) {
+      return reply;
+    }
+  });
+
   // 1. List Transit Operations
   app.get(
     "/operations",
