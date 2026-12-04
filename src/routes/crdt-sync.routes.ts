@@ -12,8 +12,30 @@ import {
   StationPeerInput,
 } from "../services/crdt-sync.service.js";
 import { CrdtEntityType, CrdtDelta } from "../scm/engines/crdt-sync.engine.js";
+import {
+  getCurrentTenant,
+  isTenantBoundCaller,
+} from "../lib/tenancy/tenancy-context.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
+
+/**
+ * A tenant-bound caller always syncs its own company's replica, whatever
+ * tenantId it sends. Operator staff may name any tenant.
+ */
+function pinTenant(requested?: string): string | undefined {
+  if (isTenantBoundCaller()) {
+    return getCurrentTenant()?.organizationId ?? "__UNBOUNDED_TENANT_DENIED__";
+  }
+  return requested;
+}
 
 export const crdtSyncRoutes: FastifyPluginAsync = async (fastify) => {
+  // The station peer registry is the operator's own replication topology.
+  fastify.addHook("preHandler", async (request, reply) => {
+    if (!(request.routeOptions.url ?? "").endsWith("/peers")) return;
+    if (refuseTenantBoundCaller(reply, "CRDT station peers")) return reply;
+  });
+
   // 1. Pull Deltas
   fastify.post(
     "/pull",
@@ -80,7 +102,7 @@ export const crdtSyncRoutes: FastifyPluginAsync = async (fastify) => {
         clientNodeId: body.clientNodeId,
         clientVectorClock: body.clientVectorClock,
         entityTypes: body.entityTypes,
-        tenantId: body.tenantId,
+        tenantId: pinTenant(body.tenantId),
       });
 
       return reply.code(200).send(result);
@@ -168,7 +190,7 @@ export const crdtSyncRoutes: FastifyPluginAsync = async (fastify) => {
       const result = await crdtSyncService.pushDelta({
         delta: body.delta,
         appliedNodeId: body.appliedNodeId,
-        tenantId: body.tenantId,
+        tenantId: pinTenant(body.tenantId),
       });
 
       return reply.code(200).send(result);
@@ -301,9 +323,9 @@ export const crdtSyncRoutes: FastifyPluginAsync = async (fastify) => {
       };
       const query = request.query as { tenantId?: string };
       const tenant =
-        query?.tenantId ||
-        (request as { tenantId?: string }).tenantId ||
-        "tenant-default";
+        pinTenant(
+          query?.tenantId || (request as { tenantId?: string }).tenantId,
+        ) || "tenant-default";
       const state = await crdtSyncService.getState(
         params.entityType,
         params.id,

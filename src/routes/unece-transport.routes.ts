@@ -8,6 +8,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import {
   queryUneceTransportStatistics,
   syncUneceTransportStatistics,
@@ -104,6 +105,13 @@ const uneceTransportRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/sync",
     {
+      // The benchmarks are public statistics, but refreshing them calls
+      // UNECE and rewrites the shared table, so only operator staff may.
+      preHandler: async (_request, reply) => {
+        if (refuseTenantBoundCaller(reply, "UNECE statistics refresh")) {
+          return reply;
+        }
+      },
       schema: {
         tags: [...UNECE_TRANSPORT_TAG],
         summary: "Trigger live refresh from the UNECE PX-Web REST API",
