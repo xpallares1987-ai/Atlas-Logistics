@@ -36,6 +36,8 @@ const NO_TENANT_DATA: Readonly<Record<string, string>> = {
 const SCOPED_IN_SERVICE: Readonly<Record<string, string>> = {
   "src/modules/claims/claims.routes.ts":
     "src/modules/claims/cargo-claim.service.ts",
+  "src/modules/incoterms/incoterms.routes.ts":
+    "src/modules/incoterms/contract.service.ts",
   "src/modules/customs/customs-pca.routes.ts":
     "src/services/engine-evaluation.service.ts",
   "src/modules/customs/customs-valuation.routes.ts":
@@ -65,7 +67,6 @@ const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
  * from this list in the PR that scopes it.
  */
 const PENDING_LIST_SCOPING: readonly string[] = [
-  "src/modules/aeo-security/aeo-security.routes.ts",
   "src/modules/air-cargo/air-cargo.routes.ts",
   "src/modules/air-freight/uld-dispatch.routes.ts",
   "src/modules/bulk-operations/bulk-operations.routes.ts",
@@ -79,7 +80,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/fueleu/fueleu.routes.ts",
   "src/modules/general-average/general-average.routes.ts",
   "src/modules/iata-one-record/iata-one-record.routes.ts",
-  "src/modules/incoterms/incoterms.routes.ts",
   "src/modules/intermodal/dry-port-allocator.routes.ts",
   "src/modules/intermodal/inland-barge.routes.ts",
   "src/modules/maritime/feeder-stowage-lashing.routes.ts",
@@ -90,9 +90,7 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/rail/rail-gauge-axle.routes.ts",
   "src/modules/reefer/reefer-cold-treatment.routes.ts",
   "src/modules/smart-contracts/smart-contracts.routes.ts",
-  "src/modules/trade-finance/trade-finance.routes.ts",
   "src/routes/addresses.routes.ts",
-  "src/routes/air-cargo/air-cargo-clearing.routes.ts",
   "src/routes/bpmn.routes.ts",
   "src/routes/carbon.routes.ts",
   "src/routes/carrier-telemetry.routes.ts",
@@ -106,7 +104,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/exceptions.routes.ts",
   "src/routes/external-governance.routes.ts",
   "src/routes/financial.routes.ts",
-  "src/routes/financial/iso20022.routes.ts",
   "src/routes/marine-telemetry.routes.ts",
   "src/routes/operations.routes.ts",
   "src/routes/operations/crossdock-cfs.routes.ts",

@@ -5,6 +5,7 @@
  * @see {@link docs/adr/0029-air-cargo-messaging-cass-and-agent-network-clearing.md}
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { AirCargoMessagingService } from "../../services/air-cargo/air-cargo-messaging.service.js";
@@ -141,6 +142,13 @@ const executeNettingSchema = z.object({
 // ============================================================================
 
 export const airCargoClearingRoutes: FastifyPluginAsync = async (fastify) => {
+  // The CASS-style agent clearing ledger nets every agent's balance with the
+  // operator, so it is operator-only like agent settlements.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Air cargo agent clearing"))
+      return reply;
+  });
+
   const messagingService = new AirCargoMessagingService();
   const clearingService = new AgentNetworkClearingService();
 

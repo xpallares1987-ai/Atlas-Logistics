@@ -4,6 +4,7 @@
  * @module @atlas/api/modules/trade-finance/routes
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
@@ -90,6 +91,13 @@ const TRADE_FINANCE_TAG = ["Trade Finance & Letters of Credit"] as const;
 export const tradeFinanceRoutes: FastifyPluginAsync = async (
   app: FastifyInstance,
 ) => {
+  // Letters of credit, bank statements and clearing entries are the operator's
+  // treasury book, so they are operator-only: tenant-bound callers are refused.
+  app.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Trade finance instruments"))
+      return reply;
+  });
+
   // Hook authentication (parent app.ts authMiddleware already enforces authentication)
   app.addHook("onRequest", async (request) => {
     try {

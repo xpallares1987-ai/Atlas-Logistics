@@ -6,6 +6,7 @@
  * @see {@link docs/adr/0040-financial-settlement-automated-clearing-and-outbox-event-bus.md}
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
 import { swiftIso20022Service } from "../../services/swift-iso20022.service.js";
 import {
@@ -75,6 +76,13 @@ const BANK_STATEMENT_ENTRY_PROPERTIES = {
 // ============================================================================
 
 export const iso20022Routes: FastifyPluginAsync = async (fastify) => {
+  // ISO 20022 payment and statement messages move the operator's own bank
+  // accounts, so they are operator-only: tenant-bound callers are refused.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "ISO 20022 payment messages"))
+      return reply;
+  });
+
   /**
    * POST /api/financial/iso20022/payments/generate
    * Generates a compliant ISO 20022 payment initiation or pacs.008 transfer from a netting cycle.
