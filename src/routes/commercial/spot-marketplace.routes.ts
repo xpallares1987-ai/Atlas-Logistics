@@ -8,6 +8,14 @@
 
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { and, eq } from "drizzle-orm";
+import { db } from "../../db/index.js";
+import { spotRateRequests } from "../../db/schema/index.js";
+import {
+  getCurrentTenant,
+  isTenantBoundCaller,
+} from "../../lib/tenancy/tenancy-context.js";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import {
   spotMarketplaceService,
   type CreateSpotRfqInput,
@@ -117,7 +125,57 @@ const UpsertFuelIndexSchema = z.object({
 // 2. FASTIFY ROUTE PLUGIN
 // ============================================================================
 
+/**
+ * A tenant-bound caller always publishes and lists its own company's RFQs,
+ * whatever tenantId it sends. Operator staff may name any tenant.
+ */
+function pinTenant(requested?: string): string | undefined {
+  if (isTenantBoundCaller()) {
+    return getCurrentTenant()?.organizationId ?? "__UNBOUNDED_TENANT_DENIED__";
+  }
+  return requested;
+}
+
+/** Whether the caller may read, evaluate or award the RFQ. */
+async function rfqVisible(id: string): Promise<boolean> {
+  const tenant = pinTenant();
+  if (tenant === undefined) return true;
+  const [row] = await db
+    .select({ id: spotRateRequests.id })
+    .from(spotRateRequests)
+    .where(
+      and(eq(spotRateRequests.id, id), eq(spotRateRequests.tenantId, tenant)),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 export const spotMarketplaceRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    // Fuel benchmark indexes feed every company's surcharges.
+    if (request.method === "POST" && route.endsWith("/fuel-indexes")) {
+      if (refuseTenantBoundCaller(reply, "Fuel benchmark indexes")) {
+        return reply;
+      }
+      return;
+    }
+    // Only the publishing company sees an RFQ, its bids and its award.
+    // Carriers may still bid on an RFQ by id.
+    const id = (request.params as { id?: string } | undefined)?.id;
+    if (
+      /\/rfq\/:id(\/(evaluate|award))?$/.test(route) &&
+      id &&
+      !(await rfqVisible(id))
+    ) {
+      return reply.code(404).send({
+        statusCode: 404,
+        error: "Not Found",
+        message: "RFQ not found",
+      });
+    }
+  });
+
   /**
    * POST /api/spot-marketplace/rfq - Create new spot RFQ
    */
@@ -136,9 +194,10 @@ export const spotMarketplaceRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const body = CreateRfqRequestSchema.parse(request.body);
-        const rfq = await spotMarketplaceService.createRfq(
-          body as CreateSpotRfqInput,
-        );
+        const rfq = await spotMarketplaceService.createRfq({
+          ...body,
+          tenantId: pinTenant(body.tenantId) ?? body.tenantId,
+        } as CreateSpotRfqInput);
         return reply.status(201).send(rfq);
       } catch (err) {
         return reply.status(400).send({
@@ -179,7 +238,10 @@ export const spotMarketplaceRoutes: FastifyPluginAsync = async (fastify) => {
           stationCode?: string;
           tenantId?: string;
         };
-        const rfqs = await spotMarketplaceService.listRfqs(query);
+        const rfqs = await spotMarketplaceService.listRfqs({
+          ...query,
+          tenantId: pinTenant(query.tenantId),
+        });
         return reply.send(rfqs);
       } catch (err) {
         return reply.status(500).send({
