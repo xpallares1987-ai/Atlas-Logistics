@@ -23,6 +23,7 @@ import {
 } from "@atlas/shared";
 import crypto from "node:crypto";
 import { logger } from "../../config/logger.js";
+import { toCents } from "../../lib/money.js";
 
 export interface RecordAgentNoteDto {
   entryNumber?: string;
@@ -262,7 +263,7 @@ export class AgentNetworkClearingService {
       agentId: agentCompanyId,
       periodStart: new Date(periodStart),
       periodEnd: new Date(periodEnd),
-      netBalance: summary.netSettlementBalanceTarget,
+      netBalanceCents: toCents(summary.netSettlementBalanceTarget),
       currency: targetCurrency.toUpperCase(),
       status: "Pending",
     });
@@ -283,7 +284,7 @@ export class AgentNetworkClearingService {
       {
         settlementId,
         statementNumber,
-        netBalance: summary.netSettlementBalanceTarget,
+        netBalanceCents: toCents(summary.netSettlementBalanceTarget),
       },
       "Executed bilateral period netting and created agent settlement",
     );

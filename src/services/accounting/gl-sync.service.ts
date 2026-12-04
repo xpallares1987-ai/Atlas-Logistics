@@ -21,6 +21,7 @@ import {
   SapServiceEntrySheet,
   SapServiceEntrySheetItem,
 } from "@atlas/shared";
+import { fromCents } from "../../lib/money.js";
 
 // ============================================================================
 // 1. TYPES & DATA CONTRACTS
@@ -204,7 +205,7 @@ export class GlSyncService {
         companyId: invoices.companyId,
         companyName: companies.name,
         companyTaxId: sql<string>`COALESCE(${companies.name}, 'ESA08192837')`,
-        amount: invoices.amount,
+        amount: sql<number>`${invoices.amountCents} / 100.0`,
         currency: invoices.currency,
         dueDate: invoices.dueDate,
         status: invoices.status,
@@ -235,7 +236,9 @@ export class GlSyncService {
     let lineIndex = 1;
     for (const item of items) {
       const glMapping = this.mapGlAccount(item.description, inv.type);
-      const originalAmount = item.total || item.quantity * item.unitPrice;
+      const originalAmount = fromCents(
+        item.totalCents || Math.round(item.quantity * item.unitPriceCents),
+      );
       const baseCurrencyAmount =
         Math.round(originalAmount * exchangeRate * 100) / 100;
 

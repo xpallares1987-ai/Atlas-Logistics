@@ -19,6 +19,7 @@ import {
   OPENAPI_ID_PARAMS_SCHEMA,
   buildErrorResponses,
 } from "../openapi.schemas.js";
+import { fromCents } from "../../lib/money.js";
 
 const SETTLEMENTS_TAG = ["Financial Settlements"] as const;
 
@@ -63,7 +64,7 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
             agentName: companies.name,
             periodStart: agentSettlements.periodStart,
             periodEnd: agentSettlements.periodEnd,
-            netBalance: agentSettlements.netBalance,
+            netBalance: sql<number>`${agentSettlements.netBalanceCents} / 100.0`,
             currency: agentSettlements.currency,
             status: agentSettlements.status,
           })
@@ -101,13 +102,15 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
           request.body || {};
 
         const result = await db
-          .select({ netBalance: sql<number>`SUM(${invoices.amount})` })
+          .select({
+            netBalanceCents: sql<number>`COALESCE(SUM(${invoices.amountCents}), 0)`,
+          })
           .from(invoices)
           .where(
             sql`${invoices.companyId} = ${agentId} AND ${invoices.type} = 'AP'`,
           );
 
-        const balance = result[0]?.netBalance || 0;
+        const balanceCents = Number(result[0]?.netBalanceCents ?? 0);
 
         const newSettlement = await db
           .insert(agentSettlements)
@@ -117,14 +120,18 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
             agentId,
             periodStart: new Date(periodStart),
             periodEnd: new Date(periodEnd),
-            netBalance: balance,
+            netBalanceCents: balanceCents,
             currency: currency || "USD",
             status: "Pending",
             createdAt: new Date(),
           })
           .returning();
 
-        return reply.send(newSettlement[0]);
+        const { netBalanceCents, ...settlement } = newSettlement[0];
+        return reply.send({
+          ...settlement,
+          netBalance: fromCents(netBalanceCents),
+        });
       } catch (error: unknown) {
         const message =
           error instanceof Error ? error.message : "Internal Server Error";
@@ -166,7 +173,7 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
           .select({
             id: invoices.id,
             invoiceNumber: invoices.invoiceNumber,
-            amount: invoices.amount,
+            amount: sql<number>`${invoices.amountCents} / 100.0`,
             currency: invoices.currency,
             status: invoices.status,
             dueDate: invoices.dueDate,
@@ -210,7 +217,7 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
             agentName: companies.name,
             periodStart: agentSettlements.periodStart,
             periodEnd: agentSettlements.periodEnd,
-            netBalance: agentSettlements.netBalance,
+            netBalance: sql<number>`${agentSettlements.netBalanceCents} / 100.0`,
             currency: agentSettlements.currency,
             status: agentSettlements.status,
           })

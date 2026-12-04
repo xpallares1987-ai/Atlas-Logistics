@@ -125,7 +125,7 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
         ] = await Promise.all([
           db
             .select({
-              total: sql<number>`COALESCE(SUM(${invoices.amount}), 0)`,
+              total: sql<number>`COALESCE(SUM(${invoices.amountCents}), 0) / 100.0`,
             })
             .from(invoices)
             .where(and(...invoiceConditions)),
@@ -140,7 +140,7 @@ const dashboardRoutes: FastifyPluginAsync = async (fastify) => {
           db
             .select({
               month: monthExpression,
-              total: sql<number>`COALESCE(SUM(${invoices.amount}), 0)`,
+              total: sql<number>`COALESCE(SUM(${invoices.amountCents}), 0) / 100.0`,
             })
             .from(invoices)
             .where(and(...invoiceConditions))

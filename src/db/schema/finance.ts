@@ -21,8 +21,9 @@ export const invoices = sqliteTable(
     companyId: text("company_id")
       .notNull()
       .references(() => companies.id),
-    amount: real("amount").notNull(),
-    taxAmount: real("tax_amount").default(0),
+    /** Integer cents (minor units of `currency`). */
+    amountCents: integer("amount_cents").notNull(),
+    taxAmountCents: integer("tax_amount_cents").default(0),
     taxRate: real("tax_rate").default(0),
     currency: text("currency").notNull(),
     status: text("status").notNull(), // DRAFT, ISSUED, PARTIAL, PAID, OVERDUE
@@ -33,8 +34,8 @@ export const invoices = sqliteTable(
     ...commonAuditFields,
   },
   (table) => ({
-    amountCheck: check("invoices_amount_check", sql`${table.amount} >= 0`),
-    taxCheck: check("invoices_tax_check", sql`${table.taxAmount} >= 0`),
+    amountCheck: check("invoices_amount_check", sql`${table.amountCents} >= 0`),
+    taxCheck: check("invoices_tax_check", sql`${table.taxAmountCents} >= 0`),
     typeCreatedAtIdx: index("idx_invoices_type_created_at").on(
       table.type,
       table.createdAt,
@@ -51,15 +52,16 @@ export const invoiceItems = sqliteTable(
       .references(() => invoices.id),
     description: text("description").notNull(),
     quantity: real("quantity").notNull(),
-    unitPrice: real("unit_price").notNull(),
-    total: real("total").notNull(),
+    /** Integer cents. */
+    unitPriceCents: integer("unit_price_cents").notNull(),
+    totalCents: integer("total_cents").notNull(),
     ...commonAuditFields,
   },
   (table) => ({
     qtyCheck: check("invoice_items_qty_check", sql`${table.quantity} > 0`),
     priceCheck: check(
       "invoice_items_price_check",
-      sql`${table.unitPrice} >= 0`,
+      sql`${table.unitPriceCents} >= 0`,
     ),
   }),
 );
@@ -132,7 +134,8 @@ export const agentSettlements = sqliteTable("agent_settlements", {
     .references(() => companies.id),
   periodStart: integer("period_start", { mode: "timestamp" }).notNull(),
   periodEnd: integer("period_end", { mode: "timestamp" }).notNull(),
-  netBalance: real("net_balance").notNull(),
+  /** Integer cents. */
+  netBalanceCents: integer("net_balance_cents").notNull(),
   currency: text("currency").notNull().default("USD"),
   status: text("status").notNull().default("Pending"), // Pending, Paid
   ...commonAuditFields,

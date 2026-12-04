@@ -8,6 +8,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
 import { EtsMaritimeService, MaritimeScope } from "./ets-maritime.service.js";
+import { toCents, fromCents } from "../../lib/money.js";
 
 export interface EtsPhaseInSettlementParams {
   reportingYear?: number;
@@ -267,18 +268,18 @@ export class EtsGreenBafSettlementService {
       invoiceId: params.invoiceId,
       description: `Recargo Ecológico Marítimo (Green BAF / EU ETS) - ${surcharge.bblNumber || "FCL"} (${surcharge.teuCount} TEUs @ ${surcharge.totalGreenBafPerTeuEur} €/TEU)`,
       quantity: surcharge.teuCount,
-      unitPrice: surcharge.totalGreenBafPerTeuEur,
-      total: surcharge.totalSurchargeEur,
+      unitPriceCents: toCents(surcharge.totalGreenBafPerTeuEur),
+      totalCents: toCents(surcharge.totalSurchargeEur),
     });
 
-    // Update invoice total amount
-    const newTotal = Number(
-      (targetInvoice.amount + surcharge.totalSurchargeEur).toFixed(2),
-    );
+    // Update invoice total amount (integer cents, no float drift)
+    const newTotalCents =
+      targetInvoice.amountCents + toCents(surcharge.totalSurchargeEur);
+    const newTotal = fromCents(newTotalCents);
     await db
       .update(schema.invoices)
       .set({
-        amount: newTotal,
+        amountCents: newTotalCents,
         updatedAt: new Date(),
       })
       .where(eq(schema.invoices.id, params.invoiceId));

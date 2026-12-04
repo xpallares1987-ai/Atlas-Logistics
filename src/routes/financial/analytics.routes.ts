@@ -107,7 +107,7 @@ export const financialAnalyticsRoutes: FastifyPluginAsync = async (fastify) => {
           .select({
             type: invoices.type,
             description: invoiceItems.description,
-            total: invoiceItems.total,
+            total: sql<number>`${invoiceItems.totalCents} / 100.0`,
           })
           .from(invoiceItems)
           .innerJoin(invoices, eq(invoiceItems.invoiceId, invoices.id))

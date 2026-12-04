@@ -27,6 +27,7 @@ import {
   type ScoredCarrierBid,
   type InstantSpotCalculationResult,
 } from "../../scm/engines/spot-rate-marketplace.engine.js";
+import { toCents } from "../../lib/money.js";
 
 export interface CreateSpotRfqInput {
   tenantId?: string;
@@ -372,9 +373,11 @@ export class SpotMarketplaceService {
         quoteNumber,
         customerId: rfq.shipperId,
         equipment: rfq.equipmentType,
-        buyRateTotal: buyAmount,
-        sellMargin: marginValidation.marginPercentage,
-        sellRateTotal: buySellSell,
+        buyRateTotalCents: toCents(buyAmount),
+        // sellMargin is an amount (sell - buy), like every other quote; the
+        // margin percentage stays on the spot award itself.
+        sellMarginCents: toCents(buySellSell) - toCents(buyAmount),
+        sellRateTotalCents: toCents(buySellSell),
         status: "ACCEPTED",
         validTo: isNaN(validToDate.getTime())
           ? new Date(Date.now() + 7 * 86400000)
