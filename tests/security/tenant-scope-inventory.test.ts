@@ -101,11 +101,8 @@ const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
  * from this list in the PR that scopes it.
  */
 const PENDING_LIST_SCOPING: readonly string[] = [
-  "src/modules/fueleu/fueleu.routes.ts",
   "src/modules/smart-contracts/smart-contracts.routes.ts",
   "src/routes/addresses.routes.ts",
-  "src/routes/carrier-telemetry.routes.ts",
-  "src/routes/carrier/carrier-integrations.routes.ts",
   "src/routes/commercial/spot-marketplace.routes.ts",
   "src/routes/dcsa.routes.ts",
   "src/routes/organization.routes.ts",

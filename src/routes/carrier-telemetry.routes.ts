@@ -8,6 +8,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import {
   CarrierTelemetryIngestionService,
   RawTelemetryIngressInput,
@@ -99,6 +100,14 @@ const TELEMETRY_SIMULATE_RESPONSE_SCHEMA = openApiObject({
 // ============================================================================
 
 export const carrierTelemetryRoutes: FastifyPluginAsync = async (app) => {
+  // Carrier track-and-trace feeds and their live buffer hold every company's
+  // events, so only operator staff may post or read them.
+  app.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Carrier telemetry feeds")) {
+      return reply;
+    }
+  });
+
   /**
    * Fast Ingress Endpoint (<25ms)
    * Buffers raw telemetry events into SQLite WAL with status 'QUEUED'
