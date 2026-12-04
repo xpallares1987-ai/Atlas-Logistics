@@ -1,1 +1,0 @@
-export{t as Resolutions,t as default}from"./Resolutions-r6kwdfY8.js";
