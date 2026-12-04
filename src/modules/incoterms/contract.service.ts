@@ -3,7 +3,19 @@ import {
   commercialContracts,
   incotermRules,
 } from "../../db/schema/incoterms.js";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc, or } from "drizzle-orm";
+import { scopeByTenant } from "../../lib/tenancy/tenancy-context.js";
+
+/**
+ * Contracts visible to the caller: those where its company is the seller or
+ * the buyer. Operator staff see every contract (ADR 0076).
+ */
+function contractScope() {
+  return or(
+    scopeByTenant(commercialContracts.sellerCompanyId),
+    scopeByTenant(commercialContracts.buyerCompanyId),
+  );
+}
 import {
   IncotermsMatrixService,
   IncotermCode,
@@ -179,6 +191,7 @@ export class CommercialContractService {
     const query = db
       .select()
       .from(commercialContracts)
+      .where(contractScope())
       .orderBy(desc(commercialContracts.createdAt));
     const all = await query;
 
@@ -227,7 +240,7 @@ export class CommercialContractService {
     const res = await db
       .select()
       .from(commercialContracts)
-      .where(eq(commercialContracts.id, id))
+      .where(and(eq(commercialContracts.id, id), contractScope()))
       .limit(1);
 
     if (res.length === 0) {

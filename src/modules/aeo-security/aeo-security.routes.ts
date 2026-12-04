@@ -4,6 +4,7 @@
  * @module @atlas/api/modules/aeo-security/routes
  */
 
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
 import { eq, desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
@@ -66,6 +67,13 @@ type ScreenPartnerRiskBody = Partial<AssessPartnerRiskInput>;
 export const aeoSecurityRoutes: FastifyPluginAsync = async (
   fastify: FastifyInstance,
 ) => {
+  // AEO audits, seals and personnel screening cover the operator's own
+  // certified premises, so they are operator-only: tenant-bound callers are
+  // refused.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "AEO security audits")) return reply;
+  });
+
   // 1. List AEO Audits
   fastify.get(
     "/audits",
