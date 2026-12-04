@@ -18,6 +18,7 @@ import {
   openApiObject,
 } from "../../routes/openapi.schemas.js";
 import { db } from "../../db/index.js";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { customsGuarantees } from "../../db/schema/customs_warehouse.js";
 import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
@@ -54,6 +55,15 @@ const engine = new CustomsTransitGuaranteeMonitorEngine(DEFAULT_ACCOUNTS);
 export const transitGuaranteeRoutes: FastifyPluginAsync = async (
   app: FastifyInstance,
 ) => {
+  // Comprehensive guarantees (GRN accounts) belong to the operator acting as
+  // customs principal, so their balances and quota reservations are
+  // operator-only: tenant-bound callers are refused.
+  app.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Transit guarantee accounts")) {
+      return reply;
+    }
+  });
+
   /**
    * GET /api/v1/customs/transit-guarantee/accounts
    * Lists all guarantee accounts with current balance and utilization metrics.

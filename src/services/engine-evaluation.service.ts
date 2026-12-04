@@ -23,6 +23,7 @@ import {
   scopeByTenant,
   tenantOwnerForWrite,
 } from "../lib/tenancy/tenancy-context.js";
+import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
 import { outboxBus } from "../scm/kernel/outbox-bus.js";
 import {
   DEFAULT_OPERATOR_ACTOR,
@@ -90,7 +91,8 @@ function computeCanonicalSha256Seal(
 
 /**
  * Resolves a valid shipmentId against SQLite (`shipments` table) when present.
- * Returns null if missing, empty, or not found in an isolated unit-test DB,
+ * Returns null if missing, empty, not found in an isolated unit-test DB, or
+ * owned by another company than a tenant-bound caller (ADR 0076),
  * preserving PRAGMA foreign_keys = ON safety.
  */
 export async function resolveValidShipmentId(
@@ -103,7 +105,12 @@ export async function resolveValidShipmentId(
     const [found] = await db
       .select({ id: shipments.id })
       .from(shipments)
-      .where(eq(shipments.id, requestedShipmentId.trim()))
+      .where(
+        and(
+          eq(shipments.id, requestedShipmentId.trim()),
+          scopeToTenantShipments(shipments.id),
+        ),
+      )
       .limit(1);
     return found ? found.id : null;
   } catch {

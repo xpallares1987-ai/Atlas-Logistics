@@ -36,6 +36,16 @@ const NO_TENANT_DATA: Readonly<Record<string, string>> = {
 const SCOPED_IN_SERVICE: Readonly<Record<string, string>> = {
   "src/modules/claims/claims.routes.ts":
     "src/modules/claims/cargo-claim.service.ts",
+  "src/modules/customs/customs-pca.routes.ts":
+    "src/services/engine-evaluation.service.ts",
+  "src/modules/customs/customs-valuation.routes.ts":
+    "src/services/engine-evaluation.service.ts",
+  "src/modules/customs/ftz-optimizer.routes.ts":
+    "src/services/engine-evaluation.service.ts",
+  "src/modules/demurrage-dispute/demurrage-ocr-auditor.routes.ts":
+    "src/services/engine-evaluation.service.ts",
+  "src/modules/demurrage-dispute/fmc-demurrage.routes.ts":
+    "src/services/engine-evaluation.service.ts",
 };
 
 /**
@@ -53,17 +63,10 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/carbon/carbon-insetting-glec.routes.ts",
   "src/modules/cargo-insurance/cargo-insurance.routes.ts",
   "src/modules/chartering/chartering-laytime.routes.ts",
-  "src/modules/customs/customs-pca.routes.ts",
-  "src/modules/customs/customs-valuation.routes.ts",
   "src/modules/customs/dual-use-control.routes.ts",
-  "src/modules/customs/ftz-optimizer.routes.ts",
   "src/modules/customs/in-bond.routes.ts",
-  "src/modules/customs/transit-guarantee.routes.ts",
   "src/modules/dangerous-goods/dangerous-goods.routes.ts",
   "src/modules/dangerous-goods/marine-pollutant-spill.routes.ts",
-  "src/modules/demurrage-dispute/demurrage-dispute.routes.ts",
-  "src/modules/demurrage-dispute/demurrage-ocr-auditor.routes.ts",
-  "src/modules/demurrage-dispute/fmc-demurrage.routes.ts",
   "src/modules/efirma/efirma.routes.ts",
   "src/modules/erp-integrations/erp-integrations.routes.ts",
   "src/modules/fueleu/fueleu.routes.ts",
@@ -75,13 +78,11 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/maritime/feeder-stowage-lashing.routes.ts",
   "src/modules/maritime/port-call-jit.routes.ts",
   "src/modules/notifications/notifications.routes.ts",
-  "src/modules/ocean-booking/ocean-booking.routes.ts",
   "src/modules/port-congestion/port-congestion.routes.ts",
   "src/modules/rail/cim-smgs.routes.ts",
   "src/modules/rail/rail-gauge-axle.routes.ts",
   "src/modules/reefer/reefer-cold-treatment.routes.ts",
   "src/modules/smart-contracts/smart-contracts.routes.ts",
-  "src/modules/stowage/stowage.routes.ts",
   "src/modules/trade-finance/trade-finance.routes.ts",
   "src/routes/addresses.routes.ts",
   "src/routes/air-cargo/air-cargo-clearing.routes.ts",
@@ -94,7 +95,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/crdt-sync.routes.ts",
   "src/routes/customs-filing.routes.ts",
   "src/routes/customs/customs-brokerage.routes.ts",
-  "src/routes/customs/ncts.routes.ts",
   "src/routes/dcsa-vgm.routes.ts",
   "src/routes/dcsa.routes.ts",
   "src/routes/edi-reconciliation.routes.ts",
@@ -107,7 +107,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/marine-telemetry.routes.ts",
   "src/routes/operations.routes.ts",
   "src/routes/operations/crossdock-cfs.routes.ts",
-  "src/routes/operations/intermodal.routes.ts",
   "src/routes/organization.routes.ts",
   "src/routes/purchase-orders.routes.ts",
   "src/routes/scm-v1.routes.ts",

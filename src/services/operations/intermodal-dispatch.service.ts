@@ -6,7 +6,7 @@
  * @see {@link docs/adr/0046-intermodal-rail-and-barge-corridor-dispatch-engine.md}
  */
 
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, type SQL } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   inlandWaterwayCorridors,
@@ -234,11 +234,12 @@ export class IntermodalDispatchService {
   /**
    * Lists recent intermodal dispatch orders.
    */
-  async listDispatchOrders() {
+  async listDispatchOrders(scope?: SQL) {
     await this.ensureSeededCorridors();
     return db
       .select()
       .from(intermodalDispatchOrders)
+      .where(scope)
       .orderBy(desc(intermodalDispatchOrders.createdAt));
   }
 }
