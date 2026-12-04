@@ -19,6 +19,34 @@ import path from "node:path";
 
 /** Route files that hold no tenant-owned data, with the reason. */
 const NO_TENANT_DATA: Readonly<Record<string, string>> = {
+  "src/routes/exceptions.routes.ts":
+    "development stub that echoes the requested update and never returns stored data",
+  "src/modules/intermodal/dry-port-allocator.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/rail/rail-gauge-axle.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/maritime/feeder-stowage-lashing.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/rail/cim-smgs.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/customs/dual-use-control.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/dangerous-goods/marine-pollutant-spill.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/air-freight/uld-dispatch.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/reefer/reefer-cold-treatment.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/maritime/port-call-jit.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/bulk-operations/liquid-ullage.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/intermodal/inland-barge.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/routes/operations/crossdock-cfs.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
+  "src/modules/carbon/carbon-insetting-glec.routes.ts":
+    "stateless calculator over the request body and built-in reference data",
   "src/routes/admin.routes.ts": "ADMIN-only plugin hook",
   "src/routes/admin-db.routes.ts": "ADMIN-only plugin hook",
   "src/routes/admin-seed.routes.ts": "ADMIN-only plugin hook (outside tests)",
@@ -74,27 +102,14 @@ const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
  */
 const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/air-cargo/air-cargo.routes.ts",
-  "src/modules/air-freight/uld-dispatch.routes.ts",
   "src/modules/bulk-operations/bulk-operations.routes.ts",
-  "src/modules/bulk-operations/liquid-ullage.routes.ts",
-  "src/modules/carbon/carbon-insetting-glec.routes.ts",
   "src/modules/cargo-insurance/cargo-insurance.routes.ts",
   "src/modules/chartering/chartering-laytime.routes.ts",
-  "src/modules/customs/dual-use-control.routes.ts",
-  "src/modules/customs/in-bond.routes.ts",
-  "src/modules/dangerous-goods/marine-pollutant-spill.routes.ts",
   "src/modules/fueleu/fueleu.routes.ts",
   "src/modules/general-average/general-average.routes.ts",
   "src/modules/iata-one-record/iata-one-record.routes.ts",
-  "src/modules/intermodal/dry-port-allocator.routes.ts",
-  "src/modules/intermodal/inland-barge.routes.ts",
-  "src/modules/maritime/feeder-stowage-lashing.routes.ts",
-  "src/modules/maritime/port-call-jit.routes.ts",
   "src/modules/notifications/notifications.routes.ts",
   "src/modules/port-congestion/port-congestion.routes.ts",
-  "src/modules/rail/cim-smgs.routes.ts",
-  "src/modules/rail/rail-gauge-axle.routes.ts",
-  "src/modules/reefer/reefer-cold-treatment.routes.ts",
   "src/modules/smart-contracts/smart-contracts.routes.ts",
   "src/routes/addresses.routes.ts",
   "src/routes/bpmn.routes.ts",
@@ -105,10 +120,8 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/control-tower.routes.ts",
   "src/routes/crdt-sync.routes.ts",
   "src/routes/dcsa.routes.ts",
-  "src/routes/exceptions.routes.ts",
   "src/routes/external-governance.routes.ts",
   "src/routes/marine-telemetry.routes.ts",
-  "src/routes/operations/crossdock-cfs.routes.ts",
   "src/routes/organization.routes.ts",
   "src/routes/scm-v1.routes.ts",
   "src/routes/telemetry.routes.ts",

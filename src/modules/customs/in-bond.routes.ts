@@ -8,6 +8,7 @@
 
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import {
   createInBondMovement,
   recordInBondArrival,
@@ -82,6 +83,14 @@ const ExportInBondRequestSchema = z.object({
 // ============================================================================
 
 export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
+  // The in-bond ledger runs on the operator's own CBP custodial bond and holds
+  // every company's movements, so only operator staff may use it.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "In-bond custodial movements")) {
+      return reply;
+    }
+  });
+
   // 1. Create In-Bond Movement & Synthesize Form 7512
   fastify.post(
     "/create",
