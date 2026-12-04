@@ -1,0 +1,1 @@
+export{t as DdSuspension,t as default}from"./DdSuspension-6yrdv1Zy.js";
