@@ -22,6 +22,12 @@ import {
   Calendar,
   Compass,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface OptimizationFormState {
   vesselId: string;
@@ -88,14 +94,50 @@ export default function PortCallJit() {
   const [result, setResult] = useState<JitResultView | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "PORT_CALL_JIT" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    const vessel = inp.vessel as Record<string, unknown> | undefined;
+    if (vessel && typeof vessel.distanceToPbpNm === "number") {
+      setForm((prev) => ({
+        ...prev,
+        vesselId:
+          typeof vessel.vesselId === "string" ? vessel.vesselId : prev.vesselId,
+        vesselName:
+          typeof vessel.vesselName === "string"
+            ? vessel.vesselName
+            : prev.vesselName,
+        distanceToPbpNm: Number(vessel.distanceToPbpNm),
+      }));
+    }
+    const res = record.resultPayload as unknown as JitResultView;
+    if (res && typeof res.jitRecommendedSpeedKnots === "number") {
+      setResult(res);
+    }
+  };
+
   const handleRunOptimization = async () => {
     setIsLoading(true);
     setFeedback(null);
     try {
-      const response = await fetch("/api/maritime/jit/optimize-voyage", {
+      const response = await authFetch("/api/maritime/jit/optimize-voyage", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          shipmentId: selectedShipmentId,
           vessel: {
             vesselId: form.vesselId,
             vesselName: form.vesselName,
@@ -129,6 +171,7 @@ export default function PortCallJit() {
       const payload = await response.json();
       if (payload.success && payload.data) {
         setResult(payload.data);
+        capturePersistenceMeta(payload);
         setFeedback(
           "Cálculo JIT completado con éxito según la curva cúbica de propulsión IMO MEPC.323(74).",
         );
@@ -153,6 +196,21 @@ export default function PortCallJit() {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0062 Port Call JIT"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Hero Header */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

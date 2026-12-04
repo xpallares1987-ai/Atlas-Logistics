@@ -20,6 +20,12 @@ import {
   Truck,
   PlusCircle,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface CandidateRow {
   containerNumber: string;
@@ -138,6 +144,32 @@ export const DryPortSlotAllocator: React.FC = () => {
   >("ADT_CLEARED");
   const [newBooking, setNewBooking] = useState("BK-NEW-01");
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "DRY_PORT_ALLOCATOR" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    const shuttle = inp.shuttleService as Record<string, unknown> | undefined;
+    if (shuttle && typeof shuttle.serviceId === "string") {
+      setServiceId(shuttle.serviceId);
+    }
+    const res = record.resultPayload as unknown as AllocationResultState;
+    if (res && typeof res.serviceId === "string") {
+      setAllocationResult(res);
+    }
+  };
+
   const handleAddCandidate = () => {
     if (!newContainer.trim()) return;
     setCandidates([
@@ -161,6 +193,7 @@ export const DryPortSlotAllocator: React.FC = () => {
     setErrorMessage(null);
 
     const payload = {
+      shipmentId: selectedShipmentId,
       shuttleService: {
         serviceId,
         dryPortOrigin,
@@ -178,7 +211,7 @@ export const DryPortSlotAllocator: React.FC = () => {
     };
 
     try {
-      const res = await fetch("/api/intermodal/dry-port/allocate-slots", {
+      const res = await authFetch("/api/intermodal/dry-port/allocate-slots", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -193,6 +226,7 @@ export const DryPortSlotAllocator: React.FC = () => {
 
       const data = await res.json();
       setAllocationResult(data);
+      capturePersistenceMeta(data);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Allocation error");
     } finally {
@@ -202,6 +236,21 @@ export const DryPortSlotAllocator: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0072 Dry Port Allocator"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Header Banner */}
       <div className="rounded-xl border border-slate-700 bg-slate-900/60 p-6 shadow-xl backdrop-blur-md">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">

@@ -20,8 +20,11 @@ import {
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 interface AuditStackBody {
+  shipmentId?: string;
+  dryRun?: boolean;
   dynamics: FeederVesselDynamics;
   stack: StackConfiguration;
 }
@@ -112,7 +115,7 @@ export default async function feederStowageLashingRoutes(
       request: FastifyRequest<{ Body: AuditStackBody }>,
       reply: FastifyReply,
     ) => {
-      const { dynamics, stack } = request.body;
+      const { shipmentId, dryRun, dynamics, stack } = request.body;
 
       if (
         !dynamics ||
@@ -129,9 +132,20 @@ export default async function feederStowageLashingRoutes(
       }
 
       const result = auditContainerStackStowage(dynamics, stack);
+      const persistence = await engineEvaluationService.tryRecordEvaluation({
+        shipmentId,
+        dryRun,
+        engineDomain: "FEEDER_STOWAGE",
+        engineAction: "audit-stack",
+        referenceCode: `${dynamics.vesselId}:${stack.bayRowId}`,
+        status: "EVALUATED",
+        inputPayload: request.body as unknown as Record<string, unknown>,
+        resultPayload: result as unknown as Record<string, unknown>,
+      });
       return reply.code(200).send({
         success: true,
         data: result,
+        _persistence: persistence,
       });
     },
   );

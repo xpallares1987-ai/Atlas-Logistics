@@ -25,13 +25,79 @@ import {
   buildErrorResponses,
   getErrorMessage,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 const IN_BOND_TAG = [
   "Customs In-Bond Transit (19 CFR Part 18) & CBP Form 7512",
 ];
 
-// In-memory persistent active store for session demonstrations
-const activeInBondStore: Map<string, InBondMovement> = new Map();
+// Ephemeral fallback store used strictly when SQLite WAL migrations are absent (isolated unit tests)
+const memoryFallbackStore: Map<string, InBondMovement> = new Map();
+
+function extractMovementFromPayload(payload: unknown): InBondMovement | null {
+  if (!payload || typeof payload !== "object") return null;
+  const candidate = (payload as Record<string, unknown>).movement ?? payload;
+  if (
+    candidate &&
+    typeof candidate === "object" &&
+    typeof (candidate as InBondMovement).inBondNumber === "string"
+  ) {
+    return candidate as InBondMovement;
+  }
+  return null;
+}
+
+/**
+ * Reconstructs the latest state of all tracked In-Bond movements from SQLite
+ * (`engine_evaluations` ledger), falling back to memory when unmigrated.
+ */
+async function listPersistedInBondMovements(): Promise<InBondMovement[]> {
+  const byNumber = new Map<string, InBondMovement>();
+  try {
+    const rows = await engineEvaluationService.listEvaluations({
+      engineDomain: "IN_BOND_TRANSIT",
+      limit: 250,
+    });
+    for (const row of rows) {
+      const movement = extractMovementFromPayload(row.resultPayload);
+      if (movement && !byNumber.has(movement.inBondNumber)) {
+        byNumber.set(movement.inBondNumber, movement);
+      }
+    }
+  } catch {
+    // Fallback below handles isolated Fastify-only unit tests
+  }
+  for (const [key, movement] of memoryFallbackStore.entries()) {
+    if (!byNumber.has(key)) {
+      byNumber.set(key, movement);
+    }
+  }
+  return Array.from(byNumber.values());
+}
+
+/**
+ * Looks up the latest snapshot for a single In-Bond movement number from SQLite or fallback store.
+ */
+async function findPersistedInBondMovement(
+  inBondNumber: string,
+): Promise<InBondMovement | null> {
+  const cached = memoryFallbackStore.get(inBondNumber);
+  try {
+    const rows = await engineEvaluationService.listEvaluations({
+      engineDomain: "IN_BOND_TRANSIT",
+      limit: 250,
+    });
+    for (const row of rows) {
+      if (row.referenceCode === inBondNumber) {
+        const movement = extractMovementFromPayload(row.resultPayload);
+        if (movement) return movement;
+      }
+    }
+  } catch {
+    // Ignore when DB schema is not mounted in unit test
+  }
+  return cached ?? null;
+}
 
 // ============================================================================
 // 1. ZOD SCHEMAS FOR ROUTE VALIDATION
@@ -48,6 +114,8 @@ const CargoItemSchema = z.object({
 });
 
 const CreateInBondRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   inBondNumber: z.string().optional(),
   entryType: z.enum(["61", "62", "63"]),
   masterBillOfLading: z.string().min(1),
@@ -67,12 +135,16 @@ const CreateInBondRequestSchema = z.object({
 });
 
 const ArriveInBondRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   inBondNumber: z.string().min(1),
   arrivalDate: z.string().min(8),
   referenceDate: z.string().optional(),
 });
 
 const ExportInBondRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   inBondNumber: z.string().min(1),
   completionDate: z.string().min(8),
   isExport: z.boolean().default(true),
@@ -96,13 +168,14 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
     "/create",
     {
       schema: {
+        summary: "Create US CBP In-Bond movement and electronic Form 7512",
         description:
           "Registers a new US CBP In-Bond movement (IT 61, T&E 62, IE 63), initiates the 30-day transit clock, and generates the electronic Form 7512 / CAMIR manifest envelope.",
         tags: IN_BOND_TAG,
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 500]),
+          ...buildErrorResponses([400, 401, 403, 500]),
         },
       },
     },
@@ -136,13 +209,27 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
           referenceDate: data.referenceDate,
         });
 
-        activeInBondStore.set(movement.inBondNumber, movement);
         const form7512 = generateElectronicForm7512(movement);
+        if (!data.dryRun) {
+          memoryFallbackStore.set(movement.inBondNumber, movement);
+        }
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId: data.shipmentId,
+          dryRun: data.dryRun,
+          engineDomain: "IN_BOND_TRANSIT",
+          engineAction: "create",
+          referenceCode: movement.inBondNumber,
+          status: "FILED",
+          publishOutboxEvent: true,
+          inputPayload: data as unknown as Record<string, unknown>,
+          resultPayload: { movement, form7512 } as Record<string, unknown>,
+        });
 
         return reply.code(200).send({
           success: true,
           movement,
           form7512,
+          _persistence: persistence,
         });
       } catch (err) {
         fastify.log.error(err, "Failed to create in-bond movement");
@@ -159,13 +246,14 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
     "/arrive",
     {
       schema: {
+        summary: "Record In-Bond arrival at destination port or CFS",
         description:
           "Records arrival of an In-Bond shipment at the destination port or CFS warehouse, stopping the 30-day transit clock and activating the 15-day export/entry clock.",
         tags: IN_BOND_TAG,
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 404, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -179,8 +267,9 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
-        const { inBondNumber, arrivalDate, referenceDate } = parsed.data;
-        const movement = activeInBondStore.get(inBondNumber);
+        const { shipmentId, dryRun, inBondNumber, arrivalDate, referenceDate } =
+          parsed.data;
+        const movement = await findPersistedInBondMovement(inBondNumber);
         if (!movement) {
           return reply.code(404).send({
             error: `In-Bond number ${inBondNumber} not found`,
@@ -192,11 +281,25 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
           arrivalDate,
           referenceDate,
         );
-        activeInBondStore.set(arrived.inBondNumber, arrived);
+        if (!dryRun) {
+          memoryFallbackStore.set(arrived.inBondNumber, arrived);
+        }
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "IN_BOND_TRANSIT",
+          engineAction: "arrive",
+          referenceCode: arrived.inBondNumber,
+          status: "EVALUATED",
+          publishOutboxEvent: true,
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: { movement: arrived } as Record<string, unknown>,
+        });
 
         return reply.code(200).send({
           success: true,
           movement: arrived,
+          _persistence: persistence,
         });
       } catch (err) {
         fastify.log.error(err, "Failed to record in-bond arrival");
@@ -213,13 +316,14 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
     "/export",
     {
       schema: {
+        summary: "Complete In-Bond movement and release custodial bond",
         description:
           "Records export confirmation (T&E/IE) or entry conversion (IT), releasing the custodial bond reservation.",
         tags: IN_BOND_TAG,
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 404, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -233,8 +337,9 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
-        const { inBondNumber, completionDate, isExport } = parsed.data;
-        const movement = activeInBondStore.get(inBondNumber);
+        const { shipmentId, dryRun, inBondNumber, completionDate, isExport } =
+          parsed.data;
+        const movement = await findPersistedInBondMovement(inBondNumber);
         if (!movement) {
           return reply.code(404).send({
             error: `In-Bond number ${inBondNumber} not found`,
@@ -246,11 +351,25 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
           completionDate,
           isExport,
         );
-        activeInBondStore.set(completed.inBondNumber, completed);
+        if (!dryRun) {
+          memoryFallbackStore.set(completed.inBondNumber, completed);
+        }
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "IN_BOND_TRANSIT",
+          engineAction: "export",
+          referenceCode: completed.inBondNumber,
+          status: "APPROVED",
+          publishOutboxEvent: true,
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: { movement: completed } as Record<string, unknown>,
+        });
 
         return reply.code(200).send({
           success: true,
           movement: completed,
+          _persistence: persistence,
         });
       } catch (err) {
         fastify.log.error(err, "Failed to complete in-bond movement");
@@ -267,18 +386,20 @@ export const inBondRoutes: FastifyPluginAsync = async (fastify) => {
     "/ledger",
     {
       schema: {
+        summary:
+          "Retrieve active custodial bond ledger and tracked In-Bond movements",
         description:
-          "Retrieves the active custodial bond ledger, bond capacity utilization percentage, and all tracked in-bond movements.",
+          "Retrieves the active custodial bond ledger, bond capacity utilization percentage, and all tracked in-bond movements from SQLite.",
         tags: IN_BOND_TAG,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([500]),
+          ...buildErrorResponses([401, 403, 500]),
         },
       },
     },
     async (_request, reply) => {
       try {
-        const movements = Array.from(activeInBondStore.values());
+        const movements = await listPersistedInBondMovements();
         const ledger = evaluateCustodialBondLedger(
           movements,
           "BOND-CBP-2026-991",

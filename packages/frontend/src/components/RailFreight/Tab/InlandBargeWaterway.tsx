@@ -22,6 +22,11 @@ import {
   Loader2,
 } from "lucide-react";
 import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 export interface RiverGaugeStation {
   code: string;
@@ -137,6 +142,34 @@ export function InlandBargeWaterway() {
     "evaluation" | "manifest" | "kwz"
   >("evaluation");
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "INLAND_BARGE" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.controllingGaugeCode === "string") {
+      setSelectedGaugeCode(inp.controllingGaugeCode);
+    }
+    if (typeof inp.customGaugeReadingCm === "number") {
+      setCustomGaugeReading(inp.customGaugeReadingCm);
+    }
+    const res = record.resultPayload as unknown as VoyageDraughtEvaluation;
+    if (res && typeof res.navigationVerdict === "string") {
+      setEvaluation(res);
+    }
+  };
+
   const fetchGauges = async () => {
     try {
       const res = await authFetch("/api/intermodal/barge/gauges");
@@ -156,6 +189,7 @@ export function InlandBargeWaterway() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          shipmentId: selectedShipmentId,
           vessel: DEFAULT_VESSEL,
           controllingGaugeCode: gaugeCode,
           manifest: DEFAULT_MANIFEST,
@@ -167,6 +201,7 @@ export function InlandBargeWaterway() {
       if (res.ok) {
         const data = await res.json();
         setEvaluation(data.evaluation);
+        capturePersistenceMeta(data);
       }
     } catch {
       // Offline fallback
@@ -192,6 +227,21 @@ export function InlandBargeWaterway() {
 
   return (
     <div className="flex-1 flex flex-col p-6 space-y-6 overflow-y-auto custom-scrollbar font-sans text-slate-200">
+      <EngineContextBar
+        engineLabel="ADR 0061 Inland Barge Dispatcher"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Title & Controls Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div>

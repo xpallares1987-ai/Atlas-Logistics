@@ -8,5 +8,6 @@ export * from "./route-optimizer.service.js";
 export * from "./road-waybill.service.js";
 export * from "./road-freight.pdf.js";
 export * from "./road-freight.routes.js";
+export * from "./mobility-package.routes.js";
 export * from "../../db/schema/road_freight.js";
 export * from "../../db/seeds/road-freight.seed.js";

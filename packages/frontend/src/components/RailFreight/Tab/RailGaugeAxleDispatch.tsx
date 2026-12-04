@@ -21,6 +21,12 @@ import {
   Clock,
   ShieldAlert,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface DispatchResultView {
   trainNumber: string;
@@ -76,6 +82,33 @@ export default function RailGaugeAxleDispatch() {
     useState<DispatchResultView | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "RAIL_GAUGE_AXLE" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.trainNumber === "string") setTrainNumber(inp.trainNumber);
+    if (typeof inp.governingLineCategory === "string")
+      setGoverningLineCategory(inp.governingLineCategory);
+    if (typeof inp.borderFacility === "string")
+      setBorderFacility(inp.borderFacility);
+    const res = record.resultPayload as unknown as DispatchResultView;
+    if (res && typeof res.trainNumber === "string") {
+      setDispatchResult(res);
+    }
+  };
+
   const handleRunDispatch = async (forceOverload = false) => {
     setIsLoading(true);
     setFeedback(null);
@@ -101,6 +134,7 @@ export default function RailGaugeAxleDispatch() {
 
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         trainNumber,
         corridorName,
         governingLineCategory,
@@ -112,7 +146,7 @@ export default function RailGaugeAxleDispatch() {
         wagons,
       };
 
-      const response = await fetch("/api/rail/gauge-axle/dispatch-train", {
+      const response = await authFetch("/api/rail/gauge-axle/dispatch-train", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -125,6 +159,7 @@ export default function RailGaugeAxleDispatch() {
       const res = await response.json();
       if (res.success && res.data) {
         setDispatchResult(res.data);
+        capturePersistenceMeta(res);
         setFeedback(
           "Despacho ferroviario transfronterizo calculado con éxito según normativa EN 15528.",
         );
@@ -147,6 +182,21 @@ export default function RailGaugeAxleDispatch() {
 
   return (
     <div className="flex-1 px-4 md:px-8 pb-8 space-y-6 overflow-y-auto z-10 relative">
+      <EngineContextBar
+        engineLabel="ADR 0064 Rail Gauge & Axle"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

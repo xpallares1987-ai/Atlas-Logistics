@@ -18,6 +18,12 @@ import {
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
+
+type PersistedTrainDispatchBody = TrainDispatchManifest & {
+  shipmentId?: string;
+  dryRun?: boolean;
+};
 
 export default async function railGaugeAxleRoutes(
   fastify: FastifyInstance,
@@ -70,10 +76,12 @@ export default async function railGaugeAxleRoutes(
       },
     },
     async (
-      request: FastifyRequest<{ Body: TrainDispatchManifest }>,
+      request: FastifyRequest<{ Body: PersistedTrainDispatchBody }>,
       reply: FastifyReply,
     ) => {
       const {
+        shipmentId,
+        dryRun,
         trainNumber,
         governingLineCategory,
         borderFacility,
@@ -105,9 +113,21 @@ export default async function railGaugeAxleRoutes(
       }
 
       const result = dispatchCrossBorderTrain(request.body);
+      const persistence = await engineEvaluationService.tryRecordEvaluation({
+        shipmentId,
+        dryRun,
+        engineDomain: "RAIL_GAUGE_AXLE",
+        engineAction: "dispatch-train",
+        referenceCode: trainNumber,
+        status: "EVALUATED",
+        publishOutboxEvent: true,
+        inputPayload: request.body as unknown as Record<string, unknown>,
+        resultPayload: result as unknown as Record<string, unknown>,
+      });
       return reply.code(200).send({
         success: true,
         data: result,
+        _persistence: persistence,
       });
     },
   );

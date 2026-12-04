@@ -101,6 +101,7 @@ import { dualUseControlRoutes } from "../modules/customs/dual-use-control.routes
 import { cimSmgsRoutes } from "../modules/rail/cim-smgs.routes.js";
 import { dryPortAllocatorRoutes } from "../modules/intermodal/dry-port-allocator.routes.js";
 import { engineEvaluationsRoutes } from "./engine-evaluations.routes.js";
+import { mobilityPackageRoutes } from "../modules/road-freight/mobility-package.routes.js";
 
 export {
   shipmentsRoutes,
@@ -412,6 +413,9 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   });
   await fastify.register(engineEvaluationsRoutes, {
     prefix: "/api/engine-evaluations",
+  });
+  await fastify.register(mobilityPackageRoutes, {
+    prefix: "/api/road-freight/mobility",
   });
 };
 

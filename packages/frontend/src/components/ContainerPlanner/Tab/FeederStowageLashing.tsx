@@ -17,6 +17,12 @@ import {
   Play,
   RotateCcw,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface FeederStackAuditView {
   bayRowId: string;
@@ -62,6 +68,36 @@ export default function FeederStowageLashing() {
   );
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "FEEDER_STOWAGE" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    const dynamics = inp.dynamics as Record<string, unknown> | undefined;
+    const stack = inp.stack as Record<string, unknown> | undefined;
+    if (dynamics && typeof dynamics.vesselId === "string") {
+      setSelectedVesselId(dynamics.vesselId);
+    }
+    if (stack && typeof stack.bayRowId === "string") {
+      setBayRowId(stack.bayRowId);
+    }
+    const res = record.resultPayload as unknown as FeederStackAuditView;
+    if (res && typeof res.bayRowId === "string") {
+      setAuditResult(res);
+    }
+  };
+
   const handleRunAudit = async (forceOverload = false) => {
     setIsLoading(true);
     setFeedback(null);
@@ -105,6 +141,7 @@ export default function FeederStowageLashing() {
 
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         dynamics,
         stack: {
           bayRowId,
@@ -115,11 +152,14 @@ export default function FeederStowageLashing() {
         },
       };
 
-      const response = await fetch("/api/maritime/feeder-stowage/audit-stack", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const response = await authFetch(
+        "/api/maritime/feeder-stowage/audit-stack",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
 
       if (!response.ok) {
         throw new Error(`HTTP error ${response.status}`);
@@ -128,6 +168,7 @@ export default function FeederStowageLashing() {
       const res = await response.json();
       if (res.success && res.data) {
         setAuditResult(res.data);
+        capturePersistenceMeta(res);
         setFeedback(
           "Cálculo de trincaje y esfuerzos de estiba completado con éxito (IMO CSS Code).",
         );
@@ -150,6 +191,21 @@ export default function FeederStowageLashing() {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0065 Feeder Stowage & Lashing"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Top Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

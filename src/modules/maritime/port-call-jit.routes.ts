@@ -23,8 +23,11 @@ import {
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 interface OptimizeVoyageBody {
+  shipmentId?: string;
+  dryRun?: boolean;
   vessel: VesselVoyageProfile;
   berth: TerminalBerthWindow;
   departureTimeIso: string;
@@ -32,6 +35,8 @@ interface OptimizeVoyageBody {
 }
 
 interface ValidateMilestonesBody {
+  shipmentId?: string;
+  dryRun?: boolean;
   events: PortCallMilestoneEvent[];
 }
 
@@ -60,8 +65,14 @@ export default async function portCallJitRoutes(
       request: FastifyRequest<{ Body: OptimizeVoyageBody }>,
       reply: FastifyReply,
     ) => {
-      const { vessel, berth, departureTimeIso, plannedSpeedKnots } =
-        request.body;
+      const {
+        shipmentId,
+        dryRun,
+        vessel,
+        berth,
+        departureTimeIso,
+        plannedSpeedKnots,
+      } = request.body;
 
       if (!vessel || !berth || !departureTimeIso) {
         return reply.code(400).send({
@@ -85,9 +96,20 @@ export default async function portCallJitRoutes(
         departureTimeIso,
         plannedSpeedKnots,
       );
+      const persistence = await engineEvaluationService.tryRecordEvaluation({
+        shipmentId,
+        dryRun,
+        engineDomain: "PORT_CALL_JIT",
+        engineAction: "optimize-voyage",
+        referenceCode: vessel.vesselImo ?? vessel.vesselName,
+        status: "EVALUATED",
+        inputPayload: request.body as unknown as Record<string, unknown>,
+        resultPayload: result as unknown as Record<string, unknown>,
+      });
       return reply.code(200).send({
         success: true,
         data: result,
+        _persistence: persistence,
       });
     },
   );
@@ -114,7 +136,7 @@ export default async function portCallJitRoutes(
       request: FastifyRequest<{ Body: ValidateMilestonesBody }>,
       reply: FastifyReply,
     ) => {
-      const { events } = request.body;
+      const { shipmentId, dryRun, events } = request.body;
 
       if (!events || !Array.isArray(events)) {
         return reply.code(400).send({
@@ -124,9 +146,20 @@ export default async function portCallJitRoutes(
       }
 
       const report = validateDcsaMilestoneSequence(events);
+      const persistence = await engineEvaluationService.tryRecordEvaluation({
+        shipmentId,
+        dryRun,
+        engineDomain: "PORT_CALL_JIT",
+        engineAction: "milestones",
+        referenceCode: events[0]?.stationOrPort ?? "DCSA-JIT",
+        status: "EVALUATED",
+        inputPayload: request.body as unknown as Record<string, unknown>,
+        resultPayload: report as unknown as Record<string, unknown>,
+      });
       return reply.code(200).send({
         success: true,
         data: report,
+        _persistence: persistence,
       });
     },
   );

@@ -22,6 +22,7 @@ import {
   buildErrorResponses,
   getErrorMessage,
 } from "../openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 const CROSSDOCK_CFS_TAG = [
   "Cross-Dock CFS Deconsolidation & Drayage Orchestrator",
@@ -66,6 +67,8 @@ const StrippingActualsSchema = z.object({
 });
 
 const DeconsolidationPlanRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   containerNumber: z.string().min(1),
   mblNumber: z.string().min(1),
   vesselName: z.string().min(1),
@@ -75,6 +78,8 @@ const DeconsolidationPlanRequestSchema = z.object({
 });
 
 const DrayageMissionRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   containerNumber: z.string().min(1),
   terminalPortLocode: z.string().min(3),
   terminalName: z.string().min(1),
@@ -104,6 +109,7 @@ export const crossDockCfsRoutes: FastifyPluginAsync = async (fastify) => {
     "/health",
     {
       schema: {
+        summary: "Verify Cross-Dock & CFS Deconsolidation Engine readiness",
         description:
           "Verify readiness of the sovereign CFS Deconsolidation and Cross-Dock Engine.",
         tags: CROSSDOCK_CFS_TAG,
@@ -148,6 +154,8 @@ export const crossDockCfsRoutes: FastifyPluginAsync = async (fastify) => {
     "/plan-deconsolidation",
     {
       schema: {
+        summary:
+          "Plan CFS container stripping, HBL sorting, and OS&D reconciliation",
         description:
           "Deconsolidates inbound container into outbound dock doors, reconciling OS&D and propagating customs holds.",
         tags: CROSSDOCK_CFS_TAG,
@@ -175,8 +183,21 @@ export const crossDockCfsRoutes: FastifyPluginAsync = async (fastify) => {
           manifestItems: parsed.data.manifestItems as ManifestHouseBillItem[],
           actualsList: parsed.data.actualsList as StrippingActuals[],
         });
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId: parsed.data.shipmentId,
+          dryRun: parsed.data.dryRun,
+          engineDomain: "CROSSDOCK_CFS",
+          engineAction: "plan-deconsolidation",
+          referenceCode: plan.containerNumber,
+          status: "EVALUATED",
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: plan as unknown as Record<string, unknown>,
+        });
 
-        return reply.code(200).send(plan);
+        return reply.code(200).send({
+          ...plan,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(500).send({
           error: "DECONSOLIDATION_PLANNING_FAILED",
@@ -194,6 +215,7 @@ export const crossDockCfsRoutes: FastifyPluginAsync = async (fastify) => {
     "/optimize-drayage-mission",
     {
       schema: {
+        summary: "Optimize dual-mission port drayage dispatch appointments",
         description:
           "Optimizes dual-mission drayage dispatch appointments between port terminals and CFS hubs.",
         tags: CROSSDOCK_CFS_TAG,
@@ -213,10 +235,24 @@ export const crossDockCfsRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
+        const { shipmentId, dryRun, ...missionParams } = parsed.data;
         const result = optimizeDrayageMission(
-          parsed.data as DrayageMissionParameters,
+          missionParams as DrayageMissionParameters,
         );
-        return reply.code(200).send(result);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "CROSSDOCK_CFS",
+          engineAction: "optimize-drayage-mission",
+          referenceCode: parsed.data.containerNumber,
+          status: "EVALUATED",
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: result as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...result,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(500).send({
           error: "DRAYAGE_OPTIMIZATION_FAILED",
@@ -234,6 +270,7 @@ export const crossDockCfsRoutes: FastifyPluginAsync = async (fastify) => {
     "/generate-stripping-tally",
     {
       schema: {
+        summary: "Generate XML CFS Stripping Tally Sheet with SHA-256 seal",
         description:
           "Synthesizes XML CFS Stripping Tally Sheet with SHA-256 seal and OS&D exception list.",
         tags: CROSSDOCK_CFS_TAG,
@@ -272,11 +309,28 @@ export const crossDockCfsRoutes: FastifyPluginAsync = async (fastify) => {
           });
 
         const xmlPayload = generateStrippingTallyXml(plan);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId: parsed.data.shipmentId,
+          dryRun: parsed.data.dryRun,
+          engineDomain: "CROSSDOCK_CFS",
+          engineAction: "generate-stripping-tally",
+          referenceCode: plan.containerNumber,
+          status: "DRAFT_DOSSIER",
+          xmlEnvelope: xmlPayload,
+          auditSealSha256: plan.strippingTallyHash,
+          publishOutboxEvent: true,
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: {
+            containerNumber: plan.containerNumber,
+            strippingTallyHash: plan.strippingTallyHash,
+          },
+        });
 
         return reply.code(200).send({
           containerNumber: plan.containerNumber,
           strippingTallyHash: plan.strippingTallyHash,
           xmlPayload,
+          _persistence: persistence,
         });
       } catch (err) {
         return reply.code(500).send({

@@ -16,6 +16,12 @@ import {
   CheckCircle2,
   Lock,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 export interface HblRowItem {
   hblNumber: string;
@@ -91,6 +97,37 @@ export function CrossDockCfsOrchestrator() {
   const [generatedTallyXml, setGeneratedTallyXml] = useState<string | null>(
     null,
   );
+  const [isGenerating, setIsGenerating] = useState(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "CROSSDOCK_CFS" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.containerNumber === "string") {
+      setContainerNumber(inp.containerNumber);
+    }
+    if (typeof inp.mblNumber === "string") {
+      setMblNumber(inp.mblNumber);
+    }
+    if (typeof inp.inboundDockDoor === "string") {
+      setInboundDoor(inp.inboundDockDoor);
+    }
+    if (record.xmlEnvelope) {
+      setGeneratedTallyXml(record.xmlEnvelope);
+    }
+  };
 
   const totalPieces = houseBills.reduce((s, h) => s + h.pieces, 0);
   const totalWeightKg = houseBills.reduce((s, h) => s + h.weightKg, 0);
@@ -100,51 +137,80 @@ export function CrossDockCfsOrchestrator() {
   const heldCount = houseBills.filter(
     (h) => h.status === "CUSTOMS_HOLD_QUARANTINE",
   ).length;
-  const osdCount = houseBills.filter(
-    (h) => h.status === "OSD_DISCREPANCY",
-  ).length;
 
-  const handleGenerateTally = () => {
-    const timestamp = new Date().toISOString();
-    const hash = `CFS-${Math.random().toString(16).substring(2, 10).toUpperCase()}`;
-
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<CfsStrippingTallyReport xmlns="urn:wco:cfs:deconsolidation:1.0">
-  <Header>
-    <TallyHash>${hash}</TallyHash>
-    <Timestamp>${timestamp}</Timestamp>
-    <ContainerNumber>${containerNumber}</ContainerNumber>
-    <MasterBillOfLading>${mblNumber}</MasterBillOfLading>
-    <InboundDockDoor>${inboundDoor}</InboundDockDoor>
-  </Header>
-  <Totals>
-    <TotalPieces>${totalPieces}</TotalPieces>
-    <TotalWeightKg>${totalWeightKg}</TotalWeightKg>
-    <ClearedHblCount>${clearedCount}</ClearedHblCount>
-    <QuarantinedHoldCount>${heldCount}</QuarantinedHoldCount>
-    <OsdDiscrepancyCount>${osdCount}</OsdDiscrepancyCount>
-  </Totals>
-  <HouseBills count="${houseBills.length}">
-${houseBills
-  .map(
-    (h) => `    <HouseBill hbl="${h.hblNumber}">
-      <Consignee>${h.consignee}</Consignee>
-      <Destination>${h.destCity}</Destination>
-      <Pieces>${h.pieces}</Pieces>
-      <OutboundDoor>${h.outboundDoor}</OutboundDoor>
-      <Carrier>${h.carrier}</Carrier>
-      <Status>${h.status}</Status>
-    </HouseBill>`,
-  )
-  .join("\n")}
-  </HouseBills>
-</CfsStrippingTallyReport>`;
-
-    setGeneratedTallyXml(xml);
+  const handleGenerateTally = async () => {
+    setIsGenerating(true);
+    try {
+      const response = await authFetch(
+        "/api/operations/crossdock-cfs/generate-stripping-tally",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shipmentId: selectedShipmentId,
+            containerNumber,
+            mblNumber,
+            vesselName: "MSC Mediterranean Express",
+            inboundDockDoor: inboundDoor,
+            manifestItems: houseBills.map((h) => ({
+              hblNumber: h.hblNumber,
+              shipperName: "Atlas Consolidation Partner",
+              consigneeName: h.consignee,
+              destinationPostalCode: "90001",
+              destinationCity: h.destCity,
+              destinationCountry: "US",
+              manifestedPieceCount: h.pieces,
+              manifestedGrossWeightKg: h.weightKg,
+              manifestedVolumeCbm: Math.max(
+                1,
+                Number((h.weightKg / 350).toFixed(1)),
+              ),
+              commodityDescription: "Consolidated Commercial Cargo",
+              customsHold: h.customsHold,
+            })),
+            actualsList: houseBills.map((h) => ({
+              hblNumber: h.hblNumber,
+              actualPieceCount: h.pieces,
+              actualGrossWeightKg: h.weightKg,
+              actualVolumeCbm: Math.max(
+                1,
+                Number((h.weightKg / 350).toFixed(1)),
+              ),
+              damagedPieceCount: h.damagedPieces,
+              sealNumberVerified: true,
+            })),
+          }),
+        },
+      );
+      if (response.ok) {
+        const data = (await response.json()) as { xmlPayload?: string };
+        if (data.xmlPayload) {
+          setGeneratedTallyXml(data.xmlPayload);
+        }
+        capturePersistenceMeta(data);
+      }
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0056 Cross-Dock CFS"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Hero Strip */}
       <div className="p-6 rounded-2xl bg-gradient-to-r from-blue-950/40 via-slate-900 to-indigo-950/40 border border-blue-500/20 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -170,11 +236,14 @@ ${houseBills
           </div>
 
           <button
-            onClick={handleGenerateTally}
-            className="px-4 py-2.5 rounded-xl font-bold text-xs bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white shadow-lg shadow-blue-600/25 transition-all flex items-center gap-2 shrink-0"
+            onClick={() => void handleGenerateTally()}
+            disabled={isGenerating}
+            className="px-4 py-2.5 rounded-xl font-bold text-xs bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50 text-white shadow-lg shadow-blue-600/25 transition-all flex items-center gap-2 shrink-0"
           >
             <ShieldCheck className="w-4 h-4" />
-            Generar Tarja Oficial Tally XML
+            {isGenerating
+              ? "Sincronizando..."
+              : "Generar Tarja Oficial Tally XML"}
           </button>
         </div>
       </div>

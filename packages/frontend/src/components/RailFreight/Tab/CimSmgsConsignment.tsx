@@ -16,6 +16,12 @@ import {
   Boxes,
   PlusCircle,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface WagonRow {
   wagonNumber: string;
@@ -68,6 +74,86 @@ export const CimSmgsConsignment: React.FC = () => {
   const [newNhm, setNewNhm] = useState<string>("84713000");
 
   const [nctsGenerated, setNctsGenerated] = useState<boolean>(false);
+  const [nctsMrnRef, setNctsMrnRef] = useState<string | null>(null);
+  const [isSyncing, setIsSyncing] = useState<boolean>(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "CIM_SMGS" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.consignmentId === "string") {
+      setConsignmentId(inp.consignmentId);
+    }
+    if (typeof inp.interchangeCode === "string") {
+      setInterchangeCode(inp.interchangeCode);
+    }
+    setNctsGenerated(true);
+  };
+
+  const handleSynthesizeNcts = async () => {
+    setIsSyncing(true);
+    try {
+      const response = await authFetch("/api/rail/cim-smgs/convert-to-ncts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentId: selectedShipmentId,
+          declarationType: "T1",
+          consignmentRequest: {
+            consignmentId,
+            departureStationName: departureStation,
+            departureStationCode: "8012345",
+            destinationStationName: destinationStation,
+            destinationStationCode: "2700012",
+            interchangeCode,
+            shipper: {
+              name: "Atlas European Rail S.A.",
+              address: departureStation,
+              countryIso: "DE",
+            },
+            consignee: {
+              name: "Central Asia Intermodal TOO",
+              address: destinationStation,
+              countryIso: "KZ",
+            },
+            wagons: wagons.map((w) => ({
+              wagonNumber: w.wagonNumber,
+              axleCount: 4,
+              tareWeightKg: w.tareKg,
+              netCargoWeightKg: w.netCargoKg,
+              sealNumber: w.sealNumber,
+              nhmCode: w.nhmCode,
+              hsCode: w.nhmCode.slice(0, 6),
+              cargoDescriptionEn: w.cargoDesc,
+            })),
+          },
+        }),
+      });
+      if (response.ok) {
+        const data = (await response.json()) as {
+          lrnReference?: string;
+          mrnReference?: string;
+        };
+        setNctsMrnRef(data.mrnReference ?? data.lrnReference ?? consignmentId);
+        setNctsGenerated(true);
+        capturePersistenceMeta(data);
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
 
   const totalGrossWeightKg = wagons.reduce(
     (sum, w) => sum + (w.tareKg + w.netCargoKg),
@@ -100,6 +186,21 @@ export const CimSmgsConsignment: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0071 CIM/SMGS Consignment"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Hero Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -420,18 +521,21 @@ export const CimSmgsConsignment: React.FC = () => {
 
             {nctsGenerated && (
               <div className="p-2 bg-emerald-500/10 border border-emerald-500/30 rounded text-emerald-300 text-xs">
-                ✓ Mensaje IE015 sintetizado exitosamente. MRN temporal asignado
-                para aduana de salida.
+                ✓ Mensaje IE015 sintetizado y persistido (
+                {nctsMrnRef ?? consignmentId}).
               </div>
             )}
           </div>
 
           <button
-            onClick={() => setNctsGenerated(true)}
-            className="w-full py-2 bg-sky-600 hover:bg-sky-500 text-white rounded text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
+            onClick={() => void handleSynthesizeNcts()}
+            disabled={isSyncing}
+            className="w-full py-2 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white rounded text-xs font-semibold flex items-center justify-center gap-2 transition-colors"
           >
             <Send className="w-3.5 h-3.5" />
-            Sintetizar & Transmitir Declaración NCTS P5 (IE015)
+            {isSyncing
+              ? "Transmitiendo & Persistiendo..."
+              : "Sintetizar & Transmitir Declaración NCTS P5 (IE015)"}
           </button>
         </div>
       </div>

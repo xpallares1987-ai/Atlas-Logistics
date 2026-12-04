@@ -80,6 +80,8 @@ const SCOPED_IN_SERVICE: Readonly<Record<string, string>> = {
     "src/services/engine-evaluation.service.ts",
   "src/modules/demurrage-dispute/fmc-demurrage.routes.ts":
     "src/services/engine-evaluation.service.ts",
+  "src/modules/road-freight/mobility-package.routes.ts":
+    "src/services/engine-evaluation.service.ts",
 };
 
 /**

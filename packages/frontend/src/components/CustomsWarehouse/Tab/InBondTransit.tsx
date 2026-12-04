@@ -19,6 +19,11 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 export interface InBondCargoItem {
   commodityDescription: string;
@@ -180,6 +185,34 @@ export function InBondTransit() {
     "list" | "form7512" | "camir"
   >("list");
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "IN_BOND_TRANSIT" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const res = record.resultPayload as Record<string, unknown>;
+    const savedMovement = (res.movement ?? res) as InBondMovement | undefined;
+    if (savedMovement && typeof savedMovement.inBondNumber === "string") {
+      setSelectedMovement(savedMovement);
+      setMovements((prev) =>
+        prev.some((m) => m.inBondNumber === savedMovement.inBondNumber)
+          ? prev
+          : [savedMovement, ...prev],
+      );
+      setActiveSubTab("form7512");
+    }
+  };
+
   const fetchLedger = async () => {
     setIsLoading(true);
     try {
@@ -210,6 +243,7 @@ export function InBondTransit() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          shipmentId: selectedShipmentId,
           entryType: "61",
           masterBillOfLading: `MEDU${Math.floor(1000000 + Math.random() * 9000000)}`,
           containerNumber: `TGHU${Math.floor(100000 + Math.random() * 900000)}`,
@@ -240,6 +274,7 @@ export function InBondTransit() {
         setMovements((prev) => [data.movement, ...prev]);
         setSelectedMovement(data.movement);
         setActiveSubTab("form7512");
+        capturePersistenceMeta(data);
       }
     } catch {
       // Offline fallback
@@ -256,6 +291,7 @@ export function InBondTransit() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          shipmentId: selectedShipmentId,
           inBondNumber: m.inBondNumber,
           arrivalDate: today,
         }),
@@ -268,6 +304,7 @@ export function InBondTransit() {
           ),
         );
         setSelectedMovement(data.movement);
+        capturePersistenceMeta(data);
       }
     } catch {
       // Offline fallback
@@ -284,6 +321,7 @@ export function InBondTransit() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          shipmentId: selectedShipmentId,
           inBondNumber: m.inBondNumber,
           completionDate: today,
           isExport: m.entryType !== "61",
@@ -297,6 +335,7 @@ export function InBondTransit() {
           ),
         );
         setSelectedMovement(data.movement);
+        capturePersistenceMeta(data);
       }
     } catch {
       // Offline fallback
@@ -323,6 +362,21 @@ export function InBondTransit() {
 
   return (
     <div className="flex-1 flex flex-col p-6 space-y-6 overflow-y-auto custom-scrollbar">
+      <EngineContextBar
+        engineLabel="ADR 0060 In-Bond Form 7512"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Header Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div>

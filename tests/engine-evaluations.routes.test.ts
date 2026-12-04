@@ -12,18 +12,27 @@ import { inArray, like } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import { engineEvaluations } from "../src/db/schema/engine_evaluations.js";
 import { demurrageDisputes } from "../src/db/schema/demurrage_dispute.js";
+import { intermodalDispatchOrders } from "../src/db/schema/intermodal_barge.js";
+import { railConsignments, railTerminalSlots } from "../src/db/schema/rail.js";
 import { seedEngineEvaluations } from "../src/db/seeds/engine-evaluations.seed.js";
 import { engineEvaluationsRoutes } from "../src/routes/engine-evaluations.routes.js";
 import { ftzOptimizerRoutes } from "../src/modules/customs/ftz-optimizer.routes.js";
 import { customsValuationRoutes } from "../src/modules/customs/customs-valuation.routes.js";
 import { transitGuaranteeRoutes } from "../src/modules/customs/transit-guarantee.routes.js";
 import { fmcDemurrageRoutes } from "../src/modules/demurrage-dispute/fmc-demurrage.routes.js";
+import { dryPortAllocatorRoutes } from "../src/modules/intermodal/dry-port-allocator.routes.js";
+import { inlandBargeRoutes } from "../src/modules/intermodal/inland-barge.routes.js";
+import { cimSmgsRoutes } from "../src/modules/rail/cim-smgs.routes.js";
+import { crossDockCfsRoutes } from "../src/routes/operations/crossdock-cfs.routes.js";
 import { engineEvaluationService } from "../src/services/engine-evaluation.service.js";
 
-describe("Unified Engine Evaluations Persistence & REST API (ADR 0073)", () => {
+describe("Unified Engine Evaluations Persistence & REST API (ADR 0077)", () => {
   let app: FastifyInstance;
   const createdIds: string[] = [];
   const createdDisputeIds: string[] = [];
+  const createdSlotIds: string[] = [];
+  const createdConsignmentIds: string[] = [];
+  const createdDispatchIds: string[] = [];
 
   beforeAll(async () => {
     await seedEngineEvaluations();
@@ -43,6 +52,18 @@ describe("Unified Engine Evaluations Persistence & REST API (ADR 0073)", () => {
     await app.register(fmcDemurrageRoutes, {
       prefix: "/api/demurrage/fmc",
     });
+    await app.register(dryPortAllocatorRoutes, {
+      prefix: "/api/intermodal/dry-port",
+    });
+    await app.register(inlandBargeRoutes, {
+      prefix: "/api/intermodal/barge",
+    });
+    await app.register(cimSmgsRoutes, {
+      prefix: "/api/rail/cim-smgs",
+    });
+    await app.register(crossDockCfsRoutes, {
+      prefix: "/api/operations/crossdock-cfs",
+    });
     await app.ready();
   });
 
@@ -58,6 +79,21 @@ describe("Unified Engine Evaluations Persistence & REST API (ADR 0073)", () => {
       await db
         .delete(demurrageDisputes)
         .where(inArray(demurrageDisputes.id, createdDisputeIds));
+    }
+    if (createdSlotIds.length > 0) {
+      await db
+        .delete(railTerminalSlots)
+        .where(inArray(railTerminalSlots.id, createdSlotIds));
+    }
+    if (createdConsignmentIds.length > 0) {
+      await db
+        .delete(railConsignments)
+        .where(inArray(railConsignments.id, createdConsignmentIds));
+    }
+    if (createdDispatchIds.length > 0) {
+      await db
+        .delete(intermodalDispatchOrders)
+        .where(inArray(intermodalDispatchOrders.id, createdDispatchIds));
     }
     await db
       .delete(engineEvaluations)
@@ -223,5 +259,188 @@ describe("Unified Engine Evaluations Persistence & REST API (ADR 0073)", () => {
     if (stored?.linkedEntityId) {
       createdDisputeIds.push(stored.linkedEntityId);
     }
+  });
+
+  it("auto-persists Wave 2 Dry Port, CIM/SMGS, Inland Barge, and Cross-Dock CFS runs with normalized sync", async () => {
+    const dpSeed = await engineEvaluationService.listEvaluations({
+      shipmentId: "sh_demo_01",
+      engineDomain: "DRY_PORT_ALLOCATOR",
+    });
+    expect(dpSeed.some((r) => r.id === "eval_seed_dry_port_sh_demo_01")).toBe(
+      true,
+    );
+
+    const dpRes = await app.inject({
+      method: "POST",
+      url: "/api/intermodal/dry-port/allocate-slots",
+      payload: {
+        shipmentId: "sh_demo_01",
+        shuttleService: {
+          serviceId: "TEST-ADR0077-DP-01",
+          dryPortOrigin: "COSLADA_MADRID",
+          seaportDestination: "ESVLC",
+          scheduledDepartureTime: "2026-06-01T20:00:00Z",
+          railTransitHours: 6.0,
+          maxTeuCapacity: 60,
+          maxGrossWeightTonnes: 1200,
+          railwayUndertaking: "RENFE Mercancias",
+        },
+        candidates: [
+          {
+            containerNumber: "MSKU9284712",
+            sizeTeu: 2,
+            grossWeightKg: 26500,
+            vesselName: "Maersk Mc-Kinney Moller",
+            vesselClosingTime: "2026-06-02T12:00:00Z",
+            destinationPort: "ESVLC",
+            customsStatus: "ADT_CLEARED",
+            bookingRef: "BK-2026-67116",
+          },
+        ],
+      },
+    });
+    expect(dpRes.statusCode).toBe(200);
+    const dpBody = dpRes.json();
+    expect(dpBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(dpBody._persistence.evaluationId);
+    const dpStored = await engineEvaluationService.getEvaluationById(
+      dpBody._persistence.evaluationId,
+    );
+    expect(dpStored?.linkedEntityTable).toBe("rail_terminal_slots");
+    if (dpStored?.linkedEntityId) {
+      createdSlotIds.push(dpStored.linkedEntityId);
+    }
+
+    const cimRes = await app.inject({
+      method: "POST",
+      url: "/api/rail/cim-smgs/generate-consignment",
+      payload: {
+        shipmentId: "sh_demo_01",
+        consignmentId: "TEST-ADR0077-CIM-01",
+        departureStationName: "Duisburg DIT",
+        departureStationCode: "8012345",
+        destinationStationName: "Almaty 1",
+        destinationStationCode: "2700012",
+        interchangeCode: "MALASZEWICZE_BREST",
+        shipper: {
+          name: "Atlas Test Shipper",
+          address: "Duisburg",
+          countryIso: "DE",
+        },
+        consignee: {
+          name: "Atlas Test Consignee",
+          address: "Almaty",
+          countryIso: "KZ",
+        },
+        wagons: [
+          {
+            wagonNumber: "31 80 4552 001-1",
+            axleCount: 4,
+            tareWeightKg: 21000,
+            netCargoWeightKg: 40000,
+            sealNumber: "DE-SEAL-1001",
+            nhmCode: "84713000",
+            hsCode: "847130",
+            cargoDescriptionEn: "Computer equipment",
+          },
+        ],
+      },
+    });
+    expect(cimRes.statusCode).toBe(200);
+    const cimBody = cimRes.json();
+    expect(cimBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(cimBody._persistence.evaluationId);
+    const cimStored = await engineEvaluationService.getEvaluationById(
+      cimBody._persistence.evaluationId,
+    );
+    expect(cimStored?.linkedEntityTable).toBe("rail_consignments");
+    if (cimStored?.linkedEntityId) {
+      createdConsignmentIds.push(cimStored.linkedEntityId);
+    }
+
+    const bargeRes = await app.inject({
+      method: "POST",
+      url: "/api/intermodal/barge/evaluate-voyage",
+      payload: {
+        shipmentId: "sh_demo_01",
+        controllingGaugeCode: "KAUB",
+        customGaugeReadingCm: 145,
+        vessel: {
+          vesselId: "TEST-BARGE-01",
+          vesselName: "M/V Rhine Test",
+          vesselType: "JOWI_CLASS",
+          lengthMeters: 135,
+          beamMeters: 17.1,
+          emptyDraughtMeters: 0.9,
+          maxDesignDraughtMeters: 3.2,
+          maxCapacityTeu: 268,
+          deadweightTonsAtMaxDraught: 3500,
+          tonsPerCentimeterImmersion: 15.2,
+        },
+        manifest: [
+          {
+            bookingId: "BK-2026-67116",
+            containerNumber: "MSKU9284712",
+            sizeType: "40GP",
+            grossWeightTons: 24,
+            originTerminal: "Rotterdam ECT",
+            destinationTerminal: "Duisburg DeCeTe",
+            isPriority: true,
+          },
+        ],
+      },
+    });
+    expect(bargeRes.statusCode).toBe(200);
+    const bargeBody = bargeRes.json();
+    expect(bargeBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(bargeBody._persistence.evaluationId);
+    const bargeStored = await engineEvaluationService.getEvaluationById(
+      bargeBody._persistence.evaluationId,
+    );
+    expect(bargeStored?.linkedEntityTable).toBe("intermodal_dispatch_orders");
+    if (bargeStored?.linkedEntityId) {
+      createdDispatchIds.push(bargeStored.linkedEntityId);
+    }
+
+    const cfsRes = await app.inject({
+      method: "POST",
+      url: "/api/operations/crossdock-cfs/generate-stripping-tally",
+      payload: {
+        shipmentId: "sh_demo_01",
+        containerNumber: "MSKU9284712",
+        mblNumber: "MSK-2026-67116",
+        vesselName: "Atlas Test Vessel",
+        inboundDockDoor: "DOCK-IN-01",
+        manifestItems: [
+          {
+            hblNumber: "HBL-TEST-01",
+            shipperName: "Shipper A",
+            consigneeName: "Consignee A",
+            destinationPostalCode: "90001",
+            destinationCity: "Los Angeles",
+            destinationCountry: "US",
+            manifestedPieceCount: 20,
+            manifestedGrossWeightKg: 1200,
+            manifestedVolumeCbm: 4,
+            commodityDescription: "Test Cargo",
+            customsHold: "NONE",
+          },
+        ],
+        actualsList: [
+          {
+            hblNumber: "HBL-TEST-01",
+            actualPieceCount: 20,
+            actualGrossWeightKg: 1200,
+            actualVolumeCbm: 4,
+            damagedPieceCount: 0,
+            sealNumberVerified: true,
+          },
+        ],
+      },
+    });
+    expect(cfsRes.statusCode).toBe(200);
+    const cfsBody = cfsRes.json();
+    expect(cfsBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(cfsBody._persistence.evaluationId);
   });
 });
