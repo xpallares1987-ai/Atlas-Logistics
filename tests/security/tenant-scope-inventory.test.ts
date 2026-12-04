@@ -26,6 +26,10 @@ const NO_TENANT_DATA: Readonly<Record<string, string>> = {
   "src/routes/auth.routes.ts": "the caller's own identity and sessions",
   "src/modules/passkeys/passkeys.routes.ts":
     "the caller's own WebAuthn credentials",
+  "src/routes/operations.routes.ts":
+    "only registers operations sub-plugins that scope themselves",
+  "src/routes/financial.routes.ts":
+    "only registers finance sub-plugins that scope themselves",
   "src/routes/settings.routes.ts":
     "the caller's own profile, password and company",
   "src/routes/schedules.routes.ts":
@@ -59,6 +63,8 @@ const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
   "src/routes/purchase-orders.routes.ts": "purchase orders by tenantId",
   "src/routes/supply-chain-visibility.routes.ts":
     "PO timelines and supply chain exceptions by tenantId",
+  "src/routes/events.routes.ts":
+    "live events delivered only to subscribers of the owning company",
 };
 
 /**
@@ -98,14 +104,10 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/commercial/spot-marketplace.routes.ts",
   "src/routes/control-tower.routes.ts",
   "src/routes/crdt-sync.routes.ts",
-  "src/routes/dcsa-vgm.routes.ts",
   "src/routes/dcsa.routes.ts",
-  "src/routes/events.routes.ts",
   "src/routes/exceptions.routes.ts",
   "src/routes/external-governance.routes.ts",
-  "src/routes/financial.routes.ts",
   "src/routes/marine-telemetry.routes.ts",
-  "src/routes/operations.routes.ts",
   "src/routes/operations/crossdock-cfs.routes.ts",
   "src/routes/organization.routes.ts",
   "src/routes/scm-v1.routes.ts",
@@ -193,7 +195,7 @@ describe("Tenant scope inventory (ADR 0076)", () => {
   it("checks that organization-scoped files take the tenant from the caller", () => {
     const unpinned = Object.keys(SCOPED_BY_CALLER_ORGANIZATION).filter(
       (file) =>
-        !/getCurrentTenant\(\)/.test(read(file)) ||
+        !/getCurrentTenant\(\)|resolveTenantFromRequest\(/.test(read(file)) ||
         /request\.(query|body)\??\.tenantId/.test(read(file)),
     );
     expect(unpinned).toEqual([]);

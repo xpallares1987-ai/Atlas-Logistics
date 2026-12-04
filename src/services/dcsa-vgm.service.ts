@@ -7,7 +7,7 @@
  */
 
 import { v4 as uuidv4 } from "uuid";
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, type SQL } from "drizzle-orm";
 import { db } from "../db/index.js";
 import {
   containers,
@@ -346,8 +346,8 @@ export class DcsaVgmService {
   /**
    * Queries VGM declarations.
    */
-  async listVgmDeclarations(filters: ListVgmFilters = {}) {
-    const conditions = [];
+  async listVgmDeclarations(filters: ListVgmFilters = {}, scope?: SQL) {
+    const conditions: (SQL | undefined)[] = [scope];
 
     if (filters.containerId) {
       conditions.push(eq(containerVgm.containerId, filters.containerId));
@@ -364,7 +364,7 @@ export class DcsaVgmService {
     return db
       .select()
       .from(containerVgm)
-      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .where(and(...conditions))
       .orderBy(desc(containerVgm.createdAt))
       .limit(filters.limit ?? 50)
       .offset(filters.offset ?? 0);
