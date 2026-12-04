@@ -1,1 +1,0 @@
-export{t as Manifest,t as default}from"./Manifest-CRMy8E-7.js";
