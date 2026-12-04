@@ -18,6 +18,8 @@ import {
 } from "../db/schema/index.js";
 import { eq, inArray, or } from "drizzle-orm";
 import { authMiddleware } from "../middleware/auth.js";
+import { scopeByTenant } from "../lib/tenancy/tenancy-context.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import {
   type StationContext,
   type StationAccessValidationResult,
@@ -203,6 +205,7 @@ export const organizationRoutes: FastifyPluginAsync = async (app) => {
           })
           .from(branchOffices)
           .leftJoin(addresses, eq(branchOffices.addressId, addresses.id))
+          .where(scopeByTenant(branchOffices.companyId))
           .orderBy(branchOffices.stationCode);
 
         return reply.code(200).send({
@@ -430,7 +433,15 @@ export const organizationRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/alliances",
     {
-      preHandler: [authMiddleware],
+      preHandler: [
+        authMiddleware,
+        // Agent network memberships are the operator's own.
+        async (_request, reply) => {
+          if (refuseTenantBoundCaller(reply, "Forwarding alliances")) {
+            return reply;
+          }
+        },
+      ],
       schema: {
         tags: [...ORGANIZATION_TAG],
         summary: "List global freight forwarding agent alliances and coverage",
@@ -474,7 +485,16 @@ export const organizationRoutes: FastifyPluginAsync = async (app) => {
   app.get(
     "/contracts",
     {
-      preHandler: [authMiddleware, verifyStationAuthorization],
+      preHandler: [
+        authMiddleware,
+        // Carrier MQC and BSA allocations are the operator's own contracts.
+        async (_request, reply) => {
+          if (refuseTenantBoundCaller(reply, "Carrier allocation contracts")) {
+            return reply;
+          }
+        },
+        verifyStationAuthorization,
+      ],
       schema: {
         tags: [...ORGANIZATION_TAG],
         summary:

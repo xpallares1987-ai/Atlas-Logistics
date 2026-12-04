@@ -6,6 +6,7 @@
  */
 
 import { FastifyPluginAsync, FastifyRequest, FastifyReply } from "fastify";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "../db/index.js";
 import {
@@ -109,6 +110,18 @@ function calculateSimilarity(str1: string, str2: string): number {
 }
 
 const addressesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
+  // The address book and corporate groups are the operator's party master:
+  // every company's addresses, contacts and credit limits. Only operator
+  // staff may read or change them. UN/LOCODE lookup, address autocomplete,
+  // geocoding and the address type catalogue are reference data.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (/\/(unlocode-lookup|autocomplete|geocode|types)$/.test(route)) return;
+    if (refuseTenantBoundCaller(reply, "Address book and corporate groups")) {
+      return reply;
+    }
+  });
+
   // UN/LOCODE Lookup
   fastify.get<{
     Querystring: { q?: string; country?: string; mode?: string };

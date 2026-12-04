@@ -102,9 +102,7 @@ const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
  */
 const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/smart-contracts/smart-contracts.routes.ts",
-  "src/routes/addresses.routes.ts",
   "src/routes/commercial/spot-marketplace.routes.ts",
-  "src/routes/organization.routes.ts",
   "src/routes/scm-v1.routes.ts",
 ];
 
