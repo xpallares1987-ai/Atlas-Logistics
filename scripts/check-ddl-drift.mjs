@@ -1,7 +1,8 @@
 /**
  * @file check-ddl-drift.mjs
  * @description Automated DDL drift detection & verification script for SQLite & Drizzle ORM.
- * Checks for unmigrated schema definitions, snapshot integrity, and SQLite physical DDL parity.
+ * Checks for unmigrated schema definitions, snapshot integrity, SQLite physical DDL parity,
+ * and that seed scripts never create or change schema objects.
  * @module @atlas/scripts/check-ddl-drift
  * @see {@link docs/setup-guides/database-migration-workflow.md}
  */
@@ -41,7 +42,7 @@ async function runCheck() {
   // ---------------------------------------------------------------------------
   // STEP 1: DRIZZLE SNAPSHOT INTEGRITY (drizzle-kit check)
   // ---------------------------------------------------------------------------
-  console.log("[1/3] Verifying migration snapshot consistency (drizzle-kit check)...");
+  console.log("[1/4] Verifying migration snapshot consistency (drizzle-kit check)...");
   try {
     const checkOutput = execSync("pnpm drizzle-kit check", {
       encoding: "utf-8",
@@ -58,7 +59,7 @@ async function runCheck() {
   // ---------------------------------------------------------------------------
   // STEP 2: SCHEMA DRIFT DETECTION (drizzle-kit generate)
   // ---------------------------------------------------------------------------
-  console.log("\n[2/3] Checking for schema drift between src/db/schema/ and drizzle/ snapshots...");
+  console.log("\n[2/4] Checking for schema drift between src/db/schema/ and drizzle/ snapshots...");
   const initialFolders = new Set(
     fs.existsSync(DRIZZLE_DIR)
       ? fs.readdirSync(DRIZZLE_DIR).filter((f) => fs.statSync(path.join(DRIZZLE_DIR, f)).isDirectory())
@@ -106,7 +107,7 @@ async function runCheck() {
   // ---------------------------------------------------------------------------
   // STEP 3: PHYSICAL REPLAY & PRAGMA INTEGRITY CHECKS
   // ---------------------------------------------------------------------------
-  console.log("\n[3/3] Replaying all migrations on fresh SQLite scratch database...");
+  console.log("\n[3/4] Replaying all migrations on fresh SQLite scratch database...");
   cleanupScratchDb();
 
   try {
@@ -203,6 +204,34 @@ async function runCheck() {
     hasFailed = true;
   } finally {
     cleanupScratchDb();
+  }
+
+  // ---------------------------------------------------------------------------
+  // STEP 4: SEEDS WRITE ROWS ONLY
+  // ---------------------------------------------------------------------------
+  // Schema comes only from drizzle/ migrations. A seed that creates, drops or
+  // alters a table, index, view or trigger makes seeded databases drift from
+  // the migration history, so any such statement in seed code fails the check.
+  console.log("\n[4/4] Checking that seed scripts contain no schema DDL...");
+  const seedFiles = [
+    ...fs.readdirSync(path.join(ROOT_DIR, "src", "db", "seeds")).map((f) => path.join("src", "db", "seeds", f)),
+    ...fs.readdirSync(path.join(ROOT_DIR, "src", "db")).filter((f) => /^seed.*\.ts$/.test(f)).map((f) => path.join("src", "db", f)),
+    ...fs.readdirSync(path.join(ROOT_DIR, "scripts")).filter((f) => /seed/i.test(f)).map((f) => path.join("scripts", f)),
+  ].filter((f) => /\.(ts|mts|js|mjs)$/.test(f) && !/\.test\./.test(f));
+  const ddlPattern = /\b(CREATE|DROP|ALTER)\s+(TEMP(ORARY)?\s+)?(TABLE|(UNIQUE\s+)?INDEX|VIEW|TRIGGER)\b/i;
+  const seedDdl = [];
+  for (const rel of seedFiles) {
+    const lines = fs.readFileSync(path.join(ROOT_DIR, rel), "utf-8").split("\n");
+    lines.forEach((line, i) => {
+      if (ddlPattern.test(line)) seedDdl.push(`${rel}:${i + 1}: ${line.trim().slice(0, 100)}`);
+    });
+  }
+  if (seedDdl.length > 0) {
+    console.error(`  ✗ ${seedDdl.length} schema DDL statement(s) in seed code. Move them into a drizzle/ migration:`);
+    for (const hit of seedDdl.slice(0, 50)) console.error(`    - ${hit}`);
+    hasFailed = true;
+  } else {
+    console.log(`  ✓ ${seedFiles.length} seed file(s) contain no CREATE/DROP/ALTER of tables, indexes, views or triggers.`);
   }
 
   // ---------------------------------------------------------------------------

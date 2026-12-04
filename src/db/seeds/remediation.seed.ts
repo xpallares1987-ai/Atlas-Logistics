@@ -1,166 +1,12 @@
 /**
  * @file remediation.seed.ts
- * @description Comprehensive SQLite database schema remediation, legacy v1 table cleanup,
- * empty/sparse table deterministic seeding, and relational foreign key backfilling.
+ * @description Deterministic seeding of empty/sparse tables and relational foreign key
+ * backfilling. Schema repairs live in migrations (drizzle/*_legacy_v1_tables_cleanup).
  * @module @atlas/backend/db/seeds/remediation
  * @see {@link docs/adr/0020-modular-frontend-architecture.md}
  */
 
-import { createClient } from "@libsql/client";
-import { client, databaseUrl } from "../index.js";
-
-// ============================================================================
-// 1. CONSTANTS & LEGACY TABLE DEFINITIONS
-// ============================================================================
-
-const LEGACY_V1_TABLES = [
-  "cargo_equip_equipment_allocations",
-  "cargo_equip_equipment_seals",
-  "cargo_equip_equipments",
-  "cargo_equip_goods_items",
-  "cargo_equip_packages",
-  "party_crm_addresses",
-  "party_crm_contacts",
-  "party_crm_external_identifiers",
-  "party_crm_parties",
-  "party_crm_relationships",
-  "party_crm_roles",
-  "shipment_exec_assignments",
-  "shipment_exec_party_roles",
-  "shipment_exec_references",
-  "tracking_estimate_revisions",
-  "tracking_milestone_plans",
-  "tracking_milestones",
-  "tracking_operational_events",
-  "transport_plan_route_stops",
-  "transport_plan_transport_legs",
-  "work_mgmt_task_dependencies",
-  "work_mgmt_tasks",
-];
-
-// ============================================================================
-// 2. STEP 1: SCHEMA, COLUMN HEADER & TYPE REMEDIATION
-// ============================================================================
-
-async function remediateSchemaAndTypes(): Promise<void> {
-  console.log(
-    "🔧 [Remediation Step 1] Dropping 22 superseded legacy v1 tables & fixing column types...",
-  );
-
-  // Inspect read-only on the shared singleton before opening an isolated DDL client
-  const existingTablesRes = await client.execute(
-    `SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%';`,
-  );
-  const existingTableSet = new Set(
-    existingTablesRes.rows.map((r) => String(r.name)),
-  );
-  const tablesToDrop = LEGACY_V1_TABLES.filter((t) => existingTableSet.has(t));
-
-  const aeoCols = await client.execute(
-    `PRAGMA table_info("aeo_business_partners");`,
-  );
-  const hasNumericTimestamp = aeoCols.rows.some(
-    (r) =>
-      (r.name === "created_at" || r.name === "updated_at") &&
-      String(r.type).toUpperCase().includes("NUMERIC"),
-  );
-
-  const ctCols = await client.execute(
-    `PRAGMA table_info("control_tower_incidents");`,
-  );
-  const hasResolutionNote = ctCols.rows.some(
-    (r) => r.name === "resolution_note",
-  );
-
-  if (tablesToDrop.length === 0 && !hasNumericTimestamp && !hasResolutionNote) {
-    return;
-  }
-
-  // Isolate PRAGMA foreign_keys = OFF on a dedicated connection so live shared singleton
-  // foreign key enforcement is never disabled during concurrent HTTP requests.
-  const ddlClient = createClient({
-    url: databaseUrl,
-    authToken: process.env.DATABASE_AUTH_TOKEN,
-  });
-  await ddlClient.execute("PRAGMA busy_timeout = 5000;");
-  await ddlClient.execute("PRAGMA foreign_keys = OFF;");
-  try {
-    for (const table of tablesToDrop) {
-      await ddlClient.execute(`DROP TABLE IF EXISTS "${table}";`);
-    }
-
-    if (hasNumericTimestamp) {
-      await ddlClient.execute(
-        `DROP TABLE IF EXISTS "aeo_business_partners_new";`,
-      );
-      await ddlClient.execute(`
-        CREATE TABLE "aeo_business_partners_new" (
-          id TEXT PRIMARY KEY NOT NULL,
-          partner_name TEXT NOT NULL,
-          partner_vat_number TEXT NOT NULL UNIQUE,
-          partner_type TEXT NOT NULL,
-          country_code TEXT NOT NULL DEFAULT 'ES',
-          has_aeo_certification INTEGER NOT NULL DEFAULT 0,
-          aeo_certificate_number TEXT,
-          has_ctpat_certification INTEGER NOT NULL DEFAULT 0,
-          ctpat_svi_number TEXT,
-          iso28000_certified INTEGER NOT NULL DEFAULT 0,
-          security_questionnaire_score REAL NOT NULL DEFAULT 0.0,
-          risk_level TEXT NOT NULL DEFAULT 'LOW_RISK',
-          last_assessment_date TEXT NOT NULL,
-          reassessment_due_date TEXT NOT NULL,
-          status TEXT NOT NULL DEFAULT 'APPROVED_PARTNER',
-          remarks TEXT,
-          created_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP),
-          updated_at TEXT NOT NULL DEFAULT (CURRENT_TIMESTAMP)
-        );
-      `);
-      await ddlClient.execute(`
-        INSERT INTO "aeo_business_partners_new" (
-          id, partner_name, partner_vat_number, partner_type, country_code,
-          has_aeo_certification, aeo_certificate_number, has_ctpat_certification,
-          ctpat_svi_number, iso28000_certified, security_questionnaire_score,
-          risk_level, last_assessment_date, reassessment_due_date, status, remarks,
-          created_at, updated_at
-        )
-        SELECT
-          id, partner_name, partner_vat_number, partner_type, country_code,
-          has_aeo_certification, aeo_certificate_number, has_ctpat_certification,
-          ctpat_svi_number, iso28000_certified, security_questionnaire_score,
-          risk_level, last_assessment_date, reassessment_due_date, status, remarks,
-          CAST(created_at AS TEXT), CAST(updated_at AS TEXT)
-        FROM "aeo_business_partners";
-      `);
-      await ddlClient.execute(`DROP TABLE "aeo_business_partners";`);
-      await ddlClient.execute(
-        `ALTER TABLE "aeo_business_partners_new" RENAME TO "aeo_business_partners";`,
-      );
-    }
-
-    if (hasResolutionNote) {
-      await ddlClient.execute(`
-        UPDATE control_tower_incidents
-        SET resolution_action = CASE
-          WHEN resolution_action IS NOT NULL AND resolution_note IS NOT NULL AND INSTR(resolution_action, resolution_note) = 0
-            THEN resolution_action || ' — ' || resolution_note
-          WHEN resolution_action IS NULL
-            THEN resolution_note
-          ELSE resolution_action
-        END
-        WHERE resolution_note IS NOT NULL;
-      `);
-      await ddlClient.execute(
-        `ALTER TABLE control_tower_incidents DROP COLUMN resolution_note;`,
-      );
-    }
-  } finally {
-    try {
-      await ddlClient.execute("PRAGMA foreign_keys = ON;");
-    } finally {
-      await ddlClient.close();
-    }
-  }
-}
+import { client } from "../index.js";
 
 // ============================================================================
 // 3. STEP 2: SEED 21 EMPTY DRIZZLE TABLES
@@ -1751,7 +1597,6 @@ async function backfillNullForeignKeys(): Promise<void> {
 // ============================================================================
 
 export async function seedDatabaseRemediation(): Promise<void> {
-  await remediateSchemaAndTypes();
   await seedEmptyTables();
   await enrichSparseTables();
   await backfillNullForeignKeys();
