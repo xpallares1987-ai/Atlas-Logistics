@@ -1,1 +1,0 @@
-export{t as Manifest,t as default}from"./Manifest-Dk4-B0-g.js";
