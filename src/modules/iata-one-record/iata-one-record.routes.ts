@@ -6,6 +6,7 @@
 
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { IataOneRecordService } from "./iata-one-record.service.js";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { CargoIqMilestoneCode, DangerousGoodsItem } from "@atlas/shared";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -22,6 +23,16 @@ const ONE_RECORD_TAG = ["IATA ONE Record & e-AWB"] as const;
 
 export default async function iataOneRecordRoutes(fastify: FastifyInstance) {
   const service = new IataOneRecordService();
+
+  // Air waybills carry no owning company, so like the air cargo messaging
+  // book (/api/air) only operator staff may read them. The e-DGD validator
+  // only checks the request body.
+  fastify.addHook("preHandler", async (request, reply) => {
+    if ((request.routeOptions.url ?? "").endsWith("/edgd/validate")) return;
+    if (refuseTenantBoundCaller(reply, "IATA ONE Record waybills")) {
+      return reply;
+    }
+  });
 
   // 1. GET /api/one-record/waybills
   fastify.get(

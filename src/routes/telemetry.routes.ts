@@ -6,6 +6,7 @@
 
 import { FastifyPluginAsync } from "fastify";
 import { TelemetryService } from "../services/telemetry/telemetry.service.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -24,6 +25,14 @@ export const telemetryRoutes: FastifyPluginAsync = async (fastify) => {
       }
     } catch {
       // Allow gracefully for dev/test endpoints
+    }
+  });
+
+  // Tracked assets, devices and geofences carry no owning company, so only
+  // operator staff may read the IoT fleet.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "IoT fleet telemetry")) {
+      return reply;
     }
   });
 

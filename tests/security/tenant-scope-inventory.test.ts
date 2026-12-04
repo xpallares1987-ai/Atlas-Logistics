@@ -107,7 +107,6 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/chartering/chartering-laytime.routes.ts",
   "src/modules/fueleu/fueleu.routes.ts",
   "src/modules/general-average/general-average.routes.ts",
-  "src/modules/iata-one-record/iata-one-record.routes.ts",
   "src/modules/smart-contracts/smart-contracts.routes.ts",
   "src/routes/addresses.routes.ts",
   "src/routes/bpmn.routes.ts",
@@ -115,13 +114,10 @@ const PENDING_LIST_SCOPING: readonly string[] = [
   "src/routes/carrier-telemetry.routes.ts",
   "src/routes/carrier/carrier-integrations.routes.ts",
   "src/routes/commercial/spot-marketplace.routes.ts",
-  "src/routes/crdt-sync.routes.ts",
   "src/routes/dcsa.routes.ts",
   "src/routes/external-governance.routes.ts",
   "src/routes/organization.routes.ts",
   "src/routes/scm-v1.routes.ts",
-  "src/routes/telemetry.routes.ts",
-  "src/routes/unece-transport.routes.ts",
 ];
 
 const TENANCY_HELPERS =
