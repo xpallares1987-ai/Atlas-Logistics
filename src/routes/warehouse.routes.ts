@@ -286,7 +286,7 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           201: OPENAPI_SUCCESS_FLAG_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -345,7 +345,7 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_SUCCESS_FLAG_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
