@@ -13,6 +13,23 @@ import {
 } from "../services/dcsa/dcsa-hub.service.js";
 import { DcsaEblService } from "../services/dcsa/dcsa-ebl.service.js";
 import { authMiddleware } from "../middleware/auth.js";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { dcsaEventsLog, mletrTransferableRecords } from "../db/schema/index.js";
+import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
+
+/** Whether the caller may see the e-BL: one on its company's shipments. */
+async function eblVisible(id: string): Promise<boolean> {
+  const scope = scopeToTenantShipments(mletrTransferableRecords.shipmentId);
+  if (!scope) return true;
+  const [row] = await db
+    .select({ id: mletrTransferableRecords.id })
+    .from(mletrTransferableRecords)
+    .where(and(eq(mletrTransferableRecords.id, id), scope))
+    .limit(1);
+  return Boolean(row);
+}
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   OPENAPI_ID_PARAMS_SCHEMA,
@@ -140,6 +157,26 @@ const surrenderEblSchema = z.object({
 // ============================================================================
 
 export const dcsaRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    // Carrier webhook subscriptions and simulated carrier events are the
+    // operator's own carrier channel.
+    if (/\/(event-subscriptions|simulate-event)$/.test(route)) {
+      if (refuseTenantBoundCaller(reply, "DCSA carrier subscriptions")) {
+        return reply;
+      }
+      return;
+    }
+    // An e-BL named by id must belong to one of the caller's shipments.
+    const id = (request.params as { id?: string } | undefined)?.id;
+    if (/\/ebl\/:id/.test(route) && id && !(await eblVisible(id))) {
+      return reply.code(404).send({
+        success: false,
+        error: `DCSA e-BL '${id}' not found`,
+      });
+    }
+  });
+
   /**
    * Ingest DCSA 3.0 Telemetry Event (from Ocean Carrier Webhook or Terminal)
    */
@@ -229,7 +266,10 @@ export const dcsaRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         const query = request.query as { limit?: string };
         const limit = query.limit ? parseInt(query.limit, 10) : 50;
-        const events = await DcsaHubService.listEvents(limit);
+        const events = await DcsaHubService.listEvents(
+          limit,
+          scopeToTenantShipments(dcsaEventsLog.scmLinkedShipmentId),
+        );
 
         return reply.send({
           success: true,
@@ -451,7 +491,10 @@ export const dcsaRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const query = request.query as { shipmentId?: string };
-        const ebls = await DcsaEblService.listEbls(query.shipmentId);
+        const ebls = await DcsaEblService.listEbls(
+          query.shipmentId,
+          scopeToTenantShipments(mletrTransferableRecords.shipmentId),
+        );
         return reply.send({
           success: true,
           count: ebls.length,
