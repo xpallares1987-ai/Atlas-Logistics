@@ -1,9 +1,9 @@
 /**
  * @file tenant-scoped-warehouse.test.ts
- * @description Proves warehouse stock records its owner company: a
- * tenant-bound caller's stock is stamped with its own company and it cannot
- * write stock for another company, while operator staff choose the owner and
- * default to the operator company.
+ * @description Proves warehouse stock belongs to an owner company: a
+ * tenant-bound caller only sees and updates its own company's stock and cannot
+ * write stock for another company, while operator staff see every company's
+ * stock, choose the owner, and default to the operator company.
  * @see {@link docs/adr/0076-central-tenant-isolation-guard.md}
  */
 
@@ -35,6 +35,8 @@ const OWNER_CO = `test_tenant_wh_owner_${suffix}`;
 const FOREIGN_CO = `test_tenant_wh_foreign_${suffix}`;
 const LOCATION = `test_tenant_wh_loc_${suffix}`;
 const ITEM_PREFIX = `test_tenant_wh_inv_${suffix}`;
+const OWNER_STOCK = `${ITEM_PREFIX}_fixture_owner`;
+const FOREIGN_STOCK = `${ITEM_PREFIX}_fixture_foreign`;
 
 function token(payload: { id: string; role: string; companyId?: string }) {
   return `Bearer ${jwt.sign(payload, getJWTConfig().secret, { expiresIn: "1h" })}`;
@@ -46,6 +48,21 @@ const ownerStaffAuth = token({
   id: "test_tenant_wh_owner_staff",
   role: "OPERATIONS",
   companyId: OWNER_CO,
+});
+const ownerAuth = token({
+  id: "test_tenant_wh_owner",
+  role: "CUSTOMER",
+  companyId: OWNER_CO,
+});
+const foreignAuth = token({
+  id: "test_tenant_wh_foreign",
+  role: "CUSTOMER",
+  companyId: FOREIGN_CO,
+});
+const foreignStaffAuth = token({
+  id: "test_tenant_wh_foreign_staff",
+  role: "OPERATIONS",
+  companyId: FOREIGN_CO,
 });
 const operatorStaffAuth = token({
   id: "test_tenant_wh_staff",
@@ -66,6 +83,22 @@ beforeAll(async () => {
     .insert(locations)
     .values({ id: LOCATION, name: "Tenant Warehouse DC", type: "WAREHOUSE" })
     .onConflictDoNothing();
+  await db.insert(warehouseInventory).values([
+    {
+      id: OWNER_STOCK,
+      companyId: OWNER_CO,
+      locationId: LOCATION,
+      itemDescription: "Owner fixture stock",
+      quantity: 5,
+    },
+    {
+      id: FOREIGN_STOCK,
+      companyId: FOREIGN_CO,
+      locationId: LOCATION,
+      itemDescription: "Foreign fixture stock",
+      quantity: 7,
+    },
+  ]);
 });
 
 afterAll(async () => {
@@ -140,5 +173,84 @@ describe("Warehouse stock owner company (ADR 0076)", () => {
     expect(res.statusCode).toBe(200);
     expect(await ownerOf(forCustomer)).toBe(FOREIGN_CO);
     expect(await ownerOf(own)).toBe(getOperatorCompanyId());
+  });
+});
+
+// ============================================================================
+// 3. READ SCOPING
+// ============================================================================
+
+const INVENTORY_READS = [
+  { name: "warehouse inventory", url: "/api/warehouse/inventory" },
+  {
+    name: "operations 3D inventory",
+    url: "/api/operations/warehouse/inventory",
+  },
+];
+
+async function inventoryIds(url: string, authorization: string) {
+  const res = await app.inject({
+    method: "GET",
+    url,
+    headers: { authorization },
+  });
+  expect(res.statusCode).toBe(200);
+  return (res.json().data as Array<{ id: string }>).map((item) => item.id);
+}
+
+describe("Warehouse stock reads (ADR 0076)", () => {
+  for (const { name, url } of INVENTORY_READS) {
+    it(`shows a company only its own stock in ${name}`, async () => {
+      const ownerIds = await inventoryIds(url, ownerAuth);
+      expect(ownerIds).toContain(OWNER_STOCK);
+      expect(ownerIds).not.toContain(FOREIGN_STOCK);
+
+      const foreignIds = await inventoryIds(url, foreignAuth);
+      expect(foreignIds).toContain(FOREIGN_STOCK);
+      expect(foreignIds).not.toContain(OWNER_STOCK);
+    });
+
+    it(`shows operator staff every company's stock in ${name}`, async () => {
+      const ids = await inventoryIds(url, operatorStaffAuth);
+      expect(ids).toEqual(expect.arrayContaining([OWNER_STOCK, FOREIGN_STOCK]));
+    });
+  }
+
+  it("keeps other companies' stock out of the terminal putaway list", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/warehouse/terminal/tasks",
+      headers: { authorization: ownerAuth },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain(FOREIGN_STOCK);
+  });
+
+  it("refuses to overwrite another company's stock through the sync", async () => {
+    const res = await syncInventory(foreignStaffAuth, [
+      { id: OWNER_STOCK, warehouseId: LOCATION, quantity: 999 },
+    ]);
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("TENANT_ACCESS_DENIED");
+    const rows = await db
+      .select({
+        quantity: warehouseInventory.quantity,
+        companyId: warehouseInventory.companyId,
+      })
+      .from(warehouseInventory)
+      .where(inArray(warehouseInventory.id, [OWNER_STOCK]));
+    expect(rows[0]).toEqual({ quantity: 5, companyId: OWNER_CO });
+  });
+
+  it("lets a company update its own stock through the sync", async () => {
+    const res = await syncInventory(ownerStaffAuth, [
+      { id: OWNER_STOCK, warehouseId: LOCATION, quantity: 6 },
+    ]);
+    expect(res.statusCode).toBe(200);
+    const rows = await db
+      .select({ quantity: warehouseInventory.quantity })
+      .from(warehouseInventory)
+      .where(inArray(warehouseInventory.id, [OWNER_STOCK]));
+    expect(rows[0]?.quantity).toBe(6);
   });
 });

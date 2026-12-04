@@ -9,10 +9,12 @@ import { FastifyPluginAsync } from "fastify";
 import { db } from "../../db/index.js";
 import { warehouseTraffic } from "../../db/schema/operations.js";
 import { warehouseInventory } from "../../db/schema/support.js";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   getOperatorCompanyId,
+  isTenantBoundCaller,
+  scopeByTenant,
   tenantOwnerForWrite,
   TenantAccessDeniedError,
 } from "../../lib/tenancy/tenancy-context.js";
@@ -157,7 +159,10 @@ export const warehouseTrafficOperationsRoutes: FastifyPluginAsync = async (
     async (_request, reply) => {
       try {
         await ensureOperationsSeedData();
-        const inventory = await db.select().from(warehouseInventory);
+        const inventory = await db
+          .select()
+          .from(warehouseInventory)
+          .where(scopeByTenant(warehouseInventory.companyId));
         const formatted = inventory.map((item, index) => {
           const row = Math.floor(index / 2) - 1;
           const col = index % 2 === 0 ? -1 : 1;
@@ -218,6 +223,30 @@ export const warehouseTrafficOperationsRoutes: FastifyPluginAsync = async (
           (item) =>
             tenantOwnerForWrite(item.companyId) ?? getOperatorCompanyId(),
         );
+        // An upsert on an id that is already another company's stock would
+        // overwrite that company's quantities, so a tenant-bound caller may
+        // only update its own rows.
+        const tenantBound = isTenantBoundCaller();
+        if (tenantBound && items.length > 0) {
+          const foreign = await db
+            .select({ id: warehouseInventory.id })
+            .from(warehouseInventory)
+            .where(
+              and(
+                inArray(
+                  warehouseInventory.id,
+                  items.map((item) => item.id),
+                ),
+                ne(warehouseInventory.companyId, owners[0]),
+              ),
+            )
+            .limit(1);
+          if (foreign.length > 0) {
+            throw new TenantAccessDeniedError(
+              "Cross-tenant access violation: inventory item belongs to a different organization",
+            );
+          }
+        }
         for (const [index, item] of items.entries()) {
           await db
             .insert(warehouseInventory)
@@ -243,6 +272,9 @@ export const warehouseTrafficOperationsRoutes: FastifyPluginAsync = async (
                 zone: item.zone || "DRY",
                 updatedAt: new Date(),
               },
+              setWhere: tenantBound
+                ? eq(warehouseInventory.companyId, owners[index])
+                : undefined,
             });
         }
         return { success: true };
