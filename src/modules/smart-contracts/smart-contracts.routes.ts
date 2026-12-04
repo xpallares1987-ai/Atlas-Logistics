@@ -8,7 +8,9 @@ import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { z } from "zod";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
-import { eq, asc } from "drizzle-orm";
+import { and, eq, asc } from "drizzle-orm";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import { MletrLedgerService } from "../../services/mletr/mletr-ledger.service.js";
 import {
   BlockchainBlock,
@@ -158,7 +160,77 @@ const MletrSurrenderSchema = z.object({
 // 2. FASTIFY ROUTE PLUGIN REGISTRATION
 // ============================================================================
 
+/**
+ * True when the MLETR record belongs to one of the caller's shipments.
+ * Operators see every record.
+ */
+async function mletrRecordVisible(recordId: string): Promise<boolean> {
+  const scope = scopeToTenantShipments(
+    schema.mletrTransferableRecords.shipmentId,
+  );
+  if (!scope) return true;
+  const [row] = await db
+    .select({ id: schema.mletrTransferableRecords.id })
+    .from(schema.mletrTransferableRecords)
+    .where(and(eq(schema.mletrTransferableRecords.id, recordId), scope))
+    .limit(1);
+  return Boolean(row);
+}
+
+/** True when the shipment is one of the caller's. Operators see all. */
+async function shipmentVisible(shipmentId: string): Promise<boolean> {
+  const scope = scopeToTenantShipments(schema.shipments.id);
+  if (!scope) return true;
+  const [row] = await db
+    .select({ id: schema.shipments.id })
+    .from(schema.shipments)
+    .where(and(eq(schema.shipments.id, shipmentId), scope))
+    .limit(1);
+  return Boolean(row);
+}
+
 export const smartContractsRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    // The escrow sandbox is one process-wide state every company reads, so
+    // only operator staff may drive it.
+    if (
+      /\/(select-preset|oracle-event|endorse-title|trigger-dispute|deposit-escrow)$/.test(
+        route,
+      )
+    ) {
+      if (refuseTenantBoundCaller(reply, "Smart escrow sandbox controls")) {
+        return reply;
+      }
+      return;
+    }
+    if (!/\/mletr(\/|$)/.test(route)) return;
+    // An MLETR record named by id must belong to one of the caller's
+    // shipments, whether it comes in the path, the query or the body.
+    const recordId =
+      (request.params as { recordId?: string } | undefined)?.recordId ??
+      (request.query as { recordId?: string } | undefined)?.recordId ??
+      (request.body as { recordId?: unknown } | undefined)?.recordId;
+    if (typeof recordId === "string" && recordId) {
+      if (!(await mletrRecordVisible(recordId))) {
+        return reply
+          .code(404)
+          .send({ success: false, error: "Record not found" });
+      }
+      return;
+    }
+    // GET /mletr falls back to the demo shipment when none is named.
+    if (request.method === "GET" && /\/mletr$/.test(route)) {
+      const shipmentId =
+        (request.query as { shipmentId?: string } | undefined)?.shipmentId ||
+        "sh_demo_01";
+      if (!(await shipmentVisible(shipmentId))) {
+        return reply
+          .code(404)
+          .send({ success: false, error: "Record not found" });
+      }
+    }
+  });
   // 1. GET /api/smart-contracts/mletr
   fastify.get(
     "/mletr",
