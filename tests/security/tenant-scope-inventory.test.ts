@@ -102,14 +102,9 @@ const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
  */
 const PENDING_LIST_SCOPING: readonly string[] = [
   "src/modules/air-cargo/air-cargo.routes.ts",
-  "src/modules/bulk-operations/bulk-operations.routes.ts",
-  "src/modules/cargo-insurance/cargo-insurance.routes.ts",
-  "src/modules/chartering/chartering-laytime.routes.ts",
   "src/modules/fueleu/fueleu.routes.ts",
-  "src/modules/general-average/general-average.routes.ts",
   "src/modules/smart-contracts/smart-contracts.routes.ts",
   "src/routes/addresses.routes.ts",
-  "src/routes/bpmn.routes.ts",
   "src/routes/carbon.routes.ts",
   "src/routes/carrier-telemetry.routes.ts",
   "src/routes/carrier/carrier-integrations.routes.ts",

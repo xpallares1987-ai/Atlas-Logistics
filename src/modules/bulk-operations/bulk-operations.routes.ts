@@ -5,6 +5,7 @@
  */
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { eq, desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
@@ -48,6 +49,15 @@ type CreateVesselOperationBody = Partial<BulkVesselOpInsert>;
 export const bulkOperationsRoutes: FastifyPluginAsync = async (
   fastify: FastifyInstance,
 ) => {
+  // Bulk vessel operations and their surveys carry no owning company, so only operator staff may use them. The calculators only work
+  // on the request body.
+  fastify.addHook("preHandler", async (request, reply) => {
+    if (/\/(calculate|evaluate)-[^/]+$/.test(request.routeOptions.url ?? "")) {
+      return;
+    }
+    if (refuseTenantBoundCaller(reply, "Bulk vessel operations")) return reply;
+  });
+
   // 1. List Vessel Operations
   fastify.get(
     "/vessel-operations",

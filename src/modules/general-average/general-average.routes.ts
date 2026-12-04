@@ -5,6 +5,7 @@
  */
 
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { eq, desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
@@ -58,6 +59,15 @@ interface CalculateGaAdjustmentBody {
 export const generalAverageRoutes: FastifyPluginAsync = async (
   fastify: FastifyInstance,
 ) => {
+  // General average cases, securities and adjustments carry no owning company, so only operator staff may use them. The calculators only work
+  // on the request body.
+  fastify.addHook("preHandler", async (request, reply) => {
+    if (/\/(calculate|evaluate)-[^/]+$/.test(request.routeOptions.url ?? "")) {
+      return;
+    }
+    if (refuseTenantBoundCaller(reply, "General average cases")) return reply;
+  });
+
   // 1. List General Average Cases
   fastify.get(
     "/cases",
