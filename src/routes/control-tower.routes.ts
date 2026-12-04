@@ -11,6 +11,7 @@ import {
   SpotRateParams,
 } from "../services/control-tower/index.js";
 import { logger } from "../config/logger.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   OPENAPI_ID_PARAMS_SCHEMA,
@@ -21,6 +22,15 @@ import {
 const CONTROL_TOWER_TAG = ["Control Tower"] as const;
 
 export default async function controlTowerRoutes(fastify: FastifyInstance) {
+  // The control tower is the operator's cockpit over every company's
+  // incidents, carrier invoices and ICS2 filings, so only operator staff may
+  // use it.
+  fastify.addHook("preHandler", async (_request, reply) => {
+    if (refuseTenantBoundCaller(reply, "Control tower operations")) {
+      return reply;
+    }
+  });
+
   // GET /api/control-tower/kpis
   fastify.get(
     "/kpis",

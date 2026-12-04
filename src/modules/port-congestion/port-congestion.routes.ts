@@ -6,6 +6,7 @@
 
 import { FastifyInstance, FastifyRequest, FastifyReply } from "fastify";
 import { PortCongestionService } from "./port-congestion.service.js";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   buildErrorResponses,
@@ -21,6 +22,18 @@ const PORT_CONGESTION_TAG = ["Port Congestion & Berth AIS"] as const;
 
 export default async function portCongestionRoutes(fastify: FastifyInstance) {
   const service = new PortCongestionService();
+
+  // Port hubs and vessel AIS positions are public port data. Berth
+  // collisions, drayage appointments and D&D suspension notices name
+  // containers and appointments of every company, so only operator staff may
+  // use them.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (/\/(hubs(\/:portCode)?|vessels)$/.test(route)) return;
+    if (refuseTenantBoundCaller(reply, "Port congestion operations")) {
+      return reply;
+    }
+  });
 
   // 1. GET /api/port-congestion/hubs
   fastify.get(
