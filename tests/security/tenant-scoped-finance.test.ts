@@ -91,7 +91,7 @@ beforeAll(async () => {
     agentId: OWNER_CO,
     periodStart: now,
     periodEnd: now,
-    netBalance: 100,
+    netBalanceCents: 10_000,
     createdAt: now,
   });
   await db.insert(carrierInvoices).values({
