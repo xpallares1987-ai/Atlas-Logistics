@@ -1,0 +1,1 @@
+export{t as RiskUnlocode}from"./RiskUnlocode-B980_WFT.js";
