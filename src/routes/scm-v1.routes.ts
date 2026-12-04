@@ -19,6 +19,7 @@ import {
   AuthorizationAbacError,
 } from "../scm/kernel/primitives.js";
 import { actorFromRequest as extractActorFromRequest } from "../lib/request-actor.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import { outboxBus } from "../scm/kernel/outbox-bus.js";
 import {
   listDecisionDefinitions,
@@ -168,8 +169,28 @@ function handleDomainError(error: unknown, reply: FastifyReply) {
   });
 }
 
+/**
+ * Per-shipment reads a customer may open on its own shipments. Each names the
+ * shipment as `:shipmentId`, which the central tenant guard checks against
+ * the caller's company before the handler runs.
+ */
+const TENANT_SHIPMENT_READS =
+  /\/shipments\/:shipmentId\/(360|timeline|bol|green-compliance|carbon-certificate|cbam-report|cbam-xml|dua-pdf|dua-xml)$/;
+
 const scmV1Routes: FastifyPluginAsync = async (fastify) => {
   registerShipment360Projectors();
+
+  // The SCM v1 kernel is the operator's back office: orders, consolidations,
+  // finance, customs, cockpit, exceptions, tasks, workflows and the outbox
+  // span every customer. Tenant-bound callers only get read views of their
+  // own shipments.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (request.method === "GET" && TENANT_SHIPMENT_READS.test(route)) return;
+    if (refuseTenantBoundCaller(reply, "SCM operational kernel records")) {
+      return reply;
+    }
+  });
 
   // ==========================================================================
   // 06. ORDERS BOUNDED CONTEXT ENDPOINTS

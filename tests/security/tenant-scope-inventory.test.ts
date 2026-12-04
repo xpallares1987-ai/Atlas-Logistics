@@ -100,7 +100,7 @@ const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
  * list endpoints are not yet scoped to the caller's company. Remove a file
  * from this list in the PR that scopes it.
  */
-const PENDING_LIST_SCOPING: readonly string[] = ["src/routes/scm-v1.routes.ts"];
+const PENDING_LIST_SCOPING: readonly string[] = [];
 
 const TENANCY_HELPERS =
   /\b(scopeByTenant|scopeToTenantShipments|assertTenantAccess|refuseTenantBoundCaller|isTenantBoundCaller)\b/;
