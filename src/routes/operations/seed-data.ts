@@ -16,6 +16,7 @@ import {
 import { companies, locations } from "../../db/schema/core.js";
 import { warehouseInventory } from "../../db/schema/support.js";
 import { eq } from "drizzle-orm";
+import { getOperatorCompanyId } from "../../lib/tenancy/tenancy-context.js";
 
 export async function ensureOperationsSeedData() {
   // 1. Companies - Unconditionally ensure all required companies exist
@@ -305,6 +306,13 @@ export async function ensureOperationsSeedData() {
         zone: "COLD",
       },
     ];
-    await db.insert(warehouseInventory).values(mockInventory);
+    // Demo stock is the operator's own: no customer company sees it.
+    const operatorCompanyId = getOperatorCompanyId();
+    await db.insert(warehouseInventory).values(
+      mockInventory.map((item) => ({
+        ...item,
+        companyId: operatorCompanyId,
+      })),
+    );
   }
 }

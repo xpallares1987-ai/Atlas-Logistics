@@ -133,7 +133,7 @@ flowchart TD
 | `cargo_items` | `id` | 18 | 3076 | `container_id` $\rightarrow$ `shipment_containers.id` (NO ACTION)<br>`shipment_id` $\rightarrow$ `shipments.id` (NO ACTION) | `sqlite_autoindex_cargo_items_1` (UNIQUE) |
 | `container_stowage_plans` | `id` | 20 | 5 | `shipment_id` $\rightarrow$ `shipments.id` (CASCADE)<br>`container_id` $\rightarrow$ `shipment_containers.id` (CASCADE) | `stowage_shipment_idx`<br>`stowage_container_idx`<br>`sqlite_autoindex_container_stowage_plans_1` (UNIQUE) |
 | `inventory_items` | `id` | 11 | 6 | None (Root / Independent) | `inventory_items_sku_unique` (UNIQUE)<br>`sqlite_autoindex_inventory_items_1` (UNIQUE) |
-| `warehouse_inventory` | `id` | 18 | 3 | `location_id` $\rightarrow$ `locations.id` (NO ACTION) | `sqlite_autoindex_warehouse_inventory_1` (UNIQUE) |
+| `warehouse_inventory` | `id` | 19 | 3 | `company_id` $\rightarrow$ `companies.id` (NO ACTION), `location_id` $\rightarrow$ `locations.id` (NO ACTION) | `sqlite_autoindex_warehouse_inventory_1` (UNIQUE), `idx_warehouse_inventory_company` |
 | `warehouse_traffic` | `id` | 18 | 19 | `shipment_id` $\rightarrow$ `shipments.id` (NO ACTION) | `sqlite_autoindex_warehouse_traffic_1` (UNIQUE) |
 
 ### Customs, AEO, Environmental Compliance & Tariffs (34 Tables)
@@ -238,7 +238,7 @@ flowchart TD
 | `bookings` | `id` | 25 | 795 | `customer_id` $\rightarrow$ `companies.id` (NO ACTION)<br>`discharge_agent_address_id` $\rightarrow$ `addresses.id` (NO ACTION)<br>`notify_address_id` $\rightarrow$ `addresses.id` (NO ACTION)<br>`consignee_address_id` $\rightarrow$ `addresses.id` (NO ACTION)<br>`shipper_address_id` $\rightarrow$ `addresses.id` (NO ACTION) | `sqlite_autoindex_bookings_1` (UNIQUE) |
 | `consolidation_consolidations` | `id` | 22 | 48 | None (Root / Independent) | `sqlite_autoindex_consolidation_consolidations_2` (UNIQUE)<br>`sqlite_autoindex_consolidation_consolidations_1` (UNIQUE) |
 | `fulfillment_tasks` | `id` | 11 | 281 | `assigned_to` $\rightarrow$ `users.id` (NO ACTION)<br>`order_id` $\rightarrow$ `orders.id` (NO ACTION) | `sqlite_autoindex_fulfillment_tasks_1` (UNIQUE) |
-| `orders` | `id` | 10 | 281 | None (Root / Independent) | `sqlite_autoindex_orders_1` (UNIQUE) |
+| `orders` | `id` | 11 | 281 | `company_id` $\rightarrow$ `companies.id` (NO ACTION) | `sqlite_autoindex_orders_1` (UNIQUE), `idx_orders_company` |
 | `orders_customer_orders` | `id` | 20 | 64 | None (Root / Independent) | `sqlite_autoindex_orders_customer_orders_2` (UNIQUE)<br>`sqlite_autoindex_orders_customer_orders_1` (UNIQUE) |
 | `orders_fulfilment_allocations` | `id` | 9 | 117 | None (Root / Independent) | `sqlite_autoindex_orders_fulfilment_allocations_1` (UNIQUE) |
 | `shipment_containers` | `id` | 12 | 3048 | `shipment_id` $\rightarrow$ `shipments.id` (NO ACTION) | `sqlite_autoindex_shipment_containers_1` (UNIQUE) |
