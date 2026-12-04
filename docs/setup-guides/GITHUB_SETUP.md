@@ -110,63 +110,24 @@ gh run view <RUN_ID> --log
 5. ✓ Scan for vulnerabilities (Trivy)
 6. ✓ Upload security report to GitHub
 
-## Step 7: Kubernetes Secrets Setup
+## Step 7: Deploy to the Production Host
 
-Create secrets in your Kubernetes cluster:
-
-```bash
-# Create namespace
-kubectl create namespace atlas-logistics
-kubectl label namespace atlas-logistics name=atlas-logistics
-
-# Create secrets from environment variables
-kubectl create secret generic atlas-secrets \
-  --from-literal=JWT_SECRET="$(node -e 'console.log(require(\"crypto\").randomBytes(32).toString(\"hex\"))')" \
-  --from-literal=POSTGRES_PASSWORD="$(openssl rand -base64 32)" \
-  --from-literal=REDIS_PASSWORD="$(openssl rand -base64 32)" \
-  -n atlas-logistics
-
-# Verify secret was created
-kubectl get secrets -n atlas-logistics
-kubectl describe secret atlas-secrets -n atlas-logistics
-```
-
-## Step 8: Deploy to Kubernetes
-
-### Option A: Using deployment script
+Atlas Logistics runs on a single host with Docker Compose. SQLite allows one writer, so there is no Kubernetes or multi-replica deployment. Secrets live in `.env.production` on the host (never committed).
 
 ```bash
-# Make script executable (if on Linux/Mac)
-chmod +x ./scripts/deploy.sh
+# On the production host
+cp .env.production.example .env.production   # fill in real values, see Step 8
+docker compose -f docker-compose.prod.yml --env-file .env.production pull
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 
-# Deploy latest images
-./scripts/deploy.sh production latest
-
-# Deploy specific image tag
-./scripts/deploy.sh production v1.2.3
-
-# Check deployment status
-./scripts/deploy.sh production --status
-
-# View logs
-./scripts/deploy.sh production --logs
+# Verify
+docker compose -f docker-compose.prod.yml ps
+curl -f http://localhost:3001/health
 ```
 
-### Option B: Manual kubectl apply
+See `docs/deployment/docker/DOCKER_README.md` for the full Compose workflow and `docs/runbooks/DISASTER_RECOVERY.md` for rollback.
 
-```bash
-# Apply manifests
-kubectl apply -f k8s/01-atlas-deployment.yaml
-kubectl apply -f k8s/02-prometheus-monitoring.yaml
-
-# Wait for rollout
-kubectl rollout status deployment/backend -n atlas-logistics
-
-# Verify pods are running
-kubectl get pods -n atlas-logistics
-```
-
-## Step 9: Environment Variables by Deployment
+## Step 8: Environment Variables by Deployment
 
 ### GitHub Actions Workflow Variables
 
@@ -195,22 +156,7 @@ JWT_SECRET=$JWT_SECRET
 GRAFANA_ADMIN_PASSWORD=$GRAFANA_ADMIN_PASSWORD
 ```
 
-### Kubernetes ConfigMap
-
-Already defined in `k8s/01-atlas-deployment.yaml`:
-```yaml
-apiVersion: v1
-kind: ConfigMap
-metadata:
-  name: atlas-config
-  namespace: atlas-logistics
-data:
-  NODE_ENV: "production"
-  LOG_LEVEL: "info"
-  # ... (see manifest for full list)
-```
-
-## Step 10: Verify End-to-End Pipeline
+## Step 9: Verify End-to-End Pipeline
 
 ### Test GitHub Actions
 ```bash
@@ -234,22 +180,9 @@ docker images | grep atlas-logistics
 gh api repos/xpallares1987-ai/atlas-logistics/packages --jq '.[] | select(.name | startswith("atlas-logistics"))'
 ```
 
-### Test Kubernetes Deployment
+### Test the Production Stack
 ```bash
-# Deploy to staging first
-./scripts/deploy.sh staging latest
-
-# Verify all pods are running
-kubectl get pods -n atlas-logistics
-
-# Check service endpoints
-kubectl get svc -n atlas-logistics
-
-# Port-forward to test locally
-kubectl port-forward svc/backend 3001:3001 -n atlas-logistics
-kubectl port-forward svc/frontend 8080:8080 -n atlas-logistics
-
-# Test endpoints
+docker compose -f docker-compose.prod.yml ps
 curl http://localhost:3001/health
 curl http://localhost:8080/
 ```
@@ -269,56 +202,24 @@ gh run view <RUN_ID> --log
 - Authentication failed: Check `GITHUB_TOKEN` has write access to packages
 - Trivy scan failed: Fix vulnerabilities or suppress false positives
 
-### Kubernetes Deployment Issues
+### Docker Compose Deployment Issues
 
-**Pod stuck in Pending:**
+**Image pull fails:**
 ```bash
-kubectl describe pod <POD_NAME> -n atlas-logistics
-# Check for resource requests/limits, node selectors
+docker login ghcr.io
+docker compose -f docker-compose.prod.yml pull
 ```
 
-**ImagePullBackOff:**
+**Container restarting:**
 ```bash
-# Verify image exists and is accessible
-docker pull ghcr.io/xpallares1987-ai/atlas-logistics:backend-latest
-
-# Check pull secrets
-kubectl get secrets -n atlas-logistics
-```
-
-**CrashLoopBackOff:**
-```bash
-# Check pod logs
-kubectl logs <POD_NAME> -n atlas-logistics --tail=100
-kubectl logs <POD_NAME> -n atlas-logistics --previous  # Previous crash
+docker compose -f docker-compose.prod.yml logs --tail=100 backend
 ```
 
 ## Security Best Practices
 
-✓ **Rotate secrets regularly:**
-```bash
-kubectl delete secret atlas-secrets -n atlas-logistics
-kubectl create secret generic atlas-secrets \
-  --from-literal=JWT_SECRET="<new-secret>" \
-  # ... rest of secrets
-```
+✓ **Rotate secrets regularly:** update `.env.production` on the host, then `docker compose -f docker-compose.prod.yml --env-file .env.production up -d` to recreate the containers.
 
-✓ **Use sealed secrets for GitOps:**
-```bash
-# Install sealed-secrets controller
-kubectl apply -f https://github.com/bitnami-labs/sealed-secrets/releases/download/v0.18.0/controller.yaml
-
-# Seal secrets
-kubeseal -f secret.yaml -w sealed-secret.yaml
-```
-
-✓ **Audit secret access:**
-```bash
-kubectl logs -n kube-system -l app=audit
-```
-
-✓ **Network policies:**
-Already defined in `k8s/01-atlas-deployment.yaml` (NetworkPolicy resource)
+✓ **Keep `.env.production` out of git** and restrict it to the deploy user (`chmod 600`).
 
 ---
 
@@ -326,5 +227,5 @@ Already defined in `k8s/01-atlas-deployment.yaml` (NetworkPolicy resource)
 1. Generate and add secrets to GitHub
 2. Push code to trigger GitHub Actions
 3. Verify images are pushed to ghcr.io
-4. Deploy to Kubernetes using `./scripts/deploy.sh`
+4. Deploy on the production host with `docker compose -f docker-compose.prod.yml up -d`
 5. Monitor deployment with Prometheus/Grafana

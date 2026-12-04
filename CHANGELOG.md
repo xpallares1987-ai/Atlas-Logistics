@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### 📚 Documentation & Governance
+- **Removed the Kubernetes deployment (`k8s/`, `scripts/deploy.sh`)**: the manifests ran multiple backend replicas against embedded SQLite and shipped placeholder secrets. Production is single-host Docker Compose; the deployment, rollback and disaster-recovery docs now describe only that path. Removed the stale `README_DEPLOYMENT.md`, `DEPLOYMENT_STATUS.md` and `DEPLOYMENT_SUMMARY.txt` status reports.
 - **Diátaxis Documentation Alignment & English Standard Enforcement**:
   - Fully translated and updated canonical `README.md` and `docs/README.md` to 100% technical English in strict compliance with repository language guardrails.
   - Consolidated and linked the complete catalogue of 22 Architectural Decision Records (ADR 0001 through ADR 0022) across the documentation hub.

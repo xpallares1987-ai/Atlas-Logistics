@@ -102,64 +102,9 @@ Production Server (1 VM / 1 Machine)
 Best for: MVP, teams < 10, < 1000 req/sec
 ```
 
-### Model 3: DOCKER SWARM (Multi-Machine Clustering)
-```
-Docker Swarm Cluster (3+ nodes)
-├─ Manager Node (1)
-├─ Worker Nodes (2+)
-└─ Services (distributed):
-   ├─ Frontend x2 (load balanced)
-   ├─ Backend x3 (load balanced)
-   ├─ Worker x5 (auto-scaled)
-   ├─ Redis x1 (on dedicated node)
-   └─ SQLite x1 (on manager)
+### Not supported: multi-node orchestration
 
-Command:
-  docker swarm init
-  docker stack deploy -c docker-compose.prod.yml atlas
-
-✓ Built-in load balancing
-✓ Auto-failover to other nodes
-✓ Rolling updates
-✗ Manual cluster setup
-✗ Limited orchestration features
-
-Best for: Teams with infrastructure expertise
-```
-
-### Model 4: KUBERNETES (Advanced)
-```
-Kubernetes Cluster (3+ nodes)
-├─ Master/Control Plane
-├─ Worker Nodes (2+)
-├─ Deployments:
-│  ├─ Frontend (Deployment, replicas: 2)
-│  ├─ Backend (Deployment, replicas: 3)
-│  ├─ Worker (Deployment, replicas: 5)
-│  ├─ Redis (StatefulSet, PVC)
-│  └─ SQLite (ConfigMap + PVC)
-├─ Services:
-│  ├─ Frontend (LoadBalancer)
-│  ├─ Backend (ClusterIP)
-│  └─ Redis (ClusterIP)
-└─ Storage: PersistentVolumeClaims
-
-Example manifests (reference docker-compose.prod.yml):
-  - deployment-frontend.yaml
-  - deployment-backend.yaml
-  - deployment-worker.yaml
-  - statefulset-redis.yaml
-  - pvc-data.yaml
-
-✓ Industry standard
-✓ Maximum scalability
-✓ Auto-scaling (HPA)
-✓ Self-healing
-✗ Steep learning curve
-✗ Complex setup
-
-Best for: Enterprise, > 100k req/day, team > 20
-```
+SQLite (WAL, ADR 0009) allows one writer, so the backend and worker must share one host and one data volume. Multi-node orchestration (Kubernetes, Docker Swarm) with replicated backends is not supported; scale the single host vertically instead.
 
 ### Model 5: MANAGED SERVICES (Recommended for Production)
 ```
@@ -244,15 +189,8 @@ Fastify → Cache in Redis → NGINX → Client
 docker compose -f docker-compose.prod.yml up -d --scale worker=5
 # Runs 5 worker containers on same machine
 
-# Multi-host (recommended)
-# Machine A: Backend x2 + Worker x3
-# Machine B: Backend x2 + Worker x3
-# Shared: Redis (managed service), SQLite (managed DB)
-
-docker-machine create prod-1
-docker-machine create prod-2
-docker swarm init  # on prod-1
-docker swarm join --token ... prod-2
+# Multi-host is not supported: SQLite allows one writer, so all
+# containers must share one host and one data volume.
 ```
 
 ### Vertical Scaling (Bigger machine)
