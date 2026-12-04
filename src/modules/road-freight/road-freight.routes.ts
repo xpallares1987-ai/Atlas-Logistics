@@ -10,6 +10,8 @@ import { RoadRouteOptimizerService } from "./route-optimizer.service.js";
 import { RoadWaybillService } from "./road-waybill.service.js";
 import { RoadEcmrSignatureService } from "./road-ecmr-signature.service.js";
 import { PDFService } from "../../services/pdf.service.js";
+import { roadConsignments } from "../../db/schema/road_freight.js";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -76,6 +78,20 @@ interface CreateConsignmentBody extends Partial<
 const ROAD_FREIGHT_TAG = ["Road Freight & e-CMR"] as const;
 
 export const roadFreightRoutes: FastifyPluginAsync = async (fastify) => {
+  // Every /consignments/:id route (detail, PDFs, e-CMR signing and
+  // verification) answers 404 when the consignment belongs to a shipment of
+  // another company, so a tenant-bound caller can neither read nor sign it.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const id = (request.params as { id?: string } | undefined)?.id;
+    if (!id || !request.url.includes("/consignments/")) return;
+    const scope = scopeToTenantShipments(roadConsignments.shipmentId);
+    if (!scope) return;
+    const visible = await RoadWaybillService.getConsignmentById(id, scope);
+    if (!visible) {
+      return reply.code(404).send({ error: "Consignment not found" });
+    }
+  });
+
   // 1. GET /api/road-freight/consignments - List road freight consignments
   fastify.get(
     "/consignments",
@@ -102,6 +118,7 @@ export const roadFreightRoutes: FastifyPluginAsync = async (fastify) => {
           status: query.status,
           type: query.type,
           search: query.q,
+          scope: scopeToTenantShipments(roadConsignments.shipmentId),
         });
         return reply.send(consignments);
       } catch (err: unknown) {

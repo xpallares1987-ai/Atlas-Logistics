@@ -8,7 +8,8 @@ import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import {
   VehicleConfigurationSct,
   CartaPorteInput,
@@ -169,7 +170,12 @@ export const crossBorderRoutes: FastifyPluginAsync = async (fastify) => {
         const [decl] = await db
           .select()
           .from(schema.cartaPorteDeclarations)
-          .where(eq(schema.cartaPorteDeclarations.shipmentId, shipmentId))
+          .where(
+            and(
+              eq(schema.cartaPorteDeclarations.shipmentId, shipmentId),
+              scopeToTenantShipments(schema.cartaPorteDeclarations.shipmentId),
+            ),
+          )
           .limit(1);
         return reply.send({
           success: true,
@@ -179,6 +185,7 @@ export const crossBorderRoutes: FastifyPluginAsync = async (fastify) => {
       const all = await db
         .select()
         .from(schema.cartaPorteDeclarations)
+        .where(scopeToTenantShipments(schema.cartaPorteDeclarations.shipmentId))
         .limit(50);
       return reply.send({
         success: true,
@@ -246,7 +253,12 @@ export const crossBorderRoutes: FastifyPluginAsync = async (fastify) => {
           const [existingShipment] = await db
             .select({ id: schema.shipments.id })
             .from(schema.shipments)
-            .where(eq(schema.shipments.id, targetShipmentId))
+            .where(
+              and(
+                eq(schema.shipments.id, targetShipmentId),
+                scopeToTenantShipments(schema.shipments.id),
+              ),
+            )
             .limit(1);
 
           if (existingShipment) {
@@ -361,7 +373,12 @@ export const crossBorderRoutes: FastifyPluginAsync = async (fastify) => {
       const [shipment] = await db
         .select()
         .from(schema.shipments)
-        .where(eq(schema.shipments.id, shipmentId))
+        .where(
+          and(
+            eq(schema.shipments.id, shipmentId),
+            scopeToTenantShipments(schema.shipments.id),
+          ),
+        )
         .limit(1);
 
       if (!shipment) {

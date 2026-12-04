@@ -1,6 +1,6 @@
 import { db } from "../../db/index.js";
 import { roadConsignments } from "../../db/schema/road_freight.js";
-import { eq, desc } from "drizzle-orm";
+import { and, desc, eq, type SQL } from "drizzle-orm";
 import {
   AdrComplianceService,
   AdrItemInput,
@@ -142,10 +142,13 @@ export class RoadWaybillService {
     status?: string;
     type?: string;
     search?: string;
+    /** Extra condition, such as the caller's tenant scope. */
+    scope?: SQL;
   }) {
     const all = await db
       .select()
       .from(roadConsignments)
+      .where(filter?.scope)
       .orderBy(desc(roadConsignments.createdAt));
 
     return all.filter((c) => {
@@ -189,11 +192,11 @@ export class RoadWaybillService {
   /**
    * Retrieves single consignment by ID
    */
-  public static async getConsignmentById(id: string) {
+  public static async getConsignmentById(id: string, scope?: SQL) {
     const res = await db
       .select()
       .from(roadConsignments)
-      .where(eq(roadConsignments.id, id))
+      .where(and(eq(roadConsignments.id, id), scope))
       .limit(1);
     if (res.length === 0) return null;
     return res[0];

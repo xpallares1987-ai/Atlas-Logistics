@@ -13,7 +13,9 @@ import { db } from "../db/index.js";
 import * as schema from "../db/schema/index.js";
 import { pendingAiReviews } from "../db/schema/index.js";
 import { randomUUID } from "node:crypto";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc } from "drizzle-orm";
+import { scopeByTenant } from "../lib/tenancy/tenancy-context.js";
+import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
 import { redis, USE_MOCK } from "../config/redis.js";
 import { requireRole } from "../middleware/auth.js";
 import {
@@ -336,19 +338,34 @@ export default async function aiRoutes(fastify: FastifyInstance) {
         const [shipment] = await db
           .select()
           .from(schema.shipments)
-          .where(eq(schema.shipments.id, targetShipmentId))
+          .where(
+            and(
+              eq(schema.shipments.id, targetShipmentId),
+              scopeToTenantShipments(schema.shipments.id),
+            ),
+          )
           .limit(1);
 
         const invoices = await db
           .select()
           .from(schema.demurrageInvoices)
-          .where(eq(schema.demurrageInvoices.shipmentId, targetShipmentId))
+          .where(
+            and(
+              eq(schema.demurrageInvoices.shipmentId, targetShipmentId),
+              scopeToTenantShipments(schema.demurrageInvoices.shipmentId),
+            ),
+          )
           .limit(5);
 
         const [stowage] = await db
           .select()
           .from(schema.containerStowagePlans)
-          .where(eq(schema.containerStowagePlans.shipmentId, targetShipmentId))
+          .where(
+            and(
+              eq(schema.containerStowagePlans.shipmentId, targetShipmentId),
+              scopeToTenantShipments(schema.containerStowagePlans.shipmentId),
+            ),
+          )
           .limit(1);
 
         const liveContext = JSON.stringify({
@@ -442,14 +459,24 @@ export default async function aiRoutes(fastify: FastifyInstance) {
           [invoice] = await db
             .select()
             .from(schema.demurrageInvoices)
-            .where(eq(schema.demurrageInvoices.id, invoiceId))
+            .where(
+              and(
+                eq(schema.demurrageInvoices.id, invoiceId),
+                scopeToTenantShipments(schema.demurrageInvoices.shipmentId),
+              ),
+            )
             .limit(1);
         }
         if (!invoice) {
           [invoice] = await db
             .select()
             .from(schema.demurrageInvoices)
-            .where(eq(schema.demurrageInvoices.shipmentId, shipmentId))
+            .where(
+              and(
+                eq(schema.demurrageInvoices.shipmentId, shipmentId),
+                scopeToTenantShipments(schema.demurrageInvoices.shipmentId),
+              ),
+            )
             .orderBy(desc(schema.demurrageInvoices.createdAt))
             .limit(1);
         }
@@ -551,14 +578,24 @@ Datos reales en SQLite:
         let [plan] = await db
           .select()
           .from(schema.containerStowagePlans)
-          .where(eq(schema.containerStowagePlans.containerId, containerId))
+          .where(
+            and(
+              eq(schema.containerStowagePlans.containerId, containerId),
+              scopeToTenantShipments(schema.containerStowagePlans.shipmentId),
+            ),
+          )
           .limit(1);
 
         if (!plan) {
           [plan] = await db
             .select()
             .from(schema.containerStowagePlans)
-            .where(eq(schema.containerStowagePlans.shipmentId, shipmentId))
+            .where(
+              and(
+                eq(schema.containerStowagePlans.shipmentId, shipmentId),
+                scopeToTenantShipments(schema.containerStowagePlans.shipmentId),
+              ),
+            )
             .limit(1);
         }
 
@@ -666,7 +703,12 @@ Devuelve JSON con: ctuCompliant (boolean), safetyScore (0-100), imdgCompatibilit
           ? await db
               .select()
               .from(schema.oceanBookingDetails)
-              .where(eq(schema.oceanBookingDetails.bookingId, bookingId))
+              .where(
+                and(
+                  eq(schema.oceanBookingDetails.bookingId, bookingId),
+                  scopeToTenantShipments(schema.oceanBookingDetails.shipmentId),
+                ),
+              )
               .limit(1)
           : [];
 
@@ -674,14 +716,24 @@ Devuelve JSON con: ctuCompliant (boolean), safetyScore (0-100), imdgCompatibilit
           [oceanBooking] = await db
             .select()
             .from(schema.oceanBookingDetails)
-            .where(eq(schema.oceanBookingDetails.shipmentId, shipmentId))
+            .where(
+              and(
+                eq(schema.oceanBookingDetails.shipmentId, shipmentId),
+                scopeToTenantShipments(schema.oceanBookingDetails.shipmentId),
+              ),
+            )
             .limit(1);
         }
 
         const [shipment] = await db
           .select()
           .from(schema.shipments)
-          .where(eq(schema.shipments.id, shipmentId))
+          .where(
+            and(
+              eq(schema.shipments.id, shipmentId),
+              scopeToTenantShipments(schema.shipments.id),
+            ),
+          )
           .limit(1);
 
         const descText =
@@ -784,18 +836,36 @@ Devuelve JSON con: suggestedHsCode (string), hsDescription (string), cbamApplica
           ? await db
               .select()
               .from(schema.tradeCreditInstruments)
-              .where(eq(schema.tradeCreditInstruments.id, instrumentId))
+              .where(
+                and(
+                  eq(schema.tradeCreditInstruments.id, instrumentId),
+                  scopeByTenant(
+                    schema.tradeCreditInstruments.applicantCompanyId,
+                  ),
+                ),
+              )
               .limit(1)
           : [];
 
         if (!lc) {
-          [lc] = await db.select().from(schema.tradeCreditInstruments).limit(1);
+          [lc] = await db
+            .select()
+            .from(schema.tradeCreditInstruments)
+            .where(
+              scopeByTenant(schema.tradeCreditInstruments.applicantCompanyId),
+            )
+            .limit(1);
         }
 
         const [shipment] = await db
           .select()
           .from(schema.shipments)
-          .where(eq(schema.shipments.id, shipmentId))
+          .where(
+            and(
+              eq(schema.shipments.id, shipmentId),
+              scopeToTenantShipments(schema.shipments.id),
+            ),
+          )
           .limit(1);
 
         const lcRef = lc?.instrumentReference || "LC-2026-BCN-0089";
@@ -931,7 +1001,12 @@ Devuelve JSON con: documentType, bookingReference, invoiceNumber, packingListNum
         const [existingDoc] = await db
           .select()
           .from(schema.documents)
-          .where(eq(schema.documents.shipmentId, shipmentId))
+          .where(
+            and(
+              eq(schema.documents.shipmentId, shipmentId),
+              scopeToTenantShipments(schema.documents.shipmentId),
+            ),
+          )
           .limit(1);
 
         const result = await executeGeminiStructuredOnDemand(prompt, {
@@ -1004,21 +1079,28 @@ Devuelve JSON con: documentType, bookingReference, invoiceNumber, packingListNum
           request.body || {},
         );
 
+        // The briefing only summarises the caller's own company's books.
         const shipmentsList = await db
           .select()
           .from(schema.shipments)
+          .where(scopeToTenantShipments(schema.shipments.id))
           .limit(20);
         const demInvoices = await db
           .select()
           .from(schema.demurrageInvoices)
+          .where(scopeToTenantShipments(schema.demurrageInvoices.shipmentId))
           .limit(20);
         const oceanBookings = await db
           .select()
           .from(schema.oceanBookingDetails)
+          .where(scopeToTenantShipments(schema.oceanBookingDetails.shipmentId))
           .limit(20);
         const stowagePlans = await db
           .select()
           .from(schema.containerStowagePlans)
+          .where(
+            scopeToTenantShipments(schema.containerStowagePlans.shipmentId),
+          )
           .limit(20);
 
         const totalDemurrageUsd = demInvoices.reduce(
