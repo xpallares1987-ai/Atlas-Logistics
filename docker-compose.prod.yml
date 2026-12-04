@@ -4,7 +4,8 @@
 # Single-host production deployment with proper resource limits, networking,
 # restart policies, and comprehensive healthchecks.
 #
-# For multi-node deployments, use Docker Swarm or Kubernetes.
+# SQLite allows one writer, so this stack runs on one host only. Multi-replica
+# orchestration (Docker Swarm, Kubernetes) is not supported.
 #
 # Usage:
 #   docker compose -f docker-compose.prod.yml --env-file .env.production up -d    # Deploy

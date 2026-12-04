@@ -89,8 +89,8 @@
 - [ ] Production secrets generated (JWT_SECRET, COOKIE_SECRET)
 - [ ] Production Docker images built & tagged
 - [ ] Images pushed to registry
-- [ ] Kubernetes/infrastructure configured
-- [ ] Gradual rollout executed (10% → 50% → 100%)
+- [ ] Production host configured (Docker Compose, `.env.production`, backups)
+- [ ] Pre-deploy SQLite snapshot taken
 - [ ] Production health checks passing
 
 **Task 4.3: Post-Deployment Monitoring**
@@ -284,9 +284,9 @@ docker run owasp/zap2docker-stable zap-baseline.py -t http://staging:3001
 JWT_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
 COOKIE_SECRET=$(node -e "console.log(require('crypto').randomBytes(32).toString('hex'))")
 
-# Deploy to production
-kubectl apply -f k8s/deployment.yaml
-kubectl rollout status deployment/atlas-backend
+# Deploy to production (single host, Docker Compose)
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+docker compose -f docker-compose.prod.yml ps
 ```
 
 ---

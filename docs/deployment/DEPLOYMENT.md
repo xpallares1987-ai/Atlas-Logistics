@@ -199,89 +199,9 @@ networks:
     name: atlas-prod
 ```
 
-### Kubernetes Deployment
+### Why there is no Kubernetes deployment
 
-Create `k8s/deployment.yaml`:
-
-```yaml
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: atlas-backend
-  namespace: default
-spec:
-  replicas: 3
-  selector:
-    matchLabels:
-      app: atlas-backend
-  template:
-    metadata:
-      labels:
-        app: atlas-backend
-    spec:
-      containers:
-      - name: backend
-        image: ghcr.io/xpallares1987-ai/atlas-logistics:backend-latest
-        ports:
-        - containerPort: 3001
-        env:
-        - name: NODE_ENV
-          value: "production"
-        - name: DATABASE_URL
-          valueFrom:
-            secretKeyRef:
-              name: atlas-secrets
-              key: database_url
-        - name: REDIS_URL
-          value: "redis://redis:6379"
-        - name: JWT_SECRET
-          valueFrom:
-            secretKeyRef:
-              name: atlas-secrets
-              key: jwt_secret
-        livenessProbe:
-          httpGet:
-            path: /health
-            port: 3001
-          initialDelaySeconds: 30
-          periodSeconds: 30
-        readinessProbe:
-          httpGet:
-            path: /health
-            port: 3001
-          initialDelaySeconds: 15
-          periodSeconds: 10
-        resources:
-          requests:
-            memory: "1G"
-            cpu: "500m"
-          limits:
-            memory: "2G"
-            cpu: "2"
-
----
-apiVersion: v1
-kind: Service
-metadata:
-  name: atlas-backend
-spec:
-  type: LoadBalancer
-  selector:
-    app: atlas-backend
-  ports:
-  - protocol: TCP
-    port: 3001
-    targetPort: 3001
-```
-
-Deploy with:
-```bash
-kubectl create secret generic atlas-secrets \
-  --from-literal=database_url=$DATABASE_URL \
-  --from-literal=jwt_secret=$JWT_SECRET
-
-kubectl apply -f k8s/deployment.yaml
-```
+The backend stores its data in an embedded SQLite file (WAL mode, ADR 0009). SQLite allows one writer process, so the backend and worker must share one host and one volume. Multi-replica orchestration (Kubernetes, Swarm) is not supported; use the Docker Compose stack above.
 
 ## Image Optimization Notes
 

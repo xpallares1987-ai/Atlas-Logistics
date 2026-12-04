@@ -16,103 +16,30 @@ This document covers rollback strategies, disaster recovery procedures, and back
 
 ## Rollback Procedures
 
-### Quick Rollback (Kubernetes)
-
-If a deployment fails or causes issues, rollback to the previous working version:
-
-#### Automatic Rollback (Built-in)
-The deployment script automatically rolls back on error:
-```bash
-./scripts/deploy.sh production v1.2.3
-# If deployment fails, automatic rollback occurs
-```
-
-#### Manual Rollback to Previous Version
-```bash
-# Rollback backend deployment
-kubectl rollout undo deployment/backend -n atlas-logistics
-
-# Rollback frontend deployment
-kubectl rollout undo deployment/frontend -n atlas-logistics
-
-# Rollback worker deployment
-kubectl rollout undo deployment/worker -n atlas-logistics
-
-# Verify rollback is in progress
-kubectl rollout status deployment/backend -n atlas-logistics
-```
-
-#### Rollback to Specific Revision
-```bash
-# View rollout history
-kubectl rollout history deployment/backend -n atlas-logistics
-# Shows all revisions with timestamp and image
-
-# Rollback to specific revision (e.g., revision 3)
-kubectl rollout undo deployment/backend --to-revision=3 -n atlas-logistics
-
-# Verify the rollback
-kubectl get deployment/backend -n atlas-logistics -o wide
-```
-
-#### Manual Image Tag Rollback
-```bash
-# Set to previous stable image tag
-kubectl set image deployment/backend \
-  backend=ghcr.io/xpallares1987-ai/atlas-logistics:backend-v1.1.0 \
-  -n atlas-logistics \
-  --record
-
-# Wait for rollout
-kubectl rollout status deployment/backend -n atlas-logistics --timeout=5m
-```
+Atlas Logistics runs on a single host with Docker Compose (`docker-compose.prod.yml`). SQLite allows one writer, so there is no multi-replica or Kubernetes deployment to roll back.
 
 ### Docker Compose Rollback
 
-For single-host Docker Compose deployments:
+Images in `docker-compose.prod.yml` are pinned by digest. To roll back, return the file to the last known-good digests and recreate the containers:
 
 ```bash
-# Stop current services
-docker compose -f docker-compose.prod.yml down
+# 1. Take a database snapshot first (migrations may have run on the new version)
+sqlite3 data/prod.db ".backup 'data/backups/pre_rollback_$(date +%Y%m%d_%H%M%S).db'"
 
-# Pull previous image tag
-docker pull ghcr.io/xpallares1987-ai/atlas-logistics:backend-v1.1.0
+# 2. Restore the previous image digests (or edit the image: lines by hand)
+git log --oneline -- docker-compose.prod.yml
+git checkout <GOOD_COMMIT> -- docker-compose.prod.yml
 
-# Update docker-compose.yml with previous image tag
-sed -i 's|backend-latest|backend-v1.1.0|g' docker-compose.prod.yml
+# 3. Pull and recreate the services
+docker compose -f docker-compose.prod.yml --env-file .env.production pull
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 
-# Restart services
-docker compose -f docker-compose.prod.yml up -d
-
-# Verify services are healthy
+# 4. Verify services are healthy
 docker compose -f docker-compose.prod.yml ps
-docker compose -f docker-compose.prod.yml logs backend
+docker compose -f docker-compose.prod.yml logs --tail=100 backend
 ```
 
-### Staged Rollback (Blue-Green)
-
-For zero-downtime rollback:
-
-```bash
-# 1. Deploy previous version alongside current (green = new, blue = old)
-kubectl set image deployment/backend-blue \
-  backend=ghcr.io/xpallares1987-ai/atlas-logistics:backend-v1.1.0 \
-  -n atlas-logistics
-
-# 2. Update service to point to blue (old) deployment
-kubectl patch service backend -n atlas-logistics -p \
-  '{"spec":{"selector":{"deployment":"backend-blue"}}}'
-
-# 3. Monitor for issues
-kubectl logs -f deployment/backend-blue -n atlas-logistics
-
-# 4. If successful, delete green (new) deployment
-kubectl delete deployment backend-green -n atlas-logistics
-
-# 5. If issues occur, switch back to green
-kubectl patch service backend -n atlas-logistics -p \
-  '{"spec":{"selector":{"deployment":"backend-green"}}}'
-```
+If the newer version applied a migration the old one cannot read, restore the snapshot from step 1 (see Database Restore below) before step 3.
 
 ---
 
@@ -252,36 +179,21 @@ sqlite3 data/prod.db "PRAGMA wal_checkpoint(TRUNCATE);"
 
 # 5. Run DDL drift and migrations check
 pnpm run audit:ddl-drift
-
-# 5. Verify data integrity
-kubectl exec -it backend-xyz -n atlas-logistics -- pnpm run db:check
 ```
 
-### Scenario 3: Node Failure
+### Scenario 3: Host Failure
 
-**Symptoms:** Multiple pods evicted, `NotReady` node status
+**Symptoms:** The server is unreachable or its disk is lost
 
 **Recovery Steps:**
 ```bash
-# 1. Identify the failed node
-kubectl get nodes
-kubectl describe node <NODE_NAME>
-
-# 2. Drain the node (gracefully remove pods)
-kubectl drain <NODE_NAME> --ignore-daemonsets --delete-emptydir-data
-
-# 3. Check if pods reschedule to other nodes
-kubectl get pods -n atlas-logistics -o wide
-
-# 4. If infrastructure issue, replace node
-# (Infrastructure provider specific)
-
-# 5. If node recovers, uncordon it
-kubectl uncordon <NODE_NAME>
-
-# 6. Verify cluster is healthy
-kubectl get nodes
-kubectl get pods -n atlas-logistics
+# 1. Provision a replacement host with Docker and clone the repository
+# 2. Restore .env.production from the secrets backup
+# 3. Restore the latest off-host SQLite snapshot into the backend_data volume as prod.db
+#    (then run the integrity checks from "Database Restore" above)
+# 4. Start the stack
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
+docker compose -f docker-compose.prod.yml ps
 ```
 
 ### Scenario 4: Data Loss in Redis Queue
@@ -291,23 +203,16 @@ kubectl get pods -n atlas-logistics
 **Recovery Steps:**
 ```bash
 # 1. Assess queue status
-kubectl exec -it redis-0 -n atlas-logistics -- redis-cli INFO stats
+docker exec -it atlas-redis-prod redis-cli INFO stats
 
-# 2. If queue is corrupted, flush and reseed
-kubectl exec -it redis-0 -n atlas-logistics -- redis-cli FLUSHDB
+# 2. If the queue is corrupted, flush it
+docker exec -it atlas-redis-prod redis-cli FLUSHDB
 
-# 3. Restart worker pods to pick up fresh jobs
-kubectl delete pod worker-xyz -n atlas-logistics
+# 3. Restart the worker so it reconnects with a clean queue
+docker compose -f docker-compose.prod.yml restart worker
 
-# 4. Reprocess jobs from database
-kubectl exec -it backend-xyz -n atlas-logistics -- node -e "
-  const { Bull } = require('bullmq');
-  const { db } = require('./src/db');
-  // Custom script to reseed queues from DB
-"
-
-# 5. Monitor queue recovery
-kubectl logs -f deployment/worker -n atlas-logistics
+# 4. Monitor queue recovery
+docker compose -f docker-compose.prod.yml logs -f worker
 ```
 
 ---
@@ -333,31 +238,8 @@ kubectl logs -f deployment/worker -n atlas-logistics
 ### Backup Verification
 
 ```bash
-# Daily backup test
-kubectl apply -f - <<EOF
-apiVersion: batch/v1
-kind: CronJob
-metadata:
-  name: backup-test
-  namespace: atlas-logistics
-spec:
-  schedule: "0 3 * * *"  # Daily at 3 AM UTC
-  jobTemplate:
-    spec:
-      template:
-        spec:
-          containers:
-          - name: test
-            image: curlimages/curl:latest
-            command:
-            - /bin/sh
-            - -c
-            - |
-              # Test backup restore on dummy DB
-              echo "Testing backup restore..."
-              # Script here
-          restartPolicy: OnFailure
-EOF
+# Exercises VACUUM INTO backup, integrity, FK and row parity, and restore
+pnpm run test:backup-restore
 ```
 
 ---
@@ -366,18 +248,15 @@ EOF
 
 | Scenario | RTO | RPO | Strategy |
 |----------|-----|-----|----------|
-| Pod crash | 5 minutes | 0 (stateless) | Auto-restart + readiness probes |
-| Node failure | 10 minutes | 0 (workload) | Pod affinity + node auto-scale |
+| Container crash | 5 minutes | 0 | `restart: always` + healthchecks |
 | Database failure | 30 minutes | 5 minutes | Automated backups + restore |
-| Region outage | 1 hour | 15 minutes | Multi-region setup (future) |
-| Complete cluster loss | 2 hours | 1 hour | Full backup + external storage |
+| Host loss | 2 hours | Last off-host backup | Rebuild host + restore snapshot |
 
 ### Achieving RTO/RPO Targets
 
 **RTO (Recovery Time Objective):**
-- Pod restart: Configured via `restart: Always`
-- Readiness probes trigger new pods within 30s
-- Load balancer switches traffic automatically
+- Container restart: `restart: always` in `docker-compose.prod.yml`
+- Healthchecks mark unhealthy containers within ~90s (30s interval, 3 retries)
 
 **RPO (Recovery Point Objective):**
 - Redis persistence: AOF fsync every second
@@ -429,7 +308,7 @@ After any major incident, document:
 - **Date:** 2025-01-15
 - **Duration:** 15 minutes
 - **Severity:** High
-- **Root Cause:** OOM in backend pod
+- **Root Cause:** OOM in backend container
 - **Impact:** 500 users affected
 - **Resolution:** Increased memory limit to 2Gi
 - **Post-Action:** Auto-scale memory based on utilization
@@ -437,4 +316,4 @@ After any major incident, document:
 
 ---
 
-**Need help?** Contact the DevOps team or refer to the Kubernetes documentation.
+**Need help?** Contact the DevOps team or see `docs/deployment/docker/DOCKER_README.md`.

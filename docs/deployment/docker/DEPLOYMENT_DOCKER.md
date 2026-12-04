@@ -170,18 +170,9 @@ docker compose -f docker-compose.prod.yml up --pull always -d
 - Upgrade Redis: Managed Redis service (AWS ElastiCache, Azure Cache)
 - Upgrade Database: Turso, Neon, or managed SQLite via LiteFS
 
-### 3. Kubernetes (Multi-Node)
-Create separate manifests (not provided here, use `docker-compose.prod.yml` as reference):
-- Deployment for backend
-- DaemonSet for workers
-- StatefulSet for Redis (or use managed service)
-- PersistentVolumeClaim for SQLite
+### Not supported: multi-node orchestration
 
-### 4. Docker Swarm (Clustered)
-```bash
-docker swarm init
-docker stack deploy -c docker-compose.prod.yml atlas
-```
+SQLite (WAL, ADR 0009) allows one writer, so the backend and worker must share one host and one data volume. Multi-node orchestration (Kubernetes, Docker Swarm) with replicated backends is not supported; scale the single host vertically instead.
 
 ---
 
@@ -331,15 +322,7 @@ For production at scale, migrate to:
    - Container Registry: Docker Hub, AWS ECR
    - Orchestration: AWS ECS, DigitalOcean App Platform
 
-2. **Kubernetes** (if >10GB RAM needed):
-   - Use docker-compose.prod.yml as reference
-   - Create Helm charts for templating
-   - Use PersistentVolumeClaims for data
-
-3. **Docker Swarm** (lightweight alternative):
-   - `docker stack deploy`
-   - Service constraints for worker placement
-   - Manual rollback support
+2. **Multi-node orchestration** (Kubernetes, Docker Swarm) is not supported while the database is embedded SQLite. See "Not supported: multi-node orchestration" above.
 
 ---
 

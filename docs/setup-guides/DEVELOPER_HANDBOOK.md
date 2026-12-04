@@ -1048,8 +1048,8 @@ docker tag atlas-frontend:latest registry.example.com/atlas-frontend:v1.0.0
 docker push registry.example.com/atlas-backend:v1.0.0
 docker push registry.example.com/atlas-frontend:v1.0.0
 
-# 5. Deploy (e.g., Kubernetes)
-kubectl apply -f k8s/deployment.yaml
+# 5. Deploy on the production host (single host, Docker Compose)
+docker compose -f docker-compose.prod.yml --env-file .env.production up -d
 
 # 6. Verify
 curl https://api.atlas-logistics.com/health

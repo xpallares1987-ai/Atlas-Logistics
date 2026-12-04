@@ -38,7 +38,7 @@ Requests without `x-edi-signature` keep using the regular session or Bearer auth
 
 ### Replay store
 
-Accepted signatures are recorded in Redis, which the backend already depends on for BullMQ and which is mandatory in production (`connectRedis` refuses to start without it). Each accepted request runs one atomic `SET edi:webhook:replay:<signature> 1 PX <ttl> NX`, with the TTL ending when the timestamp leaves the window. The Kubernetes deployment runs several backend replicas (`k8s/01-atlas-deployment.yaml`), so the store must be shared: a replay routed to another pod finds the key and is rejected.
+Accepted signatures are recorded in Redis, which the backend already depends on for BullMQ and which is mandatory in production (`connectRedis` refuses to start without it). Each accepted request runs one atomic `SET edi:webhook:replay:<signature> 1 PX <ttl> NX`, with the TTL ending when the timestamp leaves the window. Production runs one backend on a single host (the Kubernetes manifests this sentence first cited were removed in December 2026), but the store lives in Redis rather than process memory so it survives backend restarts and stays correct if more than one backend process ever runs: a replay that reaches another process finds the key and is rejected.
 
 If Redis cannot be reached or does not answer within 2 seconds (the shared client queues commands while disconnected, so the wait is bounded explicitly), verification fails closed with `503` and `code: "replay_store_unavailable"`. Accepting the request would reopen the replay hole. The carrier retries later with a new timestamp.
 

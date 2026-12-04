@@ -220,9 +220,7 @@ docker compose -f docker-compose.prod.yml logs --tail=50 backend
 - Data corruption discovered
 
 # Rollback Procedure
-kubectl rollout undo deployment/atlas-backend
-docker stop $(docker ps -q)
-docker-compose up -d  # Fall back to previous version
+# See docs/runbooks/DISASTER_RECOVERY.md (Docker Compose Rollback)
 ```
 
 ---
@@ -278,9 +276,9 @@ docker-compose up -d  # Fall back to previous version
 ### Emergency Scaling
 
 ```bash
-# If load exceeds capacity:
-kubectl scale deployment atlas-backend --replicas=5
-kubectl autoscaling.yaml apply
+# If load exceeds capacity: scale the host vertically (CPU/RAM) and raise
+# the resource limits in docker-compose.prod.yml. SQLite allows one writer,
+# so the backend cannot run as multiple replicas.
 
 # If database query contention occurs in WAL mode:
 sqlite3 data/prod.db "PRAGMA wal_checkpoint(TRUNCATE);"
@@ -308,24 +306,6 @@ docker compose -f docker-compose.prod.yml up -d
 
 # 5. Verify
 curl -s http://localhost:3001/api/health
-```
-
----
-
-## GRADUAL ROLLOUT (Canary Deployment)
-
-```bash
-# Deploy to 10% of traffic first
-kubectl set image deployment/atlas-backend \
-  atlas-backend=registry.example.com/atlas-logistics:backend-v1.0.0 \
-  --record
-
-# Monitor for 15 minutes
-kubectl top pods
-kubectl logs -f deployment/atlas-backend
-
-# If all OK, scale to 100%
-kubectl rollout resume deployment/atlas-backend
 ```
 
 ---
