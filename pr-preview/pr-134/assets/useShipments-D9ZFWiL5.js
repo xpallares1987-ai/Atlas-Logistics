@@ -1,1 +1,0 @@
-import{r as e}from"./useApiQuery-Db3xq45b.js";function t(){return e([`shipments`],`/shipments`)}export{t};
