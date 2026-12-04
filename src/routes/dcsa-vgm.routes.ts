@@ -18,6 +18,26 @@ import {
   openApiObject,
 } from "./openapi.schemas.js";
 import { actorFromRequest } from "../lib/request-actor.js";
+import { and, eq } from "drizzle-orm";
+import { db } from "../db/index.js";
+import { containers, containerVgm } from "../db/schema/index.js";
+import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
+
+/**
+ * Whether the caller may declare a VGM for a container: operator staff may for
+ * any container, everyone else only for its company's shipments (ADR 0076).
+ */
+async function containerVisible(containerId: string): Promise<boolean> {
+  const scope = scopeToTenantShipments(containers.shipmentId);
+  if (!scope) return true;
+  const [row] = await db
+    .select({ id: containers.id })
+    .from(containers)
+    .where(and(eq(containers.id, containerId), scope))
+    .limit(1);
+  return Boolean(row);
+}
 
 // ============================================================================
 // 1. OPENAPI TYPEBOX SCHEMAS
@@ -40,7 +60,9 @@ const VGM_PROPERTIES = {
     anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
   },
   createdAt: { anyOf: [{ type: "string" }, { type: "number" }] },
-  updatedAt: { anyOf: [{ type: "string" }, { type: "number" }] },
+  updatedAt: {
+    anyOf: [{ type: "string" }, { type: "number" }, { type: "null" }],
+  },
 };
 
 const VGM_SCHEMA = openApiObject(VGM_PROPERTIES);
@@ -113,6 +135,13 @@ export const dcsaVgmRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       try {
+        if (!(await containerVisible(request.body.containerId))) {
+          return reply.code(404).send({
+            statusCode: 404,
+            error: "Not Found",
+            message: "Container not found",
+          });
+        }
         const actor = actorFromRequest(request);
         const result = await dcsaVgmService.declareVgm({
           ...request.body,
@@ -166,7 +195,10 @@ export const dcsaVgmRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const list = await dcsaVgmService.listVgmDeclarations(request.query);
+      const list = await dcsaVgmService.listVgmDeclarations(
+        request.query,
+        scopeToTenantShipments(containerVgm.shipmentId),
+      );
       return reply.code(200).send(list);
     },
   );
@@ -178,6 +210,12 @@ export const dcsaVgmRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Params: { id: string }; Body: { rawPayload: string } }>(
     "/api/dcsa/v3/vgm/:id/ack",
     {
+      // Carrier and terminal feeds update any company's containers, so only
+      // operator staff may post them.
+      preHandler: async (_request, reply) => {
+        if (refuseTenantBoundCaller(reply, "VERMAS acknowledgements"))
+          return reply;
+      },
       schema: {
         description:
           "Ingests carrier or terminal VERMAS EDIFACT or JSON acknowledgment",
@@ -229,6 +267,11 @@ export const dcsaVgmRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Body: IngestDcsaEventInput }>(
     "/api/dcsa/v3/events/ingest",
     {
+      // Carrier and terminal feeds update any company's containers, so only
+      // operator staff may post them.
+      preHandler: async (_request, reply) => {
+        if (refuseTenantBoundCaller(reply, "DCSA event feeds")) return reply;
+      },
       schema: {
         description:
           "Ingests an operational event adhering to DCSA v3.0 standard",
