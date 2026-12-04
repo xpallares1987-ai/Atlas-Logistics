@@ -8,6 +8,7 @@
 
 import { FastifyPluginAsync } from "fastify";
 import { marineTelemetryService } from "../services/marine-telemetry.service.js";
+import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
 import {
   buildErrorResponses,
   openApiArray,
@@ -125,6 +126,13 @@ export const marineTelemetryRoutes: FastifyPluginAsync = async (fastify) => {
   }>(
     "/api/marine-telemetry/ingest",
     {
+      // Vessel telemetry feeds update the shared fleet snapshots, so only
+      // operator staff may post them.
+      preHandler: async (_request, reply) => {
+        if (refuseTenantBoundCaller(reply, "Marine telemetry feeds")) {
+          return reply;
+        }
+      },
       schema: {
         description:
           "Ingests raw marine telemetry (MQTT/IoT), computes FuelEU Maritime compliance and IMO CII rating",

@@ -8,6 +8,7 @@ import crypto from "node:crypto";
 import net from "node:net";
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import {
   OperationalAnomalyType,
   AnomalyPayloadContext,
@@ -267,6 +268,16 @@ function getRegisteredTeamsWebhooks(): Array<{
 const NOTIFICATIONS_TAG = ["Notifications & Alerting"] as const;
 
 export const notificationsRoutes: FastifyPluginAsync = async (fastify) => {
+  // Teams alerts and Telegram driver dispatch are the operator's own channels
+  // and their logs hold every company's alerts and orders, so only operator
+  // staff may use them. The card templates are static reference data.
+  fastify.addHook("preHandler", async (request, reply) => {
+    if ((request.routeOptions.url ?? "").endsWith("/teams/templates")) return;
+    if (refuseTenantBoundCaller(reply, "Operator notification channels")) {
+      return reply;
+    }
+  });
+
   // 1. GET /api/notifications/teams/templates
   fastify.get(
     "/teams/templates",

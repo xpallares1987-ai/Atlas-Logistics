@@ -14,8 +14,11 @@ import {
 } from "../src/services/documents/document-signer.service.js";
 import { executeGeminiOnDemand } from "../src/services/gemini.service.js";
 
+// The caller is operator staff, who own the notification channels (ADR 0076).
 vi.mock("../src/middleware/auth.js", () => ({
-  authMiddleware: vi.fn(async () => {}),
+  authMiddleware: vi.fn(async (req: { user?: unknown }) => {
+    req.user = { id: "test-admin", role: "ADMIN", companyId: "c-1" };
+  }),
   requireRole: vi.fn(() => async () => {}),
 }));
 
