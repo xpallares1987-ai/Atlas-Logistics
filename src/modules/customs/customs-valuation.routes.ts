@@ -22,6 +22,7 @@ import {
   buildErrorResponses,
   getErrorMessage,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 const CUSTOMS_VALUATION_TAG = [
   "WTO Customs Valuation & Transfer Pricing Reconciler",
@@ -114,6 +115,8 @@ const SecondaryValuationInputSchema = z.object({
 });
 
 const EvaluateValuationRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   declarationReference: z.string().min(1),
   importingCountry: z.string().min(2),
   valuationBasis: z.enum(["CIF", "FOB"]).default("CIF"),
@@ -141,6 +144,8 @@ const HistoricalDeclarationSchema = z.object({
 });
 
 const ReconcileTpTrueUpRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   fiscalYear: z.number().int().min(2000).max(2100),
   entityTaxId: z.string().min(1),
   entityName: z.string().min(1),
@@ -166,6 +171,8 @@ const ReconcileTpTrueUpRequestSchema = z.object({
 });
 
 const GenerateDossierRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   applicantCompany: z.string().min(1),
   authorizedOfficer: z.string().min(1),
   dossierReference: z.string().min(1),
@@ -251,10 +258,24 @@ export const customsValuationRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
+        const { shipmentId, dryRun, ...valPayload } = parse.data;
         const result = evaluateCustomsValuation(
-          parse.data as CustomsValuationInput,
+          valPayload as CustomsValuationInput,
         );
-        return reply.status(200).send(result);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "CUSTOMS_VALUATION",
+          engineAction: "evaluate",
+          referenceCode: result.declarationReference,
+          status: "EVALUATED",
+          inputPayload: parse.data as unknown as Record<string, unknown>,
+          resultPayload: result as unknown as Record<string, unknown>,
+        });
+        return reply.status(200).send({
+          ...result,
+          _persistence: persistence,
+        });
       } catch (err: unknown) {
         request.log.error(err, "Failed to evaluate customs valuation");
         return reply.status(500).send({
@@ -293,10 +314,24 @@ export const customsValuationRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
+        const { shipmentId, dryRun, ...tpPayload } = parse.data;
         const result = reconcileTransferPricingTrueUp(
-          parse.data as TransferPricingTrueUpInput,
+          tpPayload as TransferPricingTrueUpInput,
         );
-        return reply.status(200).send(result);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "CUSTOMS_VALUATION",
+          engineAction: "transfer-pricing-reconcile",
+          referenceCode: `TP-${result.fiscalYear}-${result.entityTaxId}`,
+          status: "EVALUATED",
+          inputPayload: parse.data as unknown as Record<string, unknown>,
+          resultPayload: result as unknown as Record<string, unknown>,
+        });
+        return reply.status(200).send({
+          ...result,
+          _persistence: persistence,
+        });
       } catch (err: unknown) {
         request.log.error(err, "Failed to reconcile transfer pricing true-up");
         return reply.status(500).send({
@@ -360,7 +395,23 @@ export const customsValuationRoutes: FastifyPluginAsync = async (fastify) => {
         };
 
         const dossier = generateValuationDossier(dossierParams);
-        return reply.status(200).send(dossier);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId: parse.data.shipmentId,
+          dryRun: parse.data.dryRun,
+          engineDomain: "CUSTOMS_VALUATION",
+          engineAction: "generate-dossier",
+          referenceCode: dossier.dossierReference,
+          status: "DRAFT_DOSSIER",
+          inputPayload: parse.data as unknown as Record<string, unknown>,
+          resultPayload: dossier as unknown as Record<string, unknown>,
+          xmlEnvelope: dossier.xmlDeclarationEnvelope,
+          auditSealSha256: dossier.auditTrailHash,
+          publishOutboxEvent: true,
+        });
+        return reply.status(200).send({
+          ...dossier,
+          _persistence: persistence,
+        });
       } catch (err: unknown) {
         request.log.error(err, "Failed to generate valuation dossier");
         return reply.status(500).send({

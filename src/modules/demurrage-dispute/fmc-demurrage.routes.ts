@@ -9,6 +9,7 @@
 
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { and, eq } from "drizzle-orm";
 import {
   FmcDemurrageDisputeEngine,
   FMC_13_STATUTORY_ELEMENTS,
@@ -21,8 +22,16 @@ import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   buildErrorResponses,
   getErrorMessage,
-  openApiObject,
 } from "../../routes/openapi.schemas.js";
+import { db } from "../../db/index.js";
+import {
+  demurrageDisputes,
+  demurrageInvoices,
+} from "../../db/schema/demurrage_dispute.js";
+import {
+  engineEvaluationService,
+  resolveValidShipmentId,
+} from "../../services/engine-evaluation.service.js";
 
 const FMC_ARBITRATOR_TAG = [
   "FMC Demurrage & Detention Arbitrator (46 CFR § 541)",
@@ -99,7 +108,16 @@ const ClockStopEventSchema = z.object({
   terminalCode: z.string().optional(),
 });
 
+const AuditInvoiceRequestSchema = z
+  .object({
+    shipmentId: z.string().optional(),
+    dryRun: z.boolean().optional(),
+  })
+  .merge(FmcInvoiceSchema);
+
 const EvaluateClockStoppageRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   invoice: FmcInvoiceSchema,
   billedStartDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   billedEndDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
@@ -108,6 +126,8 @@ const EvaluateClockStoppageRequestSchema = z.object({
 });
 
 const GenerateComplaintRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   complainantName: z.string().min(2),
   invoice: FmcInvoiceSchema,
   stopEvents: z.array(ClockStopEventSchema).optional(),
@@ -169,7 +189,7 @@ export const fmcDemurrageRoutes: FastifyPluginAsync = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const parse = FmcInvoiceSchema.safeParse(request.body);
+      const parse = AuditInvoiceRequestSchema.safeParse(request.body);
       if (!parse.success) {
         return reply.status(400).send({
           error: "INVALID_FMC_INVOICE_PAYLOAD",
@@ -178,10 +198,24 @@ export const fmcDemurrageRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
+        const { shipmentId, dryRun, ...invoicePayload } = parse.data;
         const audit = FmcDemurrageDisputeEngine.auditInvoiceCompliance(
-          parse.data as FmcInvoiceInput,
+          invoicePayload as FmcInvoiceInput,
         );
-        return reply.status(200).send(audit);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "FMC_DEMURRAGE",
+          engineAction: "audit-invoice",
+          referenceCode: audit.invoiceNumber,
+          status: audit.isFullyCompliant ? "EVALUATED" : "DISPUTED",
+          inputPayload: parse.data as unknown as Record<string, unknown>,
+          resultPayload: audit as unknown as Record<string, unknown>,
+        });
+        return reply.status(200).send({
+          ...audit,
+          _persistence: persistence,
+        });
       } catch (err: unknown) {
         request.log.error(err, "Failed to audit invoice for FMC compliance");
         return reply.status(500).send({
@@ -227,7 +261,20 @@ export const fmcDemurrageRoutes: FastifyPluginAsync = async (fastify) => {
           stopEvents: parse.data.stopEvents as TerminalClockStopEvent[],
           tariffTiers: parse.data.tariffTiers as FmcTariffTier[],
         });
-        return reply.status(200).send(result);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId: parse.data.shipmentId,
+          dryRun: parse.data.dryRun,
+          engineDomain: "FMC_DEMURRAGE",
+          engineAction: "evaluate-clock-stoppage",
+          referenceCode: parse.data.invoice.invoiceNumber,
+          status: result.disputedRefundAmount > 0 ? "DISPUTED" : "EVALUATED",
+          inputPayload: parse.data as unknown as Record<string, unknown>,
+          resultPayload: result as unknown as Record<string, unknown>,
+        });
+        return reply.status(200).send({
+          ...result,
+          _persistence: persistence,
+        });
       } catch (err: unknown) {
         request.log.error(err, "Failed to evaluate clock-stoppages");
         return reply.status(500).send({
@@ -294,7 +341,90 @@ export const fmcDemurrageRoutes: FastifyPluginAsync = async (fastify) => {
           additionalRemarks: parse.data.additionalRemarks,
         });
 
-        return reply.status(200).send(dossier);
+        let linkedDisputeId: string | null = null;
+        if (!parse.data.dryRun) {
+          try {
+            const validShipmentId = await resolveValidShipmentId(
+              parse.data.shipmentId,
+            );
+            if (validShipmentId) {
+              const [existingInv] = await db
+                .select({ id: demurrageInvoices.id })
+                .from(demurrageInvoices)
+                .where(
+                  and(
+                    eq(demurrageInvoices.shipmentId, validShipmentId),
+                    eq(demurrageInvoices.invoiceNumber, invoice.invoiceNumber),
+                  ),
+                )
+                .limit(1);
+              const invId =
+                existingInv?.id ??
+                `dinv_${invoice.invoiceNumber.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 24)}`;
+              if (!existingInv) {
+                await db
+                  .insert(demurrageInvoices)
+                  .values({
+                    id: invId,
+                    shipmentId: validShipmentId,
+                    invoiceNumber: invoice.invoiceNumber,
+                    containerNumber: invoice.containerNumber || "PENDING_CNTR",
+                    carrierScac: invoice.carrierScac,
+                    carrierName: invoice.carrierName,
+                    billOfLading:
+                      invoice.billOfLadingNumber || "BL-FMC-DISPUTE",
+                    pod: invoice.portOfDischarge || "USNYC",
+                    terminalName: "Port Terminal",
+                    totalInvoicedUsd: invoice.totalAmountInvoiced,
+                    status: "DISPUTED",
+                    fmcCompliant: auditResult.isFullyCompliant,
+                  })
+                  .onConflictDoNothing();
+              }
+              linkedDisputeId = `ddisp_${dossier.dossierId.replace(/[^a-zA-Z0-9]/g, "_").slice(0, 24)}`;
+              await db
+                .insert(demurrageDisputes)
+                .values({
+                  id: linkedDisputeId,
+                  invoiceId: invId,
+                  disputedAmountUsd: dossier.totalDisputedAmount,
+                  revisedPayableUsd: Math.max(
+                    0,
+                    invoice.totalAmountInvoiced - dossier.totalDisputedAmount,
+                  ),
+                  fmcRuleClause:
+                    dossier.primaryViolations[0] ||
+                    "46 CFR Part 541 / OSRA 2022 Compliance Dispute",
+                  status: "SUBMITTED",
+                  formalLetterPayload: dossier.formalDemandLetterText,
+                  submittedAt: Math.floor(Date.now() / 1000),
+                })
+                .onConflictDoNothing();
+            }
+          } catch {
+            // Isolated test environments without normalized tables skip sync
+          }
+        }
+
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId: parse.data.shipmentId,
+          dryRun: parse.data.dryRun,
+          engineDomain: "FMC_DEMURRAGE",
+          engineAction: "generate-charge-complaint",
+          referenceCode: dossier.dossierId,
+          status: "DISPUTED",
+          inputPayload: parse.data as unknown as Record<string, unknown>,
+          resultPayload: dossier as unknown as Record<string, unknown>,
+          xmlEnvelope: dossier.xmlComplaintEnvelope,
+          linkedEntityTable: linkedDisputeId ? "demurrage_disputes" : null,
+          linkedEntityId: linkedDisputeId,
+          publishOutboxEvent: true,
+        });
+
+        return reply.status(200).send({
+          ...dossier,
+          _persistence: persistence,
+        });
       } catch (err: unknown) {
         request.log.error(err, "Failed to generate FMC charge complaint");
         return reply.status(500).send({

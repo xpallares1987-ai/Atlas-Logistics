@@ -15,6 +15,12 @@ import {
   FileCode,
   DollarSign,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 // ============================================================================
 // 1. COMPONENT TYPES
@@ -111,13 +117,27 @@ export function FtzOptimizer({ onSaveDossier }: FtzOptimizerTabProps) {
     "BOM_ANALYSIS" | "WEEKLY_ENTRY_MPF" | "XML_DOSSIER"
   >("BOM_ANALYSIS");
   const [generatedXml, setGeneratedXml] = useState<string | null>(null);
+  const [isSyncingApi, setIsSyncingApi] = useState(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "FTZ_OPTIMIZER" });
 
   // Pure Client Calculation (Zero-Lag Reactive View)
   const totalComponentUnitCost = components.reduce(
     (sum, c) => sum + c.unitCost * c.quantityRequired,
     0,
   );
-  const totalBatchCost = totalComponentUnitCost * batchUnits;
 
   // Duty without FTZ (everything pays full component duty on import)
   const totalDutyWithoutFtz = components.reduce((sum, c) => {
@@ -132,18 +152,6 @@ export function FtzOptimizer({ onSaveDossier }: FtzOptimizerTabProps) {
     const itemCost = c.unitCost * c.quantityRequired * batchUnits;
     const scrapFrac = c.scrapRatePercentage / 100;
     return sum + (itemCost * scrapFrac * c.componentDutyRatePercentage) / 100;
-  }, 0);
-
-  // Re-export relief: portion exported directly duty-free
-  const totalExportAvoided = components.reduce((sum, c) => {
-    if (c.customsStatus === "DOMESTIC") return sum;
-    const itemCost = c.unitCost * c.quantityRequired * batchUnits;
-    const usableFrac = 1 - c.scrapRatePercentage / 100;
-    const exportFrac = directExportPct / 100;
-    return (
-      sum +
-      (itemCost * usableFrac * exportFrac * c.componentDutyRatePercentage) / 100
-    );
   }, 0);
 
   // Domestic consumption duty under optimal NPF or PF:
@@ -195,71 +203,91 @@ export function FtzOptimizer({ onSaveDossier }: FtzOptimizerTabProps) {
   );
   const totalAdminSavings = netMpfSavings + netBrokerageSavings;
 
-  const handleGenerateXml = () => {
-    const timestamp = new Date().toISOString();
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<FtzOptimizationDossier xmlns="urn:wco:customs:ftz:dossier:1.0">
-  <Header>
-    <Reference>DOS-2026-FTZ-${Math.floor(1000 + Math.random() * 9000)}</Reference>
-    <Timestamp>${timestamp}</Timestamp>
-    <FtzZoneNumber>FTZ-049</FtzZoneNumber>
-    <Authority>US_CBP</Authority>
-    <StatutoryBases>
-      <Basis>19 CFR Part 146 (Foreign-Trade Zones Regulations)</Basis>
-      <Basis>19 U.S.C. § 1484 (Consolidated Weekly Entries)</Basis>
-    </StatutoryBases>
-  </Header>
-  <ManufacturingBOM>
-    <FinishedProduct hsCode="${finishedHsCode}" dutyRate="${finishedGoodDutyRate}%">${productName}</FinishedProduct>
-    <BatchUnits>${batchUnits}</BatchUnits>
-    <TotalBatchCost currency="USD">${totalBatchCost.toFixed(2)}</TotalBatchCost>
-    <TariffReliefSummary>
-      <DutyWithoutFtz currency="USD">${totalDutyWithoutFtz.toFixed(2)}</DutyWithoutFtz>
-      <DutyWithFtz currency="USD">${totalDutyWithFtz.toFixed(2)}</DutyWithFtz>
-      <NetDirectSavings currency="USD">${totalDirectTariffSavings.toFixed(2)}</NetDirectSavings>
-      <ScrapAvoided currency="USD">${totalScrapAvoided.toFixed(2)}</ScrapAvoided>
-      <ExportAvoided currency="USD">${totalExportAvoided.toFixed(2)}</ExportAvoided>
-    </TariffReliefSummary>
-    <Components count="${components.length}">
-${components
-  .map(
-    (c) => `      <Component sku="${c.componentId}">
-        <Description>${c.description}</Description>
-        <HSCode>${c.hsCode}</HSCode>
-        <ComponentRate>${c.componentDutyRatePercentage}%</ComponentRate>
-        <RecommendedStatus>${
-          c.customsStatus === "DOMESTIC"
-            ? "DOMESTIC"
-            : c.componentDutyRatePercentage > finishedGoodDutyRate
-              ? "NON_PRIVILEGED_FOREIGN"
-              : "PRIVILEGED_FOREIGN"
-        }</RecommendedStatus>
-        <ScrapPercentage>${c.scrapRatePercentage}%</ScrapPercentage>
-      </Component>`,
-  )
-  .join("\n")}
-    </Components>
-  </ManufacturingBOM>
-  <WeeklyEntryConsolidation>
-    <AnnualShipments>${annualShipments}</AnnualShipments>
-    <ConsolidatedWeeklyEntries>52</ConsolidatedWeeklyEntries>
-    <AnnualMpfSavings currency="USD">${netMpfSavings.toFixed(2)}</AnnualMpfSavings>
-    <AnnualBrokerageSavings currency="USD">${netBrokerageSavings.toFixed(2)}</AnnualBrokerageSavings>
-    <TotalAdministrativeSavings currency="USD">${totalAdminSavings.toFixed(2)}</TotalAdministrativeSavings>
-  </WeeklyEntryConsolidation>
-  <TotalNetAdvantage currency="USD">${(totalDirectTariffSavings + totalAdminSavings).toFixed(2)}</TotalNetAdvantage>
-</FtzOptimizationDossier>`;
-    setGeneratedXml(xml);
-    setActiveSubView("XML_DOSSIER");
-    if (onSaveDossier) {
-      onSaveDossier("DOS-2026-FTZ-ACTIVE");
+  const handleGenerateXml = async () => {
+    setIsSyncingApi(true);
+    try {
+      const dossierRef = `DOS-2026-FTZ-${Math.floor(1000 + Math.random() * 9000)}`;
+      const res = await authFetch("/api/customs/ftz/dossier", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentId: selectedShipmentId,
+          companyName: "Atlas Global Logistics Hub LLC",
+          ftzZoneNumber: "FTZ-049",
+          customsAuthorityCode: "US_CBP",
+          authorizedOfficer: "Atlas Customs Director",
+          dossierReference: dossierRef,
+          bom: {
+            productId: finishedHsCode,
+            productName,
+            hsCode: finishedHsCode,
+            finishedProductDutyRatePercentage: finishedGoodDutyRate,
+            productionBatchUnits: batchUnits,
+            directExportPercentage: directExportPct,
+            domesticConsumptionPercentage: domesticConsumptionPct,
+            components: components.map((c) => ({
+              ...c,
+              currency: "USD",
+            })),
+          },
+          mpfInput: {
+            annualShipmentCount: annualShipments,
+            averageShipmentValue: avgShipmentValue,
+          },
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          xmlDeclarationEnvelope?: string;
+          dossierReference?: string;
+        };
+        if (data.xmlDeclarationEnvelope) {
+          setGeneratedXml(data.xmlDeclarationEnvelope);
+        }
+        setActiveSubView("XML_DOSSIER");
+        capturePersistenceMeta(data);
+        if (onSaveDossier && data.dossierReference) {
+          onSaveDossier(data.dossierReference);
+        }
+      }
+    } catch (err) {
+      console.error("FTZ dossier API synthesis failed:", err);
+    } finally {
+      setIsSyncingApi(false);
     }
   };
 
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    if (record.xmlEnvelope) {
+      setGeneratedXml(record.xmlEnvelope);
+      setActiveSubView("XML_DOSSIER");
+    }
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.productName === "string") setProductName(inp.productName);
+    if (typeof inp.hsCode === "string") setFinishedHsCode(inp.hsCode);
+    if (typeof inp.productionBatchUnits === "number")
+      setBatchUnits(inp.productionBatchUnits);
+  };
+
   return (
-    <div className="flex-1 flex flex-col min-h-0 bg-slate-950/60 p-4 md:p-6 overflow-y-auto">
+    <div className="flex-1 flex flex-col min-h-0 bg-slate-950/60 p-4 md:p-6 overflow-y-auto space-y-5">
+      <EngineContextBar
+        engineLabel="ADR 0054 FTZ Optimizer"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Sub-navigation tabs */}
-      <div className="flex items-center justify-between gap-4 mb-6">
+      <div className="flex items-center justify-between gap-4">
         <div className="flex gap-2 p-1 bg-white/5 border border-white/10 rounded-xl">
           <button
             onClick={() => setActiveSubView("BOM_ANALYSIS")}
@@ -297,11 +325,14 @@ ${components
         </div>
 
         <button
-          onClick={handleGenerateXml}
-          className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white shadow-lg shadow-amber-600/20 flex items-center gap-2 transition-all"
+          onClick={() => void handleGenerateXml()}
+          disabled={isSyncingApi}
+          className="px-4 py-2 rounded-xl text-xs font-bold bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 disabled:opacity-50 text-white shadow-lg shadow-amber-600/20 flex items-center gap-2 transition-all"
         >
           <ShieldCheck className="w-4 h-4" />
-          Sintetizar Expediente Oficial XML
+          {isSyncingApi
+            ? "Guardando en SQLite..."
+            : "Sintetizar Expediente Oficial XML"}
         </button>
       </div>
 

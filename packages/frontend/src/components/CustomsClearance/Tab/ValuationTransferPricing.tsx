@@ -19,6 +19,11 @@ import {
   Layers,
 } from "lucide-react";
 import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface ValuationAdjustment {
   name: string;
@@ -109,6 +114,20 @@ export function ValuationTransferPricing() {
   const [activeSubTab, setActiveSubTab] = useState<
     "wto_valuation" | "tp_reconciler" | "dossier"
   >("wto_valuation");
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "CUSTOMS_VALUATION" });
 
   // --- WTO Valuation Form State ---
   const [declRef, setDeclRef] = useState("DUA-2026-VAL-0982");
@@ -202,6 +221,7 @@ export function ValuationTransferPricing() {
     setIsEvaluating(true);
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         declarationReference: declRef,
         importingCountry,
         valuationBasis,
@@ -264,6 +284,7 @@ export function ValuationTransferPricing() {
         );
       const data: ValuationResult = await res.json();
       setValuationResult(data);
+      capturePersistenceMeta(data);
     } catch (err: unknown) {
       console.error("Valuation evaluation error:", err);
     } finally {
@@ -276,6 +297,7 @@ export function ValuationTransferPricing() {
     setIsReconciling(true);
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         fiscalYear,
         entityTaxId,
         entityName,
@@ -304,6 +326,7 @@ export function ValuationTransferPricing() {
         );
       const data: TpReconciliationResult = await res.json();
       setTpResult(data);
+      capturePersistenceMeta(data);
     } catch (err: unknown) {
       console.error("TP Reconciliation error:", err);
     } finally {
@@ -316,8 +339,9 @@ export function ValuationTransferPricing() {
     setIsGeneratingDossier(true);
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         applicantCompany: entityName,
-        authorizedOfficer: "Elena Navarro, Directora de Cumplimiento Aduanero",
+        authorizedOfficer: "Customs Compliance Director",
         dossierReference:
           "DOSSIER-VAL-2026-" + Math.floor(1000 + Math.random() * 9000),
         customsAuthorityCode: importingCountry === "ES" ? "ES_AEAT" : "US_CBP",
@@ -365,6 +389,7 @@ export function ValuationTransferPricing() {
         throw new Error("Dossier generation failed with status " + res.status);
       const data: ValuationDossier = await res.json();
       setDossier(data);
+      capturePersistenceMeta(data);
     } catch (err: unknown) {
       console.error("Dossier generation error:", err);
     } finally {
@@ -378,8 +403,36 @@ export function ValuationTransferPricing() {
     setTimeout(() => setCopiedDossier(false), 2000);
   };
 
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    if (record.engineAction === "evaluate") {
+      setValuationResult(record.resultPayload as unknown as ValuationResult);
+      setActiveSubTab("wto_valuation");
+    } else if (record.engineAction === "transfer-pricing-reconcile") {
+      setTpResult(record.resultPayload as unknown as TpReconciliationResult);
+      setActiveSubTab("tp_reconciler");
+    } else if (record.engineAction === "generate-dossier") {
+      setDossier(record.resultPayload as unknown as ValuationDossier);
+      setActiveSubTab("dossier");
+    }
+  };
+
   return (
     <div className="flex-1 flex flex-col p-4 md:p-6 overflow-y-auto space-y-6 text-slate-100">
+      <EngineContextBar
+        engineLabel="ADR 0052 WTO Valuation & TP"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Top Banner and Sub-navigation */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
         <div>

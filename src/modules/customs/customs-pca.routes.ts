@@ -20,6 +20,7 @@ import {
   buildErrorResponses,
   getErrorMessage,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 const PCA_TAG = [
   "Customs Post-Clearance Audit (PCA) & Statutory Penalty Mitigation",
@@ -50,6 +51,8 @@ const CustomsDeclarationEntrySchema = z.object({
 });
 
 const PcaAuditRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   entries: z.array(CustomsDeclarationEntrySchema).min(1),
   jurisdiction: z.enum(["US_CBP", "EU_UCC"]).default("US_CBP"),
   annualInterestRate: z
@@ -59,6 +62,8 @@ const PcaAuditRequestSchema = z.object({
 });
 
 const PriorDisclosureRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   entries: z.array(CustomsDeclarationEntrySchema).min(1),
   jurisdiction: z.enum(["US_CBP", "EU_UCC"]).default("US_CBP"),
   annualInterestRate: z
@@ -98,16 +103,35 @@ export const customsPcaRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
-        const { entries, jurisdiction, annualInterestRate } = parsed.data;
+        const {
+          shipmentId,
+          dryRun,
+          entries,
+          jurisdiction,
+          annualInterestRate,
+        } = parsed.data;
         const report = runPostClearanceAudit(
           entries as CustomsDeclarationEntry[],
           jurisdiction as StatutoryJurisdiction,
           annualInterestRate,
         );
 
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "CUSTOMS_PCA",
+          engineAction: "audit",
+          referenceCode: report.auditId,
+          status:
+            report.entriesWithDiscrepancies > 0 ? "DISPUTED" : "EVALUATED",
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: report as unknown as Record<string, unknown>,
+        });
+
         return reply.code(200).send({
           success: true,
           report,
+          _persistence: persistence,
         });
       } catch (err) {
         fastify.log.error(err, "Failed to run customs post-clearance audit");
@@ -144,8 +168,14 @@ export const customsPcaRoutes: FastifyPluginAsync = async (fastify) => {
           });
         }
 
-        const { entries, jurisdiction, annualInterestRate, importerName } =
-          parsed.data;
+        const {
+          shipmentId,
+          dryRun,
+          entries,
+          jurisdiction,
+          annualInterestRate,
+          importerName,
+        } = parsed.data;
         const auditReport = runPostClearanceAudit(
           entries as CustomsDeclarationEntry[],
           jurisdiction as StatutoryJurisdiction,
@@ -157,10 +187,26 @@ export const customsPcaRoutes: FastifyPluginAsync = async (fastify) => {
           importerName,
         );
 
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "CUSTOMS_PCA",
+          engineAction: "prior-disclosure",
+          referenceCode: pdPackage.packageId,
+          status: "DRAFT_DOSSIER",
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: {
+            auditReport,
+            priorDisclosurePackage: pdPackage,
+          } as unknown as Record<string, unknown>,
+          publishOutboxEvent: true,
+        });
+
         return reply.code(200).send({
           success: true,
           auditReport,
           priorDisclosurePackage: pdPackage,
+          _persistence: persistence,
         });
       } catch (err) {
         fastify.log.error(err, "Failed to generate prior disclosure package");

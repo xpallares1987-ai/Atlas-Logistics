@@ -6,7 +6,7 @@
  * @see {@link docs/adr/0068-autonomous-customs-transit-guarantee-balance-monitor.md}
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ShieldAlert,
   Coins,
@@ -16,6 +16,12 @@ import {
   PlusCircle,
   FileCheck2,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface GuaranteeAccountState {
   grn: string;
@@ -85,10 +91,63 @@ const DEFAULT_MOVEMENTS: TransitMovementState[] = [
 ];
 
 export const TransitGuaranteeMonitor: React.FC = () => {
-  const [accounts] = useState<GuaranteeAccountState[]>(DEFAULT_ACCOUNTS);
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "TRANSIT_GUARANTEE" });
+
+  const [accounts, setAccounts] =
+    useState<GuaranteeAccountState[]>(DEFAULT_ACCOUNTS);
   const [movements, setMovements] =
     useState<TransitMovementState[]>(DEFAULT_MOVEMENTS);
   const [selectedGrn, setSelectedGrn] = useState<string>("26ES0000012345678");
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+
+  // Sync live guarantee accounts from Fastify endpoint on mount
+  useEffect(() => {
+    void (async () => {
+      try {
+        const res = await authFetch("/api/customs/transit-guarantee/accounts");
+        if (res.ok) {
+          const data = (await res.json()) as {
+            accounts?: Array<{
+              grn: string;
+              holderEori: string;
+              suretyProviderName: string;
+              referenceAmount: number;
+              currentReservedAmount: number;
+              guaranteeOfficeLocode: string;
+              validUntil: string;
+            }>;
+          };
+          if (Array.isArray(data.accounts) && data.accounts.length > 0) {
+            setAccounts(
+              data.accounts.map((a) => ({
+                grn: a.grn,
+                holderEori: a.holderEori,
+                suretyProviderName: a.suretyProviderName,
+                referenceAmountEur: a.referenceAmount,
+                currentReservedEur: a.currentReservedAmount,
+                officeLocode: a.guaranteeOfficeLocode,
+                validUntil: a.validUntil,
+              })),
+            );
+          }
+        }
+      } catch {
+        // Fallback to initial account definitions when offline
+      }
+    })();
+  }, []);
 
   // Reservation Form State
   const [newMrn, setNewMrn] = useState<string>("");
@@ -123,15 +182,38 @@ export const TransitGuaranteeMonitor: React.FC = () => {
   const isWarning = utilizationPercent >= 80 && utilizationPercent < 100;
   const isLockedOut = utilizationPercent >= 100;
 
-  const handleReserve = () => {
+  const handleReserve = async () => {
     if (!newMrn.trim()) return;
     if (computedPotentialDebt > availableBalance) {
       alert("Saldo insuficiente en la garantía para realizar la reserva.");
       return;
     }
 
+    const mrnUpper = newMrn.trim().toUpperCase();
+    setIsSubmitting(true);
+    try {
+      const res = await authFetch("/api/customs/transit-guarantee/reserve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentId: selectedShipmentId,
+          grn: selectedAccount.grn,
+          mrn: mrnUpper,
+          potentialDebtEur: computedPotentialDebt,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        capturePersistenceMeta(data);
+      }
+    } catch {
+      // Offline optimistic update fallback
+    } finally {
+      setIsSubmitting(false);
+    }
+
     const mov: TransitMovementState = {
-      mrn: newMrn.toUpperCase(),
+      mrn: mrnUpper,
       grn: selectedAccount.grn,
       cifEur: newCif,
       potentialDebtEur: computedPotentialDebt,
@@ -143,7 +225,27 @@ export const TransitGuaranteeMonitor: React.FC = () => {
     setNewMrn("");
   };
 
-  const handleRelease = (mrn: string) => {
+  const handleRelease = async (mrn: string) => {
+    setIsSubmitting(true);
+    try {
+      const res = await authFetch("/api/customs/transit-guarantee/release", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentId: selectedShipmentId,
+          mrn,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        capturePersistenceMeta(data);
+      }
+    } catch {
+      // Offline fallback
+    } finally {
+      setIsSubmitting(false);
+    }
+
     setMovements(
       movements.map((m) =>
         m.mrn === mrn ? { ...m, status: "DISCHARGED_RELEASED" } : m,
@@ -151,8 +253,32 @@ export const TransitGuaranteeMonitor: React.FC = () => {
     );
   };
 
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.grn === "string") setSelectedGrn(inp.grn);
+    if (typeof inp.mrn === "string") setNewMrn(inp.mrn);
+    if (typeof inp.potentialDebtEur === "number") {
+      setNewCif(Math.round(inp.potentialDebtEur / 0.25));
+    }
+  };
+
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0068 Transit Guarantee Monitor"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Hero Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -362,8 +488,8 @@ export const TransitGuaranteeMonitor: React.FC = () => {
             </div>
 
             <button
-              onClick={handleReserve}
-              disabled={isLockedOut || !newMrn.trim()}
+              onClick={() => void handleReserve()}
+              disabled={isLockedOut || !newMrn.trim() || isSubmitting}
               className="w-full py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white rounded text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors"
             >
               <PlusCircle className="w-4 h-4" />
@@ -435,7 +561,8 @@ export const TransitGuaranteeMonitor: React.FC = () => {
                         <td className="p-2 text-right">
                           {isActive ? (
                             <button
-                              onClick={() => handleRelease(item.mrn)}
+                              onClick={() => void handleRelease(item.mrn)}
+                              disabled={isSubmitting}
                               className="px-2 py-1 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/30 rounded text-[10px] flex items-center gap-1 ml-auto transition-colors"
                             >
                               <RefreshCw className="w-3 h-3" />

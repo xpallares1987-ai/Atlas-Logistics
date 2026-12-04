@@ -18,6 +18,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface TariffRateTier {
   fromDay: number;
@@ -115,6 +120,20 @@ Billed Period: 2026-11-07 to 2026-11-15 (9 Days)
 Total Amount: $1,750.00 USD`;
 
 export function OcrDisputeAuditor() {
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "DEMURRAGE_OCR" });
+
   const [ocrText, setOcrText] = useState(SAMPLE_INVOICE_TEXT);
   const [isParsing, setIsParsing] = useState(false);
   const [parsedInvoice, setParsedInvoice] = useState<ParsedDndInvoice | null>(
@@ -147,12 +166,16 @@ export function OcrDisputeAuditor() {
       const res = await authFetch("/api/demurrage/ocr-auditor/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ rawText: ocrText }),
+        body: JSON.stringify({
+          shipmentId: selectedShipmentId,
+          rawText: ocrText,
+        }),
       });
       if (!res.ok)
         throw new Error("OCR parsing failed with status " + res.status);
       const data: ParsedDndInvoice = await res.json();
       setParsedInvoice(data);
+      capturePersistenceMeta(data);
     } catch (err: unknown) {
       console.error("OCR parse error:", err);
     } finally {
@@ -185,6 +208,7 @@ export function OcrDisputeAuditor() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          shipmentId: selectedShipmentId,
           invoice: parsedInvoice,
           telemetryMap,
         }),
@@ -194,6 +218,7 @@ export function OcrDisputeAuditor() {
         throw new Error("Demurrage audit failed with status " + res.status);
       const data: DemurrageAuditResult = await res.json();
       setAuditResult(data);
+      capturePersistenceMeta(data);
     } catch (err: unknown) {
       console.error("Audit error:", err);
     } finally {
@@ -212,12 +237,13 @@ export function OcrDisputeAuditor() {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            shipmentId: selectedShipmentId,
             auditResult,
             merchant: {
               companyName: "Atlas Logistics Iberia S.L.",
-              officerName: "Elena Navarro",
+              officerName: "Maritime Operations Lead",
               officerTitle: "Head of Maritime Operations",
-              email: "elena.navarro@atlaslogistics.com",
+              email: "operations@atlaslogistics.com",
             },
           }),
         },
@@ -227,6 +253,7 @@ export function OcrDisputeAuditor() {
         throw new Error("Dispute generation failed with status " + res.status);
       const data: DisputePackage = await res.json();
       setDisputePackage(data);
+      capturePersistenceMeta(data);
     } catch (err: unknown) {
       console.error("Dispute error:", err);
     } finally {
@@ -240,8 +267,33 @@ export function OcrDisputeAuditor() {
     setTimeout(() => setCopiedLetter(false), 2000);
   };
 
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    if (record.engineAction === "parse") {
+      setParsedInvoice(record.resultPayload as unknown as ParsedDndInvoice);
+    } else if (record.engineAction === "audit") {
+      setAuditResult(record.resultPayload as unknown as DemurrageAuditResult);
+    } else if (record.engineAction === "generate-dispute") {
+      setDisputePackage(record.resultPayload as unknown as DisputePackage);
+    }
+  };
+
   return (
     <div className="space-y-6 text-slate-100 p-4 md:p-6 bg-slate-900/60 border border-slate-800 rounded-3xl backdrop-blur-xl">
+      <EngineContextBar
+        engineLabel="ADR 0053 Demurrage OCR Auditor"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Header Banner */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
         <div>

@@ -22,6 +22,11 @@ import {
   Loader2,
 } from "lucide-react";
 import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 export interface CustomsDeclarationEntry {
   entryId: string;
@@ -195,6 +200,20 @@ export function PostClearanceAudit() {
     "findings" | "penalties" | "disclosure"
   >("findings");
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "CUSTOMS_PCA" });
+
   const executeAudit = async (
     customEntries: CustomsDeclarationEntry[],
     jur: string,
@@ -206,6 +225,7 @@ export function PostClearanceAudit() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          shipmentId: selectedShipmentId,
           entries: customEntries,
           jurisdiction: jur,
           annualInterestRate: rate,
@@ -214,6 +234,7 @@ export function PostClearanceAudit() {
       if (res.ok) {
         const data = await res.json();
         setAuditReport(data.report);
+        capturePersistenceMeta(data);
       }
     } catch {
       // Offline fallback
@@ -238,6 +259,7 @@ export function PostClearanceAudit() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          shipmentId: selectedShipmentId,
           entries,
           jurisdiction,
           annualInterestRate: interestRate,
@@ -248,11 +270,30 @@ export function PostClearanceAudit() {
         const data = await res.json();
         setPdPackage(data.priorDisclosurePackage);
         setActiveSubTab("disclosure");
+        capturePersistenceMeta(data);
       }
     } catch {
       // Offline fallback
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const resObj = record.resultPayload as Record<string, unknown>;
+    if (record.engineAction === "prior-disclosure") {
+      if (resObj.auditReport) {
+        setAuditReport(resObj.auditReport as unknown as PcaAuditReport);
+      }
+      if (resObj.priorDisclosurePackage) {
+        setPdPackage(
+          resObj.priorDisclosurePackage as unknown as PriorDisclosurePackage,
+        );
+        setActiveSubTab("disclosure");
+      }
+    } else {
+      setAuditReport(resObj as unknown as PcaAuditReport);
+      setActiveSubTab("findings");
     }
   };
 
@@ -267,6 +308,21 @@ export function PostClearanceAudit() {
 
   return (
     <div className="flex-1 flex flex-col p-6 space-y-6 overflow-y-auto custom-scrollbar">
+      <EngineContextBar
+        engineLabel="ADR 0059 Post-Clearance Audit"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Title & Controls Bar */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-4">
         <div>

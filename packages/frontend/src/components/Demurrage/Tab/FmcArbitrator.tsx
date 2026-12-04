@@ -20,6 +20,12 @@ import {
   RefreshCw,
 } from "lucide-react";
 import type { CarrierInvoiceData } from "@atlas/shared";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface FmcArbitratorProps {
   currentInvoice: CarrierInvoiceData;
@@ -71,10 +77,30 @@ interface FmcDossier {
   xmlComplaintEnvelope: string;
 }
 
-export function FmcArbitrator({ currentInvoice }: FmcArbitratorProps) {
+export function FmcArbitrator({
+  currentInvoice,
+  activeShipmentId,
+}: FmcArbitratorProps) {
   // ============================================================================
   // 1. STATE & HOOKS
   // ============================================================================
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({
+    engineDomain: "FMC_DEMURRAGE",
+    initialShipmentId: activeShipmentId,
+  });
+
   const [isAuditing, setIsAuditing] = useState(false);
   const [auditResult, setAuditResult] = useState<StatutoryAuditResult | null>(
     null,
@@ -112,6 +138,7 @@ export function FmcArbitrator({ currentInvoice }: FmcArbitratorProps) {
     setIsAuditing(true);
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         invoiceNumber: currentInvoice.invoiceNumber || "INV-DEMO-2026",
         invoiceDate: currentInvoice.invoiceDate || "2026-11-20",
         carrierName: currentInvoice.carrierName || "Ocean Carrier Line",
@@ -136,7 +163,7 @@ export function FmcArbitrator({ currentInvoice }: FmcArbitratorProps) {
         currency: "USD",
       };
 
-      const res = await fetch("/api/demurrage/fmc/audit-invoice", {
+      const res = await authFetch("/api/demurrage/fmc/audit-invoice", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -145,15 +172,17 @@ export function FmcArbitrator({ currentInvoice }: FmcArbitratorProps) {
       if (res.ok) {
         const data = (await res.json()) as StatutoryAuditResult;
         setAuditResult(data);
+        capturePersistenceMeta(data);
       }
 
       // Also evaluate clock stoppage
-      const clockRes = await fetch(
+      const clockRes = await authFetch(
         "/api/demurrage/fmc/evaluate-clock-stoppage",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            shipmentId: selectedShipmentId,
             invoice: payload,
             billedStartDate: "2026-11-01",
             billedEndDate: "2026-11-10",
@@ -166,6 +195,7 @@ export function FmcArbitrator({ currentInvoice }: FmcArbitratorProps) {
       if (clockRes.ok) {
         const clockData = (await clockRes.json()) as ClockAuditResult;
         setClockResult(clockData);
+        capturePersistenceMeta(clockData);
       }
     } catch (err) {
       console.error("FMC audit failed:", err);
@@ -177,6 +207,7 @@ export function FmcArbitrator({ currentInvoice }: FmcArbitratorProps) {
   const handleGenerateDossier = async () => {
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         complainantName: "Atlas Forwarding Operations Corp",
         invoice: {
           invoiceNumber: currentInvoice.invoiceNumber || "INV-DEMO-2026",
@@ -206,16 +237,20 @@ export function FmcArbitrator({ currentInvoice }: FmcArbitratorProps) {
         tariffTiers: [{ fromDay: 1, dailyRate: 150, currency: "USD" }],
       };
 
-      const res = await fetch("/api/demurrage/fmc/generate-charge-complaint", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const res = await authFetch(
+        "/api/demurrage/fmc/generate-charge-complaint",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
 
       if (res.ok) {
         const data = (await res.json()) as FmcDossier;
         setFmcDossier(data);
         setActiveSubTab("DOSSIER");
+        capturePersistenceMeta(data);
       }
     } catch (err) {
       console.error("Failed to generate FMC dossier:", err);
@@ -228,11 +263,39 @@ export function FmcArbitrator({ currentInvoice }: FmcArbitratorProps) {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    if (record.engineAction === "audit-invoice") {
+      setAuditResult(record.resultPayload as unknown as StatutoryAuditResult);
+      setActiveSubTab("STATUTORY");
+    } else if (record.engineAction === "evaluate-clock-stoppage") {
+      setClockResult(record.resultPayload as unknown as ClockAuditResult);
+      setActiveSubTab("CLOCK");
+    } else if (record.engineAction === "generate-charge-complaint") {
+      setFmcDossier(record.resultPayload as unknown as FmcDossier);
+      setActiveSubTab("DOSSIER");
+    }
+  };
+
   // ============================================================================
   // 3. RENDER
   // ============================================================================
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0051 FMC D&D Arbitrator"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Header Banner */}
       <div className="bg-slate-800/80 border border-slate-700/80 rounded-xl p-6">
         <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">

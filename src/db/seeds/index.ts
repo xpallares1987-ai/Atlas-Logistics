@@ -42,6 +42,7 @@ export * from "./ocean-booking.seed.js";
 export * from "./stowage.seed.js";
 export * from "./external-governance.seed.js";
 export * from "./remediation.seed.js";
+export * from "./engine-evaluations.seed.js";
 export * from "./containers.seed.js";
 export * from "./unlocode.seed.js";
 export * from "./address-identifiers.seed.js";
@@ -95,6 +96,7 @@ import { seedOceanBookings } from "./ocean-booking.seed.js";
 import { seedStowagePlans } from "./stowage.seed.js";
 import { seedExternalGovernance } from "./external-governance.seed.js";
 import { seedDatabaseRemediation } from "./remediation.seed.js";
+import { seedEngineEvaluations } from "./engine-evaluations.seed.js";
 import { db } from "../index.js";
 import * as schema from "../schema/index.js";
 
@@ -253,6 +255,7 @@ export async function seedPhase5(ctx?: Partial<SeedContext>): Promise<void> {
   await seedStowagePlans();
   await seedExternalGovernance(ctx);
   await seedDatabaseRemediation();
+  await seedEngineEvaluations();
   console.log(
     "✅ [PHASE 5] Disputas FMC, Reservas DCSA y Estiba 3D completadas con éxito.",
   );
