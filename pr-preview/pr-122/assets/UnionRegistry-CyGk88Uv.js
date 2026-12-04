@@ -1,0 +1,1 @@
+export{t as UnionRegistry}from"./UnionRegistry-uiAPTII4.js";
