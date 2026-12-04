@@ -13,9 +13,18 @@ import { warehouseTraffic } from "../db/schema/operations.js";
 import { warehouseInventory } from "../db/schema/support.js";
 import { and, eq } from "drizzle-orm";
 import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
-import { scopeByTenant } from "../lib/tenancy/tenancy-context.js";
-import EventEmitter from "events";
-import { redis } from "../config/redis.js";
+import {
+  assertTenantAccess,
+  resolveTenantFromRequest,
+  getCurrentTenant,
+  isTenantBoundCaller,
+  scopeByTenant,
+  TenantAccessDeniedError,
+} from "../lib/tenancy/tenancy-context.js";
+import {
+  broadcastWarehouseEvent,
+  subscribeWarehouseEvents,
+} from "./warehouse-events.js";
 import { validate } from "../middleware/validate.js";
 import {
   TaskIdParamsSchema,
@@ -37,18 +46,18 @@ import {
   buildErrorResponses,
 } from "./openapi.schemas.js";
 
+export {
+  broadcastWarehouseEvent,
+  subscribeWarehouseEvents,
+  type WarehouseEvent,
+  type WarehouseEventOwner,
+} from "./warehouse-events.js";
+
 const WAREHOUSE_TAG = ["Warehouse Management"] as const;
 
 // ============================================================================
 // TYPE DEFINITIONS & SCHEMAS
 // ============================================================================
-
-export interface WarehouseEvent {
-  type: string;
-  payload?: unknown;
-  task?: { id: string; status: string };
-  [key: string]: unknown;
-}
 
 interface TaskIdParams {
   id: string;
@@ -98,43 +107,39 @@ interface WebSocketConnection {
 }
 
 // ============================================================================
-// EVENT EMITTER & EVENT BUS
+// TENANT OWNERSHIP HELPERS
 // ============================================================================
 
-const warehouseEmitter = new EventEmitter();
-warehouseEmitter.setMaxListeners(100);
-
-const REDIS_CHANNEL = "warehouse:events";
-
-// Setup Redis subscriber if not in standalone mock mode
-try {
-  if (redis && typeof redis.duplicate === "function") {
-    const sub = redis.duplicate();
-    sub.subscribe(REDIS_CHANNEL, (err) => {
-      if (err) {
-        // Silently continue with in-memory EventEmitter
-      }
-    });
-    sub.on("message", (channel, message) => {
-      if (channel === REDIS_CHANNEL) {
-        try {
-          const parsed = JSON.parse(message);
-          warehouseEmitter.emit("warehouseEvent", parsed);
-        } catch {}
-      }
-    });
-  }
-} catch {
-  // Standalone fallback
+/** Company that owns a fulfillment order: undefined when it does not exist. */
+async function ownerOfOrder(orderId: string): Promise<string | undefined> {
+  const rows = await db
+    .select({ companyId: orders.companyId })
+    .from(orders)
+    .where(eq(orders.id, orderId))
+    .limit(1);
+  return rows[0]?.companyId;
 }
 
-export function broadcastWarehouseEvent(event: WarehouseEvent) {
-  warehouseEmitter.emit("warehouseEvent", event);
-  try {
-    if (redis && typeof redis.publish === "function") {
-      redis.publish(REDIS_CHANNEL, JSON.stringify(event)).catch(() => {});
-    }
-  } catch {}
+/** Company that owns a fulfillment task, through its order. */
+async function ownerOfTask(taskId: string): Promise<string | undefined> {
+  const rows = await db
+    .select({ companyId: orders.companyId })
+    .from(fulfillmentTasks)
+    .innerJoin(orders, eq(fulfillmentTasks.orderId, orders.id))
+    .where(eq(fulfillmentTasks.id, taskId))
+    .limit(1);
+  return rows[0]?.companyId;
+}
+
+function sendTenantDenied(
+  reply: { code: (status: number) => { send: (body: unknown) => unknown } },
+  error: TenantAccessDeniedError,
+) {
+  return reply.code(403).send({
+    error: "Forbidden",
+    code: "TENANT_ACCESS_DENIED",
+    message: error.message,
+  });
 }
 
 // ============================================================================
@@ -161,17 +166,19 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       const rawConn = connection as WebSocketConnection;
       const ws = rawConn.socket || rawConn;
 
-      const onWarehouseEvent = (data: unknown) => {
-        try {
-          ws.send?.(JSON.stringify(data));
-        } catch {}
-      };
-
-      warehouseEmitter.on("warehouseEvent", onWarehouseEvent);
+      // Each connection only receives its own company's events.
+      const unsubscribe = subscribeWarehouseEvents(
+        resolveTenantFromRequest(req),
+        (event) => {
+          try {
+            ws.send?.(JSON.stringify(event));
+          } catch {}
+        },
+      );
 
       ws.on?.("close", () => {
         req.log.info("Warehouse WebSocket disconnected");
-        warehouseEmitter.off("warehouseEvent", onWarehouseEvent);
+        unsubscribe();
       });
     },
   );
@@ -200,6 +207,7 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           })
           .from(fulfillmentTasks)
           .leftJoin(orders, eq(fulfillmentTasks.orderId, orders.id))
+          .where(scopeByTenant(orders.companyId))
           .limit(100);
 
         const formatted = records.map((r) => ({
@@ -243,7 +251,9 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           })
           .from(fulfillmentTasks)
           .leftJoin(orders, eq(fulfillmentTasks.orderId, orders.id))
-          .where(eq(fulfillmentTasks.id, id))
+          .where(
+            and(eq(fulfillmentTasks.id, id), scopeByTenant(orders.companyId)),
+          )
           .limit(1);
 
         if (records.length === 0) {
@@ -283,6 +293,11 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     async (request, reply) => {
       try {
         const body = request.body;
+        const orderCompanyId = await ownerOfOrder(body.orderId);
+        if (orderCompanyId === undefined) {
+          return reply.code(404).send({ error: "Order not found" });
+        }
+        assertTenantAccess(orderCompanyId);
         const taskId = `task_${crypto.randomUUID().substring(0, 8)}`;
 
         await db.insert(fulfillmentTasks).values({
@@ -295,13 +310,19 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           updatedAt: new Date(),
         });
 
-        broadcastWarehouseEvent({
-          type: "TASK_CREATED",
-          payload: { id: taskId, ...body },
-        });
+        broadcastWarehouseEvent(
+          {
+            type: "TASK_CREATED",
+            payload: { id: taskId, ...body },
+          },
+          { companyId: orderCompanyId },
+        );
 
         return reply.code(201).send({ success: true, id: taskId });
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return sendTenantDenied(reply, error);
+        }
         const message =
           error instanceof Error ? error.message : "Internal Server Error";
         return reply.code(500).send({ error: message });
@@ -332,20 +353,31 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       try {
         const { id } = request.params;
         const { status } = request.body;
+        const taskCompanyId = await ownerOfTask(id);
+        if (taskCompanyId === undefined) {
+          return reply.code(404).send({ error: "Task not found" });
+        }
+        assertTenantAccess(taskCompanyId);
 
         await db
           .update(fulfillmentTasks)
           .set({ status, updatedAt: new Date() })
           .where(eq(fulfillmentTasks.id, id));
 
-        broadcastWarehouseEvent({
-          type: "TASK_UPDATED",
-          task: { id, status },
-          payload: { task: { id, status } },
-        });
+        broadcastWarehouseEvent(
+          {
+            type: "TASK_UPDATED",
+            task: { id, status },
+            payload: { task: { id, status } },
+          },
+          { companyId: taskCompanyId },
+        );
 
         return reply.send({ success: true, id, status });
       } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return sendTenantDenied(reply, error);
+        }
         const message =
           error instanceof Error ? error.message : "Internal Server Error";
         return reply.code(500).send({ error: message });
@@ -421,6 +453,7 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           updatedAt: new Date(),
         });
 
+        // New traffic has no shipment yet, so only operator staff see it.
         broadcastWarehouseEvent({
           type: "TRAFFIC_CREATED",
           payload: { id, ...body },
@@ -487,10 +520,13 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             .send({ success: false, error: "Traffic record not found" });
         }
 
-        broadcastWarehouseEvent({
-          type: "TRAFFIC_UPDATED",
-          payload: updated[0],
-        });
+        broadcastWarehouseEvent(
+          {
+            type: "TRAFFIC_UPDATED",
+            payload: updated[0],
+          },
+          { shipmentId: updated[0].shipmentId },
+        );
 
         return reply.send({ success: true, data: updated[0] });
       } catch (error: unknown) {
@@ -587,6 +623,7 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           })
           .from(fulfillmentTasks)
           .leftJoin(orders, eq(fulfillmentTasks.orderId, orders.id))
+          .where(scopeByTenant(orders.companyId))
           .limit(10);
 
         // 1. Cross-dock staging manifests derived from inbound traffic & bookings
@@ -746,15 +783,23 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         const { mode, barcode, taskId } = request.body;
         const cleanCode = barcode.trim().toUpperCase();
 
-        broadcastWarehouseEvent({
-          type: "TERMINAL_SCAN_PROCESSED",
-          payload: {
-            mode,
-            barcode: cleanCode,
-            taskId,
-            timestamp: new Date().toISOString(),
+        // A scan belongs to the scanning company (operator staff: no owner).
+        broadcastWarehouseEvent(
+          {
+            type: "TERMINAL_SCAN_PROCESSED",
+            payload: {
+              mode,
+              barcode: cleanCode,
+              taskId,
+              timestamp: new Date().toISOString(),
+            },
           },
-        });
+          {
+            companyId: isTenantBoundCaller()
+              ? (getCurrentTenant()?.organizationId ?? null)
+              : null,
+          },
+        );
 
         return reply.send({
           success: true,
@@ -846,15 +891,18 @@ const warehouseRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           }
         }
 
-        broadcastWarehouseEvent({
-          type: "GATE_IN_CONFIRMED",
-          payload: {
-            containerNumber: cleanContainer,
-            sealNumber,
-            shipmentId,
-            event: eventResult,
+        broadcastWarehouseEvent(
+          {
+            type: "GATE_IN_CONFIRMED",
+            payload: {
+              containerNumber: cleanContainer,
+              sealNumber,
+              shipmentId,
+              event: eventResult,
+            },
           },
-        });
+          { shipmentId },
+        );
 
         return reply.send({
           success: true,

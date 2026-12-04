@@ -1,9 +1,10 @@
 /**
  * @file tenant-scoped-warehouse.test.ts
- * @description Proves warehouse stock belongs to an owner company: a
- * tenant-bound caller only sees and updates its own company's stock and cannot
- * write stock for another company, while operator staff see every company's
- * stock, choose the owner, and default to the operator company.
+ * @description Proves warehouse stock and fulfillment tasks belong to an
+ * owner company: a tenant-bound caller only sees and changes its own company's
+ * stock and tasks, and only receives its own live warehouse events, while
+ * operator staff see every company, choose the owner, and default to the
+ * operator company.
  * @see {@link docs/adr/0076-central-tenant-isolation-guard.md}
  */
 
@@ -20,9 +21,13 @@ import app from "../../src/app.js";
 import { db } from "../../src/db/index.js";
 import {
   companies,
+  fulfillmentTasks,
   locations,
+  orders,
   warehouseInventory,
 } from "../../src/db/schema/index.js";
+import { subscribeWarehouseEvents } from "../../src/routes/warehouse-events.js";
+import type { WarehouseEvent } from "../../src/routes/warehouse-events.js";
 import { getJWTConfig } from "../../src/config/jwt.js";
 import { getOperatorCompanyId } from "../../src/lib/tenancy/tenancy-context.js";
 
@@ -37,6 +42,10 @@ const LOCATION = `test_tenant_wh_loc_${suffix}`;
 const ITEM_PREFIX = `test_tenant_wh_inv_${suffix}`;
 const OWNER_STOCK = `${ITEM_PREFIX}_fixture_owner`;
 const FOREIGN_STOCK = `${ITEM_PREFIX}_fixture_foreign`;
+const OWNER_ORDER = `test_tenant_wh_ord_owner_${suffix}`;
+const FOREIGN_ORDER = `test_tenant_wh_ord_foreign_${suffix}`;
+const OWNER_TASK = `test_tenant_wh_tsk_owner_${suffix}`;
+const FOREIGN_TASK = `test_tenant_wh_tsk_foreign_${suffix}`;
 
 function token(payload: { id: string; role: string; companyId?: string }) {
   return `Bearer ${jwt.sign(payload, getJWTConfig().secret, { expiresIn: "1h" })}`;
@@ -99,9 +108,23 @@ beforeAll(async () => {
       quantity: 7,
     },
   ]);
+  await db.insert(orders).values([
+    { id: OWNER_ORDER, companyId: OWNER_CO, customerName: "Owner order" },
+    { id: FOREIGN_ORDER, companyId: FOREIGN_CO, customerName: "Foreign order" },
+  ]);
+  await db.insert(fulfillmentTasks).values([
+    { id: OWNER_TASK, orderId: OWNER_ORDER, status: "PICK" },
+    { id: FOREIGN_TASK, orderId: FOREIGN_ORDER, status: "PICK" },
+  ]);
 });
 
 afterAll(async () => {
+  await db
+    .delete(fulfillmentTasks)
+    .where(inArray(fulfillmentTasks.orderId, [OWNER_ORDER, FOREIGN_ORDER]));
+  await db
+    .delete(orders)
+    .where(inArray(orders.id, [OWNER_ORDER, FOREIGN_ORDER]));
   await db
     .delete(warehouseInventory)
     .where(like(warehouseInventory.id, `${ITEM_PREFIX}%`));
@@ -252,5 +275,143 @@ describe("Warehouse stock reads (ADR 0076)", () => {
       .from(warehouseInventory)
       .where(inArray(warehouseInventory.id, [OWNER_STOCK]));
     expect(rows[0]?.quantity).toBe(6);
+  });
+});
+
+// ============================================================================
+// 4. FULFILLMENT TASKS
+// ============================================================================
+
+function get(url: string, authorization: string) {
+  return app.inject({ method: "GET", url, headers: { authorization } });
+}
+
+async function taskStatus(id: string) {
+  const rows = await db
+    .select({ status: fulfillmentTasks.status })
+    .from(fulfillmentTasks)
+    .where(inArray(fulfillmentTasks.id, [id]));
+  return rows[0]?.status;
+}
+
+describe("Warehouse fulfillment tasks (ADR 0076)", () => {
+  it("lists only the caller's own company's tasks", async () => {
+    const res = await get("/api/warehouse/tasks", ownerAuth);
+    expect(res.statusCode).toBe(200);
+    const ids = (res.json() as Array<{ id: string }>).map((t) => t.id);
+    expect(ids).not.toContain(FOREIGN_TASK);
+  });
+
+  it("lets operator staff list every company's tasks", async () => {
+    // The list is capped at 100 rows, so look the fixtures up one by one.
+    for (const id of [OWNER_TASK, FOREIGN_TASK]) {
+      const res = await get(`/api/warehouse/tasks/${id}`, operatorStaffAuth);
+      expect(res.statusCode).toBe(200);
+    }
+  });
+
+  it("answers 404 for another company's task", async () => {
+    expect(
+      (await get(`/api/warehouse/tasks/${OWNER_TASK}`, ownerAuth)).statusCode,
+    ).toBe(200);
+    expect(
+      (await get(`/api/warehouse/tasks/${FOREIGN_TASK}`, ownerAuth)).statusCode,
+    ).toBe(404);
+  });
+
+  it("keeps other companies' tasks out of the terminal wave pick list", async () => {
+    const res = await get("/api/warehouse/terminal/tasks", ownerAuth);
+    expect(res.statusCode).toBe(200);
+    expect(res.body).not.toContain(FOREIGN_TASK);
+  });
+
+  it("refuses a task on another company's order", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/warehouse/tasks",
+      headers: { authorization: ownerStaffAuth },
+      payload: { orderId: FOREIGN_ORDER },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().code).toBe("TENANT_ACCESS_DENIED");
+  });
+
+  it("creates a task on the caller's own order", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/warehouse/tasks",
+      headers: { authorization: ownerStaffAuth },
+      payload: { orderId: OWNER_ORDER },
+    });
+    expect(res.statusCode).toBe(201);
+  });
+
+  it("refuses to move another company's task", async () => {
+    const res = await app.inject({
+      method: "PUT",
+      url: `/api/warehouse/tasks/${FOREIGN_TASK}/status`,
+      headers: { authorization: ownerStaffAuth },
+      payload: { status: "PACK" },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(await taskStatus(FOREIGN_TASK)).toBe("PICK");
+  });
+
+  it("moves the caller's own task", async () => {
+    const res = await app.inject({
+      method: "PUT",
+      url: `/api/warehouse/tasks/${OWNER_TASK}/status`,
+      headers: { authorization: ownerStaffAuth },
+      payload: { status: "PACK" },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(await taskStatus(OWNER_TASK)).toBe("PACK");
+  });
+});
+
+// ============================================================================
+// 5. LIVE FEED
+// ============================================================================
+
+describe("Warehouse live feed (ADR 0076)", () => {
+  it("delivers each task event only to its company and operator staff", async () => {
+    const seen: Record<string, WarehouseEvent[]> = {
+      owner: [],
+      foreign: [],
+      operator: [],
+    };
+    const unsubscribe = [
+      subscribeWarehouseEvents(
+        { organizationId: OWNER_CO, role: "CUSTOMER", isSuperAdmin: false },
+        (e) => seen.owner.push(e),
+      ),
+      subscribeWarehouseEvents(
+        { organizationId: FOREIGN_CO, role: "CUSTOMER", isSuperAdmin: false },
+        (e) => seen.foreign.push(e),
+      ),
+      subscribeWarehouseEvents(
+        { organizationId: "c-1", role: "OPERATIONS", isSuperAdmin: true },
+        (e) => seen.operator.push(e),
+      ),
+    ];
+    try {
+      const res = await app.inject({
+        method: "PUT",
+        url: `/api/warehouse/tasks/${OWNER_TASK}/status`,
+        headers: { authorization: ownerStaffAuth },
+        payload: { status: "DISPATCH" },
+      });
+      expect(res.statusCode).toBe(200);
+      // The owner lookup is asynchronous: give the bus a moment.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      const mine = (events: WarehouseEvent[]) =>
+        events.filter((e) => e.task?.id === OWNER_TASK);
+      expect(mine(seen.owner)).toHaveLength(1);
+      expect(mine(seen.operator)).toHaveLength(1);
+      expect(mine(seen.foreign)).toHaveLength(0);
+    } finally {
+      for (const off of unsubscribe) off();
+    }
   });
 });
