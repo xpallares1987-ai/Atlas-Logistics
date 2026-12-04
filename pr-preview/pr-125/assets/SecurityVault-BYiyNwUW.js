@@ -1,1 +1,0 @@
-export{t as SecurityVault,t as default}from"./SecurityVault-CH-E0yPV.js";
