@@ -11,8 +11,10 @@ import {
   carbonCalculationLegs,
   carbonOffsetProjects,
   carbonCertificates,
+  shipments,
 } from "../db/schema/index.js";
-import { eq, desc } from "drizzle-orm";
+import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
 import { v4 as uuidv4 } from "uuid";
 import {
   GlecCalculatorService,
@@ -29,6 +31,41 @@ import {
 } from "./openapi.schemas.js";
 
 const CARBON_TAG = ["Carbon & GLEC v3 ESG"] as const;
+
+/**
+ * Calculations a tenant-bound caller may see: those on its company's
+ * shipments. Quotes and simulations carry no owning company. Undefined for
+ * operator staff, who see every calculation.
+ */
+function calculationScope(): SQL | undefined {
+  const shipments = scopeToTenantShipments(carbonCalculations.entityId);
+  return shipments
+    ? and(eq(carbonCalculations.entityType, "SHIPMENT"), shipments)
+    : undefined;
+}
+
+async function calculationVisible(id: string): Promise<boolean> {
+  const [row] = await db
+    .select({ id: carbonCalculations.id })
+    .from(carbonCalculations)
+    .where(and(eq(carbonCalculations.id, id), calculationScope()))
+    .limit(1);
+  return Boolean(row);
+}
+
+/** Certificates issued on calculations the caller may see. */
+function certificateScope(): SQL | undefined {
+  const scope = calculationScope();
+  return scope
+    ? inArray(
+        carbonCertificates.calculationId,
+        db
+          .select({ id: carbonCalculations.id })
+          .from(carbonCalculations)
+          .where(scope),
+      )
+    : undefined;
+}
 
 export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
   // Optional auth verification hook (allows unauthenticated in test if needed or verifies JWT)
@@ -58,9 +95,15 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (req, reply) => {
       try {
-        const calculations = await db.select().from(carbonCalculations);
+        const calculations = await db
+          .select()
+          .from(carbonCalculations)
+          .where(calculationScope());
         const projects = await db.select().from(carbonOffsetProjects);
-        const certificates = await db.select().from(carbonCertificates);
+        const certificates = await db
+          .select()
+          .from(carbonCertificates)
+          .where(certificateScope());
 
         const totalCalculations = calculations.length;
         const totalTco2eWtw = calculations.reduce(
@@ -161,6 +204,7 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
         const list = await db
           .select()
           .from(carbonCalculations)
+          .where(calculationScope())
           .orderBy(desc(carbonCalculations.createdAt));
 
         let filtered = list;
@@ -213,7 +257,7 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
         const calculation = await db
           .select()
           .from(carbonCalculations)
-          .where(eq(carbonCalculations.id, id))
+          .where(and(eq(carbonCalculations.id, id), calculationScope()))
           .get();
 
         if (!calculation) {
@@ -253,7 +297,7 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -271,6 +315,22 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(400).send({
           error: "At least one journey leg is required for calculation",
         });
+      }
+
+      // A calculation filed against a shipment must name one of the caller's
+      // company's shipments.
+      if (body.entityType === "SHIPMENT" && body.entityId) {
+        const shipmentScope = scopeToTenantShipments(shipments.id);
+        if (shipmentScope) {
+          const [owned] = await db
+            .select({ id: shipments.id })
+            .from(shipments)
+            .where(and(eq(shipments.id, body.entityId), shipmentScope))
+            .limit(1);
+          if (!owned) {
+            return reply.status(404).send({ error: "Shipment not found" });
+          }
+        }
       }
 
       try {
@@ -419,7 +479,7 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
         body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
@@ -434,6 +494,12 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(400).send({
           error: "calculationId and projectId are required",
         });
+      }
+
+      if (!(await calculationVisible(body.calculationId))) {
+        return reply
+          .status(404)
+          .send({ error: "Carbon calculation not found" });
       }
 
       try {
@@ -476,6 +542,7 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
         const certificates = await db
           .select()
           .from(carbonCertificates)
+          .where(certificateScope())
           .orderBy(desc(carbonCertificates.issuedAt));
         return reply.send(certificates);
       } catch (err: unknown) {
@@ -512,7 +579,7 @@ export const carbonRoutes: FastifyPluginAsync = async (fastify) => {
           .where(eq(carbonCertificates.id, id))
           .get();
 
-        if (!cert) {
+        if (!cert || !(await calculationVisible(cert.calculationId))) {
           return reply.status(404).send({ error: "Certificate not found" });
         }
 

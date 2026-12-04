@@ -5,6 +5,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
+import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { db } from "../../db/index.js";
 import { iataAirports, dgrRegistry } from "../../db/schema/air_cargo.js";
 import { like, or } from "drizzle-orm";
@@ -69,6 +70,21 @@ type CreateAirwayBillBody = Partial<CreateAirwayBillInput>;
 // ============================================================================
 
 const airCargoRoutes: FastifyPluginAsync = async (fastify, _opts) => {
+  // Air waybills carry no owning company, so only operator staff may read or
+  // issue them. The rating and DGR screening calculators and the airport and
+  // DGR reference lists stay open.
+  fastify.addHook("preHandler", async (request, reply) => {
+    const route = request.routeOptions.url ?? "";
+    if (
+      /\/air-cargo\/(calculate-rating|screen-dgr|airports|dgr-registry)$/.test(
+        route,
+      )
+    ) {
+      return;
+    }
+    if (refuseTenantBoundCaller(reply, "Air waybills")) return reply;
+  });
+
   // 1. List Airway Bills (with consolidation hierarchy)
   fastify.get(
     "/air-cargo/awb",
@@ -195,11 +211,9 @@ const airCargoRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         return reply.send(rating);
       } catch (err: unknown) {
         request.log.error(err);
-        return reply
-          .code(500)
-          .send({
-            error: getErrorMessage(err, "Failed to compute air rating"),
-          });
+        return reply.code(500).send({
+          error: getErrorMessage(err, "Failed to compute air rating"),
+        });
       }
     },
   );
@@ -307,11 +321,9 @@ const airCargoRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         return reply.code(201).send(newAwb);
       } catch (err: unknown) {
         request.log.error(err);
-        return reply
-          .code(400)
-          .send({
-            error: getErrorMessage(err, "Failed to create Airway Bill"),
-          });
+        return reply.code(400).send({
+          error: getErrorMessage(err, "Failed to create Airway Bill"),
+        });
       }
     },
   );
@@ -391,11 +403,9 @@ const airCargoRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         return reply.send(xmlContent);
       } catch (err: unknown) {
         request.log.error(err);
-        return reply
-          .code(500)
-          .send({
-            error: getErrorMessage(err, "Failed to generate Cargo-XML"),
-          });
+        return reply.code(500).send({
+          error: getErrorMessage(err, "Failed to generate Cargo-XML"),
+        });
       }
     },
   );
@@ -434,11 +444,9 @@ const airCargoRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         return reply.send(impContent);
       } catch (err: unknown) {
         request.log.error(err);
-        return reply
-          .code(500)
-          .send({
-            error: getErrorMessage(err, "Failed to generate Cargo-IMP"),
-          });
+        return reply.code(500).send({
+          error: getErrorMessage(err, "Failed to generate Cargo-IMP"),
+        });
       }
     },
   );
