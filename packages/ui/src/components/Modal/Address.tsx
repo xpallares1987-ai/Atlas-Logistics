@@ -1,10 +1,16 @@
-import React, { useState, useEffect, useRef } from "react";
+/**
+ * @file Address.tsx
+ * @description Address master-data modal (create / edit) with B/L card preview.
+ * State and handlers live in ./Address/useAddressForm.ts; the address type
+ * catalog and contracts live in ./Address/constants.ts and ./Address/types.ts.
+ * @module @atlas/ui/components/Modal/Address
+ * @see ./Address/useAddressForm.ts
+ */
+
+import React from "react";
 import {
   Building2,
   MapPin,
-  User,
-  Plus,
-  Trash2,
   Check,
   AlertCircle,
   Search,
@@ -23,161 +29,13 @@ import {
   ADDRESS_TYPE_CATEGORIES,
   requiresUnLocodeForAddressType,
 } from "@atlas/shared";
+import { ADDRESS_TYPES } from "./Address/constants";
+import { ContactsPanel } from "./Address/Panel/Contacts";
+import type { AddressModalProps } from "./Address/types";
+import { useAddressForm } from "./Address/useAddressForm";
 
-export const ADDRESS_TYPES = [
-  {
-    value: "MCC",
-    label: "MCC — Main Customer Company (Cliente / BCO / Cargador)",
-  },
-  { value: "OCA", label: "OCA — Ocean Carrier (Naviera / Línea Marítima)" },
-  { value: "ACA", label: "ACA — Airline Carrier (Aerolínea de Carga)" },
-  { value: "RCA", label: "RCA — Rail Carrier (Operador Ferroviario)" },
-  {
-    value: "CLA",
-    label: "CLA — Carrier Line Agency (Agencia Consignataria Naviera)",
-  },
-  {
-    value: "CBA",
-    label: "CBA — Customs Broker Agency (Agencia de Aduanas / OEA)",
-  },
-  {
-    value: "OAG",
-    label: "OAG — Representative Agent Origin (Agente en Origen)",
-  },
-  {
-    value: "DAG",
-    label: "DAG — Representative Agent Destination (Agente en Destino)",
-  },
-  {
-    value: "FFC",
-    label: "FFC — Freight Forwarding Company (Transitario / NVOCC)",
-  },
-  {
-    value: "SPT",
-    label: "SPT — Seaport Terminal (Terminal Portuaria Marítima)",
-  },
-  {
-    value: "RST",
-    label: "RST — Railway Station Terminal (Terminal Ferroviaria)",
-  },
-  {
-    value: "OIC",
-    label: "OIC — Inland Container Terminal Origin (Depósito Origen)",
-  },
-  {
-    value: "DIC",
-    label: "DIC — Inland Container Terminal Destination (Depósito Destino)",
-  },
-  {
-    value: "OEW",
-    label: "OEW — External Warehouse Origin (Almacén Externo 3PL Origen)",
-  },
-  {
-    value: "DEW",
-    label: "DEW — External Warehouse Destination (Almacén Externo 3PL Destino)",
-  },
-  {
-    value: "OWO",
-    label: "OWO — Owned Warehouse Origin (Almacén Propio Origen)",
-  },
-  {
-    value: "DWO",
-    label: "DWO — Owned Warehouse Destination (Almacén Propio Destino)",
-  },
-  {
-    value: "OHA",
-    label: "OHA — Haulier Origin (Transportista Acarreo Origen)",
-  },
-  {
-    value: "DHA",
-    label: "DHA — Haulier Destination (Transportista Acarreo Destino)",
-  },
-  { value: "INS", label: "INS — Insurance (Aseguradora Marítima / P&I)" },
-  {
-    value: "PLL",
-    label: "PLL — Place of Loading Location (Lugar / Instalación de Carga)",
-  },
-  {
-    value: "PDL",
-    label: "PDL — Place of Delivery Location (Lugar / Instalación de Entrega)",
-  },
-  {
-    value: "POL",
-    label: "POL — Port of Loading (Puerto / Aeropuerto de Carga)",
-  },
-  {
-    value: "POD",
-    label: "POD — Port of Discharge (Puerto / Aeropuerto de Descarga)",
-  },
-  {
-    value: "TSP",
-    label: "TSP — Transhipment Port (Puerto / Hub de Transbordo)",
-  },
-] as const;
-
-export const CONTACT_ROLES = [
-  { value: "OPERATIONS", label: "Operaciones Marítimas / Terrestres" },
-  { value: "SALES", label: "Comercial / Ventas" },
-  { value: "FINANCE_BILLING", label: "Facturación y Cobranzas" },
-  { value: "CUSTOMS", label: "Aduanas y Despacho" },
-  { value: "PORT_OPERATIONS", label: "Operaciones Portuarias / Muelle" },
-  { value: "DISPATCH_TRACKING", label: "Tráfico y Seguimiento" },
-  { value: "LEGAL_CLAIMS", label: "Legal y Siniestros (Claims)" },
-  { value: "MANAGEMENT", label: "Dirección y Gerencia" },
-] as const;
-
-export interface ContactFormItem {
-  id?: string;
-  fullName: string;
-  email: string;
-  phone?: string;
-  mobile?: string;
-  roleCategory: string;
-  jobTitle?: string;
-  isPrimary: boolean;
-}
-
-export interface AddressFormData {
-  id?: string;
-  companyId?: string;
-  addressType: string;
-  companyName: string;
-  tradeName?: string;
-  taxId?: string;
-  street1: string;
-  street2?: string;
-  zipCode: string;
-  city: string;
-  federalState?: string;
-  country: string;
-  unLocode?: string;
-  isDefaultShipper?: boolean;
-  isDefaultConsignee?: boolean;
-  isDefaultNotify?: boolean;
-  notes?: string;
-  lat?: number | null;
-  lon?: number | null;
-  formattedAddress?: string | null;
-  verificationStatus?: string | null;
-  verificationProvider?: string | null;
-  contacts?: ContactFormItem[];
-}
-
-export interface CorporateGroupOption {
-  id: string;
-  name: string;
-  groupCode?: string | null;
-}
-
-export interface AddressModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  addressToEdit?: AddressFormData | null;
-  onSuccess?: (savedAddress: any) => void;
-  companyId?: string;
-  canManageCorporateGroups?: boolean;
-  corporateGroups?: CorporateGroupOption[];
-}
+export * from "./Address/constants";
+export type * from "./Address/types";
 
 export const AddressModal: React.FC<AddressModalProps> = ({
   isOpen,
@@ -188,467 +46,82 @@ export const AddressModal: React.FC<AddressModalProps> = ({
   canManageCorporateGroups = false,
   corporateGroups = [],
 }) => {
-  // Main form state
-  const [addressType, setAddressType] = useState<string>("MCC");
-  const [selectedCompanyGroupId, setSelectedCompanyGroupId] = useState<string>(
-    companyId || "",
-  );
-  const [companyName, setCompanyName] = useState<string>("");
-  const [tradeName, setTradeName] = useState<string>("");
-  const [taxId, setTaxId] = useState<string>("");
-  const [street1, setStreet1] = useState<string>("");
-  const [street2, setStreet2] = useState<string>("");
-  const [zipCode, setZipCode] = useState<string>("");
-  const [city, setCity] = useState<string>("");
-  const [federalState, setFederalState] = useState<string>("");
-  const [country, setCountry] = useState<string>("ES");
-  const [unLocode, setUnLocode] = useState<string>("");
-  const [isDefaultShipper, setIsDefaultShipper] = useState<boolean>(false);
-  const [isDefaultConsignee, setIsDefaultConsignee] = useState<boolean>(false);
-  const [isDefaultNotify, setIsDefaultNotify] = useState<boolean>(false);
-  const [notes, setNotes] = useState<string>("");
-
-  // Geolocation & Verification State
-  const [lat, setLat] = useState<number | null>(null);
-  const [lon, setLon] = useState<number | null>(null);
-  const [formattedAddress, setFormattedAddress] = useState<string>("");
-  const [verificationStatus, setVerificationStatus] = useState<
-    "VERIFIED" | "MANUAL_UNVERIFIED" | "NOT_CHECKED"
-  >("NOT_CHECKED");
-  const [verificationProvider, setVerificationProvider] = useState<
-    string | null
-  >(null);
-
-  // Smart Search Autocomplete State
-  const [smartSearchQuery, setSmartSearchQuery] = useState("");
-  const [smartSuggestions, setSmartSuggestions] = useState<any[]>([]);
-  const [isSearchingSmart, setIsSearchingSmart] = useState(false);
-  const [showSmartDropdown, setShowSmartDropdown] = useState(false);
-  const [isValidatingManual, setIsValidatingManual] = useState(false);
-  const smartSearchRef = useRef<HTMLDivElement>(null);
-  const smartSearchTimerRef = useRef<any>(null);
-
-  // Contacts (1:N)
-  const [contacts, setContacts] = useState<ContactFormItem[]>([
-    {
-      fullName: "",
-      email: "",
-      phone: "",
-      roleCategory: "OPERATIONS",
-      jobTitle: "",
-      isPrimary: true,
-    },
-  ]);
-
-  // UN/LOCODE search autocomplete
-  const [unlocodeResults, setUnlocodeResults] = useState<any[]>([]);
-  const [isSearchingUnlocode, setIsSearchingUnlocode] = useState(false);
-  const [showUnlocodeDropdown, setShowUnlocodeDropdown] = useState(false);
-  const unlocodeRef = useRef<HTMLDivElement>(null);
-
-  // Duplicate Warning Modal state
-  const [duplicateWarning, setDuplicateWarning] = useState<any | null>(null);
-  const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
-
-  // Active view tab in modal (Form vs B/L Preview)
-  const [activeTab, setActiveTab] = useState<"FORM" | "BL_PREVIEW">("FORM");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  // Populate state when editing
-  useEffect(() => {
-    if (addressToEdit) {
-      setAddressType(addressToEdit.addressType || "MCC");
-      setSelectedCompanyGroupId(addressToEdit.companyId || companyId || "");
-      setCompanyName(addressToEdit.companyName || "");
-      setTradeName(addressToEdit.tradeName || "");
-      setTaxId(addressToEdit.taxId || "");
-      setStreet1(addressToEdit.street1 || "");
-      setStreet2(addressToEdit.street2 || "");
-      setZipCode(addressToEdit.zipCode || "");
-      setCity(addressToEdit.city || "");
-      setFederalState(addressToEdit.federalState || "");
-      setCountry(addressToEdit.country || "ES");
-      setUnLocode(addressToEdit.unLocode || "");
-      setIsDefaultShipper(!!addressToEdit.isDefaultShipper);
-      setIsDefaultConsignee(!!addressToEdit.isDefaultConsignee);
-      setIsDefaultNotify(!!addressToEdit.isDefaultNotify);
-      setNotes(addressToEdit.notes || "");
-      setLat(addressToEdit.lat ?? null);
-      setLon(addressToEdit.lon ?? null);
-      setFormattedAddress(addressToEdit.formattedAddress || "");
-      setVerificationStatus(
-        (addressToEdit.verificationStatus as any) ||
-          (addressToEdit.lat ? "VERIFIED" : "NOT_CHECKED"),
-      );
-      setVerificationProvider(addressToEdit.verificationProvider || null);
-      setSmartSearchQuery("");
-      setSmartSuggestions([]);
-      setShowSmartDropdown(false);
-      if (addressToEdit.contacts && addressToEdit.contacts.length > 0) {
-        setContacts(
-          addressToEdit.contacts.map((c) => ({
-            ...c,
-            roleCategory: c.roleCategory || "OPERATIONS",
-            isPrimary: !!c.isPrimary,
-          })),
-        );
-      } else {
-        setContacts([
-          {
-            fullName: "",
-            email: "",
-            phone: "",
-            roleCategory: "OPERATIONS",
-            jobTitle: "",
-            isPrimary: true,
-          },
-        ]);
-      }
-    } else {
-      // Reset form
-      setAddressType("CUS");
-      setSelectedCompanyGroupId(companyId || "");
-      setCompanyName("");
-      setTradeName("");
-      setTaxId("");
-      setStreet1("");
-      setStreet2("");
-      setZipCode("");
-      setCity("");
-      setFederalState("");
-      setCountry("ES");
-      setUnLocode("");
-      setIsDefaultShipper(false);
-      setIsDefaultConsignee(false);
-      setIsDefaultNotify(false);
-      setNotes("");
-      setLat(null);
-      setLon(null);
-      setFormattedAddress("");
-      setVerificationStatus("NOT_CHECKED");
-      setVerificationProvider(null);
-      setSmartSearchQuery("");
-      setSmartSuggestions([]);
-      setShowSmartDropdown(false);
-      setContacts([
-        {
-          fullName: "",
-          email: "",
-          phone: "",
-          roleCategory: "OPERATIONS",
-          jobTitle: "",
-          isPrimary: true,
-        },
-      ]);
-    }
-    setErrorMessage(null);
-    setDuplicateWarning(null);
-    setIsDuplicateModalOpen(false);
-    setActiveTab("FORM");
-  }, [addressToEdit, isOpen]);
-
-  // Handle outside click for UN/LOCODE and Smart Search dropdowns
-  useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        unlocodeRef.current &&
-        !unlocodeRef.current.contains(event.target as Node)
-      ) {
-        setShowUnlocodeDropdown(false);
-      }
-      if (
-        smartSearchRef.current &&
-        !smartSearchRef.current.contains(event.target as Node)
-      ) {
-        setShowSmartDropdown(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
-
-  // Smart Search Autocomplete (Google Maps + OSM) with Debounce
-  const handleSmartSearchChange = (val: string) => {
-    setSmartSearchQuery(val);
-    if (smartSearchTimerRef.current) {
-      clearTimeout(smartSearchTimerRef.current);
-    }
-
-    if (!val || val.trim().length < 2) {
-      setSmartSuggestions([]);
-      setShowSmartDropdown(false);
-      return;
-    }
-
-    smartSearchTimerRef.current = setTimeout(async () => {
-      try {
-        setIsSearchingSmart(true);
-        const countryParam = country
-          ? `&country=${encodeURIComponent(country)}`
-          : "";
-        const res = await fetch(
-          `/api/addresses/autocomplete?q=${encodeURIComponent(val)}${countryParam}`,
-        );
-        if (res.ok) {
-          const data = await res.json();
-          setSmartSuggestions(Array.isArray(data) ? data : []);
-          setShowSmartDropdown(true);
-        }
-      } catch (err) {
-        console.error("Error fetching smart address suggestions:", err);
-      } finally {
-        setIsSearchingSmart(false);
-      }
-    }, 350);
-  };
-
-  // Select Smart Suggestion and auto-distribute fields
-  const handleSelectSmartSuggestion = (item: any) => {
-    if (item.street1) setStreet1(item.street1);
-    else if (item.title) setStreet1(item.title);
-
-    if (item.zipCode) setZipCode(item.zipCode);
-    if (item.city) setCity(item.city);
-    if (item.federalState) setFederalState(item.federalState);
-    if (item.country) setCountry(item.country);
-
-    setLat(item.lat ?? null);
-    setLon(item.lon ?? null);
-    setFormattedAddress(item.formattedAddress || item.title || "");
-    setVerificationStatus("VERIFIED");
-    setVerificationProvider(item.provider || "NOMINATIM");
-    setShowSmartDropdown(false);
-    setSmartSearchQuery("");
-  };
-
-  // On-demand validation for current manual fields
-  const handleValidateCurrentAddress = async () => {
-    if (!street1.trim() && !city.trim()) {
-      setErrorMessage(
-        "Introduzca al menos Calle y Ciudad para validar en el mapa.",
-      );
-      return;
-    }
-    try {
-      setIsValidatingManual(true);
-      const res = await fetch("/api/addresses/geocode", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          street1,
-          zipCode,
-          city,
-          federalState,
-          country,
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        if (data && data.lat && data.lon) {
-          setLat(data.lat);
-          setLon(data.lon);
-          setFormattedAddress(data.formattedAddress || "");
-          setVerificationStatus("VERIFIED");
-          setVerificationProvider(data.provider || "NOMINATIM");
-        } else {
-          setVerificationStatus("MANUAL_UNVERIFIED");
-          setVerificationProvider("MANUAL");
-        }
-      } else {
-        setVerificationStatus("MANUAL_UNVERIFIED");
-      }
-    } catch {
-      setVerificationStatus("MANUAL_UNVERIFIED");
-    } finally {
-      setIsValidatingManual(false);
-    }
-  };
-
-  // Search UN/LOCODE
-  const handleUnlocodeSearch = async (term: string) => {
-    if (!term.trim()) {
-      setUnlocodeResults([]);
-      setShowUnlocodeDropdown(false);
-      return;
-    }
-
-    try {
-      setIsSearchingUnlocode(true);
-      const res = await fetch(
-        `/api/addresses/unlocode-lookup?q=${encodeURIComponent(term)}`,
-      );
-      if (res.ok) {
-        const data = await res.json();
-        setUnlocodeResults(data);
-        setShowUnlocodeDropdown(true);
-      }
-    } catch (err) {
-      console.error("Error searching UN/LOCODE:", err);
-    } finally {
-      setIsSearchingUnlocode(false);
-    }
-  };
-
-  // Select UN/LOCODE auto-fill
-  const handleSelectUnlocode = (item: any) => {
-    setUnLocode(item.location);
-    if (item.name) setCity(item.name);
-    if (item.country) setCountry(item.country);
-    setShowUnlocodeDropdown(false);
-  };
-
-  // Add / Remove contact row
-  const handleAddContact = () => {
-    setContacts((prev) => [
-      ...prev,
-      {
-        fullName: "",
-        email: "",
-        phone: "",
-        roleCategory: "OPERATIONS",
-        jobTitle: "",
-        isPrimary: prev.length === 0,
-      },
-    ]);
-  };
-
-  const handleRemoveContact = (index: number) => {
-    setContacts((prev) => prev.filter((_, i) => i !== index));
-  };
-
-  const handleUpdateContact = (
-    index: number,
-    field: keyof ContactFormItem,
-    value: any,
-  ) => {
-    setContacts((prev) => {
-      const updated = [...prev];
-      if (field === "isPrimary" && value === true) {
-        // Only one primary contact
-        return updated.map((c, i) => ({
-          ...c,
-          isPrimary: i === index,
-        }));
-      }
-      updated[index] = { ...updated[index], [field]: value };
-      return updated;
-    });
-  };
-
-  // Save address handler (with duplicate detection & override)
-  const handleSave = async (overrideWarning = false) => {
-    setErrorMessage(null);
-
-    // Basic validation
-    if (!companyName.trim()) {
-      setErrorMessage("La Razón Social / Nombre de Empresa es obligatorio.");
-      return;
-    }
-    if (!street1.trim()) {
-      setErrorMessage("La Calle / Dirección Línea 1 es obligatoria.");
-      return;
-    }
-    if (!zipCode.trim()) {
-      setErrorMessage("El Código Postal es obligatorio.");
-      return;
-    }
-    if (!city.trim()) {
-      setErrorMessage("La Ciudad es obligatoria.");
-      return;
-    }
-    if (!country.trim()) {
-      setErrorMessage("El País es obligatorio.");
-      return;
-    }
-
-    // Clean contacts: filter out empty rows
-    const validContacts = contacts.filter(
-      (c) => c.fullName.trim() && c.email.trim(),
-    );
-
-    const payload = {
-      companyId:
-        canManageCorporateGroups && selectedCompanyGroupId
-          ? selectedCompanyGroupId
-          : companyId || undefined,
-      addressType,
-      companyName: companyName.trim(),
-      tradeName: tradeName.trim() || undefined,
-      taxId: taxId.trim() || undefined,
-      street1: street1.trim(),
-      street2: street2.trim() || undefined,
-      zipCode: zipCode.trim(),
-      city: city.trim(),
-      federalState: federalState.trim() || undefined,
-      country: country.trim().toUpperCase(),
-      unLocode: unLocode.trim() ? unLocode.trim().toUpperCase() : undefined,
-      isDefaultShipper,
-      isDefaultConsignee,
-      isDefaultNotify,
-      notes: notes.trim() || undefined,
-      lat,
-      lon,
-      formattedAddress: formattedAddress || undefined,
-      verificationStatus,
-      verificationProvider: verificationProvider || undefined,
-      contacts: validContacts,
-      overrideWarning,
-    };
-
-    try {
-      setIsSubmitting(true);
-      const isEdit = !!addressToEdit?.id;
-      const url = isEdit
-        ? `/api/addresses/${addressToEdit.id}`
-        : "/api/addresses";
-      const method = isEdit ? "PUT" : "POST";
-
-      const res = await fetch(url, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-
-      if (res.status === 409 && data.duplicateWarning) {
-        // Potential duplicate detected
-        setDuplicateWarning(data);
-        setIsDuplicateModalOpen(true);
-        return;
-      }
-
-      if (!res.ok) {
-        throw new Error(data.error || "Error al guardar la dirección");
-      }
-
-      // Success
-      if (onSuccess) onSuccess(data);
-      onClose();
-    } catch (err: any) {
-      setErrorMessage(
-        err.message || "Error inesperado al guardar la dirección.",
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  const currentPreviewAddress = {
-    companyName: companyName || "Razón Social de Ejemplo S.A.",
-    tradeName: tradeName || null,
-    taxId: taxId || null,
-    street1: street1 || "Calle Principal 123",
-    street2: street2 || null,
-    zipCode: zipCode || "08001",
-    city: city || "Barcelona",
-    federalState: federalState || null,
-    country: country || "ES",
-    unLocode: unLocode || "ESBCN",
+  const {
     addressType,
-  };
+    setAddressType,
+    selectedCompanyGroupId,
+    setSelectedCompanyGroupId,
+    companyName,
+    setCompanyName,
+    tradeName,
+    setTradeName,
+    taxId,
+    setTaxId,
+    street1,
+    setStreet1,
+    street2,
+    setStreet2,
+    zipCode,
+    setZipCode,
+    city,
+    setCity,
+    federalState,
+    setFederalState,
+    country,
+    setCountry,
+    unLocode,
+    setUnLocode,
+    isDefaultShipper,
+    setIsDefaultShipper,
+    isDefaultConsignee,
+    setIsDefaultConsignee,
+    isDefaultNotify,
+    setIsDefaultNotify,
+    notes,
+    setNotes,
+    lat,
+    lon,
+    formattedAddress,
+    verificationStatus,
+    setVerificationStatus,
+    verificationProvider,
+    smartSearchQuery,
+    smartSuggestions,
+    isSearchingSmart,
+    showSmartDropdown,
+    setShowSmartDropdown,
+    isValidatingManual,
+    smartSearchRef,
+    contacts,
+    unlocodeResults,
+    isSearchingUnlocode,
+    showUnlocodeDropdown,
+    unlocodeRef,
+    duplicateWarning,
+    isDuplicateModalOpen,
+    setIsDuplicateModalOpen,
+    activeTab,
+    setActiveTab,
+    isSubmitting,
+    errorMessage,
+    handleSmartSearchChange,
+    handleSelectSmartSuggestion,
+    handleValidateCurrentAddress,
+    handleUnlocodeSearch,
+    handleSelectUnlocode,
+    handleAddContact,
+    handleRemoveContact,
+    handleUpdateContact,
+    handleSave,
+    currentPreviewAddress,
+  } = useAddressForm({
+    isOpen,
+    onClose,
+    addressToEdit,
+    onSuccess,
+    companyId,
+    canManageCorporateGroups,
+  });
 
   return (
     <>
@@ -1272,219 +745,12 @@ export const AddressModal: React.FC<AddressModalProps> = ({
                 </div>
               </div>
 
-              {/* Individual Contacts (1:N) */}
-              <div className="bg-slate-50 dark:bg-slate-800/40 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
-                    <User className="w-4 h-4 text-purple-500" />
-                    <span>
-                      Contactos Individuales en esta Dirección (
-                      {contacts.length})
-                    </span>
-                  </div>
-
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleAddContact}
-                    className="text-xs flex items-center gap-1.5 h-8 text-indigo-600 dark:text-indigo-400"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Agregar Contacto</span>
-                  </Button>
-                </div>
-
-                <div className="space-y-3">
-                  {contacts.map((contact, idx) => (
-                    <div
-                      key={idx}
-                      className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 rounded-xl space-y-3 shadow-xs"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-500 w-5">
-                            #{idx + 1}
-                          </span>
-                          <label className="flex items-center gap-1.5 cursor-pointer text-xs text-slate-700 dark:text-slate-300">
-                            <input
-                              type="radio"
-                              name="primaryContactGroup"
-                              id={`contact-primary-${idx}`}
-                              aria-label={`Contacto ${idx + 1} como principal`}
-                              checked={contact.isPrimary}
-                              onChange={() =>
-                                handleUpdateContact(idx, "isPrimary", true)
-                              }
-                              className="text-indigo-600 focus:ring-indigo-500"
-                            />
-                            <span className="font-medium">
-                              Contacto Principal
-                            </span>
-                          </label>
-                        </div>
-
-                        {contacts.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveContact(idx)}
-                            aria-label={`Eliminar contacto ${idx + 1}`}
-                            className="text-rose-500 hover:text-rose-700 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/50"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div>
-                          <label
-                            htmlFor={`contact-name-${idx}`}
-                            className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
-                          >
-                            Nombre y Apellidos *
-                          </label>
-                          <input
-                            id={`contact-name-${idx}`}
-                            name={`contactFullName_${idx}`}
-                            aria-label={`Nombre del contacto ${idx + 1}`}
-                            type="text"
-                            placeholder="Ej: Marc Vila"
-                            value={contact.fullName}
-                            onChange={(e) =>
-                              handleUpdateContact(
-                                idx,
-                                "fullName",
-                                e.target.value,
-                              )
-                            }
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-indigo-500 outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor={`contact-email-${idx}`}
-                            className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
-                          >
-                            Correo Electrónico *
-                          </label>
-                          <input
-                            id={`contact-email-${idx}`}
-                            name={`contactEmail_${idx}`}
-                            aria-label={`Email del contacto ${idx + 1}`}
-                            type="email"
-                            placeholder="m.vila@msc-agency.com"
-                            value={contact.email}
-                            onChange={(e) =>
-                              handleUpdateContact(idx, "email", e.target.value)
-                            }
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-indigo-500 outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor={`contact-role-${idx}`}
-                            className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
-                          >
-                            Área / Rol
-                          </label>
-                          <select
-                            id={`contact-role-${idx}`}
-                            name={`contactRole_${idx}`}
-                            aria-label={`Rol o departamento del contacto ${idx + 1}`}
-                            value={contact.roleCategory}
-                            onChange={(e) =>
-                              handleUpdateContact(
-                                idx,
-                                "roleCategory",
-                                e.target.value,
-                              )
-                            }
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-indigo-500 outline-none"
-                          >
-                            {CONTACT_ROLES.map((r) => (
-                              <option key={r.value} value={r.value}>
-                                {r.label}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        <div>
-                          <label
-                            htmlFor={`contact-phone-${idx}`}
-                            className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
-                          >
-                            Teléfono Fijo
-                          </label>
-                          <input
-                            id={`contact-phone-${idx}`}
-                            name={`contactPhone_${idx}`}
-                            aria-label={`Teléfono fijo del contacto ${idx + 1}`}
-                            type="tel"
-                            placeholder="+34 934 001 002"
-                            value={contact.phone || ""}
-                            onChange={(e) =>
-                              handleUpdateContact(idx, "phone", e.target.value)
-                            }
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-indigo-500 outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor={`contact-mobile-${idx}`}
-                            className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
-                          >
-                            Móvil / Directo
-                          </label>
-                          <input
-                            id={`contact-mobile-${idx}`}
-                            name={`contactMobile_${idx}`}
-                            aria-label={`Teléfono móvil del contacto ${idx + 1}`}
-                            type="tel"
-                            placeholder="+34 600 123 456"
-                            value={contact.mobile || ""}
-                            onChange={(e) =>
-                              handleUpdateContact(idx, "mobile", e.target.value)
-                            }
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-indigo-500 outline-none"
-                          />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor={`contact-job-${idx}`}
-                            className="block text-[11px] font-medium text-slate-600 dark:text-slate-400 mb-1"
-                          >
-                            Cargo / Job Title
-                          </label>
-                          <input
-                            id={`contact-job-${idx}`}
-                            name={`contactJob_${idx}`}
-                            aria-label={`Cargo o puesto del contacto ${idx + 1}`}
-                            type="text"
-                            placeholder="Head of Maritime Ops"
-                            value={contact.jobTitle || ""}
-                            onChange={(e) =>
-                              handleUpdateContact(
-                                idx,
-                                "jobTitle",
-                                e.target.value,
-                              )
-                            }
-                            className="w-full px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-indigo-500 outline-none"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
+              <ContactsPanel
+                contacts={contacts}
+                handleAddContact={handleAddContact}
+                handleRemoveContact={handleRemoveContact}
+                handleUpdateContact={handleUpdateContact}
+              />
 
               {/* Notes */}
               <div>
