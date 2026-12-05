@@ -18,6 +18,12 @@ import {
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
+
+type PersistedSpillIncidentBody = SpillIncidentReport & {
+  shipmentId?: string;
+  dryRun?: boolean;
+};
 
 export default async function marinePollutantSpillRoutes(
   fastify: FastifyInstance,
@@ -70,10 +76,12 @@ export default async function marinePollutantSpillRoutes(
       },
     },
     async (
-      request: FastifyRequest<{ Body: SpillIncidentReport }>,
+      request: FastifyRequest<{ Body: PersistedSpillIncidentBody }>,
       reply: FastifyReply,
     ) => {
       const {
+        shipmentId,
+        dryRun,
         incidentId,
         vesselImo,
         unNumber,
@@ -98,9 +106,20 @@ export default async function marinePollutantSpillRoutes(
       }
 
       const result = triageSpillIncident(request.body);
+      const persistence = await engineEvaluationService.tryRecordEvaluation({
+        shipmentId,
+        dryRun,
+        engineDomain: "MARINE_POLLUTANT_SPILL",
+        engineAction: "triage",
+        referenceCode: incidentId,
+        status: "EVALUATED",
+        inputPayload: request.body as unknown as Record<string, unknown>,
+        resultPayload: result as unknown as Record<string, unknown>,
+      });
       return reply.code(200).send({
         success: true,
         data: result,
+        _persistence: persistence,
       });
     },
   );
@@ -124,10 +143,17 @@ export default async function marinePollutantSpillRoutes(
       },
     },
     async (
-      request: FastifyRequest<{ Body: SpillIncidentReport }>,
+      request: FastifyRequest<{ Body: PersistedSpillIncidentBody }>,
       reply: FastifyReply,
     ) => {
-      const { incidentId, vesselImo, unNumber, containerId } = request.body;
+      const {
+        shipmentId,
+        dryRun,
+        incidentId,
+        vesselImo,
+        unNumber,
+        containerId,
+      } = request.body;
 
       if (!incidentId || !vesselImo || !unNumber || !containerId) {
         return reply.code(400).send({
@@ -138,11 +164,26 @@ export default async function marinePollutantSpillRoutes(
 
       const triage = triageSpillIncident(request.body);
       const polrep = generateImoPolrepPacket(request.body, triage);
+      const persistence = await engineEvaluationService.tryRecordEvaluation({
+        shipmentId,
+        dryRun,
+        engineDomain: "MARINE_POLLUTANT_SPILL",
+        engineAction: "dispatch-polrep",
+        referenceCode: incidentId,
+        status: "FILED",
+        publishOutboxEvent: true,
+        inputPayload: request.body as unknown as Record<string, unknown>,
+        resultPayload: {
+          polrep,
+          triageSummary: triage,
+        } as unknown as Record<string, unknown>,
+      });
 
       return reply.code(200).send({
         success: true,
         polrep,
         triageSummary: triage,
+        _persistence: persistence,
       });
     },
   );

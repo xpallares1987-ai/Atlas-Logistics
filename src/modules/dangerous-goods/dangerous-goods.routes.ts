@@ -25,6 +25,7 @@ import {
   buildErrorResponses,
   getErrorMessage,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 // ============================================================================
 // 1. DOMAIN PAYLOAD INTERFACES
@@ -734,6 +735,8 @@ export const dangerousGoodsRoutes: FastifyPluginAsync = async (
     },
     async (request, reply) => {
       const body = request.body as {
+        shipmentId?: string;
+        dryRun?: boolean;
         items: DangerousGoodsItemInput[];
         vesselContext?: {
           vesselType: VesselType;
@@ -756,9 +759,21 @@ export const dangerousGoodsRoutes: FastifyPluginAsync = async (
           body.items,
           body.vesselContext,
         );
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId: body.shipmentId,
+          dryRun: body.dryRun,
+          engineDomain: "DG_SEGREGATION",
+          engineAction: "audit-stowage-segregation",
+          referenceCode: body.items.map((i) => i.unNumber).join("+"),
+          status: "EVALUATED",
+          publishOutboxEvent: true,
+          inputPayload: body as unknown as Record<string, unknown>,
+          resultPayload: audit as unknown as Record<string, unknown>,
+        });
         return reply.send({
           success: true,
           audit,
+          _persistence: persistence,
         });
       } catch (err: unknown) {
         request.log.error(err);

@@ -28,6 +28,7 @@ import {
   buildErrorResponses,
   getErrorMessage,
 } from "../openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 const SPOT_MARKETPLACE_TAG = [
   "Commercial Spot Marketplace & Dynamic Surcharges",
@@ -85,6 +86,8 @@ const AwardBidRequestSchema = z.object({
 });
 
 const InstantCalculationRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   baseFreightRate: z.number().positive(),
   equipmentUnits: z.number().int().positive().default(1),
   cargoWeightKg: z.number().positive(),
@@ -419,8 +422,22 @@ export const spotMarketplaceRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const body = InstantCalculationRequestSchema.parse(request.body);
-        const calculated = spotMarketplaceService.calculateInstant(body);
-        return reply.send(calculated);
+        const { shipmentId, dryRun, ...calcInput } = body;
+        const calculated = spotMarketplaceService.calculateInstant(calcInput);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "SPOT_MARKETPLACE",
+          engineAction: "calculate-instant",
+          referenceCode: `SPOT-${calcInput.currency}-${calcInput.baseFreightRate}`,
+          status: "EVALUATED",
+          inputPayload: body as unknown as Record<string, unknown>,
+          resultPayload: calculated as unknown as Record<string, unknown>,
+        });
+        return reply.send({
+          ...calculated,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.status(400).send({
           statusCode: 400,

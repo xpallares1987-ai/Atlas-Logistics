@@ -19,6 +19,12 @@ import {
   FileCheck2,
   Thermometer,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface AuditResultView {
   containerNo: string;
@@ -89,6 +95,35 @@ export default function ReeferColdTreatment() {
   const [certPacket, setCertPacket] = useState<CertPacketView | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "REEFER_COLD_TREATMENT" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.containerNo === "string") setContainerNo(inp.containerNo);
+    if (typeof inp.scheduleCode === "string") setScheduleCode(inp.scheduleCode);
+    const res = record.resultPayload as Record<string, unknown>;
+    const audit = (res.auditSummary ?? res) as AuditResultView | undefined;
+    if (audit && typeof audit.status === "string") {
+      setAuditResult(audit);
+    }
+    const cert = res.certificate as CertPacketView | undefined;
+    if (cert && typeof cert.certificateId === "string") {
+      setCertPacket(cert);
+    }
+  };
+
   const generateSimulatedLogs = (isExcursion = false, days = 14) => {
     const logs = [];
     const startMs = new Date(treatmentStartDate).getTime();
@@ -120,6 +155,7 @@ export default function ReeferColdTreatment() {
 
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         containerNo,
         commodity,
         originCountry,
@@ -149,7 +185,7 @@ export default function ReeferColdTreatment() {
         telemetryLogs: logs,
       };
 
-      const response = await fetch("/api/reefer/cold-treatment/audit", {
+      const response = await authFetch("/api/reefer/cold-treatment/audit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -162,6 +198,7 @@ export default function ReeferColdTreatment() {
       const res = await response.json();
       if (res.success && res.data) {
         setAuditResult(res.data);
+        capturePersistenceMeta(res);
         setFeedback(
           "Auditoría de telemetría de Cold Treatment finalizada con éxito.",
         );
@@ -184,6 +221,7 @@ export default function ReeferColdTreatment() {
     try {
       const logs = generateSimulatedLogs(false, 14);
       const payload = {
+        shipmentId: selectedShipmentId,
         containerNo,
         commodity,
         originCountry,
@@ -213,15 +251,19 @@ export default function ReeferColdTreatment() {
         telemetryLogs: logs,
       };
 
-      const response = await fetch("/api/reefer/cold-treatment/certificate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      const response = await authFetch(
+        "/api/reefer/cold-treatment/certificate",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
 
       const res = await response.json();
       if (res.success && res.certificate) {
         setCertPacket(res.certificate);
+        capturePersistenceMeta(res);
         setFeedback(
           "Certificado Oficial Fitosanitario de Cold Treatment emitido y sellado.",
         );
@@ -247,6 +289,21 @@ export default function ReeferColdTreatment() {
 
   return (
     <div className="p-4 md:p-8 space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0063 Reefer Cold Treatment"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Top Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

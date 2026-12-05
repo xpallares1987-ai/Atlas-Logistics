@@ -18,6 +18,12 @@ import {
   FileCode,
   ArrowRight,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 export interface JourneyLegItem {
   id: string;
@@ -69,6 +75,37 @@ export function Scope3GlecEngine() {
   ]);
 
   const [generatedCertXml, setGeneratedCertXml] = useState<string | null>(null);
+  const [isIssuing, setIsIssuing] = useState(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "CARBON_INSETTING_GLEC" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.beneficiaryCompany === "string") {
+      setBeneficiaryCompany(inp.beneficiaryCompany);
+    }
+    if (typeof inp.shipmentOrHblReference === "string") {
+      setHblReference(inp.shipmentOrHblReference);
+    }
+    if (typeof inp.insettingBlendPercentage === "number") {
+      setInsettingBlendPct(inp.insettingBlendPercentage);
+    }
+    if (record.xmlEnvelope) {
+      setGeneratedCertXml(record.xmlEnvelope);
+    }
+  };
 
   // Pure Client Calculation (GLEC v3.0 standard intensity rates)
   const modeFactors: Record<string, { wtw: number; wtt: number; ttw: number }> =
@@ -106,7 +143,6 @@ export function Scope3GlecEngine() {
   const netAvoidedKg =
     totalBaselineWtwKg * (insettingBlendPct / 100) * reductionRatio;
   const netAvoidedTonnes = netAvoidedKg / 1000;
-  const insettingWtwKg = totalBaselineWtwKg - netAvoidedKg;
   const abatementPct = (netAvoidedKg / Math.max(1, totalBaselineWtwKg)) * 100;
 
   // Approximate fuel volume required in liters:
@@ -115,51 +151,63 @@ export function Scope3GlecEngine() {
     (totalBaselineWtwKg * (insettingBlendPct / 100)) / 2.68;
   const approxPremiumCostUsd = approxLitersRequired * 0.65; // $0.65/L green premium
 
-  const handleIssueCertificate = () => {
-    const timestamp = new Date().toISOString();
-    const randomArray = new Uint32Array(3);
-    window.crypto.getRandomValues(randomArray);
-    const certNum = 100000 + (randomArray[0] % 900000);
-    const posNum = 100000 + (randomArray[1] % 900000);
-    const hexHash = randomArray[2].toString(16).padStart(8, "0").toUpperCase();
-
-    const certId = `SFC-CERT-2026-${certNum}`;
-    const hash = `INSET-${hexHash}`;
-
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<Scope3CarbonInsettingCertificate xmlns="urn:sfc:bookandclaim:insetting:1.0">
-  <CertificateId>${certId}</CertificateId>
-  <IssuedTimestamp>${timestamp}</IssuedTimestamp>
-  <AuditSeal>${hash}</AuditSeal>
-  <StandardBasis>GLEC Framework v3.0 / ISO 14083:2023 / Smart Freight Centre Book-and-Claim</StandardBasis>
-  <BeneficiaryCompany>${beneficiaryCompany}</BeneficiaryCompany>
-  <ShipmentReference>${hblReference}</ShipmentReference>
-  <JourneyReference>${journeyReference}</JourneyReference>
-  <RetirementAccounting>
-    <FuelType>${selectedBiofuel}</FuelType>
-    <InsettingBlendPercentage>${insettingBlendPct}%</InsettingBlendPercentage>
-    <TotalDistanceKm>${totalDistKm}</TotalDistanceKm>
-    <TotalTonneKilometers>${totalTkm.toLocaleString()}</TotalTonneKilometers>
-    <BaselineWtwKgCo2e>${totalBaselineWtwKg.toFixed(2)}</BaselineWtwKgCo2e>
-    <InsettingWtwKgCo2e>${insettingWtwKg.toFixed(2)}</InsettingWtwKgCo2e>
-    <AvoidedEmissionsKgCo2e>${netAvoidedKg.toFixed(2)}</AvoidedEmissionsKgCo2e>
-    <AvoidedEmissionsTonnesCo2e>${netAvoidedTonnes.toFixed(3)}</AvoidedEmissionsTonnesCo2e>
-    <AbatementPercentage>${abatementPct.toFixed(1)}%</AbatementPercentage>
-    <RequiredBiofuelVolumeLiters>${approxLitersRequired.toFixed(1)}</RequiredBiofuelVolumeLiters>
-  </RetirementAccounting>
-  <SustainabilityAttestation>
-    <CertificationScheme>ISCC_EU</CertificationScheme>
-    <ProofOfSustainabilityNumber>ISCC-EU-POS-2026-${posNum}</ProofOfSustainabilityNumber>
-    <FeedstockType>Used Cooking Oil (Annex IX Part A Residue)</FeedstockType>
-    <OriginCountry>NL</OriginCountry>
-  </SustainabilityAttestation>
-</Scope3CarbonInsettingCertificate>`;
-
-    setGeneratedCertXml(xml);
+  const handleIssueCertificate = async () => {
+    setIsIssuing(true);
+    try {
+      const response = await authFetch(
+        "/api/carbon/insetting/retire-certificate",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shipmentId: selectedShipmentId,
+            beneficiaryCompany,
+            shipmentOrHblReference: hblReference,
+            journeyReference,
+            legs: legs.map((leg) => ({
+              legId: leg.id,
+              originName: leg.origin,
+              destinationName: leg.destination,
+              mode: leg.mode,
+              distanceKm: leg.distanceKm,
+              cargoWeightTonnes: leg.weightTonnes,
+            })),
+            alternativeFuel: selectedBiofuel,
+            insettingBlendPercentage: insettingBlendPct,
+          }),
+        },
+      );
+      if (response.ok) {
+        const data = (await response.json()) as {
+          xmlAttestationEnvelope?: string;
+        };
+        if (data.xmlAttestationEnvelope) {
+          setGeneratedCertXml(data.xmlAttestationEnvelope);
+        }
+        capturePersistenceMeta(data);
+      }
+    } finally {
+      setIsIssuing(false);
+    }
   };
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0055 Carbon GLEC v3"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Top Hero Card */}
       <div className="p-6 rounded-2xl bg-gradient-to-r from-emerald-950/40 via-slate-900 to-cyan-950/40 border border-emerald-500/20 shadow-xl">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -186,11 +234,14 @@ export function Scope3GlecEngine() {
           </div>
 
           <button
-            onClick={handleIssueCertificate}
-            className="px-4 py-2.5 rounded-xl font-bold text-xs bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-lg shadow-emerald-600/25 transition-all flex items-center gap-2 shrink-0"
+            onClick={() => void handleIssueCertificate()}
+            disabled={isIssuing}
+            className="px-4 py-2.5 rounded-xl font-bold text-xs bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50 text-white shadow-lg shadow-emerald-600/25 transition-all flex items-center gap-2 shrink-0"
           >
             <ShieldCheck className="w-4 h-4" />
-            Emitir Certificado Insetting SHA-256
+            {isIssuing
+              ? "Emitiendo & Sellando..."
+              : "Emitir Certificado Insetting SHA-256"}
           </button>
         </div>
       </div>

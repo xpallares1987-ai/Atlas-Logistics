@@ -17,6 +17,7 @@ import {
   type TankDipReading,
   type LiquidCommodityGroup,
 } from "../../scm/engines/pipeline-liquid-bulk-ullage.engine.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 // Canonical seed tanks
 const DEFAULT_TANKS: BondedShoreTank[] = [
@@ -80,7 +81,43 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
       },
     },
     async (_request, reply) => {
-      const tanks = engine.listTanks();
+      const baseTanks = engine.listTanks();
+      const latestByTank = new Map<string, Partial<TankDipReading>>();
+      try {
+        const rows = await engineEvaluationService.listEvaluations({
+          engineDomain: "LIQUID_BULK_ULLAGE",
+          limit: 50,
+        });
+        for (const row of rows) {
+          if (row.engineAction !== "calculate-gsv") continue;
+          const inp = row.inputPayload as Record<string, unknown>;
+          const reading = inp.reading as Partial<TankDipReading> | undefined;
+          if (reading?.tankId && !latestByTank.has(reading.tankId)) {
+            latestByTank.set(reading.tankId, reading);
+          }
+        }
+      } catch {
+        // Fallback safely when DB table is absent in isolated unit tests
+      }
+      const tanks = baseTanks.map((tank) => {
+        const overlay = latestByTank.get(tank.tankId);
+        if (!overlay) return tank;
+        return {
+          ...tank,
+          currentObservedDepthMm:
+            typeof overlay.soundingDepthMm === "number"
+              ? overlay.soundingDepthMm
+              : tank.currentObservedDepthMm,
+          currentObservedTempC:
+            typeof overlay.observedTempC === "number"
+              ? overlay.observedTempC
+              : tank.currentObservedTempC,
+          currentFreeWaterDepthMm:
+            typeof overlay.freeWaterMm === "number"
+              ? overlay.freeWaterMm
+              : tank.currentFreeWaterDepthMm,
+        };
+      });
       return reply.code(200).send({
         tanks,
         commodities: COMMODITY_COEFFICIENTS,
@@ -94,6 +131,8 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
    */
   app.post<{
     Body: {
+      shipmentId?: string;
+      dryRun?: boolean;
       reading: TankDipReading;
       commodityGroup: LiquidCommodityGroup;
     };
@@ -111,7 +150,8 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
       },
     },
     async (request, reply) => {
-      const { reading, commodityGroup } = request.body || {};
+      const { shipmentId, dryRun, reading, commodityGroup } =
+        request.body || {};
 
       if (!reading || !commodityGroup) {
         return reply.code(400).send({
@@ -121,7 +161,20 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
 
       try {
         const gsvResult = engine.calculateTankGsv(reading, commodityGroup);
-        return reply.code(200).send(gsvResult);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "LIQUID_BULK_ULLAGE",
+          engineAction: "calculate-gsv",
+          referenceCode: reading.tankId,
+          status: "EVALUATED",
+          inputPayload: request.body as unknown as Record<string, unknown>,
+          resultPayload: gsvResult as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...gsvResult,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(400).send({
           error: err instanceof Error ? err.message : "Calculation failed",
@@ -136,6 +189,8 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
    */
   app.post<{
     Body: {
+      shipmentId?: string;
+      dryRun?: boolean;
       batchId: string;
       pipelineSegment: string;
       commodityGroup: LiquidCommodityGroup;
@@ -161,6 +216,8 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
     },
     async (request, reply) => {
       const {
+        shipmentId,
+        dryRun,
         batchId,
         pipelineSegment,
         commodityGroup,
@@ -194,7 +251,21 @@ export const liquidUllageRoutes: FastifyPluginAsync = async (
           receivedMetricTons,
           statutoryTolerancePercent ?? 0.5,
         );
-        return reply.code(200).send(result);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "LIQUID_BULK_ULLAGE",
+          engineAction: "reconcile-batch",
+          referenceCode: batchId,
+          status: "EVALUATED",
+          publishOutboxEvent: true,
+          inputPayload: request.body as unknown as Record<string, unknown>,
+          resultPayload: result as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...result,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(400).send({
           error: err instanceof Error ? err.message : "Reconciliation failed",

@@ -16,6 +16,12 @@ import {
   Box,
   PlusCircle,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface ExportItemRow {
   sku: string;
@@ -71,6 +77,74 @@ export const DualUseExportControl: React.FC = () => {
   const [newEccn, setNewEccn] = useState<string>("3A001");
   const [newValue, setNewValue] = useState<number>(5000);
   const [newCryptoExempt, setNewCryptoExempt] = useState<boolean>(false);
+  const [isAuditing, setIsAuditing] = useState<boolean>(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "DUAL_USE_CONTROL" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    const endUser = inp.endUser as Record<string, unknown> | undefined;
+    if (endUser && typeof endUser.destinationCountryIso === "string") {
+      setDestinationCountry(endUser.destinationCountryIso);
+    }
+    if (endUser && typeof endUser.consigneeName === "string") {
+      setConsigneeName(endUser.consigneeName);
+    }
+    if (endUser && typeof endUser.statedEndUse === "string") {
+      setStatedEndUse(endUser.statedEndUse);
+    }
+  };
+
+  const handleRunBackendAudit = async () => {
+    setIsAuditing(true);
+    try {
+      const response = await authFetch(
+        "/api/customs/dual-use/audit-consignment",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shipmentId: selectedShipmentId,
+            consignmentId: `${selectedShipmentId || "CONS"}-${destinationCountry}`,
+            items: items.map((item) => ({
+              itemSku: item.sku,
+              description: item.description,
+              hsCode: "8542.31.00",
+              eccnCode: item.eccnCode,
+              hasCryptoMassMarketExemption: item.hasCryptoExemption,
+              valueEur: item.valueEur,
+              quantity: item.quantity,
+            })),
+            endUser: {
+              consigneeName,
+              destinationCountryIso: destinationCountry,
+              isMilitaryOrDefenseEndUser: isMilitaryEndUser,
+              statedEndUse,
+              existingLicenseReference: licenseRef.trim() || undefined,
+            },
+          }),
+        },
+      );
+      if (response.ok) {
+        const data = await response.json();
+        capturePersistenceMeta(data);
+      }
+    } finally {
+      setIsAuditing(false);
+    }
+  };
 
   // UGEA Allied Jurisdictions (EU001)
   const isUgeaAllied = [
@@ -131,6 +205,21 @@ export const DualUseExportControl: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0070 Dual-Use Control"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Hero Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -159,6 +248,13 @@ export const DualUseExportControl: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              onClick={() => void handleRunBackendAudit()}
+              disabled={isAuditing || items.length === 0}
+              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors"
+            >
+              {isAuditing ? "Auditando..." : "Registrar Cribado Dual-Use"}
+            </button>
             <div className="text-right">
               <div className="text-xs text-slate-400">Estado de Despacho</div>
               <div className="mt-1">

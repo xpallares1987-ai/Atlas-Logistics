@@ -19,6 +19,12 @@ import {
   Crosshair,
   Volume2,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface SpillTriageView {
   incidentId: string;
@@ -85,6 +91,36 @@ export default function MarinePollutantSpill() {
   );
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "MARINE_POLLUTANT_SPILL" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.vesselImo === "string") setVesselImo(inp.vesselImo);
+    if (typeof inp.unNumber === "string") setUnNumber(inp.unNumber);
+    if (typeof inp.containerId === "string") setContainerId(inp.containerId);
+    const res = record.resultPayload as Record<string, unknown>;
+    const triage = (res.triageSummary ?? res) as SpillTriageView | undefined;
+    if (triage && typeof triage.incidentId === "string") {
+      setTriageResult(triage);
+    }
+    const polrep = res.polrep as PolrepPacketView | undefined;
+    if (polrep && typeof polrep.polrepNumber === "string") {
+      setPolrepPacket(polrep);
+    }
+  };
+
   const handleRunTriage = async () => {
     setIsLoading(true);
     setFeedback(null);
@@ -92,6 +128,7 @@ export default function MarinePollutantSpill() {
 
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         incidentId: `INC-${Date.now().toString(36).toUpperCase()}`,
         vesselImo,
         vesselName,
@@ -108,7 +145,7 @@ export default function MarinePollutantSpill() {
         fireActive,
       };
 
-      const response = await fetch(
+      const response = await authFetch(
         "/api/dangerous-goods/spill-response/triage",
         {
           method: "POST",
@@ -124,6 +161,7 @@ export default function MarinePollutantSpill() {
       const res = await response.json();
       if (res.success && res.data) {
         setTriageResult(res.data);
+        capturePersistenceMeta(res);
         setFeedback(
           "Evaluación de emergencia de vertido IMDG / MARPOL completada con éxito.",
         );
@@ -145,6 +183,7 @@ export default function MarinePollutantSpill() {
 
     try {
       const payload = {
+        shipmentId: selectedShipmentId,
         incidentId: triageResult.incidentId,
         vesselImo,
         vesselName,
@@ -161,7 +200,7 @@ export default function MarinePollutantSpill() {
         fireActive,
       };
 
-      const response = await fetch(
+      const response = await authFetch(
         "/api/dangerous-goods/spill-response/dispatch-polrep",
         {
           method: "POST",
@@ -173,6 +212,7 @@ export default function MarinePollutantSpill() {
       const res = await response.json();
       if (res.success && res.polrep) {
         setPolrepPacket(res.polrep);
+        capturePersistenceMeta(res);
         setFeedback(
           "Mensaje oficial IMO POLREP transmitido al MRCC y registrado en el outbox con sello criptográfico.",
         );
@@ -196,6 +236,21 @@ export default function MarinePollutantSpill() {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0066 Marine Spill POLREP"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Top Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
