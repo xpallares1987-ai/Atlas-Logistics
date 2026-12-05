@@ -1,1 +1,0 @@
-import{r as e}from"./useApiQuery-Dackyqjm.js";function t(){return e([`shipments`],`/shipments`)}export{t};
