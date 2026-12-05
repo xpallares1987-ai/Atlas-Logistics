@@ -8,6 +8,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { authFetch } from "../lib/api";
+import { getInitialUrlParam } from "../utils/engine-domain-links";
 import { useShipments, type Shipment } from "./useShipments";
 
 export type EngineEvaluationStatus =
@@ -48,8 +49,9 @@ export function useEngineEvaluations({
   initialShipmentId,
 }: UseEngineEvaluationsOptions) {
   const { data: shipments = [], isLoading: loadingShipments } = useShipments();
+  const urlShipmentId = initialShipmentId || getInitialUrlParam("shipmentId");
   const [selectedShipmentId, setSelectedShipmentId] = useState<string>(
-    initialShipmentId || "sh_demo_01",
+    urlShipmentId || "sh_demo_01",
   );
   const [evaluations, setEvaluations] = useState<EngineEvaluationRecord[]>([]);
   const [loadingHistory, setLoadingHistory] = useState<boolean>(false);
@@ -62,8 +64,8 @@ export function useEngineEvaluations({
 
   // Sync default shipment selection once shipments load (fallback to sh_demo_01 or first available)
   useEffect(() => {
-    if (initialShipmentId) {
-      setSelectedShipmentId(initialShipmentId);
+    if (urlShipmentId) {
+      setSelectedShipmentId(urlShipmentId);
       return;
     }
     if (shipments.length > 0) {
@@ -73,7 +75,7 @@ export function useEngineEvaluations({
         setSelectedShipmentId(canonical ? canonical.id : shipments[0].id);
       }
     }
-  }, [shipments, initialShipmentId, selectedShipmentId]);
+  }, [shipments, urlShipmentId, selectedShipmentId]);
 
   const activeShipment: Shipment | null =
     shipments.find((s) => s.id === selectedShipmentId) ?? null;

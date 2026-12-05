@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useApiQuery } from "../../../hooks/useApiQuery";
+import { getInitialUrlTab } from "../../../utils/engine-domain-links";
 import {
   ColdChainProfile,
   ColdChainShipment,
@@ -16,6 +17,14 @@ import {
   MktEvaluationResult,
   ReeferPowerSimResult,
 } from "../../../types/cold-chain.types";
+
+const VALID_COLD_CHAIN_TABS: readonly ColdChainTabId[] = [
+  "MONITOR",
+  "CALCULATOR",
+  "AUDIT_GDP",
+  "EXCURSION_CLAIMS",
+  "COLD_TREATMENT",
+];
 
 export function getGdpVerdictBadge(verdict: GdpReleaseVerdict | string): {
   label: string;
@@ -41,7 +50,9 @@ export function getGdpVerdictBadge(verdict: GdpReleaseVerdict | string): {
 }
 
 export function useColdChain() {
-  const [activeTab, setActiveTab] = useState<ColdChainTabId>("MONITOR");
+  const [activeTab, setActiveTab] = useState<ColdChainTabId>(() =>
+    getInitialUrlTab(VALID_COLD_CHAIN_TABS, "MONITOR"),
+  );
   const [activeProfileFilter, setActiveProfileFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedShipment, setSelectedShipment] =

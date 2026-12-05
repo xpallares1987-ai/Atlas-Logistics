@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from "react";
 import { useApiQuery } from "../../../hooks/useApiQuery";
+import { getInitialUrlTab } from "../../../utils/engine-domain-links";
 import type {
   RailFreightTab,
   RailLineCategory,
@@ -21,8 +22,22 @@ import type {
   AxleLoadResult,
 } from "../../../types/rail-freight.types";
 
+const VALID_RAIL_FREIGHT_TABS: readonly RailFreightTab[] = [
+  "CONSIGNMENTS",
+  "TRAIN_CONSIST",
+  "AXLE_AUDIT",
+  "TERMINAL_SLOTS",
+  "INTERMODAL_DISPATCH",
+  "INLAND_BARGE",
+  "GAUGE_AXLE_DISPATCH",
+  "CIM_SMGS_CONSIGNMENT",
+  "DRY_PORT_SLOTS",
+];
+
 export function useRailFreight() {
-  const [activeTab, setActiveTab] = useState<RailFreightTab>("CONSIGNMENTS");
+  const [activeTab, setActiveTab] = useState<RailFreightTab>(() =>
+    getInitialUrlTab(VALID_RAIL_FREIGHT_TABS, "CONSIGNMENTS"),
+  );
   const [activeCorridorFilter, setActiveCorridorFilter] =
     useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");

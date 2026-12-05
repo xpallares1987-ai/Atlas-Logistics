@@ -57,6 +57,12 @@ export {
   Navigation as ShipmentNavigationTabs,
 } from "./Tab/Navigation.js";
 
+// Panels
+export {
+  EngineEvaluationsPanel,
+  EngineEvaluationsPanel as EngineEvaluations,
+} from "./Panel/EngineEvaluations.js";
+
 // Banners
 export {
   Hero,

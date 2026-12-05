@@ -5,6 +5,7 @@
  */
 
 import { useState } from "react";
+import { getInitialUrlTab } from "../../../utils/engine-domain-links";
 import {
   VesselOperationRecord,
   BulkTab,
@@ -12,6 +13,13 @@ import {
   ImsbcGrainInputs,
   TankerUllageInputs,
 } from "../types/index";
+
+const VALID_BULK_TABS: readonly BulkTab[] = [
+  "draft_survey",
+  "imsbc_grain",
+  "tanker_ullage",
+  "liquid_telemetry",
+];
 
 export const INITIAL_VESSEL_OPS: VesselOperationRecord[] = [
   {
@@ -59,7 +67,9 @@ export const INITIAL_VESSEL_OPS: VesselOperationRecord[] = [
 ];
 
 export function useBulkOperations() {
-  const [activeTab, setActiveTab] = useState<BulkTab>("draft_survey");
+  const [activeTab, setActiveTab] = useState<BulkTab>(() =>
+    getInitialUrlTab(VALID_BULK_TABS, "draft_survey"),
+  );
   const [vesselOps] = useState<VesselOperationRecord[]>(INITIAL_VESSEL_OPS);
   const [selectedOp, setSelectedOp] = useState<VesselOperationRecord>(
     vesselOps[0],

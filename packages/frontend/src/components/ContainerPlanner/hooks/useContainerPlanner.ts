@@ -16,6 +16,7 @@ import {
 } from "@atlas/shared";
 import { useApiQuery } from "../../../hooks/useApiQuery";
 import { authFetch } from "../../../lib/api";
+import { getInitialUrlTab } from "../../../utils/engine-domain-links";
 import {
   PlannerTabId,
   TransformMode,
@@ -25,6 +26,13 @@ import {
   CANONICAL_FALLBACK_ITEMS,
   CARGO_ITEM_PALETTE,
 } from "../../../types/container-planner.types";
+
+const VALID_PLANNER_TABS: readonly PlannerTabId[] = [
+  "AXLE",
+  "IMDG",
+  "MANIFEST",
+  "FEEDER_LASHING",
+];
 
 // ============================================================================
 // 1. PURE HELPER FUNCTIONS (EXPORTED FOR UNIT TESTING)
@@ -130,7 +138,9 @@ export function useContainerPlanner() {
   const [showCogMarker, setShowCogMarker] = useState(true);
   const [showWalls, setShowWalls] = useState(true);
   const [autoRotate, setAutoRotate] = useState(false);
-  const [activeTab, setActiveTab] = useState<PlannerTabId>("AXLE");
+  const [activeTab, setActiveTab] = useState<PlannerTabId>(() =>
+    getInitialUrlTab(VALID_PLANNER_TABS, "AXLE"),
+  );
 
   // Quick-Add Cargo Form State
   const [newItemName, setNewItemName] = useState("");

@@ -22,6 +22,7 @@ import {
   SegregationStowage,
   MarinePollutantSpill,
 } from "../components/DangerousGoods";
+import { getInitialUrlTab } from "../utils/engine-domain-links";
 
 interface DgShipmentRecord {
   id: string;
@@ -142,9 +143,17 @@ type DangerousGoodsTabId =
   | "stowage_checker"
   | "marine_pollutant_spill";
 
+const VALID_DG_TABS: readonly DangerousGoodsTabId[] = [
+  "catalog_segregation",
+  "exemptions_adr",
+  "declarations",
+  "stowage_checker",
+  "marine_pollutant_spill",
+];
+
 export default function DangerousGoodsModule() {
-  const [activeTab, setActiveTab] = useState<DangerousGoodsTabId>(
-    "catalog_segregation",
+  const [activeTab, setActiveTab] = useState<DangerousGoodsTabId>(() =>
+    getInitialUrlTab(VALID_DG_TABS, "catalog_segregation"),
   );
 
   const [shipments] = useState<DgShipmentRecord[]>([

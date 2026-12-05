@@ -21,10 +21,19 @@ import {
 } from "@atlas/shared";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { getInitialUrlTab } from "../../../utils/engine-domain-links";
 import type {
   CertFormState,
   PortCongestionTab,
 } from "../../../types/port-congestion.types";
+
+const VALID_PORT_CONGESTION_TABS: readonly PortCongestionTab[] = [
+  "GEOSPATIAL_MAP",
+  "BERTH_RADAR",
+  "LANDSIDE_DRAYAGE",
+  "DD_SUSPENSION",
+  "PORT_CALL_JIT",
+];
 
 export function filterActiveVessels(
   vessels: VesselAisPosition[],
@@ -43,8 +52,9 @@ export function filterActiveVessels(
 }
 
 export function usePortCongestion() {
-  const [activeTab, setActiveTab] =
-    useState<PortCongestionTab>("GEOSPATIAL_MAP");
+  const [activeTab, setActiveTab] = useState<PortCongestionTab>(() =>
+    getInitialUrlTab(VALID_PORT_CONGESTION_TABS, "GEOSPATIAL_MAP"),
+  );
   const [selectedPortCode, setSelectedPortCode] = useState<string>("ESBCN");
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [selectedVessel, setSelectedVessel] =

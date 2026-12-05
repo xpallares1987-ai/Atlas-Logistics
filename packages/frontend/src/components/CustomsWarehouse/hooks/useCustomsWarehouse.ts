@@ -7,6 +7,7 @@
 
 import { useState, useEffect } from "react";
 import { useApiQuery } from "../../../hooks/useApiQuery";
+import { getInitialUrlTab } from "../../../utils/engine-domain-links";
 import type {
   CustomsWarehouseTab,
   DischargeRegimeCode,
@@ -17,6 +18,14 @@ import type {
   CustomsFacility,
   DischargeSimulationResult,
 } from "../../../types/customs-warehouse.types";
+
+const VALID_CUSTOMS_WAREHOUSE_TABS: readonly CustomsWarehouseTab[] = [
+  "LOTS_LEDGER",
+  "GUARANTEES_TAX",
+  "FACILITIES_HANDLING",
+  "FTZ_OPTIMIZER",
+  "IN_BOND_TRANSIT",
+];
 
 // ============================================================================
 // 1. HELPER UTILITIES
@@ -38,8 +47,9 @@ function getAuthHeaders(): Record<string, string> {
 // ============================================================================
 
 export function useCustomsWarehouse() {
-  const [activeTab, setActiveTab] =
-    useState<CustomsWarehouseTab>("LOTS_LEDGER");
+  const [activeTab, setActiveTab] = useState<CustomsWarehouseTab>(() =>
+    getInitialUrlTab(VALID_CUSTOMS_WAREHOUSE_TABS, "LOTS_LEDGER"),
+  );
   const [activeRegimeFilter, setActiveRegimeFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedLot, setSelectedLot] = useState<CustomsInventoryLot | null>(

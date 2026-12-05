@@ -6,6 +6,7 @@
  */
 
 import { useState, lazy, Suspense } from "react";
+import { getInitialUrlTab } from "../utils/engine-domain-links";
 import {
   Header,
   Navigation,
@@ -16,6 +17,15 @@ import {
   useDemurrageManager,
 } from "../components/Demurrage";
 import type { DemurrageTabKey } from "../types/demurrage.types";
+
+const VALID_DEMURRAGE_TABS: readonly DemurrageTabKey[] = [
+  "RADAR",
+  "SUSPENSIONS",
+  "AUDIT",
+  "DOSSIER",
+  "FMC_ARBITRATOR",
+  "OCR_DISPUTE_AUDITOR",
+];
 
 // ============================================================================
 // LAZY-LOADED EVIDENTIARY & AUDIT TABS
@@ -46,7 +56,9 @@ export default function DemurrageAlertsModule() {
   // ============================================================================
   // 1. STATE & DOMAIN HOOK
   // ============================================================================
-  const [activeTab, setActiveTab] = useState<DemurrageTabKey>("RADAR");
+  const [activeTab, setActiveTab] = useState<DemurrageTabKey>(() =>
+    getInitialUrlTab(VALID_DEMURRAGE_TABS, "RADAR"),
+  );
 
   const {
     selectedShipmentId,

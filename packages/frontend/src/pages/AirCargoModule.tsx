@@ -8,6 +8,7 @@
 import { useState } from "react";
 import { Variants } from "framer-motion";
 import { Plane, Receipt, Box } from "lucide-react";
+import { getInitialUrlTab } from "../utils/engine-domain-links";
 import {
   useAirCargo,
   Header,
@@ -17,6 +18,12 @@ import {
   CassAndCargoXml,
   UldContourDispatch,
 } from "../components/AirCargo";
+
+const VALID_AIR_CARGO_TABS = [
+  "awb_operations",
+  "cass_xml",
+  "uld_dispatch",
+] as const;
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -40,7 +47,7 @@ const itemVariants: Variants = {
 export default function AirCargoModule() {
   const [activeModuleTab, setActiveModuleTab] = useState<
     "awb_operations" | "cass_xml" | "uld_dispatch"
-  >("awb_operations");
+  >(() => getInitialUrlTab(VALID_AIR_CARGO_TABS, "awb_operations"));
 
   const {
     activeFilter,

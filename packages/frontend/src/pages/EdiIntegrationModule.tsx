@@ -18,7 +18,19 @@ import {
   EdiAuditTab,
   EdiPartnersTab,
   EdiCatalogTab,
+  CarrierReconciliation,
 } from "../components/edi/index";
+import { getInitialUrlTab } from "../utils/engine-domain-links";
+
+const VALID_EDI_TABS = [
+  "DCSA",
+  "STUDIO",
+  "OUTBOUND",
+  "AUDIT",
+  "PARTNERS",
+  "CATALOG",
+  "RECONCILIATION",
+] as const;
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -39,8 +51,14 @@ const itemVariants: Variants = {
 
 export default function EdiIntegrationModule() {
   const [activeTab, setActiveTab] = useState<
-    "DCSA" | "STUDIO" | "OUTBOUND" | "AUDIT" | "PARTNERS" | "CATALOG"
-  >("DCSA");
+    | "DCSA"
+    | "STUDIO"
+    | "OUTBOUND"
+    | "AUDIT"
+    | "PARTNERS"
+    | "CATALOG"
+    | "RECONCILIATION"
+  >(() => getInitialUrlTab(VALID_EDI_TABS, "DCSA"));
 
   // DCSA 3.0 Hub State
   const [dcsaEvents, setDcsaEvents] = useState<DcsaEventItem[]>([]);
@@ -617,6 +635,17 @@ export default function EdiIntegrationModule() {
             <BookOpen size={16} />
             UN/EDIFACT & UN/CEFACT XML
           </button>
+          <button
+            onClick={() => setActiveTab("RECONCILIATION")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+              activeTab === "RECONCILIATION"
+                ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
+                : "text-slate-400 hover:text-white hover:bg-white/5"
+            }`}
+          >
+            <Layers size={16} />
+            Conciliación 310/214
+          </button>
         </div>
       </motion.div>
 
@@ -749,6 +778,9 @@ export default function EdiIntegrationModule() {
 
       {/* TAB 6: UN/EDIFACT & UN/CEFACT XML CATALOG + GENERATORS */}
       {activeTab === "CATALOG" && <EdiCatalogTab />}
+
+      {/* TAB 7: CARRIER INVOICE 310/214 RECONCILIATION */}
+      {activeTab === "RECONCILIATION" && <CarrierReconciliation />}
     </motion.div>
   );
 }

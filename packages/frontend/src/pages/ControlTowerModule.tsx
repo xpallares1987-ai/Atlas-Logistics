@@ -34,6 +34,16 @@ import {
   NewIcs2Modal,
   type NewIncidentFormData,
 } from "../components/ControlTower/index";
+import { SpotCalculator } from "../components/SpotMarketplace/index";
+import { getInitialUrlTab } from "../utils/engine-domain-links";
+
+const VALID_CONTROL_TOWER_TABS = [
+  "radar",
+  "kanban",
+  "audit",
+  "customs",
+  "spot",
+] as const;
 import type {
   ControlTowerKpis,
   ControlTowerIncident,
@@ -46,7 +56,7 @@ export default function ControlTowerModule() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<
     "radar" | "kanban" | "audit" | "customs" | "spot"
-  >("radar");
+  >(() => getInitialUrlTab(VALID_CONTROL_TOWER_TABS, "radar"));
 
   // State
   const [kpis, setKpis] = useState<ControlTowerKpis | null>(null);
@@ -498,13 +508,16 @@ export default function ControlTowerModule() {
       )}
 
       {activeTab === "spot" && (
-        <SpotTab
-          spotParams={spotParams}
-          setSpotParams={setSpotParams}
-          spotQuote={spotQuote}
-          handleCalculateSpot={handleCalculateSpot}
-          isCalculatingSpot={isCalculatingSpot}
-        />
+        <div className="space-y-6">
+          <SpotTab
+            spotParams={spotParams}
+            setSpotParams={setSpotParams}
+            spotQuote={spotQuote}
+            handleCalculateSpot={handleCalculateSpot}
+            isCalculatingSpot={isCalculatingSpot}
+          />
+          <SpotCalculator />
+        </div>
       )}
 
       {/* MODALS */}

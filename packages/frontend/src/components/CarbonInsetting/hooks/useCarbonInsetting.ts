@@ -32,10 +32,22 @@ import {
   BlockchainVerificationReport,
 } from "../types/index";
 import { QrCanvasService } from "../../../services/qr-canvas.service";
+import { getInitialUrlTab } from "../../../utils/engine-domain-links";
+
+const VALID_INSETTING_TABS: readonly InsettingTabKey[] = [
+  "TOKENS_LEDGER",
+  "ALLOCATION_STUDIO",
+  "BLOCKCHAIN_LEDGER",
+  "FUELEU_POOLING",
+  "SUSTAINABILITY_AUDIT",
+  "GLEC_SCOPE3_ENGINE",
+];
 
 export function useCarbonInsetting() {
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<InsettingTabKey>("TOKENS_LEDGER");
+  const [activeTab, setActiveTab] = useState<InsettingTabKey>(() =>
+    getInitialUrlTab(VALID_INSETTING_TABS, "TOKENS_LEDGER"),
+  );
   const [tokens, setTokens] = useState<InsettingToken[]>(SEED_INSETTING_TOKENS);
   const [searchTerm, setSearchTerm] = useState<string>("");
 

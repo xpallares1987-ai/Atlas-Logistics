@@ -21,6 +21,9 @@ import {
   RouteAdrSimulator,
   MobilityCompliance,
 } from "../components/RoadFreight";
+import { getInitialUrlTab } from "../utils/engine-domain-links";
+
+const VALID_ROAD_FREIGHT_VIEWS = ["CONSIGNMENTS", "MOBILITY_PACKAGE"] as const;
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -81,7 +84,7 @@ interface RoadConsignmentRecord {
 export default function RoadFreightModule() {
   const [activeView, setActiveView] = useState<
     "CONSIGNMENTS" | "MOBILITY_PACKAGE"
-  >("CONSIGNMENTS");
+  >(() => getInitialUrlTab(VALID_ROAD_FREIGHT_VIEWS, "CONSIGNMENTS"));
   const [activeFilter, setActiveFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedConsignment, setSelectedConsignment] =

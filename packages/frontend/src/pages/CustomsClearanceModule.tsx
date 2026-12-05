@@ -6,6 +6,7 @@
  */
 
 import { useState } from "react";
+import { getInitialUrlTab } from "../utils/engine-domain-links";
 import {
   useCustomsClearance,
   getStatusVisuals,
@@ -20,10 +21,18 @@ import {
   CustomsClearanceTransitGuaranteeMonitorTab,
 } from "../components/CustomsClearance";
 
+const VALID_CUSTOMS_TABS = [
+  "declarations",
+  "transit",
+  "valuation",
+  "pca",
+  "guarantee",
+] as const;
+
 export default function CustomsClearanceModule() {
   const [mainTab, setMainTab] = useState<
     "declarations" | "transit" | "valuation" | "pca" | "guarantee"
-  >("declarations");
+  >(() => getInitialUrlTab(VALID_CUSTOMS_TABS, "declarations"));
   const {
     declarations,
     isLoading,

@@ -15,6 +15,14 @@ import {
 import { motion, AnimatePresence } from "framer-motion";
 import { authFetch } from "../lib/api";
 import { CrossDockCfsOrchestrator } from "../components/Warehouse";
+import { getInitialUrlTab } from "../utils/engine-domain-links";
+
+const VALID_WAREHOUSE_TABS = [
+  "traffic",
+  "inventory",
+  "map",
+  "crossdock",
+] as const;
 
 const formatEta = (eta?: string) => {
   if (!eta) return "";
@@ -133,7 +141,7 @@ const IsometricWarehouse = ({
 export default function WarehouseOpsModule() {
   const [activeTab, setActiveTab] = useState<
     "traffic" | "inventory" | "map" | "crossdock"
-  >("traffic");
+  >(() => getInitialUrlTab(VALID_WAREHOUSE_TABS, "traffic"));
 
   const { data: trafficRes, isLoading: loadingTraffic } = useQuery({
     queryKey: ["warehouse-traffic"],

@@ -6,6 +6,7 @@
 
 import { useState } from "react";
 import { useApiQuery } from "../../../hooks/useApiQuery";
+import { getInitialUrlTab } from "../../../utils/engine-domain-links";
 import type {
   AeoTabKey,
   AeoAuditRecord,
@@ -14,8 +15,17 @@ import type {
   LogisticsPartnerRecord,
 } from "../types/index";
 
+const VALID_AEO_TABS: readonly AeoTabKey[] = [
+  "CAE_AUDITS",
+  "SEVEN_POINT_SEALS",
+  "PARTNERS_RISK",
+  "DUAL_USE_EXPORT",
+];
+
 export function useAeoSecurity() {
-  const [activeTab, setActiveTab] = useState<AeoTabKey>("CAE_AUDITS");
+  const [activeTab, setActiveTab] = useState<AeoTabKey>(() =>
+    getInitialUrlTab(VALID_AEO_TABS, "CAE_AUDITS"),
+  );
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedAudit, setSelectedAudit] = useState<AeoAuditRecord | null>(
     null,
