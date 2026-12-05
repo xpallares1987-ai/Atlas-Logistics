@@ -1,252 +1,84 @@
-import React, { Suspense } from "react";
+/**
+ * @file AppRoutes.tsx
+ * @description Application route table: maps every URL to its lazily loaded page
+ * module behind role-based ProtectedRoute guards. Page modules live in
+ * ./AppRoutes/lazy-pages.tsx and the error boundary in ./AppRoutes/ErrorBoundary.tsx.
+ * @module @atlas/frontend/components/layout/AppRoutes
+ * @see ./AppRoutes/lazy-pages.tsx
+ */
+
+import { Suspense } from "react";
 import { Routes, Route } from "react-router-dom";
 import { ProtectedRoute } from "../ProtectedRoute";
-import { SafeRemoteLoader } from "../mfe/SafeRemoteLoader";
-import { getMfeRemoteUrl } from "../../lib/mfe/mfe-config";
-import type { MfeSharedProps } from "../../lib/mfe/mfe-context";
-
-const Login = React.lazy(() => import("../../pages/Login"));
-const DashboardModule = React.lazy(() => import("../../pages/DashboardModule"));
-const OperationsCockpitModule = React.lazy(
-  () => import("../../pages/OperationsCockpitModule"),
-);
-const ShipmentWorkspace360Module = React.lazy(
-  () => import("../../pages/ShipmentWorkspace360Module"),
-);
-const ExceptionCenterModule = React.lazy(
-  () => import("../../pages/ExceptionCenterModule"),
-);
-const ControlPlaneModule = React.lazy(
-  () => import("../../pages/ControlPlaneModule"),
-);
-
-const loadRemoteRates = () =>
-  import("rates/RateComparer") as Promise<{
-    default: React.ComponentType<MfeSharedProps>;
-  }>;
-const loadFallbackRates = () =>
-  import("@atlas/rate-comparer") as unknown as Promise<{
-    default: React.ComponentType<MfeSharedProps>;
-  }>;
-
-const RateComparerContainer = () => (
-  <SafeRemoteLoader
-    moduleName="Rate Comparer"
-    remoteUrl={getMfeRemoteUrl("rates")}
-    remoteLoader={loadRemoteRates}
-    fallbackLoader={loadFallbackRates}
-  />
-);
-
-const ESGCarbonTrackerModule = React.lazy(
-  () => import("../../pages/ESGCarbonTrackerModule"),
-);
-const ContainerPlannerModule = React.lazy(
-  () => import("../../pages/ContainerPlannerModule"),
-);
-const HumanTasklistModule = React.lazy(
-  () => import("../../pages/HumanTasklistModule"),
-);
-const ProfitabilityModule = React.lazy(
-  () => import("../../pages/ProfitabilityModule"),
-);
-const GlobeTrackerModule = React.lazy(
-  () => import("../../pages/GlobeTrackerModule"),
-);
-const DemurrageAlertsModule = React.lazy(
-  () => import("../../pages/DemurrageAlertsModule"),
-);
-const LclConsolidationModule = React.lazy(
-  () => import("../../pages/LclConsolidationModule"),
-);
-const DynamicPricingModule = React.lazy(
-  () => import("../../pages/DynamicPricingModule"),
-);
-const DocumentVaultModule = React.lazy(
-  () => import("../../pages/DocumentVaultModule"),
-);
-const loadRemoteWarehouse = () =>
-  import("warehouse/WarehouseOps") as Promise<{
-    default: React.ComponentType<MfeSharedProps>;
-  }>;
-const loadFallbackWarehouse = () =>
-  // @ts-expect-error Optional MFE workspace dependency resolved at runtime
-  import("@atlas/mfe-warehouse/src/WarehouseOps").then((m) => ({
-    default: m.default,
-  }));
-
-const WarehouseOpsContainer = () => (
-  <SafeRemoteLoader
-    moduleName="Warehouse Operations"
-    remoteUrl={getMfeRemoteUrl("warehouse")}
-    remoteLoader={loadRemoteWarehouse}
-    fallbackLoader={loadFallbackWarehouse}
-  />
-);
-const SailingSchedulesModule = React.lazy(
-  () => import("../../pages/SailingSchedulesModule"),
-);
-const BookingManagementModule = React.lazy(
-  () => import("../../pages/BookingManagementModule"),
-);
-const PurchaseOrdersModule = React.lazy(
-  () => import("../../pages/PurchaseOrdersModule"),
-);
-const AddressesHubModule = React.lazy(
-  () => import("../../pages/AddressesHubModule"),
-);
-const ExternalDataGovernanceModule = React.lazy(
-  () => import("../../pages/ExternalDataGovernanceModule"),
-);
-const CustomsClearanceModule = React.lazy(
-  () => import("../../pages/CustomsClearanceModule"),
-);
-const AirCargoModule = React.lazy(() => import("../../pages/AirCargoModule"));
-const IncotermsContractsModule = React.lazy(
-  () => import("../../pages/IncotermsContractsModule"),
-);
-const CargoClaimsModule = React.lazy(
-  () => import("../../pages/CargoClaimsModule"),
-);
-const RoadFreightModule = React.lazy(
-  () => import("../../pages/RoadFreightModule"),
-);
-const TreasurySettlementsModule = React.lazy(
-  () => import("../../pages/TreasurySettlementsModule"),
-);
-const ColdChainModule = React.lazy(() => import("../../pages/ColdChainModule"));
-const CbamModule = React.lazy(() => import("../../pages/CbamModule"));
-const CbamLedgerModule = React.lazy(
-  () => import("../../pages/CbamLedgerModule"),
-);
-const RailFreightModule = React.lazy(
-  () => import("../../pages/RailFreightModule"),
-);
-const CustomsWarehouseModule = React.lazy(
-  () => import("../../pages/CustomsWarehouseModule"),
-);
-const WarehouseTerminalModule = React.lazy(
-  () => import("../../pages/WarehouseTerminalModule"),
-);
-const FuelEuMaritimeModule = React.lazy(
-  () => import("../../pages/FuelEuMaritimeModule"),
-);
-const TradeFinanceModule = React.lazy(
-  () => import("../../pages/TradeFinanceModule"),
-);
-const FinancialClearingModule = React.lazy(
-  () => import("../../pages/FinancialClearingModule"),
-);
-const SmartContractsModule = React.lazy(
-  () => import("../../pages/SmartContractsModule"),
-);
-const OmnichannelNotificationsModule = React.lazy(
-  () => import("../../pages/OmnichannelNotificationsModule"),
-);
-const WikiHubModule = React.lazy(() => import("../../pages/WikiHubModule"));
-const CrossBorderUsmcaModule = React.lazy(
-  () => import("../../pages/CrossBorderUsmcaModule"),
-);
-const EFirmaHubModule = React.lazy(() => import("../../pages/EFirmaHubModule"));
-const ErpIntegrationsModule = React.lazy(
-  () => import("../../pages/ErpIntegrationsModule"),
-);
-const AeoSecurityModule = React.lazy(
-  () => import("../../pages/AeoSecurityModule"),
-);
-const CharteringLaytimeModule = React.lazy(
-  () => import("../../pages/CharteringLaytimeModule"),
-);
-const GeneralAverageModule = React.lazy(
-  () => import("../../pages/GeneralAverageModule"),
-);
-const DangerousGoodsModule = React.lazy(
-  () => import("../../pages/DangerousGoodsModule"),
-);
-const CargoInsuranceModule = React.lazy(
-  () => import("../../pages/CargoInsuranceModule"),
-);
-const BulkOperationsModule = React.lazy(
-  () => import("../../pages/BulkOperationsModule"),
-);
-const EdiIntegrationModule = React.lazy(
-  () => import("../../pages/EdiIntegrationModule"),
-);
-const SecurityRiskResilienceModule = React.lazy(
-  () => import("../../pages/SecurityRiskResilienceModule"),
-);
-const ControlTowerModule = React.lazy(
-  () => import("../../pages/ControlTowerModule"),
-);
-const InvoicingModule = React.lazy(() => import("../../pages/InvoicingModule"));
-const AgentSettlementsModule = React.lazy(
-  () => import("../../pages/AgentSettlementsModule"),
-);
-const CustomerPortalModule = React.lazy(
-  () => import("../../pages/CustomerPortalModule"),
-);
-const PortalVendorModule = React.lazy(
-  () => import("../../pages/PortalVendorModule"),
-);
-const PortCongestionControlModule = React.lazy(
-  () => import("../../pages/PortCongestionControlModule"),
-);
-const CarbonInsettingModule = React.lazy(
-  () => import("../../pages/CarbonInsettingModule"),
-);
-const IataOneRecordModule = React.lazy(
-  () => import("../../pages/IataOneRecordModule"),
-);
-const WorkflowManagerModule = React.lazy(
-  () => import("../../pages/WorkflowManagerModule"),
-);
-const DrayageHaulageModule = React.lazy(
-  () => import("../../pages/DrayageHaulageModule"),
-);
-const SystemPanelModule = React.lazy(
-  () => import("../../pages/SystemPanelModule"),
-);
-const SettingsModule = React.lazy(() => import("../../pages/SettingsModule"));
-const PrivacyPolicy = React.lazy(() => import("../../pages/PrivacyPolicy"));
-const TermsOfService = React.lazy(() => import("../../pages/TermsOfService"));
-const PublicTracking = React.lazy(() => import("../../pages/PublicTracking"));
-
-class RouteErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean }
-> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false };
-  }
-
-  static getDerivedStateFromError() {
-    return { hasError: true };
-  }
-
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="p-8 flex flex-col items-center justify-center min-h-[50vh] text-center gap-3">
-          <p className="text-sm font-bold text-slate-200">
-            El módulo se está recargando tras una actualización del servidor.
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              this.setState({ hasError: false });
-              window.location.reload();
-            }}
-            className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold"
-          >
-            Recargar Vista
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
+import { RouteErrorBoundary } from "./AppRoutes/ErrorBoundary";
+import {
+  Login,
+  DashboardModule,
+  OperationsCockpitModule,
+  ShipmentWorkspace360Module,
+  ExceptionCenterModule,
+  ControlPlaneModule,
+  RateComparerContainer,
+  ESGCarbonTrackerModule,
+  ContainerPlannerModule,
+  HumanTasklistModule,
+  ProfitabilityModule,
+  GlobeTrackerModule,
+  DemurrageAlertsModule,
+  LclConsolidationModule,
+  DynamicPricingModule,
+  DocumentVaultModule,
+  WarehouseOpsContainer,
+  SailingSchedulesModule,
+  BookingManagementModule,
+  PurchaseOrdersModule,
+  AddressesHubModule,
+  ExternalDataGovernanceModule,
+  CustomsClearanceModule,
+  AirCargoModule,
+  IncotermsContractsModule,
+  CargoClaimsModule,
+  RoadFreightModule,
+  TreasurySettlementsModule,
+  ColdChainModule,
+  CbamModule,
+  CbamLedgerModule,
+  RailFreightModule,
+  CustomsWarehouseModule,
+  WarehouseTerminalModule,
+  FuelEuMaritimeModule,
+  TradeFinanceModule,
+  FinancialClearingModule,
+  SmartContractsModule,
+  OmnichannelNotificationsModule,
+  WikiHubModule,
+  CrossBorderUsmcaModule,
+  EFirmaHubModule,
+  ErpIntegrationsModule,
+  AeoSecurityModule,
+  CharteringLaytimeModule,
+  GeneralAverageModule,
+  DangerousGoodsModule,
+  CargoInsuranceModule,
+  BulkOperationsModule,
+  EdiIntegrationModule,
+  SecurityRiskResilienceModule,
+  ControlTowerModule,
+  InvoicingModule,
+  AgentSettlementsModule,
+  CustomerPortalModule,
+  PortalVendorModule,
+  PortCongestionControlModule,
+  CarbonInsettingModule,
+  IataOneRecordModule,
+  WorkflowManagerModule,
+  DrayageHaulageModule,
+  SystemPanelModule,
+  SettingsModule,
+  PrivacyPolicy,
+  TermsOfService,
+  PublicTracking,
+} from "./AppRoutes/lazy-pages";
 
 export const AppRoutes = () => {
   return (

@@ -1,12 +1,5 @@
 {
   "$comment": "ADR 0020 legacy files over the 1,000-line limit, with their line count when the CI check was added. Entries may only be removed or lowered: split a file, then delete its entry.",
   "maxLines": 1000,
-  "files": {
-    "packages/frontend/src/components/CustomsClearance/Tab/ValuationTransferPricing.tsx": 1281,
-    "packages/frontend/src/components/documents/Tab/OcrStudio.tsx": 1224,
-    "packages/frontend/src/components/layout/AppRoutes.tsx": 1058,
-    "packages/frontend/src/components/layout/Sidebar.tsx": 1223,
-    "packages/shared/src/port-congestion.ts": 1060,
-    "packages/ui/src/components/Modal/Address.tsx": 1560
-  }
+  "files": {}
 }
