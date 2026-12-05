@@ -8,6 +8,12 @@ import {
 } from "../../src/db/schema/spot_marketplace.js";
 import { eq } from "drizzle-orm";
 
+// Dates are relative to "now": the service rejects bids once biddingExpiresAt or
+// validUntil is in the past, so hardcoded timestamps turn into time bombs.
+const DAY_MS = 24 * 60 * 60 * 1000;
+const daysFromNow = (days: number): string =>
+  new Date(Date.now() + days * DAY_MS).toISOString();
+
 describe("Commercial Spot Marketplace REST API Routes (T-85 / ADR 0057)", () => {
   let app: FastifyInstance;
   let testRfqId: string;
@@ -92,9 +98,9 @@ describe("Commercial Spot Marketplace REST API Routes (T-85 / ADR 0057)", () => 
         cargoWeightKg: "22000",
         cargoVolumeCbm: "65",
         commodityDesc: "Valencia Oranges in Reefer",
-        etdWindowStart: "2026-12-10T00:00:00Z",
-        etdWindowEnd: "2026-12-15T00:00:00Z",
-        biddingExpiresAt: "2026-12-05T18:00:00Z",
+        etdWindowStart: daysFromNow(10),
+        etdWindowEnd: daysFromNow(15),
+        biddingExpiresAt: daysFromNow(2),
         targetRateAmount: "2800.00",
         targetCurrency: "USD",
       },
@@ -137,7 +143,7 @@ describe("Commercial Spot Marketplace REST API Routes (T-85 / ADR 0057)", () => 
         currency: "USD",
         transitTimeHours: 288,
         reliabilityScore: 0.94,
-        validUntil: "2026-12-08T00:00:00Z",
+        validUntil: daysFromNow(7),
       },
     });
 
