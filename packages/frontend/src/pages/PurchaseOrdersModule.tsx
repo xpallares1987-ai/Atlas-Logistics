@@ -213,20 +213,24 @@ export default function PurchaseOrdersModule() {
     newStatus: DetailedSupplyChainException["status"],
     notes: string,
   ) => {
-    try {
-      const res = await fetch(`/api/scm/exceptions/${exceptionId}/resolve`, {
+    // The backend only exposes resolution (POST /api/scm/visibility/exceptions/:id/resolve);
+    // intermediate states have no endpoint, so surface that instead of faking success.
+    if (newStatus !== "RESOLVED") {
+      throw new Error(
+        `Status ${newStatus.replace(/_/g, " ")} is not supported yet; only resolution is persisted.`,
+      );
+    }
+
+    const res = await fetch(
+      `/api/scm/visibility/exceptions/${encodeURIComponent(exceptionId)}/resolve`,
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status: newStatus, notes }),
-      });
-      if (!res.ok) {
-        // Fallback optimistic update if backend endpoint is still deploying in Terminal B
-        console.warn(
-          `Backend exception resolve HTTP ${res.status}; applied optimistic UI state`,
-        );
-      }
-    } catch {
-      // Optimistic resolution fallback
+        body: JSON.stringify({ resolutionNotes: notes }),
+      },
+    );
+    if (!res.ok) {
+      throw new Error(`Failed to resolve exception (HTTP ${res.status})`);
     }
 
     if (detailOrder) {
