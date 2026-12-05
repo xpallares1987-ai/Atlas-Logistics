@@ -6,7 +6,37 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
-import { v4 as uuidv4 } from "uuid";
+import {
+  quoteToApi,
+  type RatesQuerystring,
+  type AnalyticsQuerystring,
+  type CompareBody,
+  type CreateQuoteBody,
+  type QuoteParams,
+  type AcceptAndBookBody,
+  type GeneratePdfBody,
+  type PreviewRatesBody,
+  type BulkImportRatesBody,
+  type ImportBatchesQuery,
+  type UnlocodeLookupQuery,
+} from "./quotes/types.js";
+import {
+  handleCompareRates,
+  handleCreateQuote,
+  handleUpdateQuote,
+  handleGetQuotePdf,
+  handleGenerateCustomQuotePdf,
+  handlePreviewBulkRates,
+  handleBulkImportRates,
+  handleListImportBatches,
+  handleQuotesUnlocodeLookup,
+} from "./quotes/rate-handlers.js";
+import {
+  handleAcceptAndBookQuote,
+  handleResolveQuoteTariff,
+  handleInvalidateRateEarly,
+  handleValidateQuoteMargin,
+} from "./quotes/booking-handlers.js";
 import { db } from "../db/index.js";
 import {
   rates,
@@ -16,50 +46,13 @@ import {
   locations,
 } from "../db/schema/index.js";
 import { eq, and, sql } from "drizzle-orm";
-import {
-  scopeByTenant,
-  tenantOwnerForWrite,
-  TenantAccessDeniedError,
-} from "../lib/tenancy/index.js";
+import { scopeByTenant } from "../lib/tenancy/index.js";
 import { alias } from "drizzle-orm/sqlite-core";
 import { validate } from "../middleware/validate.js";
-import { roundMoney, toCents, fromCents } from "../lib/money.js";
-import { z } from "zod";
-import { EXTERNAL_ROLES } from "../middleware/route-rbac.js";
+import { fromCents } from "../lib/money.js";
 
-/** Fields staff may change on an existing quote (audit finding M1). */
-const QuoteUpdateSchema = z
-  .object({
-    customerId: z.string().min(1),
-    originLocationId: z.string().min(1).nullable(),
-    destinationLocationId: z.string().min(1).nullable(),
-    equipment: z.string().min(1),
-    buyRateTotal: z.number().finite().nonnegative(),
-    sellMargin: z.number().finite(),
-    sellRateTotal: z.number().finite().nonnegative(),
-    status: z.enum(["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"]),
-    validTo: z.union([z.string().datetime(), z.string().date()]),
-  })
-  .partial()
-  .strict();
 import { CreateQuoteSchema } from "@atlas/shared/src/logistics-schemas.js";
-import { PDFService } from "../services/pdf.service.js";
-import { startWorkflow } from "../bpm/workflow-engine.service.js";
 import { redis } from "../config/redis.js";
-import {
-  previewRates,
-  bulkImportRates,
-  getImportBatches,
-  resolvePort,
-} from "../services/rate-ingestion.service.js";
-import {
-  createBookingRequest,
-  confirmBookingToShipment,
-  type DrayageQuotePayload,
-} from "../services/booking-lifecycle.service.js";
-import { recordEscrowDeposit } from "../modules/smart-contracts/smart-contracts.routes.js";
-import { DcsaHubService } from "../services/dcsa/dcsa-hub.service.js";
-import { TariffResolutionService } from "../services/pricing/tariff-resolution.service.js";
 import {
   OPENAPI_ID_PARAMS_SCHEMA,
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -71,118 +64,6 @@ import {
 // ============================================================================
 // TYPE DEFINITIONS & SCHEMAS
 // ============================================================================
-
-interface RatesQuerystring {
-  origin?: string;
-  destination?: string;
-  containerType?: string;
-}
-
-/**
- * Quotes store integer cents; the API keeps returning major units under the
- * original field names (buyRateTotal, sellMargin, sellRateTotal).
- */
-function quoteToApi(row: typeof quotes.$inferSelect) {
-  const { buyRateTotalCents, sellMarginCents, sellRateTotalCents, ...rest } =
-    row;
-  return {
-    ...rest,
-    buyRateTotal: fromCents(buyRateTotalCents),
-    sellMargin: fromCents(sellMarginCents),
-    sellRateTotal: fromCents(sellRateTotalCents),
-  };
-}
-
-interface AnalyticsQuerystring {
-  origin?: string;
-  destination?: string;
-}
-
-interface CompareBody {
-  origin?: string;
-  destination?: string;
-  containerType?: string;
-}
-
-interface CreateQuoteBody {
-  customerId?: string;
-  quoteNumber: string;
-  originLocationId?: string;
-  destinationLocationId?: string;
-  equipment?: string;
-  buyRateTotal?: number;
-  sellMargin?: number;
-  sellRateTotal?: number;
-  status?: string;
-  validTo: string | Date;
-}
-
-interface QuoteParams {
-  id: string;
-}
-
-interface AcceptAndBookBody {
-  quoteNumber?: string;
-  customerId?: string;
-  originLocationId?: string;
-  destinationLocationId?: string;
-  equipment?: string;
-  buyRateTotal?: number;
-  sellMargin?: number;
-  sellRateTotal?: number;
-  rateAmount?: number;
-  validTo?: string | Date;
-  origin?: string;
-  destination?: string;
-  carrier?: string;
-  commodityDescription?: string;
-  commodity?: string;
-  grossWeightKg?: number;
-  weight?: number;
-  shipperName?: string;
-  consigneeName?: string;
-  currency?: string;
-  paymentMode?: "ESCROW_SMART_CONTRACT" | "NET_30_CREDIT";
-  transitDays?: number;
-  drayageQuote?: DrayageQuotePayload | string | null;
-  haulierAddressId?: string | null;
-  drayageDestinationAddressId?: string | null;
-  vesselName?: string;
-  voyageNumber?: string;
-  containerNumber?: string;
-  sealNumber?: string;
-}
-
-interface GeneratePdfBody {
-  quoteNumber?: string;
-  customer?: string;
-  origin?: string;
-  destination?: string;
-  carrier?: string;
-  equipment?: string;
-  buyRateTotal?: number;
-  sellMargin?: number;
-  sellRateTotal?: number;
-  currency?: string;
-  validTo?: string;
-  serviceLine?: string;
-  transitDays?: number;
-}
-
-interface PreviewRatesBody {
-  rows?: Parameters<typeof previewRates>[0];
-  defaultCarrier?: string;
-}
-
-type BulkImportRatesBody = Partial<Parameters<typeof bulkImportRates>[0]>;
-
-interface ImportBatchesQuery {
-  limit?: string;
-}
-
-interface UnlocodeLookupQuery {
-  q?: string;
-}
 
 // ============================================================================
 // ROUTE PLUGIN
@@ -439,30 +320,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const { origin, destination, containerType } = request.body;
-
-        const workflowId = await startWorkflow("rate-comparer-process", {
-          origin,
-          destination,
-          containerType,
-        });
-
-        return {
-          success: true,
-          processInstanceKey: workflowId,
-        };
-      } catch (error: unknown) {
-        fastify.log.error(
-          { err: error },
-          "Rate comparison workflow could not be started",
-        );
-        return reply.code(503).send({
-          error: "Rate comparison workflow engine is unavailable",
-        });
-      }
-    },
+    handleCompareRates,
   );
 
   fastify.post<{ Body: CreateQuoteBody }>(
@@ -497,43 +355,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const data = request.body;
-        const customerId = tenantOwnerForWrite(data.customerId);
-        if (!customerId) {
-          return reply
-            .code(400)
-            .send({ error: "customerId is required to create a quote" });
-        }
-        const newQuote = await db
-          .insert(quotes)
-          .values({
-            id: uuidv4(),
-            quoteNumber: data.quoteNumber,
-            customerId: customerId,
-            originLocationId: data.originLocationId,
-            destinationLocationId: data.destinationLocationId,
-            equipment: data.equipment || "40HC",
-            buyRateTotalCents: toCents(data.buyRateTotal),
-            sellMarginCents: toCents(data.sellMargin),
-            sellRateTotalCents: toCents(data.sellRateTotal),
-            status: data.status || "DRAFT",
-            validTo: new Date(data.validTo),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          })
-          .returning();
-        return quoteToApi(newQuote[0]);
-      } catch (error: unknown) {
-        if (error instanceof TenantAccessDeniedError) {
-          return reply.code(403).send({ error: error.message });
-        }
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleCreateQuote,
   );
 
   fastify.put<{ Params: QuoteParams; Body: Record<string, unknown> }>(
@@ -557,67 +379,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const { id } = request.params;
-        const role = String(request.user?.role ?? "").toUpperCase();
-        if (EXTERNAL_ROLES.has(role)) {
-          // Customers accept or reject through accept-and-book, never by
-          // editing prices or status directly.
-          return reply.code(403).send({
-            error: "Forbidden: quotes are edited by staff only",
-            code: "EXTERNAL_ROLE_WRITE_DENIED",
-          });
-        }
-        const parsed = QuoteUpdateSchema.safeParse(request.body ?? {});
-        if (!parsed.success) {
-          return reply.code(400).send({
-            error: "Invalid quote update",
-            details: parsed.error.issues,
-          });
-        }
-        const changes: Record<string, unknown> = { ...parsed.data };
-        // Prices arrive in major units and are stored as integer cents.
-        for (const key of [
-          "buyRateTotal",
-          "sellMargin",
-          "sellRateTotal",
-        ] as const) {
-          if (key in changes) {
-            const value = changes[key];
-            delete changes[key];
-            if (typeof value === "number") {
-              changes[`${key}Cents`] = toCents(value);
-            }
-          }
-        }
-        if (changes.validTo !== undefined) {
-          changes.validTo = new Date(changes.validTo as string);
-        }
-        if (Object.keys(changes).length === 0) {
-          return reply.code(400).send({ error: "No editable fields given" });
-        }
-        if ("customerId" in changes) {
-          // A tenant-bound caller may not hand its quote to another company.
-          changes.customerId = tenantOwnerForWrite(
-            typeof changes.customerId === "string" ? changes.customerId : null,
-          );
-        }
-        const updatedQuote = await db
-          .update(quotes)
-          .set(changes)
-          .where(eq(quotes.id, id))
-          .returning();
-        return updatedQuote[0] ? quoteToApi(updatedQuote[0]) : updatedQuote[0];
-      } catch (error: unknown) {
-        if (error instanceof TenantAccessDeniedError) {
-          return reply.code(403).send({ error: error.message });
-        }
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleUpdateQuote,
   );
 
   fastify.post<{ Params: QuoteParams; Body: AcceptAndBookBody }>(
@@ -652,251 +414,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const { id } = request.params;
-        const body = request.body || {};
-
-        let quoteRecord: typeof quotes.$inferSelect | null = null;
-        const existingQuotes = await db
-          .select()
-          .from(quotes)
-          .where(eq(quotes.id, id))
-          .limit(1);
-
-        if (existingQuotes.length > 0) {
-          quoteRecord = existingQuotes[0];
-          await db
-            .update(quotes)
-            .set({ status: "ACCEPTED", updatedAt: new Date() })
-            .where(eq(quotes.id, id));
-          quoteRecord.status = "ACCEPTED";
-        } else {
-          // Dynamic in-memory quote initialization if not previously persisted
-          const quoteId =
-            id && id !== "dynamic" && id !== "new" ? id : uuidv4();
-          const quoteNumber =
-            body.quoteNumber ||
-            `QT-2026-${Math.floor(10000 + Math.random() * 90000)}`;
-
-          // A tenant-bound caller can only book a new quote for itself.
-          const customerId = tenantOwnerForWrite(body.customerId);
-          if (!customerId) {
-            return reply.code(400).send({
-              error: "customerId is required to book a quote that is not saved",
-            });
-          }
-
-          const newQuote = await db
-            .insert(quotes)
-            .values({
-              id: quoteId,
-              quoteNumber,
-              customerId,
-              originLocationId: body.originLocationId || null,
-              destinationLocationId: body.destinationLocationId || null,
-              equipment: body.equipment || "40HC",
-              buyRateTotalCents: toCents(
-                Number(
-                  body.buyRateTotal ??
-                    (body.rateAmount ? body.rateAmount * 0.85 : 2000),
-                ),
-              ),
-              sellMarginCents: toCents(
-                Number(
-                  body.sellMargin ??
-                    (body.rateAmount ? body.rateAmount * 0.15 : 450),
-                ),
-              ),
-              sellRateTotalCents: toCents(
-                Number(body.sellRateTotal ?? (body.rateAmount || 2450)),
-              ),
-              status: "ACCEPTED",
-              validTo: body.validTo
-                ? new Date(body.validTo)
-                : new Date(Date.now() + 30 * 86400000),
-              createdAt: new Date(),
-              updatedAt: new Date(),
-            })
-            .returning();
-          quoteRecord = newQuote[0];
-        }
-
-        const origin = body.origin || quoteRecord?.originLocationId || "CNSHA";
-        const destination =
-          body.destination || quoteRecord?.destinationLocationId || "NLRTM";
-        const carrier = body.carrier || "Maersk";
-        const equipment = body.equipment || quoteRecord?.equipment || "40HC";
-        const commodity =
-          body.commodityDescription ||
-          body.commodity ||
-          "General Commercial Merchandise";
-        const weight = Number(body.grossWeightKg || body.weight || 18500);
-        const shipper = body.shipperName || "Atlas Global Shipper S.A.";
-        const consignee =
-          body.consigneeName || "Continental Distribution Hub Ltd";
-        const rateAmount = Number(
-          body.rateAmount ||
-            (quoteRecord ? fromCents(quoteRecord.sellRateTotalCents) : 0) ||
-            2450,
-        );
-        const currency = body.currency || "USD";
-        const paymentMode: "ESCROW_SMART_CONTRACT" | "NET_30_CREDIT" =
-          body.paymentMode === "NET_30_CREDIT"
-            ? "NET_30_CREDIT"
-            : "ESCROW_SMART_CONTRACT";
-
-        // 1. Create booking request. The booking (and the shipment it is
-        // confirmed into) belongs to the quote's customer, never the default.
-        const createdBooking = await createBookingRequest({
-          customerId: quoteRecord?.customerId || undefined,
-          origin,
-          destination,
-          carrier,
-          equipment,
-          commodity,
-          commodities: [{ description: commodity, grossWeightKg: weight }],
-          weight,
-          customerName: shipper,
-          consigneeName: consignee,
-          rateAmount,
-          currency,
-          transitDays: Number(body.transitDays || 28),
-          status: "PENDING",
-          drayageQuote:
-            typeof body.drayageQuote === "object" && body.drayageQuote !== null
-              ? body.drayageQuote
-              : null,
-          haulierAddressId: body.haulierAddressId || undefined,
-          drayageDestinationAddressId:
-            body.drayageDestinationAddressId || undefined,
-        });
-
-        // 2. Confirm ocean booking assigning vessel, voyage, container, and cut-off
-        const confirmed = await confirmBookingToShipment(createdBooking.id, {
-          shipperName: shipper,
-          consigneeName: consignee,
-          vesselName: body.vesselName,
-          voyageNumber: body.voyageNumber,
-          containerNumber: body.containerNumber,
-          sealNumber: body.sealNumber,
-          haulierAddressId: body.haulierAddressId || undefined,
-          drayageDestinationAddressId:
-            body.drayageDestinationAddressId || undefined,
-        });
-
-        // 3. Process payment modality: Smart Contract Escrow vs. Net-30
-        let escrowBlock: unknown = null;
-        let proformaInvoiceNumber: string | null = null;
-
-        if (paymentMode === "ESCROW_SMART_CONTRACT") {
-          escrowBlock = recordEscrowDeposit({
-            contractId: `escrow_${confirmed.shipment?.id || createdBooking.id}`,
-            eblNumber: `EBL-${confirmed.shipment?.trackingNumber || createdBooking.referenceNumber}`,
-            sender: shipper,
-            amountUsd: rateAmount,
-            details: `Escrow deposit secured for freight booking ${createdBooking.referenceNumber}. Automated release via DCSA oracle (CUSTOMS_CLEARED / CONTAINER_DISCHARGED).`,
-            metadata: {
-              bookingReference: createdBooking.referenceNumber,
-              carrierBookingNumber: confirmed.booking?.carrierBookingNumber,
-              shipmentId: confirmed.shipment?.id,
-              paymentMode: "ESCROW_SMART_CONTRACT",
-            },
-          });
-        } else {
-          proformaInvoiceNumber = `INV-PRO-${Date.now().toString().slice(-6)}`;
-        }
-
-        // 4. Dispatch / simulate DCSA 3.0 Telemetry Event
-        let dcsaSimResult: Awaited<
-          ReturnType<typeof DcsaHubService.simulateCarrierEvent>
-        > | null = null;
-        try {
-          let scac: "MSCU" | "MAEU" | "CMDU" | "HLCU" = "MAEU";
-          const carrierUpper = (carrier || "").toUpperCase();
-          if (carrierUpper.includes("MSC")) scac = "MSCU";
-          else if (carrierUpper.includes("CMA")) scac = "CMDU";
-          else if (carrierUpper.includes("HAPAG")) scac = "HLCU";
-
-          dcsaSimResult = await DcsaHubService.simulateCarrierEvent({
-            carrierCode: scac,
-            eventType: "SHIPMENT",
-            eventTypeCode: "CONF",
-            bookingReference:
-              confirmed.booking?.carrierBookingNumber ||
-              createdBooking.referenceNumber ||
-              undefined,
-            containerNumber: confirmed.container?.containerNumber ?? undefined,
-            locode: origin,
-          });
-        } catch (dcsaErr: unknown) {
-          fastify.log.warn(
-            { err: dcsaErr },
-            "DCSA carrier event simulation notice",
-          );
-        }
-
-        const cutOffDateStr =
-          (confirmed.booking as { cutOffDate?: string | null })?.cutOffDate ||
-          new Date(Date.now() + 4 * 86400000).toISOString().split("T")[0];
-
-        return reply.send({
-          success: true,
-          message: "Quote accepted and ocean booking issued successfully",
-          quote: {
-            id: quoteRecord?.id,
-            quoteNumber: quoteRecord?.quoteNumber,
-            status: "ACCEPTED",
-          },
-          booking: {
-            id: createdBooking.id,
-            referenceNumber: createdBooking.referenceNumber,
-            carrierBookingNumber: confirmed.booking?.carrierBookingNumber,
-            carrier: confirmed.booking?.carrier,
-            vessel: confirmed.shipment?.vesselName || confirmed.booking?.vessel,
-            voyage:
-              confirmed.shipment?.voyageNumber || confirmed.booking?.voyage,
-            origin: createdBooking.origin,
-            destination: createdBooking.destination,
-            equipment: createdBooking.equipment,
-            cutOffDate: cutOffDateStr,
-            containerNumber: confirmed.container?.containerNumber,
-            sealNumber: confirmed.container?.sealNumber,
-            drayageOrder: confirmed.drayageOrder || null,
-          },
-          shipment: confirmed.shipment,
-          drayageOrder: confirmed.drayageOrder || null,
-          payment: {
-            mode: paymentMode,
-            escrowBlock:
-              paymentMode === "ESCROW_SMART_CONTRACT" ? escrowBlock : null,
-            proformaInvoiceNumber,
-            amount: rateAmount,
-            currency,
-          },
-          edi: {
-            dcsaEvent: dcsaSimResult?.event,
-            signature: dcsaSimResult?.signature,
-            verified: dcsaSimResult?.verification?.verified ?? true,
-          },
-          links: {
-            shipment360Url: `/shipment-360?id=${confirmed.shipment?.id || createdBooking.id}`,
-            ediHubUrl: `/edi?ref=${confirmed.booking?.carrierBookingNumber || createdBooking.referenceNumber}`,
-            smartContractsUrl: `/smart-contracts`,
-            drayageHubUrl: `/drayage`,
-            quotePdfUrl: `/api/quotes/${quoteRecord?.id}/pdf`,
-          },
-        });
-      } catch (error: unknown) {
-        if (error instanceof TenantAccessDeniedError) {
-          return reply.code(403).send({ error: error.message });
-        }
-        fastify.log.error(error, "Error in accept-and-book quote");
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleAcceptAndBookQuote,
   );
 
   fastify.get<{ Params: QuoteParams }>(
@@ -911,43 +429,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const { id } = request.params;
-        const quoteList = await db
-          .select()
-          .from(quotes)
-          .where(eq(quotes.id, id));
-        if (!quoteList.length) {
-          return reply.code(404).send({ error: "Quote not found" });
-        }
-        const q = quoteList[0];
-        const pdfBuffer = await PDFService.generateQuote({
-          quoteNumber: q.quoteNumber,
-          customer: "Client From Portal",
-          origin: q.originLocationId || "Origin Port",
-          destination: q.destinationLocationId || "Destination Port",
-          equipment: q.equipment,
-          buyRateTotal: fromCents(q.buyRateTotalCents),
-          sellMargin: fromCents(q.sellMarginCents),
-          sellRateTotal: fromCents(q.sellRateTotalCents),
-          validTo: q.validTo
-            ? new Date(q.validTo).toISOString().split("T")[0]
-            : "2026-12-31",
-        });
-        reply.header("Content-Type", "application/pdf");
-        reply.header(
-          "Content-Disposition",
-          `attachment; filename="Quote-${q.quoteNumber}.pdf"`,
-        );
-        return reply.send(pdfBuffer);
-      } catch (error: unknown) {
-        fastify.log.error({ err: error }, "Failed to generate quote PDF");
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleGetQuotePdf,
   );
 
   fastify.post<{ Body: GeneratePdfBody }>(
@@ -972,41 +454,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const body = request.body;
-        const pdfBuffer = await PDFService.generateQuote({
-          quoteNumber:
-            body.quoteNumber || `QT-${Date.now().toString().slice(-6)}`,
-          customer: body.customer || "Enterprise Shipper",
-          origin: body.origin || "Origin Port",
-          destination: body.destination || "Destination Port",
-          carrier: body.carrier || "Primary Alliances",
-          equipment: body.equipment || "40HC Container",
-          buyRateTotal: roundMoney(body.buyRateTotal),
-          sellMargin: roundMoney(body.sellMargin),
-          sellRateTotal: roundMoney(body.sellRateTotal),
-          currency: body.currency || "USD",
-          validTo: body.validTo || "2026-12-31",
-          serviceLine: body.serviceLine || "Standard",
-          transitDays: body.transitDays || 28,
-        });
-        reply.header("Content-Type", "application/pdf");
-        reply.header(
-          "Content-Disposition",
-          `attachment; filename="Quote-${body.quoteNumber || "Draft"}.pdf"`,
-        );
-        return reply.send(pdfBuffer);
-      } catch (error: unknown) {
-        fastify.log.error(
-          { err: error },
-          "Failed to generate direct quote PDF",
-        );
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleGenerateCustomQuotePdf,
   );
 
   // Rate Ingestion & UN/LOCODE Management Endpoints
@@ -1036,23 +484,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const { rows, defaultCarrier } = request.body || {};
-        if (!rows || !Array.isArray(rows)) {
-          return reply
-            .code(400)
-            .send({ error: "Field 'rows' required as an array." });
-        }
-        const preview = await previewRates(rows, defaultCarrier);
-        return preview;
-      } catch (error: unknown) {
-        fastify.log.error(error, "Error previewing rates");
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handlePreviewBulkRates,
   );
 
   fastify.post<{ Body: BulkImportRatesBody }>(
@@ -1082,29 +514,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const payload = request.body || {};
-        if (!payload.rates || !Array.isArray(payload.rates)) {
-          return reply
-            .code(400)
-            .send({ error: "Field 'rates' required as an array." });
-        }
-        const result = await bulkImportRates({
-          fileName: payload.fileName || "rates_import.csv",
-          rates: payload.rates,
-          carrierId: payload.carrierId,
-          newAliases: payload.newAliases,
-          userId: payload.userId,
-        });
-        return result;
-      } catch (error: unknown) {
-        fastify.log.error(error, "Error executing bulk rate import");
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleBulkImportRates,
   );
 
   fastify.get<{ Querystring: ImportBatchesQuery }>(
@@ -1129,18 +539,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const limit = parseInt(request.query?.limit || "20", 10);
-        const batches = await getImportBatches(limit);
-        return batches;
-      } catch (error: unknown) {
-        fastify.log.error(error, "Error retrieving import batches");
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleListImportBatches,
   );
 
   fastify.get<{ Querystring: UnlocodeLookupQuery }>(
@@ -1166,17 +565,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const query = (request.query?.q || "").trim();
-        const resolved = await resolvePort(query);
-        return resolved;
-      } catch (error: unknown) {
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleQuotesUnlocodeLookup,
   );
 
   // Dynamic Commercial Pricing & Tariff Engine Endpoints (atlas-billing-tariff-engine)
@@ -1218,48 +607,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const {
-          originLocode,
-          destinationLocode,
-          containerType = "40HC",
-          etd,
-          carrierId,
-          containerCount = 1,
-          targetCurrency = "USD",
-          currentBunkerPrice,
-        } = request.body || {};
-
-        if (!originLocode || !destinationLocode || !etd) {
-          return reply.code(400).send({
-            error:
-              "originLocode, destinationLocode, and etd are required parameters.",
-          });
-        }
-
-        const ratedQuotes = await TariffResolutionService.resolveRatesForETD({
-          originLocode,
-          destinationLocode,
-          containerType,
-          etd,
-          carrierId,
-          containerCount,
-          targetCurrency,
-          currentBunkerPrice,
-        });
-
-        return reply.send({
-          success: true,
-          count: ratedQuotes.length,
-          quotes: ratedQuotes,
-        });
-      } catch (error: unknown) {
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleResolveQuoteTariff,
   );
 
   fastify.post<{ Params: { id: string } }>(
@@ -1280,25 +628,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const { id } = request.params;
-        const result = await TariffResolutionService.invalidateRateEarly(id);
-        return reply.send({
-          success: true,
-          message: "Rate invalidated early according to append-only policy",
-          result,
-        });
-      } catch (error: unknown) {
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        const code =
-          error instanceof Error && error.message.includes("not found")
-            ? 404
-            : 500;
-        return reply.code(code).send({ error: message });
-      }
-    },
+    handleInvalidateRateEarly,
   );
 
   fastify.post<{
@@ -1329,38 +659,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         },
       },
     },
-    async (request, reply) => {
-      try {
-        const {
-          buyRateTotal,
-          sellRateTotal,
-          minMarginPercent = 15.0,
-          currency = "USD",
-        } = request.body || {};
-
-        if (buyRateTotal === undefined || sellRateTotal === undefined) {
-          return reply.code(400).send({
-            error: "buyRateTotal and sellRateTotal are required numbers.",
-          });
-        }
-
-        const marginResult = TariffResolutionService.evaluateQuoteMargin(
-          buyRateTotal,
-          sellRateTotal,
-          minMarginPercent,
-          currency,
-        );
-
-        return reply.send({
-          success: true,
-          margin: marginResult,
-        });
-      } catch (error: unknown) {
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
-      }
-    },
+    handleValidateQuoteMargin,
   );
 };
 
