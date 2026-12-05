@@ -24,7 +24,25 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # 2. Cleanup step runs if PR is closed
+      # 2. Skip frontend preview rebuild on docs/workflow/backend-only changes
+      - name: Classify changed files for preview relevance
+        id: filter
+        if: ${{ github.event.action != 'closed' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
+          relevant=$(printf '%s\n' "$files" | grep -vE '^(docs/|LICENSE$|[^/]*\.md$|\.github/workflows/|tests/)' | head -n1 || true)
+          if [ -z "$files" ] || [ -n "$relevant" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Docs/workflow/test-only PR: skipping PR preview SPA build."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # 3. Cleanup step runs if PR is closed
       - name: Cleanup Preview on PR Close
         if: ${{ github.event.action == 'closed' }}
         uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1.8.2
@@ -35,31 +53,31 @@ jobs:
           action: remove
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      # 3. Setup and Build steps run only if PR is active
+      # 4. Setup and Build steps run only if PR is active and touches UI/app files
       - name: Setup pnpm
-        if: ${{ github.event.action != 'closed' }}
+        if: ${{ github.event.action != 'closed' && steps.filter.outputs.build == 'true' }}
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node.js
-        if: ${{ github.event.action != 'closed' }}
+        if: ${{ github.event.action != 'closed' && steps.filter.outputs.build == 'true' }}
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
           cache: "pnpm"
 
       - name: Install Dependencies
-        if: ${{ github.event.action != 'closed' }}
+        if: ${{ github.event.action != 'closed' && steps.filter.outputs.build == 'true' }}
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build PR Preview SPA
-        if: ${{ github.event.action != 'closed' }}
+        if: ${{ github.event.action != 'closed' && steps.filter.outputs.build == 'true' }}
         env:
           VITE_BASE_PATH: "/Atlas-Logistics/pr-preview/pr-${{ github.event.number }}/"
           VITE_API_URL: "${{ secrets.VITE_API_URL || 'https://atlas-backend-100198375762.europe-west1.run.app/api' }}"
         run: pnpm run build
 
       - name: Deploy PR Preview to gh-pages
-        if: ${{ github.event.action != 'closed' }}
+        if: ${{ github.event.action != 'closed' && steps.filter.outputs.build == 'true' }}
         uses: rossjrw/pr-preview-action@873417d2df72380da1f3978378fb58560bcde976 # v1.8.2
         with:
           source-dir: ./packages/frontend/dist

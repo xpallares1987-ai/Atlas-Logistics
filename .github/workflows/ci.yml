@@ -18,6 +18,8 @@ on:
       - '.github/workflows/label.yml'
       - '.github/workflows/project-sync.yml'
       - '.github/workflows/db-push.yml'
+      - '.github/workflows/dependabot.yml'
+      - '.github/workflows/test-bitwarden.yml'
   # No paths-ignore on pull_request: the ruleset requires these checks, and a
   # workflow skipped by path filters leaves them pending forever. Docs-only PRs
   # are detected by the `changes` job below and the heavy jobs are skipped
@@ -65,7 +67,7 @@ jobs:
             echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           files=$(gh api --paginate "repos/$REPO/pulls/$PR/files?per_page=100" --jq '.[].filename')
-          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|LICENSE$|[^/]*\.md$|\.github/workflows/(wiki-sync|cache-clean|dependency-review|scorecard|stale|release|label|project-sync|db-push)\.yml$)' | head -n1 || true)
+          code=$(printf '%s\n' "$files" | grep -vE '^(docs/|LICENSE$|[^/]*\.md$|\.github/workflows/(wiki-sync|cache-clean|dependency-review|scorecard|stale|release|label|project-sync|db-push|dependabot|test-bitwarden)\.yml$)' | head -n1 || true)
           if [ -z "$files" ] || [ -n "$code" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
@@ -99,6 +101,14 @@ jobs:
       - name: Verify 1,000-line file size limit (ADR 0020)
         run: pnpm run check:file-sizes
 
+      - name: Verify frontend-to-backend /api contracts (warn mode until P1 merges)
+        run: |
+          if [ -f scripts/check-api-contracts.mjs ]; then
+            node scripts/check-api-contracts.mjs || echo "::warning title=API Contract Check::Mismatches reported (non-blocking until EdiIntegrationModule fixes merge)"
+          else
+            echo "scripts/check-api-contracts.mjs not present yet — skipping until Lane C lands."
+          fi
+
       - name: Lint with ESLint
         run: pnpm run lint
 
@@ -112,7 +122,14 @@ jobs:
       - name: Build monorepo
         run: pnpm run build
 
+      - name: Check Bitwarden secret availability
+        id: bws-check
+        env:
+          HAS_BWS: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
+        run: echo "available=${HAS_BWS}" >> "$GITHUB_OUTPUT"
+
       - name: Fetch Secrets from Bitwarden Secrets Manager
+        if: steps.bws-check.outputs.available == 'true'
         uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2.1.0
         with:
           access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
@@ -125,14 +142,22 @@ jobs:
 
       - name: Prepare database for tests
         run: |
+          JWT_VAL="${JWT_SECRET:-$(openssl rand -hex 32)}"
+          COOKIE_VAL="${COOKIE_SECRET:-$(openssl rand -hex 32)}"
+          GEMINI_VAL="${GEMINI_API_KEY:-ci-ephemeral-gemini-test-key}"
+          CARTO_VAL="${CARTO_API_KEY:-ci-ephemeral-carto-test-key}"
+          if [ -z "${JWT_SECRET:-}" ]; then
+            echo "::add-mask::$JWT_VAL"
+            echo "::add-mask::$COOKIE_VAL"
+          fi
           mkdir -p data
           cat <<EOF > .env.local
           NODE_ENV=test
           DATABASE_URL=file:./data/dev.db
-          JWT_SECRET=${JWT_SECRET}
-          COOKIE_SECRET=${COOKIE_SECRET}
-          GEMINI_API_KEY=${GEMINI_API_KEY}
-          CARTO_API_KEY=${CARTO_API_KEY}
+          JWT_SECRET=${JWT_VAL}
+          COOKIE_SECRET=${COOKIE_VAL}
+          GEMINI_API_KEY=${GEMINI_VAL}
+          CARTO_API_KEY=${CARTO_VAL}
           USE_REDIS_MOCK=true
           EOF
           pnpm run db:migrate
@@ -183,7 +208,14 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Check Bitwarden secret availability
+        id: bws-check
+        env:
+          HAS_BWS: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
+        run: echo "available=${HAS_BWS}" >> "$GITHUB_OUTPUT"
+
       - name: Fetch Secrets from Bitwarden Secrets Manager
+        if: steps.bws-check.outputs.available == 'true'
         uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2.1.0
         with:
           access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
@@ -196,14 +228,22 @@ jobs:
 
       - name: Prepare database for tests
         run: |
+          JWT_VAL="${JWT_SECRET:-$(openssl rand -hex 32)}"
+          COOKIE_VAL="${COOKIE_SECRET:-$(openssl rand -hex 32)}"
+          GEMINI_VAL="${GEMINI_API_KEY:-ci-ephemeral-gemini-test-key}"
+          CARTO_VAL="${CARTO_API_KEY:-ci-ephemeral-carto-test-key}"
+          if [ -z "${JWT_SECRET:-}" ]; then
+            echo "::add-mask::$JWT_VAL"
+            echo "::add-mask::$COOKIE_VAL"
+          fi
           mkdir -p data
           cat <<EOF > .env.local
           NODE_ENV=test
           DATABASE_URL=file:./data/dev.db
-          JWT_SECRET=${JWT_SECRET}
-          COOKIE_SECRET=${COOKIE_SECRET}
-          GEMINI_API_KEY=${GEMINI_API_KEY}
-          CARTO_API_KEY=${CARTO_API_KEY}
+          JWT_SECRET=${JWT_VAL}
+          COOKIE_SECRET=${COOKIE_VAL}
+          GEMINI_API_KEY=${GEMINI_VAL}
+          CARTO_API_KEY=${CARTO_VAL}
           USE_REDIS_MOCK=true
           EOF
           pnpm run db:migrate
@@ -346,6 +386,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
+    outputs:
+      spec-count: ${{ steps.e2e-count.outputs.count }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -382,7 +424,14 @@ jobs:
       # tsx and the frontend with the Vite dev server, and workspace packages
       # resolve to src/, so build output was never used. The build itself is
       # verified by the static-checks job.
+      - name: Check Bitwarden secret availability
+        id: bws-check
+        env:
+          HAS_BWS: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
+        run: echo "available=${HAS_BWS}" >> "$GITHUB_OUTPUT"
+
       - name: Fetch Secrets from Bitwarden Secrets Manager for E2E
+        if: steps.bws-check.outputs.available == 'true'
         uses: bitwarden/sm-action@f1de238fc00c738c56140796018be9084c2b5d21 # v2.1.0
         with:
           access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
@@ -395,18 +444,36 @@ jobs:
 
       - name: Prepare database for E2E
         run: |
+          JWT_VAL="${JWT_SECRET:-$(openssl rand -hex 32)}"
+          COOKIE_VAL="${COOKIE_SECRET:-$(openssl rand -hex 32)}"
+          GEMINI_VAL="${GEMINI_API_KEY:-ci-ephemeral-gemini-test-key}"
+          CARTO_VAL="${CARTO_API_KEY:-ci-ephemeral-carto-test-key}"
+          if [ -z "${JWT_SECRET:-}" ]; then
+            echo "::add-mask::$JWT_VAL"
+            echo "::add-mask::$COOKIE_VAL"
+            {
+              echo "JWT_SECRET=$JWT_VAL"
+              echo "COOKIE_SECRET=$COOKIE_VAL"
+              echo "GEMINI_API_KEY=$GEMINI_VAL"
+              echo "CARTO_API_KEY=$CARTO_VAL"
+            } >> "$GITHUB_ENV"
+          fi
           mkdir -p data
           cat <<EOF > .env.local
           NODE_ENV=test
           DATABASE_URL=file:./data/dev.db
-          JWT_SECRET=${JWT_SECRET}
-          COOKIE_SECRET=${COOKIE_SECRET}
-          GEMINI_API_KEY=${GEMINI_API_KEY}
-          CARTO_API_KEY=${CARTO_API_KEY}
+          JWT_SECRET=${JWT_VAL}
+          COOKIE_SECRET=${COOKIE_VAL}
+          GEMINI_API_KEY=${GEMINI_VAL}
+          CARTO_API_KEY=${CARTO_VAL}
           USE_REDIS_MOCK=true
           EOF
           pnpm run db:migrate
           pnpm run db:seed
+
+      - name: Count Playwright E2E specs
+        id: e2e-count
+        run: echo "count=$(find tests/e2e -name '*.spec.ts' | wc -l | tr -d ' ')" >> "$GITHUB_OUTPUT"
 
       - name: Run Playwright E2E tests
         run: pnpm run test:e2e
@@ -489,7 +556,7 @@ jobs:
           cat << 'EOF' >> $GITHUB_STEP_SUMMARY
           ### 🚀 CI/CD Pipeline Execution Summary
           - **Monorepo Lint, Type-Check & Unit Tests**: ✅ Passed
-          - **End-to-End Playwright Tests (110 specs)**: ✅ Passed
+          - **End-to-End Playwright Tests (${{ needs.e2e-tests.outputs.spec-count || 'all' }} spec files)**: ✅ Passed
           - **Production Compose Configuration Validation**: ✅ Verified (`docker-compose.prod.yml`)
           - **Container Images (GHCR / Docker Hub)**: ✅ Published (`atlas-frontend`, `atlas-backend`, `atlas-worker`)
           - **SLSA v1.0 Provenance Gate**: 🛡️ Cryptographically Verified & Enforced (`verify-provenance`)
