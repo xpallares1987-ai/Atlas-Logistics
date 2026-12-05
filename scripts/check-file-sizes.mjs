@@ -17,6 +17,9 @@
  * Usage:
  *   node scripts/check-file-sizes.mjs            # repository-wide check (CI)
  *   node scripts/check-file-sizes.mjs <dir>      # report-only scan of <dir>
+ *
+ * Files between warnLines (default 900) and the limit are reported as
+ * warnings (GitHub ::warning annotations on CI); they never fail the check.
  */
 
 import { execFileSync } from "node:child_process";
@@ -25,6 +28,13 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 export const DEFAULT_MAX_LINES = 1000;
+
+/**
+ * Early warning: a file that is not allowlisted and has more than this many
+ * lines (but is still within the limit) is reported as a warning, never a
+ * failure, so it can be split before it blocks a pull request.
+ */
+export const DEFAULT_WARN_LINES = 900;
 
 export const SOURCE_EXTENSIONS = [
   ".ts",
@@ -171,13 +181,14 @@ export function loadAllowlist(allowlistPath = ALLOWLIST_PATH) {
   const raw = JSON.parse(fs.readFileSync(allowlistPath, "utf-8"));
   return {
     maxLines: raw.maxLines ?? DEFAULT_MAX_LINES,
+    warnLines: raw.warnLines ?? DEFAULT_WARN_LINES,
     files: raw.files ?? {},
   };
 }
 
 /**
  * Checks every source file against the limit and the allowlist ratchet.
- * @returns {{ scannedCount: number, maxLines: number, problems: Array<{file: string, kind: string, lines: number|null, allowed: number|null, message: string}>, allowlisted: Array<{file: string, lines: number, allowed: number}>, passed: boolean }}
+ * @returns {{ scannedCount: number, maxLines: number, warnLines: number, problems: Array<{file: string, kind: string, lines: number|null, allowed: number|null, message: string}>, warnings: Array<{file: string, lines: number, message: string}>, allowlisted: Array<{file: string, lines: number, allowed: number}>, passed: boolean }}
  */
 export function checkRepositoryFileSizes({
   rootDir = REPO_ROOT,
@@ -185,8 +196,10 @@ export function checkRepositoryFileSizes({
   files = listSourceFiles(rootDir),
 } = {}) {
   const { maxLines } = allowlist;
+  const warnLines = allowlist.warnLines ?? DEFAULT_WARN_LINES;
   const allowed = allowlist.files;
   const problems = [];
+  const warnings = [];
   const allowlisted = [];
   const seen = new Set();
 
@@ -203,6 +216,12 @@ export function checkRepositoryFileSizes({
           lines,
           allowed: maxLines,
           message: `${lines} lines, limit is ${maxLines}. Split the file (ADR 0020).`,
+        });
+      } else if (lines > warnLines) {
+        warnings.push({
+          file: rel,
+          lines,
+          message: `${lines} lines, ${maxLines - lines} left before the ${maxLines}-line limit. Plan a split (ADR 0020).`,
         });
       }
     } else if (lines <= maxLines) {
@@ -241,11 +260,14 @@ export function checkRepositoryFileSizes({
 
   problems.sort((a, b) => a.file.localeCompare(b.file));
   allowlisted.sort((a, b) => b.lines - a.lines);
+  warnings.sort((a, b) => b.lines - a.lines);
 
   return {
     scannedCount: files.length,
     maxLines,
+    warnLines,
     problems,
+    warnings,
     allowlisted,
     passed: problems.length === 0,
   };
@@ -274,6 +296,21 @@ if (isMain) {
     `File size guardrail (ADR 0020): ${result.scannedCount} source files, limit ${result.maxLines} lines, ` +
       `${result.allowlisted.length} allowlisted legacy file(s).`,
   );
+
+  if (result.warnings.length > 0) {
+    console.log(
+      `
+${result.warnings.length} file(s) over the ${result.warnLines}-line early warning:`,
+    );
+    for (const w of result.warnings) {
+      console.log(`  ${w.file}: ${w.message}`);
+      if (process.env.GITHUB_ACTIONS === "true") {
+        console.log(
+          `::warning file=${w.file},title=File size early warning::${w.message}`,
+        );
+      }
+    }
+  }
 
   if (result.passed) {
     console.log("OK: no new oversized files and no allowlisted file grew.");

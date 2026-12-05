@@ -138,6 +138,29 @@ describe("Repository file size guardrail (checkRepositoryFileSizes)", () => {
     ]);
   });
 
+  it("warns, without failing, about non-allowlisted files close to the limit", () => {
+    fs.rmSync(rootDir, { recursive: true, force: true });
+    const files = { "near.ts": 9, "ok.ts": 8, "legacy.ts": 12 };
+    for (const [rel, n] of Object.entries(files)) write(rel, n);
+    const result = checkRepositoryFileSizes({
+      rootDir,
+      allowlist: { maxLines: 10, warnLines: 8, files: { "legacy.ts": 12 } },
+      files: Object.keys(files),
+    });
+    expect(result.passed).toBe(true);
+    expect(result.warnLines).toBe(8);
+    expect(result.warnings.map((w) => w.file)).toEqual(["near.ts"]);
+    expect(result.warnings[0].message).toContain(
+      "1 left before the 10-line limit",
+    );
+  });
+
+  it("defaults the early warning to 900 lines", () => {
+    const result = run({ "a.ts": 5 }, {});
+    expect(result.warnLines).toBe(900);
+    expect(result.warnings).toEqual([]);
+  });
+
   it("keeps the real repository within the limit and the allowlist", () => {
     const result = checkRepositoryFileSizes();
     expect(result.problems).toEqual([]);
