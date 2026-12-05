@@ -1,1 +1,0 @@
-export{t as Webhooks,t as default}from"./Webhooks-BuqBY2H1.js";
