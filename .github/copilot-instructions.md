@@ -45,7 +45,7 @@ pnpm run audit:innerhtml         # Zero-innerHTML / Zero-dangerouslySetInnerHTML
 pnpm run audit:naming            # DRY file & folder naming convention guardrail
 pnpm run audit:ddl-drift         # Zero SQLite DDL schema drift check
 pnpm run audit:links             # Markdown relative link integrity check
-pnpm run check:file-sizes        # Page module <1,000 lines guardrail (ADR 0020)
+pnpm run check:file-sizes        # Repo-wide <1,000 lines per source file, allowlist ratchet (ADR 0020)
 pnpm run test:backup-restore     # SQLite VACUUM INTO backup & disaster recovery test
 ```
 

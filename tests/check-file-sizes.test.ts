@@ -1,8 +1,12 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect } from "vitest";
 import path from "node:path";
 import fs from "node:fs";
 
-import { scanFileSizes } from "../scripts/check-file-sizes.mjs";
+import {
+  checkRepositoryFileSizes,
+  countFileLines,
+  scanFileSizes,
+} from "../scripts/check-file-sizes.mjs";
 
 describe("File Size Guardrail (scanFileSizes)", () => {
   it("should detect files exceeding the line limit threshold", () => {
@@ -66,5 +70,77 @@ describe("File Size Guardrail (scanFileSizes)", () => {
     } finally {
       fs.rmSync(testDir, { recursive: true, force: true });
     }
+  });
+});
+
+describe("Repository file size guardrail (checkRepositoryFileSizes)", () => {
+  const rootDir = path.resolve(
+    process.cwd(),
+    "tests/fixtures/file-size-ratchet",
+  );
+  const write = (rel: string, lines: number) => {
+    const full = path.join(rootDir, rel);
+    fs.mkdirSync(path.dirname(full), { recursive: true });
+    fs.writeFileSync(
+      full,
+      Array.from({ length: lines }, (_, i) => `const l${i} = ${i};`).join(
+        "\n",
+      ) + "\n",
+    );
+  };
+  const run = (
+    files: Record<string, number>,
+    allowed: Record<string, number>,
+  ) => {
+    fs.rmSync(rootDir, { recursive: true, force: true });
+    for (const [rel, n] of Object.entries(files)) write(rel, n);
+    return checkRepositoryFileSizes({
+      rootDir,
+      allowlist: { maxLines: 10, files: allowed },
+      files: Object.keys(files),
+    });
+  };
+
+  afterEach(() => fs.rmSync(rootDir, { recursive: true, force: true }));
+
+  it("counts a trailing newline as the end of the last line, not a new one", () => {
+    write("a.ts", 10);
+    expect(countFileLines(path.join(rootDir, "a.ts"))).toBe(10);
+  });
+
+  it("passes files at the limit and allowlisted files at or under their cap", () => {
+    const result = run({ "a.ts": 10, "b.ts": 14 }, { "b.ts": 15 });
+    expect(result.passed).toBe(true);
+    expect(result.allowlisted).toEqual([
+      { file: "b.ts", lines: 14, allowed: 15 },
+    ]);
+  });
+
+  it("fails a new file over the limit", () => {
+    const result = run({ "a.ts": 11 }, {});
+    expect(result.problems).toMatchObject([
+      { file: "a.ts", kind: "over-limit", lines: 11 },
+    ]);
+  });
+
+  it("fails an allowlisted file that grows past its cap", () => {
+    const result = run({ "b.ts": 16 }, { "b.ts": 15 });
+    expect(result.problems).toMatchObject([
+      { file: "b.ts", kind: "grew", lines: 16, allowed: 15 },
+    ]);
+  });
+
+  it("fails stale entries for files back under the limit or deleted", () => {
+    const result = run({ "b.ts": 9 }, { "b.ts": 15, "gone.ts": 20 });
+    expect(result.problems.map((p) => [p.file, p.kind])).toEqual([
+      ["b.ts", "stale-entry"],
+      ["gone.ts", "stale-entry"],
+    ]);
+  });
+
+  it("keeps the real repository within the limit and the allowlist", () => {
+    const result = checkRepositoryFileSizes();
+    expect(result.problems).toEqual([]);
+    expect(result.scannedCount).toBeGreaterThan(1000);
   });
 });

@@ -54,6 +54,8 @@ Implemented an automated verification script at `scripts/check-file-sizes.mjs`, 
 ```
 The scanner reports files exceeding the 1,000-line threshold in formatted tables and runs as part of pre-commit and CI quality checks.
 
+**Amendment (2026-12-05): repository-wide enforcement in CI.** The limit now applies to every TypeScript and JavaScript source file in the repository (`src/`, `packages/`, `scripts/`, `tests/` and root config files; build output, `drizzle/` and `docs/` are excluded), not only page modules. `pnpm run check:file-sizes` runs in the `Lint, Type Check & Build` CI job and fails the build. Files that were already over the limit are listed in `scripts/file-size-allowlist.json` with their line count at that time, and the allowlist works as a ratchet: a file not on it fails above 1,000 lines, an allowlisted file fails if it grows past its recorded count, and an entry must be deleted once its file is split under the limit. The allowlist can only shrink.
+
 ---
 
 ## Results & Impact Metrics
