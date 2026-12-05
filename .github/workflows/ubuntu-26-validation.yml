@@ -5,11 +5,13 @@ on:
     # Run weekly on Mondays at 03:00 UTC
     - cron: '0 3 * * 1'
   workflow_dispatch:
-  pull_request:
+  push:
+    branches:
+      - main
     paths:
       - 'package.json'
       - 'pnpm-lock.yaml'
-      - '.github/workflows/**'
+      - '.github/workflows/ubuntu-26-validation.yml'
       - 'scripts/**'
 
 concurrency:
