@@ -1,17 +1,5 @@
 {
   "$comment": "ADR 0020 legacy files over the 1,000-line limit, with their line count when the CI check was added. Entries may only be removed or lowered: split a file, then delete its entry.",
   "maxLines": 1000,
-  "files": {
-    "src/modules/customs/customs.routes.ts": 1222,
-    "src/modules/fueleu/fueleu.routes.ts": 1331,
-    "src/modules/incoterms/incoterms-matrix.service.ts": 1294,
-    "src/modules/smart-contracts/smart-contracts.routes.ts": 1269,
-    "src/modules/trade-finance/trade-finance.routes.ts": 1170,
-    "src/routes/addresses.routes.ts": 1397,
-    "src/routes/ai.routes.ts": 1259,
-    "src/routes/auth.routes.ts": 1281,
-    "src/routes/edi.routes.ts": 1300,
-    "src/routes/quotes.routes.ts": 1367,
-    "src/services/booking-lifecycle.service.ts": 1396
-  }
+  "files": {}
 }
