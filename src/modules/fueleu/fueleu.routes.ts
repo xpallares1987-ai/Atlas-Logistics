@@ -6,7 +6,6 @@
 
 import { FastifyPluginAsync } from "fastify";
 import {
-  FUELEU_TAG,
   CALCULATE_FUELEU_SCHEMA,
   CALCULATE_ETS_SCHEMA,
   UPDATE_VOYAGE_STATUS_SCHEMA,
@@ -44,33 +43,19 @@ import {
   handleGetRegistryTransactionXml,
 } from "./registry-handlers.js";
 import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
-import { db } from "../../db/index.js";
-import * as schema from "../../db/schema/index.js";
-import { eq, desc } from "drizzle-orm";
-import {
-  FuelEuCalculatorService,
-  FuelConsumptionItem,
-} from "./fueleu-calculator.service.js";
-import { EtsMaritimeService, MaritimeScope } from "./ets-maritime.service.js";
-import { ThetisMrvXmlService } from "./thetis-mrv-xml.service.js";
-import { PDFService } from "../../services/pdf.service.js";
-import { CarbonInsettingLedgerService } from "../carbon-insetting/carbon-insetting-ledger.service.js";
-import { EtsGreenBafSettlementService } from "./ets-green-baf-settlement.service.js";
-import { FuelEuPoolService } from "./fueleu-pool.service.js";
-import { FuelEuFlexibilityService } from "./fueleu-flexibility.service.js";
-import { UnionRegistrySurrenderService } from "./union-registry-surrender.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   OPENAPI_ID_PARAMS_SCHEMA,
   buildErrorResponses,
-  getErrorMessage,
   openApiObject,
 } from "../../routes/openapi.schemas.js";
 
 // ============================================================================
 // 1. OPENAPI SHARED ROUTE SCHEMAS
 // ============================================================================
+
+const FUELEU_TAG = ["FuelEU Maritime & EU ETS"] as const;
 
 // ============================================================================
 // 2. FASTIFY ROUTE PLUGIN REGISTRATION
