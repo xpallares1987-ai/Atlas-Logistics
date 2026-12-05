@@ -12,16 +12,6 @@
     "src/routes/auth.routes.ts": 1281,
     "src/routes/edi.routes.ts": 1300,
     "src/routes/quotes.routes.ts": 1367,
-    "src/scm/contexts/automation/workflow-rules.context.ts": 1447,
-    "src/scm/contexts/control-engines/control-engines.context.ts": 1185,
-    "src/scm/contexts/finance-billing/finance-billing.context.ts": 1121,
-    "src/scm/contexts/operational-core/operational-core.context.ts": 1083,
-    "src/scm/contexts/operational-intelligence/shipment360.projector.ts": 1044,
-    "src/scm/contexts/trade-consolidation/trade-consolidation.context.ts": 1358,
-    "src/scm/contexts/workflow-engine/workflow-engine.context.ts": 1051,
-    "src/scm/engines/customs-valuation-transfer-pricing.engine.ts": 1172,
-    "src/scm/engines/mobility-package-compliance.engine.ts": 1192,
-    "src/services/booking-lifecycle.service.ts": 1396,
-    "tests/scm-control-engines.test.ts": 1501
+    "src/services/booking-lifecycle.service.ts": 1396
   }
 }
