@@ -213,7 +213,7 @@ export default function EdiIntegrationModule() {
 
   const fetchDcsaSubscriptions = async () => {
     try {
-      const res = await fetch("/api/dcsa/subscriptions");
+      const res = await fetch("/api/dcsa/event-subscriptions");
       if (res.ok) {
         const data = await res.json();
         setDcsaSubscriptions(data.data || []);
@@ -295,7 +295,7 @@ export default function EdiIntegrationModule() {
   const handleCreateSubscription = async () => {
     setIsSubmittingSub(true);
     try {
-      const res = await fetch("/api/dcsa/subscriptions", {
+      const res = await fetch("/api/dcsa/event-subscriptions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
