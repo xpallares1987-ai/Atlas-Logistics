@@ -255,22 +255,14 @@ export default function EdiIntegrationModule() {
         carrierCode: simCarrier,
         eventType: simEventType,
         eventTypeCode: simEventTypeCode,
-        eventDateTime: new Date().toISOString(),
-        eventClassifierCode: "ACT",
-        carrierBookingReference: simBookingRef,
-        equipmentReference: simContainerNum,
-        unLocationCode: simLocode,
-        vesselName:
-          simCarrier === "MSCU"
-            ? "MSC ISABELLA"
-            : simCarrier === "MAEU"
-              ? "MAERSK MC-KINNEY MOLLER"
-              : "CMA CGM ANTOINE DE SAINT EXUPERY",
-        carrierVoyageNumber: "2604W",
+        bookingReference: simBookingRef,
+        containerNumber: simContainerNum,
+        locode: simLocode,
+        isDisruption: simIsDisruption,
         disruptionReason: simIsDisruption ? simDisruptionReason : undefined,
       };
 
-      const res = await fetch("/api/dcsa/simulate-carrier-event", {
+      const res = await fetch("/api/dcsa/simulate-event", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(eventPayload),
@@ -331,11 +323,11 @@ export default function EdiIntegrationModule() {
       const res = await fetch("/api/edi/parse", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload: ediInput }),
+        body: JSON.stringify({ rawPayload: ediInput }),
       });
       const data = await res.json();
       if (data.success) {
-        setParseResult(data.data);
+        setParseResult(data.data ?? data);
       } else {
         alert(`Error de parsing: ${data.error}`);
       }
@@ -352,14 +344,27 @@ export default function EdiIntegrationModule() {
     if (!ediInput.trim()) return;
     setIsProcessing(true);
     try {
-      const res = await fetch("/api/edi/process-inbound", {
+      const res = await fetch("/api/edi/inbound", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ payload: ediInput }),
+        body: JSON.stringify({ rawPayload: ediInput }),
       });
       const data = await res.json();
       if (data.success) {
-        setProcessResult(data.data);
+        const resultData = data.data ?? data;
+        setProcessResult(
+          resultData.interchange
+            ? resultData
+            : {
+                ...resultData,
+                interchange: {
+                  controlNumber: resultData.controlNumber,
+                  senderId: resultData.senderId,
+                  receiverId: resultData.receiverId,
+                  ackStatus: resultData.status,
+                },
+              },
+        );
         await fetchInterchanges();
       } else {
         alert(`Error de procesamiento inbound: ${data.error}`);
@@ -377,100 +382,140 @@ export default function EdiIntegrationModule() {
     setIsGenerating(true);
     setOutboundResult(null);
     try {
-      let endpoint = "/api/edi/generate/304";
-      let payloadData: Record<string, unknown> = {};
+      const endpoint = "/api/edi/generate";
+      let instructionData: Record<string, unknown> = {};
 
       if (outboundFormat === "304") {
-        endpoint = "/api/edi/generate/304";
-        payloadData = {
-          bookingNumber: bookingRef,
-          shipper: consignorName,
-          consignee: consigneeName,
-          portOfLoading: originLocode,
-          portOfDischarge: destLocode,
-          cargoDescription: cargoDesc,
-          containers: [
-            {
-              containerNumber: containerNum,
-              sealNumber: sealNum,
-              grossWeightKg: vgmWeightKg,
-              tareWeightKg: 3820,
-              vgmWeightKg,
-              vgmVerificationMethod: vgmMethod,
-              vgmAuthorizedPerson: vgmPerson,
-            },
-          ],
-          vessel: vesselName,
-          voyage: voyageNum,
+        instructionData = {
+          bookingReference: bookingRef,
+          billOfLadingNumber: billOfLading,
+          carrierScac: simCarrier,
+          vesselName,
+          voyageNumber: voyageNum,
+          shipper: {
+            name: consignorName,
+            address: "Muelle Principe Felipe",
+            city: "Valencia",
+            state: "VC",
+            postalCode: "46024",
+            countryCode: "ES",
+          },
+          consignee: {
+            name: consigneeName,
+            address: "1200 Port Newark Ave",
+            city: "Newark",
+            state: "NJ",
+            postalCode: "07114",
+            countryCode: "US",
+          },
+          portOfLoading: { locode: originLocode, portName: originLocode },
+          portOfDischarge: { locode: destLocode, portName: destLocode },
+          container: {
+            containerNumber: containerNum,
+            sealNumber: sealNum,
+            equipmentType: "40HC",
+            grossWeightKg: vgmWeightKg,
+            tareWeightKg: 3820,
+            verifiedGrossMassKg: vgmWeightKg,
+            vgmVerificationMethod: vgmMethod,
+            vgmAuthorizedPerson: vgmPerson,
+          },
+          cargo: {
+            description: cargoDesc,
+            packageCount: 24,
+            packageType: "PLT",
+            grossWeightKg: vgmWeightKg,
+            volumeCbm: 32,
+          },
         };
       } else if (outboundFormat === "310") {
-        endpoint = "/api/edi/generate/310";
-        payloadData = {
+        instructionData = {
           invoiceNumber,
-          bookingNumber: bookingRef,
-          billOfLading,
+          invoiceDate: new Date().toISOString().slice(0, 10).replace(/-/g, ""),
+          bookingReference: bookingRef,
+          billOfLadingNumber: billOfLading,
+          carrierScac: simCarrier,
           currency,
-          carrierName: vesselName,
-          shipper: consignorName,
-          consignee: consigneeName,
+          shipper: { name: consignorName, city: "Valencia", countryCode: "ES" },
+          consignee: { name: consigneeName, city: "New York", countryCode: "US" },
           portOfLoading: originLocode,
           portOfDischarge: destLocode,
-          freightCharges: [
+          lineItems: [
             {
-              chargeType: "BASIC_FREIGHT",
-              description: "Ocean Freight 40HC",
+              chargeCode: "BAS",
+              chargeDescription: "Ocean Freight 40HC",
+              rate: baseFreightRate,
+              basis: "LUMP_SUM",
               amount: baseFreightRate,
-              rateOrBasis: "LUMP_SUM",
             },
             {
-              chargeType: "BAF",
-              description: "Bunker Adjustment Factor",
+              chargeCode: "BAF",
+              chargeDescription: "Bunker Adjustment Factor",
+              rate: bafAmount,
+              basis: "SURCHARGE",
               amount: bafAmount,
-              rateOrBasis: "SURCHARGE",
             },
             {
-              chargeType: "THC",
-              description: "Terminal Handling Charges POL",
+              chargeCode: "THC",
+              chargeDescription: "Terminal Handling Charges POL",
+              rate: thcAmount,
+              basis: "SURCHARGE",
               amount: thcAmount,
-              rateOrBasis: "SURCHARGE",
             },
           ],
-          containers: [
-            {
-              containerNumber: containerNum,
-              grossWeightKg: vgmWeightKg,
-            },
-          ],
+          totalAmount: baseFreightRate + bafAmount + thcAmount,
+          totalWeightKg: vgmWeightKg,
+          totalVolumeCbm: 32,
         };
       } else if (outboundFormat === "IFTMIN") {
-        endpoint = "/api/edi/generate/iftmin";
-        payloadData = {
-          bookingNumber: bookingRef,
-          shipper: consignorName,
-          consignee: consigneeName,
-          portOfLoading: originLocode,
-          portOfDischarge: destLocode,
+        instructionData = {
+          bookingReference: bookingRef,
+          consignor: { name: consignorName, city: "Valencia", country: "ES" },
+          consignee: { name: consigneeName, city: "New York", country: "US" },
+          portOfLoading: { code: originLocode, name: originLocode },
+          portOfDischarge: { code: destLocode, name: destLocode },
           cargoDescription: cargoDesc,
           grossWeightKg: vgmWeightKg,
+          totalVolumeCbm: 32,
           containerNumber: containerNum,
+          containerType: "45G1",
         };
       } else {
-        endpoint = "/api/edi/generate/204";
-        payloadData = {
-          shipmentId: bookingRef,
-          shipper: consignorName,
-          consignee: consigneeName,
-          originLocation: originLocode,
-          destinationLocation: destLocode,
+        const today = new Date();
+        const delivery = new Date(today.getTime() + 3 * 86_400_000);
+        instructionData = {
+          bookingReference: bookingRef,
+          carrierScac: "KNIG",
+          shipper: {
+            name: consignorName,
+            address: "Zona Franca 12",
+            city: "Valencia",
+            state: "VC",
+            postalCode: "46024",
+          },
+          consignee: {
+            name: consigneeName,
+            address: "1200 Port Newark Ave",
+            city: "Newark",
+            state: "NJ",
+            postalCode: "07114",
+          },
+          pickupDate: today.toISOString().slice(0, 10).replace(/-/g, ""),
+          deliveryDate: delivery.toISOString().slice(0, 10).replace(/-/g, ""),
           cargoDescription: cargoDesc,
-          weightLbs: Math.round(vgmWeightKg * 2.20462),
+          totalWeightLbs: Math.round(vgmWeightKg * 2.20462),
+          totalQuantity: 24,
         };
       }
 
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payloadData),
+        body: JSON.stringify({
+          format: outboundFormat,
+          bookingReference: bookingRef,
+          instructionData,
+        }),
       });
 
       const data = await res.json();
