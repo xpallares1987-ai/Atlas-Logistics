@@ -6,8 +6,6 @@
     "packages/frontend/src/components/documents/Tab/OcrStudio.tsx": 1224,
     "packages/frontend/src/components/layout/AppRoutes.tsx": 1058,
     "packages/frontend/src/components/layout/Sidebar.tsx": 1223,
-    "packages/rate-comparer/src/components/ComparisonTable.tsx": 2033,
-    "packages/rate-comparer/src/components/RateChart.tsx": 2267,
     "packages/shared/src/port-congestion.ts": 1060,
     "packages/ui/src/components/Modal/Address.tsx": 1560,
     "src/db/seeds/addresses.seed.ts": 2642,
