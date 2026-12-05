@@ -1,1 +1,0 @@
-export{t as Manifest,t as default}from"./Manifest-aQ47hk7V.js";
