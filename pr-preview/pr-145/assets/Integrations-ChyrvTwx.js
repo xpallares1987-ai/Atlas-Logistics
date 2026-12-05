@@ -1,1 +1,0 @@
-export{t as Integrations,t as default}from"./Integrations-C8-JK8_V.js";
