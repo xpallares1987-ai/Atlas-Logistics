@@ -6,7 +6,7 @@ Atlas Logistics centralizes mission-critical operations for international freigh
 
 The platform is architected as a modular monorepo combining a high-throughput Fastify backend, a modern Progressive Web App (PWA) host in `packages/frontend` (React 19, Vite, TailwindCSS), reusable design primitives in `packages/ui`, a client SDK in `packages/client-sdk`, shared cryptographic and domain types in `packages/shared`, and specialized modules for freight rate comparison, visual BPMN process modeling, and warehouse digital twin operations.
 
-![Atlas Logistics Status](https://img.shields.io/badge/Status-Active-success) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16834/badge)](https://www.bestpractices.dev/projects/16834) ![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-blue) ![pnpm](https://img.shields.io/badge/pnpm-v11-orange) ![Fastify](https://img.shields.io/badge/Fastify-5.2+-emerald) ![React](https://img.shields.io/badge/React-19-blue) ![ADRs](https://img.shields.io/badge/ADRs-42%20Accepted-purple) ![SLSA Provenance](https://img.shields.io/badge/SLSA%20v1.0-Build%20Level%202-brightgreen) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Atlas Logistics Status](https://img.shields.io/badge/Status-Active-success) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16834/badge)](https://www.bestpractices.dev/projects/16834) ![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-blue) ![pnpm](https://img.shields.io/badge/pnpm-v11-orange) ![Fastify](https://img.shields.io/badge/Fastify-5.2+-emerald) ![React](https://img.shields.io/badge/React-19-blue) ![ADRs](https://img.shields.io/badge/ADRs-77%20Accepted-purple) ![SLSA Provenance](https://img.shields.io/badge/SLSA%20v1.0-Build%20Level%202-brightgreen) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
 ---
 
@@ -14,7 +14,7 @@ The platform is architected as a modular monorepo combining a high-throughput Fa
 
 Atlas Logistics operates **100% locally with zero cloud subscription costs**, leveraging embedded, high-performance open technologies:
 
-- **Embedded Relational Persistence:** Drizzle ORM + SQLite / libSQL operating in Write-Ahead Logging (WAL) mode with mandatory foreign key enforcement (`PRAGMA foreign_keys = ON;`). 281 normalized domain tables cover parties, transport planning, multimodal execution, decarbonization, and treasury state.
+- **Embedded Relational Persistence:** Drizzle ORM + SQLite / libSQL operating in Write-Ahead Logging (WAL) mode with mandatory foreign key enforcement (`PRAGMA foreign_keys = ON;`). 304 relational SQLite tables cover parties, transport planning, multimodal execution, decarbonization, and treasury state.
 - **SCM Core & Workflow Engine:** Domain-Driven Design (DDD) with an atomic Transactional Outbox pattern, versioned workflow runtime with topological DAG cycle detection, and high-performance CQRS BFF read models (Shipment 360 and Operations Cockpit).
 - **Backend API Server:** Fastify 5 with JWT authentication (`@fastify/jwt`), Role-Based / Attribute-Based Access Control (RBAC/ABAC), 30 domain route modules with 306 OpenAPI endpoints, and real-time native WebSockets (`ws://`).
 - **Background Job Orchestration:** BullMQ + ioredis with transparent in-memory fallback for local single-process development without an external Redis instance.
@@ -49,7 +49,7 @@ flowchart TD
     subgraph DataLayer["Sovereign Local Persistence ($0 Cloud)"]
         DevDB[("Development Database<br/>data/dev.db (WAL Mode)")]
         ProdDB[("Production Database<br/>data/prod.db (/app/data/prod.db)")]
-        Drizzle["Drizzle ORM Engine<br/>281 Relational Tables"]
+        Drizzle["Drizzle ORM Engine<br/>304 Relational Tables"]
         Drizzle --> DevDB
         Drizzle --> ProdDB
     end
