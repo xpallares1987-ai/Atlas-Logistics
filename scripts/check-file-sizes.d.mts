@@ -21,6 +21,7 @@ export interface ScanFileSizesOptions {
 
 export interface FileSizeAllowlist {
   maxLines: number;
+  warnLines?: number;
   files: Record<string, number>;
 }
 
@@ -32,15 +33,24 @@ export interface FileSizeProblem {
   message: string;
 }
 
+export interface FileSizeWarning {
+  file: string;
+  lines: number;
+  message: string;
+}
+
 export interface RepositoryFileSizeResult {
   scannedCount: number;
   maxLines: number;
+  warnLines: number;
   problems: FileSizeProblem[];
+  warnings: FileSizeWarning[];
   allowlisted: Array<{ file: string; lines: number; allowed: number }>;
   passed: boolean;
 }
 
 export const DEFAULT_MAX_LINES: number;
+export const DEFAULT_WARN_LINES: number;
 export const SOURCE_EXTENSIONS: string[];
 
 export function countFileLines(filePath: string): number;
