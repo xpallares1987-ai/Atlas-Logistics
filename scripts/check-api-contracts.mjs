@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 
 /**
- * Atlas Logistics - Frontend/Backend API contract check
+ * @file check-api-contracts.mjs
+ * @description Atlas Logistics - Frontend/Backend API contract check.
+ * @module @atlas/scripts/check-api-contracts
+ * @see scripts/dump-api-routes.ts
  *
  * Every `/api/...` URL literal in the frontend packages must match a route the
  * Fastify backend really registers, with the same HTTP method. The backend
