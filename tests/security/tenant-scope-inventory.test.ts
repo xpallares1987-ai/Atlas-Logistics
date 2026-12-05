@@ -98,6 +98,28 @@ const SCOPED_BY_CALLER_ORGANIZATION: Readonly<Record<string, string>> = {
 };
 
 /**
+ * Route modules that are not plugins of their own: they export a function
+ * the named parent plugin calls, so they run behind the parent's tenancy
+ * hook. Each maps to its parent plugin file.
+ */
+const REGISTERED_BY_PARENT: Readonly<Record<string, string>> =
+  Object.fromEntries(
+    [
+      "orders-shipments",
+      "decisions-workflow",
+      "trade-consolidation",
+      "finance",
+      "cockpit",
+      "shipment-documents",
+      "operational-work",
+      "workflow-engine",
+    ].map((name) => [
+      `src/routes/scm-v1/${name}.routes.ts`,
+      "src/routes/scm-v1.routes.ts",
+    ]),
+  );
+
+/**
  * Route files whose by-id access is covered by the central guard but whose
  * list endpoints are not yet scoped to the caller's company. Remove a file
  * from this list in the PR that scopes it.
@@ -154,6 +176,7 @@ describe("Tenant scope inventory (ADR 0076)", () => {
         !(file in NO_TENANT_DATA) &&
         !(file in SCOPED_IN_SERVICE) &&
         !(file in SCOPED_BY_CALLER_ORGANIZATION) &&
+        !(file in REGISTERED_BY_PARENT) &&
         !PENDING_LIST_SCOPING.includes(file)
       );
     });
@@ -179,6 +202,30 @@ describe("Tenant scope inventory (ADR 0076)", () => {
       .filter(([, service]) => !TENANCY_HELPERS.test(read(service)))
       .map(([route]) => route);
     expect(unscoped).toEqual([]);
+  });
+
+  it("checks that parent-registered modules sit behind a scoped parent that registers them", () => {
+    const orphaned = Object.entries(REGISTERED_BY_PARENT).filter(
+      ([child, parent]) => {
+        const parentSource = read(parent);
+        const childPath = path.posix
+          .relative(path.posix.dirname(parent), child)
+          .replace(/\.ts$/, ".js");
+        const childSource = read(child);
+        return (
+          !TENANCY_HELPERS.test(parentSource) ||
+          !parentSource.includes(`"./${childPath}"`) ||
+          /export\s+(default\s+)?(const|async\s+function)\b[^\n]*FastifyPluginAsync/.test(
+            childSource,
+          ) ||
+          /export\s+default\b/.test(childSource)
+        );
+      },
+    );
+    expect(
+      orphaned.map(([child]) => child),
+      "A parent-registered module must be imported by a parent plugin that uses the tenancy helpers, and must not be a plugin itself",
+    ).toEqual([]);
   });
 
   it("checks that organization-scoped files take the tenant from the caller", () => {
