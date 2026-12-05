@@ -28,7 +28,6 @@
     "src/scm/contexts/control-engines/control-engines.context.ts": 1185,
     "src/scm/contexts/finance-billing/finance-billing.context.ts": 1121,
     "src/scm/contexts/operational-core/operational-core.context.ts": 1083,
-    "src/scm/contexts/operational-intelligence/operations-cockpit-bff.context.ts": 2414,
     "src/scm/contexts/operational-intelligence/shipment360.projector.ts": 1044,
     "src/scm/contexts/trade-consolidation/trade-consolidation.context.ts": 1358,
     "src/scm/contexts/workflow-engine/workflow-engine.context.ts": 1051,
