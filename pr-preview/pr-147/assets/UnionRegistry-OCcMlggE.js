@@ -1,1 +1,0 @@
-export{t as UnionRegistry}from"./UnionRegistry-BGmeir2x.js";
