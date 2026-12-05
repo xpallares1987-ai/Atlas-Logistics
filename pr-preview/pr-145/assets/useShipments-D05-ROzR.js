@@ -1,0 +1,1 @@
+import{r as e}from"./useApiQuery-DXk82Im2.js";function t(){return e([`shipments`],`/shipments`)}export{t};
