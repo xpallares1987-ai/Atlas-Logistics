@@ -1,1 +1,0 @@
-import{r as e}from"./useApiQuery-DPT3j_n_.js";function t(){return e([`shipments`],`/shipments`)}export{t};
