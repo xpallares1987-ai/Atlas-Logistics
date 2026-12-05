@@ -24,7 +24,6 @@
     "src/routes/auth.routes.ts": 1281,
     "src/routes/edi.routes.ts": 1300,
     "src/routes/quotes.routes.ts": 1367,
-    "src/routes/scm-v1.routes.ts": 3082,
     "src/scm/contexts/automation/workflow-rules.context.ts": 1447,
     "src/scm/contexts/control-engines/control-engines.context.ts": 1185,
     "src/scm/contexts/finance-billing/finance-billing.context.ts": 1121,
