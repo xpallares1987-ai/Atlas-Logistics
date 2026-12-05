@@ -7,17 +7,6 @@
     "packages/frontend/src/components/layout/AppRoutes.tsx": 1058,
     "packages/frontend/src/components/layout/Sidebar.tsx": 1223,
     "packages/shared/src/port-congestion.ts": 1060,
-    "packages/ui/src/components/Modal/Address.tsx": 1560,
-    "src/modules/customs/customs.routes.ts": 1222,
-    "src/modules/fueleu/fueleu.routes.ts": 1331,
-    "src/modules/incoterms/incoterms-matrix.service.ts": 1294,
-    "src/modules/smart-contracts/smart-contracts.routes.ts": 1269,
-    "src/modules/trade-finance/trade-finance.routes.ts": 1170,
-    "src/routes/addresses.routes.ts": 1397,
-    "src/routes/ai.routes.ts": 1259,
-    "src/routes/auth.routes.ts": 1281,
-    "src/routes/edi.routes.ts": 1300,
-    "src/routes/quotes.routes.ts": 1367,
-    "src/services/booking-lifecycle.service.ts": 1396
+    "packages/ui/src/components/Modal/Address.tsx": 1560
   }
 }
