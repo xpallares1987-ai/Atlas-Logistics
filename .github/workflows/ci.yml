@@ -96,6 +96,9 @@ jobs:
       - name: Check for sensitive data leaks
         run: pnpm run audit:leaks
 
+      - name: Verify 1,000-line file size limit (ADR 0020)
+        run: pnpm run check:file-sizes
+
       - name: Lint with ESLint
         run: pnpm run lint
 

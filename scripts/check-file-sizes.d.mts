@@ -19,6 +19,42 @@ export interface ScanFileSizesOptions {
   exclude?: string[];
 }
 
+export interface FileSizeAllowlist {
+  maxLines: number;
+  files: Record<string, number>;
+}
+
+export interface FileSizeProblem {
+  file: string;
+  kind: "over-limit" | "grew" | "stale-entry";
+  lines: number | null;
+  allowed: number | null;
+  message: string;
+}
+
+export interface RepositoryFileSizeResult {
+  scannedCount: number;
+  maxLines: number;
+  problems: FileSizeProblem[];
+  allowlisted: Array<{ file: string; lines: number; allowed: number }>;
+  passed: boolean;
+}
+
+export const DEFAULT_MAX_LINES: number;
+export const SOURCE_EXTENSIONS: string[];
+
 export function countFileLines(filePath: string): number;
 
-export function scanFileSizes(options: ScanFileSizesOptions): ScanFileSizesResult;
+export function scanFileSizes(
+  options: ScanFileSizesOptions,
+): ScanFileSizesResult;
+
+export function listSourceFiles(rootDir: string): string[];
+
+export function loadAllowlist(allowlistPath?: string): FileSizeAllowlist;
+
+export function checkRepositoryFileSizes(options?: {
+  rootDir?: string;
+  allowlist?: FileSizeAllowlist;
+  files?: string[];
+}): RepositoryFileSizeResult;
