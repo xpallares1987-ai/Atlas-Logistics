@@ -14,7 +14,9 @@ import { getMfeRemoteUrl } from "../../../lib/mfe/mfe-config";
 import type { MfeSharedProps } from "../../../lib/mfe/mfe-context";
 
 export const Login = React.lazy(() => import("../../../pages/Login"));
-export const DashboardModule = React.lazy(() => import("../../../pages/DashboardModule"));
+export const DashboardModule = React.lazy(
+  () => import("../../../pages/DashboardModule"),
+);
 export const OperationsCockpitModule = React.lazy(
   () => import("../../../pages/OperationsCockpitModule"),
 );
@@ -109,7 +111,9 @@ export const ExternalDataGovernanceModule = React.lazy(
 export const CustomsClearanceModule = React.lazy(
   () => import("../../../pages/CustomsClearanceModule"),
 );
-export const AirCargoModule = React.lazy(() => import("../../../pages/AirCargoModule"));
+export const AirCargoModule = React.lazy(
+  () => import("../../../pages/AirCargoModule"),
+);
 export const IncotermsContractsModule = React.lazy(
   () => import("../../../pages/IncotermsContractsModule"),
 );
@@ -122,7 +126,9 @@ export const RoadFreightModule = React.lazy(
 export const TreasurySettlementsModule = React.lazy(
   () => import("../../../pages/TreasurySettlementsModule"),
 );
-export const ColdChainModule = React.lazy(() => import("../../../pages/ColdChainModule"));
+export const ColdChainModule = React.lazy(
+  () => import("../../../pages/ColdChainModule"),
+);
 export const CbamModule = React.lazy(() => import("../../../pages/CbamModule"));
 export const CbamLedgerModule = React.lazy(
   () => import("../../../pages/CbamLedgerModule"),
@@ -151,11 +157,15 @@ export const SmartContractsModule = React.lazy(
 export const OmnichannelNotificationsModule = React.lazy(
   () => import("../../../pages/OmnichannelNotificationsModule"),
 );
-export const WikiHubModule = React.lazy(() => import("../../../pages/WikiHubModule"));
+export const WikiHubModule = React.lazy(
+  () => import("../../../pages/WikiHubModule"),
+);
 export const CrossBorderUsmcaModule = React.lazy(
   () => import("../../../pages/CrossBorderUsmcaModule"),
 );
-export const EFirmaHubModule = React.lazy(() => import("../../../pages/EFirmaHubModule"));
+export const EFirmaHubModule = React.lazy(
+  () => import("../../../pages/EFirmaHubModule"),
+);
 export const ErpIntegrationsModule = React.lazy(
   () => import("../../../pages/ErpIntegrationsModule"),
 );
@@ -186,7 +196,9 @@ export const SecurityRiskResilienceModule = React.lazy(
 export const ControlTowerModule = React.lazy(
   () => import("../../../pages/ControlTowerModule"),
 );
-export const InvoicingModule = React.lazy(() => import("../../../pages/InvoicingModule"));
+export const InvoicingModule = React.lazy(
+  () => import("../../../pages/InvoicingModule"),
+);
 export const AgentSettlementsModule = React.lazy(
   () => import("../../../pages/AgentSettlementsModule"),
 );
@@ -214,7 +226,15 @@ export const DrayageHaulageModule = React.lazy(
 export const SystemPanelModule = React.lazy(
   () => import("../../../pages/SystemPanelModule"),
 );
-export const SettingsModule = React.lazy(() => import("../../../pages/SettingsModule"));
-export const PrivacyPolicy = React.lazy(() => import("../../../pages/PrivacyPolicy"));
-export const TermsOfService = React.lazy(() => import("../../../pages/TermsOfService"));
-export const PublicTracking = React.lazy(() => import("../../../pages/PublicTracking"));
+export const SettingsModule = React.lazy(
+  () => import("../../../pages/SettingsModule"),
+);
+export const PrivacyPolicy = React.lazy(
+  () => import("../../../pages/PrivacyPolicy"),
+);
+export const TermsOfService = React.lazy(
+  () => import("../../../pages/TermsOfService"),
+);
+export const PublicTracking = React.lazy(
+  () => import("../../../pages/PublicTracking"),
+);
