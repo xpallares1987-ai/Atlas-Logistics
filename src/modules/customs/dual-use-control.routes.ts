@@ -18,6 +18,7 @@ import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   buildErrorResponses,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 const engine = new DualUseExportControlEngine();
 
@@ -56,6 +57,8 @@ export const dualUseControlRoutes: FastifyPluginAsync = async (
    */
   app.post<{
     Body: {
+      shipmentId?: string;
+      dryRun?: boolean;
       item: ExportConsignmentItem;
       endUser: EndUserContext;
     };
@@ -74,7 +77,7 @@ export const dualUseControlRoutes: FastifyPluginAsync = async (
       },
     },
     async (request, reply) => {
-      const { item, endUser } = request.body || {};
+      const { shipmentId, dryRun, item, endUser } = request.body || {};
 
       if (!item || !endUser || !endUser.destinationCountryIso) {
         return reply.code(400).send({
@@ -85,7 +88,20 @@ export const dualUseControlRoutes: FastifyPluginAsync = async (
 
       try {
         const result = engine.evaluateItem(item, endUser);
-        return reply.code(200).send(result);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "DUAL_USE_CONTROL",
+          engineAction: "evaluate-item",
+          referenceCode: item.hsCode ?? item.itemSku ?? item.description,
+          status: "EVALUATED",
+          inputPayload: request.body as unknown as Record<string, unknown>,
+          resultPayload: result as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...result,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(400).send({
           error: err instanceof Error ? err.message : "Item evaluation failed",
@@ -100,6 +116,8 @@ export const dualUseControlRoutes: FastifyPluginAsync = async (
    */
   app.post<{
     Body: {
+      shipmentId?: string;
+      dryRun?: boolean;
       consignmentId: string;
       items: ExportConsignmentItem[];
       endUser: EndUserContext;
@@ -118,7 +136,8 @@ export const dualUseControlRoutes: FastifyPluginAsync = async (
       },
     },
     async (request, reply) => {
-      const { consignmentId, items, endUser } = request.body || {};
+      const { shipmentId, dryRun, consignmentId, items, endUser } =
+        request.body || {};
 
       if (!consignmentId || !Array.isArray(items) || !endUser) {
         return reply.code(400).send({
@@ -129,7 +148,21 @@ export const dualUseControlRoutes: FastifyPluginAsync = async (
 
       try {
         const audit = engine.auditConsignment(consignmentId, items, endUser);
-        return reply.code(200).send(audit);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "DUAL_USE_CONTROL",
+          engineAction: "audit-consignment",
+          referenceCode: consignmentId,
+          status: "FILED",
+          publishOutboxEvent: true,
+          inputPayload: request.body as unknown as Record<string, unknown>,
+          resultPayload: audit as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...audit,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(400).send({
           error:

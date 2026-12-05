@@ -17,6 +17,12 @@ import {
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
+
+type PersistedColdTreatmentBody = ColdTreatmentAuditRequest & {
+  shipmentId?: string;
+  dryRun?: boolean;
+};
 
 export default async function reeferColdTreatmentRoutes(
   fastify: FastifyInstance,
@@ -66,10 +72,12 @@ export default async function reeferColdTreatmentRoutes(
       },
     },
     async (
-      request: FastifyRequest<{ Body: ColdTreatmentAuditRequest }>,
+      request: FastifyRequest<{ Body: PersistedColdTreatmentBody }>,
       reply: FastifyReply,
     ) => {
       const {
+        shipmentId,
+        dryRun,
         containerNo,
         scheduleCode,
         treatmentStartDateIso,
@@ -92,9 +100,20 @@ export default async function reeferColdTreatmentRoutes(
       }
 
       const result = auditColdTreatmentCompliance(request.body);
+      const persistence = await engineEvaluationService.tryRecordEvaluation({
+        shipmentId,
+        dryRun,
+        engineDomain: "REEFER_COLD_TREATMENT",
+        engineAction: "audit",
+        referenceCode: `${containerNo}:${scheduleCode}`,
+        status: "EVALUATED",
+        inputPayload: request.body as unknown as Record<string, unknown>,
+        resultPayload: result as unknown as Record<string, unknown>,
+      });
       return reply.code(200).send({
         success: true,
         data: result,
+        _persistence: persistence,
       });
     },
   );
@@ -118,10 +137,12 @@ export default async function reeferColdTreatmentRoutes(
       },
     },
     async (
-      request: FastifyRequest<{ Body: ColdTreatmentAuditRequest }>,
+      request: FastifyRequest<{ Body: PersistedColdTreatmentBody }>,
       reply: FastifyReply,
     ) => {
       const {
+        shipmentId,
+        dryRun,
         containerNo,
         scheduleCode,
         treatmentStartDateIso,
@@ -152,10 +173,25 @@ export default async function reeferColdTreatmentRoutes(
       }
 
       const certificate = generatePhytosanitaryCertificate(audit);
+      const persistence = await engineEvaluationService.tryRecordEvaluation({
+        shipmentId,
+        dryRun,
+        engineDomain: "REEFER_COLD_TREATMENT",
+        engineAction: "certificate",
+        referenceCode: certificate.certificateId,
+        status: "APPROVED",
+        publishOutboxEvent: true,
+        inputPayload: request.body as unknown as Record<string, unknown>,
+        resultPayload: {
+          certificate,
+          auditSummary: audit,
+        } as unknown as Record<string, unknown>,
+      });
       return reply.code(200).send({
         success: true,
         certificate,
         auditSummary: audit,
+        _persistence: persistence,
       });
     },
   );

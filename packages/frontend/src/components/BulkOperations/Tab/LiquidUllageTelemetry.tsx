@@ -15,6 +15,12 @@ import {
   FileSpreadsheet,
   Building2,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface TankState {
   tankId: string;
@@ -77,6 +83,69 @@ export const LiquidUllageTelemetry: React.FC = () => {
   const [pipelineSegment, setPipelineSegment] = useState<string>(
     "CLH-ZARAGOZA-BARCELONA",
   );
+  const [isReconciling, setIsReconciling] = useState(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "LIQUID_BULK_ULLAGE" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    const reading = inp.reading as Record<string, unknown> | undefined;
+    if (reading && typeof reading.tankId === "string") {
+      setSelectedTankId(reading.tankId);
+    }
+    if (typeof inp.pipelineSegment === "string") {
+      setPipelineSegment(inp.pipelineSegment);
+    }
+    if (typeof inp.manifestedGsvM3 === "number") {
+      setManifestedGsv(inp.manifestedGsvM3);
+    }
+  };
+
+  const handlePersistUllageReconciliation = async () => {
+    setIsReconciling(true);
+    try {
+      const response = await authFetch(
+        "/api/bulk-operations/liquid-ullage/reconcile-batch",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shipmentId: selectedShipmentId,
+            batchId: `${currentTank.tankId}-${Date.now().toString(36).toUpperCase()}`,
+            pipelineSegment,
+            commodityGroup: currentTank.commodity,
+            manifestedGsvM3: Number(manifestedGsv),
+            manifestedMetricTons: Number(
+              ((manifestedGsv * (currentTank.density15C - 1.1)) / 1000).toFixed(
+                2,
+              ),
+            ),
+            receivedGsvM3: gsvM3,
+            receivedMetricTons: massAirTons,
+            statutoryTolerancePercent: 0.5,
+          }),
+        },
+      );
+      if (response.ok) {
+        const data = await response.json();
+        capturePersistenceMeta(data);
+      }
+    } finally {
+      setIsReconciling(false);
+    }
+  };
 
   const currentTank =
     tanks.find((t) => t.tankId === selectedTankId) || tanks[0];
@@ -116,6 +185,21 @@ export const LiquidUllageTelemetry: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0069 Liquid Bulk Ullage"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Hero Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -276,6 +360,18 @@ export const LiquidUllageTelemetry: React.FC = () => {
             <span className="text-xs text-slate-400">
               Reglamento IIEE Art. 45
             </span>
+          </div>
+
+          <div className="flex justify-end">
+            <button
+              onClick={() => void handlePersistUllageReconciliation()}
+              disabled={isReconciling}
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white rounded text-xs font-semibold transition-colors"
+            >
+              {isReconciling
+                ? "Conciliando & Persistiendo..."
+                : "Registrar Conciliación Ullage"}
+            </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

@@ -18,6 +18,12 @@ import {
   Sparkles,
   Layers,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface AuditResponse {
   success: boolean;
@@ -110,6 +116,31 @@ export const SegregationStowage: React.FC = () => {
   );
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "DG_SEGREGATION" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (Array.isArray(inp.items)) {
+      setItemsJson(JSON.stringify(inp.items, null, 2));
+    }
+    const res = record.resultPayload as unknown as AuditResponse["audit"];
+    if (res && typeof res.overallStatus === "string") {
+      setAuditResult(res);
+    }
+  };
+
   const handleRunAudit = async () => {
     setLoading(true);
     setErrorMessage(null);
@@ -117,12 +148,13 @@ export const SegregationStowage: React.FC = () => {
 
     try {
       const parsedItems = JSON.parse(itemsJson);
-      const res = await fetch(
+      const res = await authFetch(
         "/api/dangerous-goods/audit-stowage-segregation",
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            shipmentId: selectedShipmentId,
             items: parsedItems,
             vesselContext: {
               vesselType,
@@ -135,6 +167,7 @@ export const SegregationStowage: React.FC = () => {
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: AuditResponse = await res.json();
       setAuditResult(data.audit);
+      capturePersistenceMeta(data);
     } catch (err: unknown) {
       setErrorMessage(err instanceof Error ? err.message : String(err));
     } finally {
@@ -144,6 +177,21 @@ export const SegregationStowage: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0050 DG Segregation & Stowage"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Top Banner KPI Summary */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-amber-950/30 border border-amber-800/40">

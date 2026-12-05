@@ -20,6 +20,7 @@ import {
   buildErrorResponses,
   getErrorMessage,
 } from "./openapi.schemas.js";
+import { engineEvaluationService } from "../services/engine-evaluation.service.js";
 
 const EDI_RECONCILIATION_TAG = ["B2B EDI 310/315/214 Carrier Reconciliation"];
 
@@ -51,6 +52,8 @@ const IngestMilestoneSchema = z.object({
 });
 
 const ProcessInvoiceSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   tenantId: z.string().optional().default("tenant-default"),
   carrierId: z.string().optional(),
   carrierScac: z.string().min(2),
@@ -78,6 +81,8 @@ const ProcessInvoiceSchema = z.object({
 });
 
 const ResolveDiscrepancySchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   discrepancyId: z.string().min(1),
   disputeStatus: z.enum([
     "CARRIER_CREDIT_ISSUED",
@@ -187,10 +192,30 @@ export const ediReconciliationRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const body = ProcessInvoiceSchema.parse(request.body);
+        const { shipmentId, dryRun, ...invoiceInput } = body;
         const reconciliation = await ediReconciliationService.processInvoice(
-          body as ProcessInvoice310Input,
+          invoiceInput as ProcessInvoice310Input,
         );
-        return reply.send(reconciliation);
+        const invoiceRecord = (
+          reconciliation as unknown as Record<string, unknown>
+        ).invoice as { id?: string } | undefined;
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "EDI_RECONCILIATION",
+          engineAction: "invoice-310",
+          referenceCode: body.invoiceNumber,
+          status: "DISPUTED",
+          linkedEntityTable: invoiceRecord?.id ? "edi_carrier_invoices" : null,
+          linkedEntityId: invoiceRecord?.id ?? null,
+          publishOutboxEvent: true,
+          inputPayload: body as unknown as Record<string, unknown>,
+          resultPayload: reconciliation as unknown as Record<string, unknown>,
+        });
+        return reply.send({
+          ...reconciliation,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.status(400).send({
           statusCode: 400,
@@ -255,9 +280,26 @@ export const ediReconciliationRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const body = ResolveDiscrepancySchema.parse(request.body);
+        const { shipmentId, dryRun, ...resolveInput } = body;
         const resolved =
-          await ediReconciliationService.resolveDiscrepancy(body);
-        return reply.send(resolved);
+          await ediReconciliationService.resolveDiscrepancy(resolveInput);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "EDI_RECONCILIATION",
+          engineAction: "resolve-discrepancy",
+          referenceCode: body.discrepancyId,
+          status: "APPROVED",
+          linkedEntityTable: "edi_invoice_discrepancies",
+          linkedEntityId: body.discrepancyId,
+          publishOutboxEvent: true,
+          inputPayload: body as unknown as Record<string, unknown>,
+          resultPayload: resolved as unknown as Record<string, unknown>,
+        });
+        return reply.send({
+          ...resolved,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.status(400).send({
           statusCode: 400,

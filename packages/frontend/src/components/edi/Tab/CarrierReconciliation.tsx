@@ -15,6 +15,12 @@ import {
   ShieldCheck,
   Send,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 export interface EdiMilestoneItem {
   id: string;
@@ -146,6 +152,76 @@ export function CarrierReconciliation() {
   );
   const netVariance = totalBilled - totalExpected;
   const flaggedDiscrepancies = invoiceLines.filter((l) => !l.isApproved);
+  const [isSyncingReconcil, setIsSyncingReconcil] = useState(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "EDI_RECONCILIATION" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    const lines = inp.lines as EdiInvoiceFeeLine[] | undefined;
+    if (Array.isArray(lines) && lines.length > 0) {
+      setInvoiceLines(
+        lines.map((line, index) => ({
+          id: `loaded-${index + 1}`,
+          lineNumber: line.lineNumber ?? index + 1,
+          chargeCode: String(line.chargeCode ?? "400"),
+          description: String(line.description ?? "Loaded EDI Fee Line"),
+          billedAmount: Number(line.billedAmount ?? 0),
+          expectedAmount: Number(line.expectedAmount ?? 0),
+          varianceAmount: Number(
+            (
+              Number(line.billedAmount ?? 0) - Number(line.expectedAmount ?? 0)
+            ).toFixed(2),
+          ),
+          isApproved:
+            Number(line.billedAmount ?? 0) <= Number(line.expectedAmount ?? 0),
+        })),
+      );
+    }
+  };
+
+  const handlePersistInvoiceAudit = async () => {
+    setIsSyncingReconcil(true);
+    try {
+      const response = await authFetch("/api/edi/reconciliation/invoice-310", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentId: selectedShipmentId,
+          carrierScac,
+          invoiceNumber,
+          invoiceDate: new Date().toISOString().split("T")[0],
+          bookingReference: selectedBooking,
+          currency: "USD",
+          lines: invoiceLines.map((l) => ({
+            lineNumber: l.lineNumber,
+            chargeCode: l.chargeCode,
+            description: l.description,
+            billedAmount: l.billedAmount,
+            expectedAmount: l.expectedAmount,
+          })),
+        }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        capturePersistenceMeta(data);
+      }
+    } finally {
+      setIsSyncingReconcil(false);
+    }
+  };
 
   const handleDispute = (lineId: string) => {
     setInvoiceLines(
@@ -153,10 +229,26 @@ export function CarrierReconciliation() {
         l.id === lineId ? { ...l, isApproved: true } : l,
       ),
     );
+    void handlePersistInvoiceAudit();
   };
 
   return (
     <div className="space-y-4">
+      <EngineContextBar
+        engineLabel="ADR 0058 EDI 310/315 Reconciliation"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Header Info Banner */}
       <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 backdrop-blur flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -204,6 +296,13 @@ export function CarrierReconciliation() {
               +${netVariance.toFixed(2)}
             </span>
           </div>
+          <button
+            onClick={() => void handlePersistInvoiceAudit()}
+            disabled={isSyncingReconcil}
+            className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg text-xs font-semibold transition-colors"
+          >
+            {isSyncingReconcil ? "Reconciling..." : "Reconcile EDI 310"}
+          </button>
         </div>
       </div>
 

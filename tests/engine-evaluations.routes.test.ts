@@ -14,6 +14,8 @@ import { engineEvaluations } from "../src/db/schema/engine_evaluations.js";
 import { demurrageDisputes } from "../src/db/schema/demurrage_dispute.js";
 import { intermodalDispatchOrders } from "../src/db/schema/intermodal_barge.js";
 import { railConsignments, railTerminalSlots } from "../src/db/schema/rail.js";
+import { carbonCalculations } from "../src/db/schema/carbon_emissions.js";
+import { ediCarrierInvoices } from "../src/db/schema/edi_reconciliation.js";
 import { seedEngineEvaluations } from "../src/db/seeds/engine-evaluations.seed.js";
 import { engineEvaluationsRoutes } from "../src/routes/engine-evaluations.routes.js";
 import { ftzOptimizerRoutes } from "../src/modules/customs/ftz-optimizer.routes.js";
@@ -24,6 +26,13 @@ import { dryPortAllocatorRoutes } from "../src/modules/intermodal/dry-port-alloc
 import { inlandBargeRoutes } from "../src/modules/intermodal/inland-barge.routes.js";
 import { cimSmgsRoutes } from "../src/modules/rail/cim-smgs.routes.js";
 import { crossDockCfsRoutes } from "../src/routes/operations/crossdock-cfs.routes.js";
+import { carbonInsettingGlecRoutes } from "../src/modules/carbon/carbon-insetting-glec.routes.js";
+import { liquidUllageRoutes } from "../src/modules/bulk-operations/liquid-ullage.routes.js";
+import { uldDispatchRoutes } from "../src/modules/air-freight/uld-dispatch.routes.js";
+import { dualUseControlRoutes } from "../src/modules/customs/dual-use-control.routes.js";
+import { spotMarketplaceRoutes } from "../src/routes/commercial/spot-marketplace.routes.js";
+import { ediReconciliationRoutes } from "../src/routes/edi-reconciliation.routes.js";
+import { dangerousGoodsRoutes } from "../src/modules/dangerous-goods/dangerous-goods.routes.js";
 import { engineEvaluationService } from "../src/services/engine-evaluation.service.js";
 
 describe("Unified Engine Evaluations Persistence & REST API (ADR 0077)", () => {
@@ -33,6 +42,8 @@ describe("Unified Engine Evaluations Persistence & REST API (ADR 0077)", () => {
   const createdSlotIds: string[] = [];
   const createdConsignmentIds: string[] = [];
   const createdDispatchIds: string[] = [];
+  const createdCarbonCalcIds: string[] = [];
+  const createdEdiInvoiceIds: string[] = [];
 
   beforeAll(async () => {
     await seedEngineEvaluations();
@@ -64,6 +75,27 @@ describe("Unified Engine Evaluations Persistence & REST API (ADR 0077)", () => {
     await app.register(crossDockCfsRoutes, {
       prefix: "/api/operations/crossdock-cfs",
     });
+    await app.register(carbonInsettingGlecRoutes, {
+      prefix: "/api/carbon/insetting",
+    });
+    await app.register(liquidUllageRoutes, {
+      prefix: "/api/bulk-operations/liquid-ullage",
+    });
+    await app.register(uldDispatchRoutes, {
+      prefix: "/api/air-freight/uld",
+    });
+    await app.register(dualUseControlRoutes, {
+      prefix: "/api/customs/dual-use",
+    });
+    await app.register(spotMarketplaceRoutes, {
+      prefix: "/api/spot-marketplace",
+    });
+    await app.register(ediReconciliationRoutes, {
+      prefix: "/api/edi/reconciliation",
+    });
+    await app.register(dangerousGoodsRoutes, {
+      prefix: "/api/dangerous-goods",
+    });
     await app.ready();
   });
 
@@ -94,6 +126,16 @@ describe("Unified Engine Evaluations Persistence & REST API (ADR 0077)", () => {
       await db
         .delete(intermodalDispatchOrders)
         .where(inArray(intermodalDispatchOrders.id, createdDispatchIds));
+    }
+    if (createdCarbonCalcIds.length > 0) {
+      await db
+        .delete(carbonCalculations)
+        .where(inArray(carbonCalculations.id, createdCarbonCalcIds));
+    }
+    if (createdEdiInvoiceIds.length > 0) {
+      await db
+        .delete(ediCarrierInvoices)
+        .where(inArray(ediCarrierInvoices.id, createdEdiInvoiceIds));
     }
     await db
       .delete(engineEvaluations)
@@ -442,5 +484,200 @@ describe("Unified Engine Evaluations Persistence & REST API (ADR 0077)", () => {
     const cfsBody = cfsRes.json();
     expect(cfsBody._persistence?.evaluationId).toBeTruthy();
     createdIds.push(cfsBody._persistence.evaluationId);
+  });
+
+  it("auto-persists Wave 3 Carbon GLEC, Liquid Ullage overlay, Air ULD, Dual-Use, Spot, EDI 310, and DG Segregation", async () => {
+    const carbonSeed = await engineEvaluationService.listEvaluations({
+      shipmentId: "sh_demo_01",
+      engineDomain: "CARBON_INSETTING_GLEC",
+    });
+    expect(
+      carbonSeed.some((r) => r.id === "eval_seed_carbon_glec_sh_demo_01"),
+    ).toBe(true);
+
+    const certRes = await app.inject({
+      method: "POST",
+      url: "/api/carbon/insetting/retire-certificate",
+      payload: {
+        shipmentId: "sh_demo_01",
+        beneficiaryCompany: "Atlas Test Carbon Corp",
+        shipmentOrHblReference: "HBL-TEST-W3-01",
+        journeyReference: "TEST-ADR0077-JRN-01",
+        legs: [
+          {
+            legId: "L1",
+            originName: "Hamburg",
+            destinationName: "Rotterdam",
+            mode: "ROAD_HEAVY_DUTY",
+            distanceKm: 500,
+            cargoWeightTonnes: 20,
+          },
+        ],
+        alternativeFuel: "HVO100_BIODIESEL",
+        insettingBlendPercentage: 100,
+      },
+    });
+    expect(certRes.statusCode).toBe(200);
+    const certBody = certRes.json();
+    expect(certBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(certBody._persistence.evaluationId);
+    const certStored = await engineEvaluationService.getEvaluationById(
+      certBody._persistence.evaluationId,
+    );
+    expect(certStored?.linkedEntityTable).toBe("carbon_calculations");
+    if (certStored?.linkedEntityId) {
+      createdCarbonCalcIds.push(certStored.linkedEntityId);
+    }
+
+    const gsvRes = await app.inject({
+      method: "POST",
+      url: "/api/bulk-operations/liquid-ullage/calculate-gsv",
+      payload: {
+        shipmentId: "sh_demo_01",
+        reading: {
+          tankId: "TK-101",
+          soundingDepthMm: 10888,
+          referenceHeightMm: 15000,
+          freeWaterMm: 42,
+          observedTempC: 21.5,
+          densityAt15CKgM3: 840.0,
+        },
+        commodityGroup: "DIESEL_GASOIL",
+      },
+    });
+    expect(gsvRes.statusCode).toBe(200);
+    const gsvBody = gsvRes.json();
+    expect(gsvBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(gsvBody._persistence.evaluationId);
+
+    const tanksRes = await app.inject({
+      method: "GET",
+      url: "/api/bulk-operations/liquid-ullage/tanks",
+    });
+    expect(tanksRes.statusCode).toBe(200);
+    const tk101 = tanksRes
+      .json()
+      .tanks.find((t: { tankId: string }) => t.tankId === "TK-101");
+    expect(tk101?.currentObservedDepthMm).toBe(10888);
+
+    const uldRes = await app.inject({
+      method: "POST",
+      url: "/api/air-freight/uld/validate-fit",
+      payload: {
+        shipmentId: "sh_demo_01",
+        aircraftModel: "B777F",
+        positionCode: "MD-01",
+        uld: {
+          uldNumber: "PMC90214LH",
+          uldType: "PMC",
+          cargoNetWeightKg: 4200,
+          destinationAirport: "FRA",
+        },
+      },
+    });
+    expect(uldRes.statusCode).toBe(200);
+    const uldBody = uldRes.json();
+    expect(uldBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(uldBody._persistence.evaluationId);
+
+    const dualUseRes = await app.inject({
+      method: "POST",
+      url: "/api/customs/dual-use/audit-consignment",
+      payload: {
+        shipmentId: "sh_demo_01",
+        consignmentId: "TEST-ADR0077-DU-01",
+        items: [
+          {
+            itemSku: "SEC-VPN-9000",
+            description: "Enterprise Router",
+            hsCode: "8542.31.00",
+            eccnCode: "5A002",
+            hasCryptoMassMarketExemption: true,
+            valueEur: 5000,
+            quantity: 1,
+          },
+        ],
+        endUser: {
+          consigneeName: "Atlas EU Partner GmbH",
+          destinationCountryIso: "DE",
+          isMilitaryOrDefenseEndUser: false,
+          statedEndUse: "Civilian logistics network",
+        },
+      },
+    });
+    expect(dualUseRes.statusCode).toBe(200);
+    const dualUseBody = dualUseRes.json();
+    expect(dualUseBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(dualUseBody._persistence.evaluationId);
+
+    const spotRes = await app.inject({
+      method: "POST",
+      url: "/api/spot-marketplace/calculate-instant",
+      payload: {
+        shipmentId: "sh_demo_01",
+        baseFreightRate: 1850,
+        equipmentUnits: 1,
+        cargoWeightKg: 18000,
+        cargoVolumeCbm: 33,
+        currency: "USD",
+        targetMarginPct: 18,
+      },
+    });
+    expect(spotRes.statusCode).toBe(200);
+    const spotBody = spotRes.json();
+    expect(spotBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(spotBody._persistence.evaluationId);
+
+    const ediInvRes = await app.inject({
+      method: "POST",
+      url: "/api/edi/reconciliation/invoice-310",
+      payload: {
+        shipmentId: "sh_demo_01",
+        carrierScac: "MAEU",
+        invoiceNumber: `INV-TEST-W3-${Date.now()}`,
+        invoiceDate: "2026-12-05",
+        bookingReference: "BK-2026-67116",
+        currency: "USD",
+        lines: [
+          {
+            lineNumber: 1,
+            chargeCode: "400",
+            description: "Ocean Freight",
+            billedAmount: 2200,
+            expectedAmount: 2200,
+          },
+        ],
+      },
+    });
+    expect(ediInvRes.statusCode).toBe(200);
+    const ediBody = ediInvRes.json();
+    expect(ediBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(ediBody._persistence.evaluationId);
+    if (ediBody.invoice?.id) {
+      createdEdiInvoiceIds.push(ediBody.invoice.id);
+    }
+
+    const dgRes = await app.inject({
+      method: "POST",
+      url: "/api/dangerous-goods/audit-stowage-segregation",
+      payload: {
+        shipmentId: "sh_demo_01",
+        items: [
+          {
+            id: "item-1",
+            unNumber: "UN 1203",
+            properShippingName: "MOTOR SPIRIT",
+            primaryHazardClass: "3",
+            packingGroup: "PG_II",
+            netQuantity: 200,
+            unitOfMeasure: "LITERS",
+          },
+        ],
+      },
+    });
+    expect(dgRes.statusCode).toBe(200);
+    const dgBody = dgRes.json();
+    expect(dgBody._persistence?.evaluationId).toBeTruthy();
+    createdIds.push(dgBody._persistence.evaluationId);
   });
 });

@@ -15,6 +15,12 @@ import {
   Layers,
   ShieldCheck,
 } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 interface UldItemState {
   uldNumber: string;
@@ -80,6 +86,64 @@ export const UldContourDispatch: React.FC = () => {
   const [newDest, setNewDest] = useState<string>("FRA");
   const [newShoring, setNewShoring] = useState<boolean>(false);
   const [newHandling, setNewHandling] = useState<string>("GEN");
+  const [isDispatchingLir, setIsDispatchingLir] = useState(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "AIR_ULD_DISPATCH" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.flightNumber === "string") setFlightNumber(inp.flightNumber);
+    if (
+      inp.aircraftModel === "B777F" ||
+      inp.aircraftModel === "B747-8F" ||
+      inp.aircraftModel === "A321P2F"
+    ) {
+      setAircraftModel(inp.aircraftModel);
+    }
+  };
+
+  const handleDispatchLir = async () => {
+    setIsDispatchingLir(true);
+    try {
+      const response = await authFetch("/api/air-freight/uld/generate-lir", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          shipmentId: selectedShipmentId,
+          flightNumber,
+          aircraftModel,
+          flightDate: new Date().toISOString().split("T")[0],
+          manifest: manifest.map((m) => ({
+            uldNumber: m.uldNumber,
+            uldType: m.uldType,
+            cargoNetWeightKg: m.cargoNetWeightKg,
+            destinationAirport: m.destinationAirport,
+            assignedPositionCode: m.assignedPositionCode,
+            hasShoringSpreaders: m.hasShoringSpreaders,
+            specialHandlingCodes: m.specialHandling.split("/").filter(Boolean),
+          })),
+        }),
+      });
+      if (response.ok) {
+        const data = await response.json();
+        capturePersistenceMeta(data);
+      }
+    } finally {
+      setIsDispatchingLir(false);
+    }
+  };
 
   const handleAddUld = () => {
     if (!newUldNumber.trim()) return;
@@ -117,6 +181,21 @@ export const UldContourDispatch: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <EngineContextBar
+        engineLabel="ADR 0067 Air ULD Dispatch"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       {/* Hero Banner */}
       <div className="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -431,6 +510,15 @@ export const UldContourDispatch: React.FC = () => {
             <span className="px-2 py-0.5 text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded">
               LIR AUTORIZADO
             </span>
+            <button
+              onClick={() => void handleDispatchLir()}
+              disabled={isDispatchingLir}
+              className="px-3 py-1 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white rounded text-xs font-semibold transition-colors"
+            >
+              {isDispatchingLir
+                ? "Transmitiendo LIR..."
+                : "Emitir & Persistir LIR"}
+            </button>
           </div>
         </div>
 

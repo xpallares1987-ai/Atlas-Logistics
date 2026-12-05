@@ -17,6 +17,7 @@ import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   buildErrorResponses,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
 
 const engine = new UldContourDeckDispatcherEngine();
 
@@ -54,6 +55,8 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
    */
   app.post<{
     Body: {
+      shipmentId?: string;
+      dryRun?: boolean;
       uld: UldCargoItem;
       aircraftModel: AircraftModel;
       positionCode: string;
@@ -73,7 +76,8 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
       },
     },
     async (request, reply) => {
-      const { uld, aircraftModel, positionCode } = request.body || {};
+      const { shipmentId, dryRun, uld, aircraftModel, positionCode } =
+        request.body || {};
 
       if (!uld || !aircraftModel || !positionCode) {
         return reply.code(400).send({
@@ -88,7 +92,20 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
           aircraftModel,
           positionCode,
         );
-        return reply.code(200).send(evaluation);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "AIR_ULD_DISPATCH",
+          engineAction: "validate-fit",
+          referenceCode: `${uld.uldNumber}:${aircraftModel}:${positionCode}`,
+          status: "EVALUATED",
+          inputPayload: request.body as unknown as Record<string, unknown>,
+          resultPayload: evaluation as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...evaluation,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(400).send({
           error: err instanceof Error ? err.message : "Validation failed",
@@ -103,6 +120,8 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
    */
   app.post<{
     Body: {
+      shipmentId?: string;
+      dryRun?: boolean;
       flightNumber: string;
       aircraftModel: AircraftModel;
       flightDate: string;
@@ -123,8 +142,14 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
       },
     },
     async (request, reply) => {
-      const { flightNumber, aircraftModel, flightDate, manifest } =
-        request.body || {};
+      const {
+        shipmentId,
+        dryRun,
+        flightNumber,
+        aircraftModel,
+        flightDate,
+        manifest,
+      } = request.body || {};
 
       if (
         !flightNumber ||
@@ -145,7 +170,21 @@ export const uldDispatchRoutes: FastifyPluginAsync = async (
           flightDate,
           manifest,
         );
-        return reply.code(200).send(lir);
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "AIR_ULD_DISPATCH",
+          engineAction: "generate-lir",
+          referenceCode: flightNumber,
+          status: "DRAFT_DOSSIER",
+          publishOutboxEvent: true,
+          inputPayload: request.body as unknown as Record<string, unknown>,
+          resultPayload: lir as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...lir,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(400).send({
           error: err instanceof Error ? err.message : "LIR generation failed",

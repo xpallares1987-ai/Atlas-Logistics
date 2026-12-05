@@ -6,7 +6,13 @@
  */
 
 import { useState } from "react";
-import { Calculator, Fuel, Layers } from "lucide-react";
+import { Calculator, Fuel, Layers, ShieldCheck } from "lucide-react";
+import { authFetch } from "../../../lib/api";
+import {
+  useEngineEvaluations,
+  type EngineEvaluationRecord,
+} from "../../../hooks/useEngineEvaluations";
+import { EngineContextBar } from "../../shared/EngineContextBar";
 
 export function SpotCalculator() {
   const [baseRate, setBaseRate] = useState(1850);
@@ -16,6 +22,82 @@ export function SpotCalculator() {
   const [fuelCurrent, setFuelCurrent] = useState(660);
   const [thcRate, setThcRate] = useState(210);
   const [securityRate, setSecurityRate] = useState(55);
+  const [isPersisting, setIsPersisting] = useState(false);
+
+  const {
+    shipments,
+    loadingShipments,
+    selectedShipmentId,
+    setSelectedShipmentId,
+    activeShipment,
+    evaluations,
+    loadingHistory,
+    refreshHistory,
+    updateStatus,
+    lastPersistedMeta,
+    capturePersistenceMeta,
+  } = useEngineEvaluations({ engineDomain: "SPOT_MARKETPLACE" });
+
+  const handleLoadSavedEvaluation = (record: EngineEvaluationRecord) => {
+    const inp = record.inputPayload as Record<string, unknown>;
+    if (typeof inp.baseFreightRate === "number")
+      setBaseRate(inp.baseFreightRate);
+    if (typeof inp.equipmentUnits === "number")
+      setEquipmentCount(inp.equipmentUnits);
+    if (typeof inp.targetMarginPct === "number")
+      setTargetMargin(inp.targetMarginPct);
+  };
+
+  const handlePersistSimulation = async () => {
+    setIsPersisting(true);
+    try {
+      const response = await authFetch(
+        "/api/spot-marketplace/calculate-instant",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            shipmentId: selectedShipmentId,
+            baseFreightRate: baseRate,
+            equipmentUnits: equipmentCount,
+            cargoWeightKg: 18000,
+            cargoVolumeCbm: 33,
+            currency: "USD",
+            targetMarginPct: targetMargin,
+            surcharges: [
+              {
+                chargeCode: "THC",
+                chargeName: "Terminal Handling",
+                calculationMethod: "PER_CONTAINER",
+                rateAmount: thcRate,
+                currency: "USD",
+              },
+              {
+                chargeCode: "SEC",
+                chargeName: "Carrier Security",
+                calculationMethod: "PER_CONTAINER",
+                rateAmount: securityRate,
+                currency: "USD",
+              },
+              {
+                chargeCode: "BAF",
+                chargeName: "Bunker Adjustment Factor",
+                calculationMethod: "FLAT",
+                rateAmount: Math.max(0, bafTotal),
+                currency: "USD",
+              },
+            ],
+          }),
+        },
+      );
+      if (response.ok) {
+        const data = await response.json();
+        capturePersistenceMeta(data);
+      }
+    } finally {
+      setIsPersisting(false);
+    }
+  };
 
   // Calculations
   const baseTotal = baseRate * equipmentCount;
@@ -35,6 +117,21 @@ export function SpotCalculator() {
 
   return (
     <div className="space-y-4">
+      <EngineContextBar
+        engineLabel="ADR 0057 Spot Rate Simulator"
+        shipments={shipments}
+        loadingShipments={loadingShipments}
+        selectedShipmentId={selectedShipmentId}
+        onSelectShipmentId={setSelectedShipmentId}
+        activeShipment={activeShipment}
+        evaluations={evaluations}
+        loadingHistory={loadingHistory}
+        onRefreshHistory={() => void refreshHistory()}
+        onLoadEvaluation={handleLoadSavedEvaluation}
+        onUpdateStatus={updateStatus}
+        lastPersistedMeta={lastPersistedMeta}
+      />
+
       <div className="flex items-center justify-between border-b border-slate-800 pb-3">
         <div>
           <h2 className="text-sm font-semibold text-white flex items-center gap-2">
@@ -46,6 +143,14 @@ export function SpotCalculator() {
             margin guardrails
           </p>
         </div>
+        <button
+          onClick={() => void handlePersistSimulation()}
+          disabled={isPersisting}
+          className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors"
+        >
+          <ShieldCheck className="w-3.5 h-3.5" />
+          {isPersisting ? "Saving..." : "Calculate & Save Quote"}
+        </button>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

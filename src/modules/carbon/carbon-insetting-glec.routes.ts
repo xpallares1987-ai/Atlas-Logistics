@@ -8,6 +8,8 @@
 
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import { db } from "../../db/index.js";
+import { carbonCalculations } from "../../db/schema/carbon_emissions.js";
 import {
   calculateMultimodalJourneyEmissions,
   evaluateCarbonInsetting,
@@ -15,12 +17,89 @@ import {
   type TransportJourneyLeg,
   type InsettingAlternativeFuel,
   type InsettingEvaluationResult,
+  type MultimodalJourneyEvaluation,
 } from "../../scm/engines/carbon-insetting-glec.engine.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   buildErrorResponses,
   getErrorMessage,
 } from "../../routes/openapi.schemas.js";
+import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
+
+/**
+ * Best-effort normalized sync into `carbon_calculations` for GLEC v3 journey/certificate runs.
+ * Silently skips if SQLite table is absent in isolated DB-less route tests.
+ */
+async function syncCarbonCalculation(params: {
+  evaluation: MultimodalJourneyEvaluation;
+  shipmentId?: string | null;
+  certificateNumber?: string | null;
+}): Promise<string | null> {
+  try {
+    const { evaluation, shipmentId, certificateNumber } = params;
+    const calcId = `cc_${evaluation.journeyReference.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+    const firstLeg = evaluation.legs[0];
+    const lastLeg = evaluation.legs[evaluation.legs.length - 1];
+    const totalWeightKg = evaluation.totalCargoWeightTonnes * 1000;
+    const totalWtwT = Number(
+      (evaluation.aggregateBaselineEmissionsKgCo2e.wtwKgCo2e / 1000).toFixed(4),
+    );
+    const totalTtwT = Number(
+      (evaluation.aggregateBaselineEmissionsKgCo2e.ttwKgCo2e / 1000).toFixed(4),
+    );
+    const totalWttT = Number(
+      (evaluation.aggregateBaselineEmissionsKgCo2e.wttKgCo2e / 1000).toFixed(4),
+    );
+    const intensity =
+      evaluation.totalTonneKilometers > 0
+        ? Number(
+            (
+              (evaluation.aggregateBaselineEmissionsKgCo2e.wtwKgCo2e * 1000) /
+              evaluation.totalTonneKilometers
+            ).toFixed(2),
+          )
+        : 0;
+    const nowIso = new Date().toISOString();
+
+    await db
+      .insert(carbonCalculations)
+      .values({
+        id: calcId,
+        entityType: shipmentId ? "SHIPMENT" : "SIMULATION",
+        entityId: shipmentId ?? null,
+        referenceCode: evaluation.journeyReference,
+        originCity: firstLeg?.originName ?? "ORIGIN",
+        destinationCity: lastLeg?.destinationName ?? "DESTINATION",
+        totalWeightKg,
+        totalDistanceKm: evaluation.totalDistanceKm,
+        totalTco2eWtw: totalWtwT,
+        totalTco2eTtw: totalTtwT,
+        totalTco2eWtt: totalWttT,
+        carbonIntensityGco2ePerTkm: intensity,
+        status: certificateNumber ? "OFFSET_COMPLETED" : "CALCULATED",
+        certificateNumber: certificateNumber ?? null,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      })
+      .onConflictDoUpdate({
+        target: carbonCalculations.id,
+        set: {
+          totalWeightKg,
+          totalDistanceKm: evaluation.totalDistanceKm,
+          totalTco2eWtw: totalWtwT,
+          totalTco2eTtw: totalTtwT,
+          totalTco2eWtt: totalWttT,
+          carbonIntensityGco2ePerTkm: intensity,
+          status: certificateNumber ? "OFFSET_COMPLETED" : "CALCULATED",
+          certificateNumber: certificateNumber ?? null,
+          updatedAt: nowIso,
+        },
+      });
+    return calcId;
+  } catch {
+    return null;
+  }
+}
 
 const GLEC_CARBON_INSETTING_TAG = [
   "Scope 3 Carbon Insetting & GLEC Framework Engine",
@@ -53,11 +132,15 @@ const TransportJourneyLegSchema = z.object({
 });
 
 const CalculateJourneyRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   journeyReference: z.string().min(1),
   legs: z.array(TransportJourneyLegSchema).min(1),
 });
 
 const EvaluateInsettingRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   journeyReference: z.string().min(1),
   legs: z.array(TransportJourneyLegSchema).min(1),
   alternativeFuel: z.enum([
@@ -73,6 +156,8 @@ const EvaluateInsettingRequestSchema = z.object({
 });
 
 const IssueCertificateRequestSchema = z.object({
+  shipmentId: z.string().optional(),
+  dryRun: z.boolean().optional(),
   beneficiaryCompany: z.string().min(1),
   shipmentOrHblReference: z.string().min(1),
   journeyReference: z.string().min(1),
@@ -105,6 +190,7 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
     "/health",
     {
       schema: {
+        summary: "Verify GLEC v3 / ISO 14083 Carbon Insetting Engine readiness",
         description:
           "Verify readiness of the sovereign GLEC v3 / ISO 14083 Insetting Engine.",
         tags: GLEC_CARBON_INSETTING_TAG,
@@ -147,6 +233,7 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
     "/calculate-journey",
     {
       schema: {
+        summary: "Calculate multimodal Scope 3 emissions under GLEC v3",
         description:
           "Computes WTW, WTT, and TTW emissions for multimodal transport legs under GLEC v3.",
         tags: GLEC_CARBON_INSETTING_TAG,
@@ -166,11 +253,30 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
       }
 
       try {
+        const { shipmentId, dryRun } = parsed.data;
         const evaluation = calculateMultimodalJourneyEmissions(
           parsed.data.journeyReference,
           parsed.data.legs as TransportJourneyLeg[],
         );
-        return reply.code(200).send(evaluation);
+        const syncedCalcId = dryRun
+          ? null
+          : await syncCarbonCalculation({ evaluation, shipmentId });
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "CARBON_INSETTING_GLEC",
+          engineAction: "calculate-journey",
+          referenceCode: evaluation.journeyReference,
+          status: "EVALUATED",
+          linkedEntityTable: syncedCalcId ? "carbon_calculations" : null,
+          linkedEntityId: syncedCalcId,
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: evaluation as unknown as Record<string, unknown>,
+        });
+        return reply.code(200).send({
+          ...evaluation,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(500).send({
           error: "JOURNEY_EMISSIONS_CALCULATION_FAILED",
@@ -188,6 +294,8 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
     "/evaluate-insetting",
     {
       schema: {
+        summary:
+          "Evaluate biofuel insetting volume and avoided Scope 3 emissions",
         description:
           "Evaluates biofuel insetting substitution, volumetric requirement, and avoided Scope 3 emissions.",
         tags: GLEC_CARBON_INSETTING_TAG,
@@ -207,6 +315,7 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
       }
 
       try {
+        const { shipmentId, dryRun } = parsed.data;
         const journeyEvaluation = calculateMultimodalJourneyEmissions(
           parsed.data.journeyReference,
           parsed.data.legs as TransportJourneyLeg[],
@@ -223,7 +332,29 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
             parsed.data.biofuelUnitPricePerLiterOrKg,
         });
 
-        return reply.code(200).send(insettingResult);
+        const syncedCalcId = dryRun
+          ? null
+          : await syncCarbonCalculation({
+              evaluation: journeyEvaluation,
+              shipmentId,
+            });
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "CARBON_INSETTING_GLEC",
+          engineAction: "evaluate-insetting",
+          referenceCode: parsed.data.journeyReference,
+          status: "EVALUATED",
+          linkedEntityTable: syncedCalcId ? "carbon_calculations" : null,
+          linkedEntityId: syncedCalcId,
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: insettingResult as unknown as Record<string, unknown>,
+        });
+
+        return reply.code(200).send({
+          ...insettingResult,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(500).send({
           error: "INSETTING_EVALUATION_FAILED",
@@ -241,6 +372,8 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
     "/retire-certificate",
     {
       schema: {
+        summary:
+          "Retire carbon insetting credits and issue SFC Book-and-Claim certificate",
         description:
           "Retires insetting credits and issues cryptographically sealed Scope 3 certificate with XML envelope.",
         tags: GLEC_CARBON_INSETTING_TAG,
@@ -260,6 +393,7 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
       }
 
       try {
+        const { shipmentId, dryRun } = parsed.data;
         const journeyEvaluation = calculateMultimodalJourneyEmissions(
           parsed.data.journeyReference,
           parsed.data.legs as TransportJourneyLeg[],
@@ -282,7 +416,33 @@ export const carbonInsettingGlecRoutes: FastifyPluginAsync = async (
           originCountry: parsed.data.originCountry,
         });
 
-        return reply.code(200).send(certificate);
+        const syncedCalcId = dryRun
+          ? null
+          : await syncCarbonCalculation({
+              evaluation: journeyEvaluation,
+              shipmentId,
+              certificateNumber: certificate.certificateId,
+            });
+        const persistence = await engineEvaluationService.tryRecordEvaluation({
+          shipmentId,
+          dryRun,
+          engineDomain: "CARBON_INSETTING_GLEC",
+          engineAction: "retire-certificate",
+          referenceCode: certificate.certificateId,
+          status: "APPROVED",
+          xmlEnvelope: certificate.xmlAttestationEnvelope,
+          auditSealSha256: certificate.sha256AuditSeal,
+          linkedEntityTable: syncedCalcId ? "carbon_calculations" : null,
+          linkedEntityId: syncedCalcId,
+          publishOutboxEvent: true,
+          inputPayload: parsed.data as unknown as Record<string, unknown>,
+          resultPayload: certificate as unknown as Record<string, unknown>,
+        });
+
+        return reply.code(200).send({
+          ...certificate,
+          _persistence: persistence,
+        });
       } catch (err) {
         return reply.code(500).send({
           error: "CERTIFICATE_ISSUANCE_FAILED",
