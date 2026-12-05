@@ -1,0 +1,1 @@
+export{t as UsmcaImmex}from"./UsmcaImmex-CF-FkSD_.js";
