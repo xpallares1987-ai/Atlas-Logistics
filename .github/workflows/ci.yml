@@ -101,12 +101,12 @@ jobs:
       - name: Verify 1,000-line file size limit (ADR 0020)
         run: pnpm run check:file-sizes
 
-      - name: Verify frontend-to-backend /api contracts (warn mode until P1 merges)
+      - name: Verify frontend-to-backend /api contracts (warn mode until P1 & exceptions follow-up merge)
         run: |
           if [ -f scripts/check-api-contracts.mjs ]; then
-            node scripts/check-api-contracts.mjs || echo "::warning title=API Contract Check::Mismatches reported (non-blocking until EdiIntegrationModule fixes merge)"
+            node scripts/check-api-contracts.mjs --warn
           else
-            echo "scripts/check-api-contracts.mjs not present yet — skipping until Lane C lands."
+            echo "scripts/check-api-contracts.mjs not present yet — skipping until Lane C (T-113) lands."
           fi
 
       - name: Lint with ESLint
