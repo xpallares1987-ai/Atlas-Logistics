@@ -1,0 +1,1 @@
+import{r as e}from"./useApiQuery-C2sFVjc1.js";function t(){return e([`shipments`],`/shipments`)}export{t};
