@@ -6,6 +6,7 @@
  * @see {@link docs/adr/0020-modular-frontend-decomposition-and-naming-standards.md}
  */
 
+import { sql } from "drizzle-orm";
 import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { commonAuditFields } from "../_common.js";
 
@@ -86,6 +87,12 @@ export const sessions = sqliteTable("sessions", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   expiresAt: integer("expires_at").notNull(),
+  userAgent: text("user_agent"),
+  ipAddress: text("ip_address"),
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(strftime('%s', 'now'))`),
+  lastSeenAt: integer("last_seen_at", { mode: "timestamp" }),
 });
 
 export const userPasskeys = sqliteTable("user_passkeys", {
