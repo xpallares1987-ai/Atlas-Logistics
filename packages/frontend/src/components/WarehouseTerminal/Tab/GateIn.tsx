@@ -6,6 +6,10 @@
 
 import { ShieldCheck } from "lucide-react";
 import { isValidIso6346 } from "@atlas/shared";
+import {
+  formatShipmentOptionLabel,
+  type Shipment,
+} from "../../../hooks/useShipments";
 
 interface GateInProps {
   gateInContainer: string;
@@ -14,6 +18,9 @@ interface GateInProps {
   setGateInSeal: (val: string) => void;
   gateInInspectionPassed: boolean;
   setGateInInspectionPassed: (val: boolean) => void;
+  shipmentId: string;
+  setShipmentId: (val: string) => void;
+  shipments: Shipment[];
   onConfirmGateIn: () => void;
   isSubmitting?: boolean;
 }
@@ -25,6 +32,9 @@ export function GateIn({
   setGateInSeal,
   gateInInspectionPassed,
   setGateInInspectionPassed,
+  shipmentId,
+  setShipmentId,
+  shipments,
   onConfirmGateIn,
   isSubmitting = false,
 }: GateInProps) {
@@ -43,6 +53,29 @@ export function GateIn({
       </div>
 
       <div className="space-y-3 text-xs">
+        <div>
+          <label className="text-zinc-400 block font-semibold mb-1">
+            Associated Shipment:
+          </label>
+          <select
+            value={shipmentId}
+            onChange={(e) => setShipmentId(e.target.value)}
+            className="w-full min-h-[44px] px-3 font-mono text-xs font-bold bg-black border border-zinc-700 rounded-lg text-white"
+          >
+            {shipments.length > 0 ? (
+              shipments.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {formatShipmentOptionLabel(s)}
+                </option>
+              ))
+            ) : (
+              <option value={shipmentId || "sh_demo_01"}>
+                {shipmentId || "sh_demo_01 (Canonical Fallback)"}
+              </option>
+            )}
+          </select>
+        </div>
+
         <div>
           <label className="text-zinc-400 block font-semibold mb-1">
             Container Identification (ISO 6346 Mod-11):

@@ -4,8 +4,13 @@
  * @module @atlas/frontend/components/PurchaseOrders/Modal/AllocateBooking
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { X, Ship, AlertCircle } from "lucide-react";
+import {
+  CANONICAL_FALLBACK_BOOKING_ID,
+  resolveDefaultEntityId,
+  useBookings,
+} from "../../../hooks/useShipments";
 import { PurchaseOrderDetail } from "../Drawer/Detail";
 
 interface AllocateBookingProps {
@@ -24,10 +29,22 @@ export const AllocateBooking: React.FC<AllocateBookingProps> = ({
   onClose,
   onAllocate,
 }) => {
-  const [bookingId, setBookingId] = useState("bkg_demo_01");
+  const { data: bookings = [] } = useBookings();
+  const [bookingId, setBookingId] = useState("");
   const [allocations, setAllocations] = useState<Record<string, number>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const resolved = resolveDefaultEntityId(
+      bookings,
+      bookingId,
+      CANONICAL_FALLBACK_BOOKING_ID,
+    );
+    if (resolved && resolved !== bookingId) {
+      setBookingId(resolved);
+    }
+  }, [bookings, bookingId]);
 
   if (!isOpen || !order) return null;
 
@@ -121,18 +138,30 @@ export const AllocateBooking: React.FC<AllocateBookingProps> = ({
             <label className="text-xs font-semibold text-slate-300 uppercase tracking-wider block mb-1">
               Downstream Booking Identifier
             </label>
-            <input
-              type="text"
-              value={bookingId}
-              onChange={(e) => setBookingId(e.target.value)}
-              placeholder="e.g. bkg_demo_01 (BK-2026-67116)"
-              className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-cyan-500"
-            />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Canonical demo booking:{" "}
-              <span className="text-slate-400 font-mono">bkg_demo_01</span> (MSC
-              ISABELLA)
-            </p>
+            {bookings.length > 0 ? (
+              <select
+                value={bookingId}
+                onChange={(e) => setBookingId(e.target.value)}
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-cyan-500"
+              >
+                {bookings.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.referenceNumber || b.id}
+                    {b.origin && b.destination
+                      ? ` · ${b.origin} → ${b.destination}`
+                      : ""}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={bookingId}
+                onChange={(e) => setBookingId(e.target.value)}
+                placeholder="Enter active Booking ID"
+                className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 font-mono focus:outline-none focus:ring-1 focus:ring-cyan-500"
+              />
+            )}
           </div>
 
           {/* SKU Line Items Selection */}
