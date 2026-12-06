@@ -4,6 +4,24 @@ import {
   isEncryptedEnvelope,
 } from "@atlas/shared";
 
+/**
+ * Resolves the backend origin/base URL without trailing slashes or `/api` suffix.
+ * Falls back to `window.location.origin` in browser contexts so MFE and API calls
+ * work seamlessly behind proxies and remote Tailscale/Vercel deployments.
+ */
+export function resolveApiBaseUrl(customBaseUrl?: string): string {
+  const configured =
+    customBaseUrl !== undefined
+      ? customBaseUrl
+      : (typeof import.meta !== "undefined" && import.meta.env?.VITE_API_URL) ||
+        "";
+  const trimmed = configured.trim().replace(/\/+$/, "");
+  if (trimmed) {
+    return trimmed.endsWith("/api") ? trimmed.slice(0, -4) : trimmed;
+  }
+  return typeof window !== "undefined" ? window.location.origin : "";
+}
+
 export function getAuthHeaders(
   extraHeaders: Record<string, string> = {},
 ): Record<string, string> {

@@ -12,8 +12,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { ScheduleBookingModal } from "../components/bookings";
 import { motion, AnimatePresence } from "framer-motion";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 
 interface Schedule {
   id: string;
@@ -43,7 +42,9 @@ function DynamicPriceButton({
   const { data: priceData, isLoading } = useQuery({
     queryKey: ["schedulePrice", schedule.id],
     queryFn: async () => {
-      const res = await fetch(`${API_URL}/schedules/${schedule.id}/pricing`);
+      const res = await fetch(
+        resolveApiUrl(`/api/schedules/${schedule.id}/pricing`),
+      );
       return res.json();
     },
     enabled: showPrice,
@@ -128,7 +129,7 @@ export default function SailingSchedulesModule() {
         destination,
         date,
       }).toString();
-      const res = await fetch(`${API_URL}/schedules?${queryParams}`);
+      const res = await fetch(resolveApiUrl(`/api/schedules?${queryParams}`));
       return res.json();
     },
     enabled: hasSearched,
