@@ -13,6 +13,111 @@ export interface AppWebSocketOptions<T = unknown> {
   enabled?: boolean;
 }
 
+export const WS_INITIAL_RETRY_DELAY_MS = 2000;
+export const WS_MAX_RETRY_DELAY_MS = 60000;
+export const WS_MAX_RECONNECT_ATTEMPTS = 6;
+const HEALTH_CHECK_CACHE_TTL_MS = 5000;
+const HEALTH_CHECK_TIMEOUT_MS = 4000;
+
+interface HealthCacheEntry {
+  url: string;
+  healthy: boolean;
+  checkedAt: number;
+}
+
+let healthCache: HealthCacheEntry | null = null;
+let healthCheckInFlight: { url: string; promise: Promise<boolean> } | null =
+  null;
+
+export function resetHealthCheckCache(): void {
+  healthCache = null;
+  healthCheckInFlight = null;
+}
+
+export function isNavigatorOnline(): boolean {
+  return typeof navigator === "undefined" || navigator.onLine !== false;
+}
+
+export function computeReconnectDelayMs(
+  attempt: number,
+  baseDelayMs: number = WS_INITIAL_RETRY_DELAY_MS,
+  maxDelayMs: number = WS_MAX_RETRY_DELAY_MS,
+): number {
+  const safeAttempt = Math.max(1, attempt);
+  return Math.min(baseDelayMs * Math.pow(2, safeAttempt - 1), maxDelayMs);
+}
+
+export interface HealthCheckOptions {
+  bypassCache?: boolean;
+  timeoutMs?: number;
+  fetchImpl?: typeof fetch;
+}
+
+export async function checkBackendHealth(
+  healthUrl: string,
+  options: HealthCheckOptions = {},
+): Promise<boolean> {
+  if (!isNavigatorOnline()) {
+    return false;
+  }
+
+  const {
+    bypassCache = false,
+    timeoutMs = HEALTH_CHECK_TIMEOUT_MS,
+    fetchImpl = fetch,
+  } = options;
+
+  if (!bypassCache) {
+    if (
+      healthCache &&
+      healthCache.url === healthUrl &&
+      Date.now() - healthCache.checkedAt < HEALTH_CHECK_CACHE_TTL_MS
+    ) {
+      return healthCache.healthy;
+    }
+    if (healthCheckInFlight && healthCheckInFlight.url === healthUrl) {
+      return healthCheckInFlight.promise;
+    }
+  }
+
+  const probe = (async () => {
+    const controller =
+      typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = controller
+      ? setTimeout(() => controller.abort(), timeoutMs)
+      : null;
+
+    try {
+      const res = await fetchImpl(healthUrl, {
+        method: "GET",
+        credentials: "include",
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+      const healthy = res.ok;
+      healthCache = { url: healthUrl, healthy, checkedAt: Date.now() };
+      return healthy;
+    } catch {
+      healthCache = { url: healthUrl, healthy: false, checkedAt: Date.now() };
+      return false;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  })();
+
+  if (!bypassCache) {
+    healthCheckInFlight = { url: healthUrl, promise: probe };
+    try {
+      return await probe;
+    } finally {
+      if (healthCheckInFlight?.promise === probe) {
+        healthCheckInFlight = null;
+      }
+    }
+  }
+
+  return probe;
+}
+
 export function resolveWebSocketUrl(
   path: string,
   apiUrl?: string,
@@ -22,8 +127,12 @@ export function resolveWebSocketUrl(
     return path;
   }
   const cleanPath = path.startsWith("/") ? path : `/${path}`;
-  if (apiUrl) {
-    return apiUrl.replace(/^http/, "ws") + cleanPath;
+  const trimmedBase = apiUrl?.trim().replace(/\/+$/, "");
+  if (trimmedBase) {
+    const baseWithoutApi = trimmedBase.endsWith("/api")
+      ? trimmedBase.slice(0, -4)
+      : trimmedBase;
+    return baseWithoutApi.replace(/^http/, "ws") + cleanPath;
   }
   const protocol = windowLocation?.protocol === "https:" ? "wss:" : "ws:";
   const host = windowLocation?.host || "localhost:3000";
@@ -121,19 +230,24 @@ export function useAppWebSocket<T = unknown>(
 
     isMountedRef.current = true;
     const baseUrl = getWsUrl(path);
+    const healthUrl = resolveApiUrl("/api/health");
 
     const scheduleReconnect = () => {
-      if (!isMountedRef.current || !autoReconnect || reconnectTimerRef.current)
+      if (
+        !isMountedRef.current ||
+        !autoReconnect ||
+        reconnectTimerRef.current ||
+        !isNavigatorOnline()
+      ) {
         return;
-      reconnectAttemptsRef.current++;
-      if (reconnectAttemptsRef.current > 6) {
-        return; // Circuit breaker: avoid unbounded reconnect loops
       }
 
-      const delay = Math.min(
-        1500 * Math.pow(1.5, reconnectAttemptsRef.current - 1),
-        10000,
-      );
+      reconnectAttemptsRef.current += 1;
+      if (reconnectAttemptsRef.current > WS_MAX_RECONNECT_ATTEMPTS) {
+        return; // Circuit breaker: pause until browser regains connectivity or visibility probe passes
+      }
+
+      const delay = computeReconnectDelayMs(reconnectAttemptsRef.current);
       reconnectTimerRef.current = setTimeout(() => {
         reconnectTimerRef.current = null;
         if (isMountedRef.current) {
@@ -144,9 +258,17 @@ export function useAppWebSocket<T = unknown>(
 
     let connectSeq = 0;
     const connect = async () => {
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current || !isNavigatorOnline()) return;
       const seq = ++connectSeq;
       cleanupSocket();
+
+      // Pause cleanly before requesting a ticket or opening a WebSocket if the backend is down
+      const healthy = await checkBackendHealth(healthUrl);
+      if (!isMountedRef.current || seq !== connectSeq) return;
+      if (!healthy) {
+        scheduleReconnect();
+        return;
+      }
 
       // WebSocket cannot send an Authorization header and the session cookie may
       // not travel cross-site, so every (re)connection carries a fresh,
@@ -220,23 +342,41 @@ export function useAppWebSocket<T = unknown>(
       }
     };
 
-    // Re-establish connection automatically when document recovers focus or network comes back
-    const handleVisibilityOrOnline = () => {
+    const handleOffline = () => {
+      cleanupSocket();
+    };
+
+    const handleOnline = () => {
+      if (!isMountedRef.current || !enabled) return;
+      resetHealthCheckCache();
+      reconnectAttemptsRef.current = 0;
+      void connect();
+    };
+
+    // Re-establish connection when document becomes visible only after a single health check passes
+    const handleVisibilityChange = () => {
       if (
         typeof document !== "undefined" &&
         document.visibilityState === "visible" &&
         isMountedRef.current &&
         enabled &&
+        isNavigatorOnline() &&
         (!wsRef.current || wsRef.current.readyState === WebSocket.CLOSED)
       ) {
-        reconnectAttemptsRef.current = 0;
-        void connect();
+        void checkBackendHealth(healthUrl, { bypassCache: true }).then(
+          (healthy) => {
+            if (!healthy || !isMountedRef.current) return;
+            reconnectAttemptsRef.current = 0;
+            void connect();
+          },
+        );
       }
     };
 
     if (typeof window !== "undefined") {
-      window.addEventListener("online", handleVisibilityOrOnline);
-      document.addEventListener("visibilitychange", handleVisibilityOrOnline);
+      window.addEventListener("offline", handleOffline);
+      window.addEventListener("online", handleOnline);
+      document.addEventListener("visibilitychange", handleVisibilityChange);
     }
 
     // Stagger connect on idle / microtask to not block the main-thread initial render
@@ -254,10 +394,11 @@ export function useAppWebSocket<T = unknown>(
         initTimer = null;
       }
       if (typeof window !== "undefined") {
-        window.removeEventListener("online", handleVisibilityOrOnline);
+        window.removeEventListener("offline", handleOffline);
+        window.removeEventListener("online", handleOnline);
         document.removeEventListener(
           "visibilitychange",
-          handleVisibilityOrOnline,
+          handleVisibilityChange,
         );
       }
       cleanupSocket();

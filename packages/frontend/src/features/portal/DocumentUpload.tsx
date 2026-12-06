@@ -8,8 +8,7 @@ import {
 import { useState, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button, Input } from "@atlas/ui";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { resolveApiUrl } from "../../hooks/useApiQuery";
 
 interface PortalDocument {
   id: string;
@@ -27,7 +26,9 @@ export function DocumentUpload({ shipmentId }: { shipmentId: string }) {
   const { data: documents = [], isLoading } = useQuery<PortalDocument[]>({
     queryKey: ["shipmentDocuments", shipmentId],
     queryFn: async () => {
-      const res = await fetch(`${API_URL}/documents?shipmentId=${shipmentId}`);
+      const res = await fetch(
+        resolveApiUrl(`/api/documents?shipmentId=${shipmentId}`),
+      );
       if (!res.ok) throw new Error("Failed to fetch documents");
       return res.json();
     },
@@ -43,7 +44,7 @@ export function DocumentUpload({ shipmentId }: { shipmentId: string }) {
       formData.append("type", "Commercial Invoice");
 
       try {
-        const res = await fetch(`${API_URL}/documents/upload`, {
+        const res = await fetch(resolveApiUrl("/api/documents/upload"), {
           method: "POST",
           body: formData,
         });
@@ -63,7 +64,7 @@ export function DocumentUpload({ shipmentId }: { shipmentId: string }) {
   };
 
   const downloadDoc = (doc: PortalDocument) => {
-    window.open(`http://localhost:3001${doc.url}`, "_blank");
+    window.open(resolveApiUrl(doc.url), "_blank");
   };
 
   return (

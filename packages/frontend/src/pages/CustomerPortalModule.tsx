@@ -9,8 +9,7 @@ import {
 import { Button, Input } from "@atlas/ui";
 import { motion } from "framer-motion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 
 interface PortalShipmentItem {
   id: string;
@@ -30,7 +29,7 @@ export default function CustomerPortalModule() {
   const { data: rawShipments = [], isLoading } = useQuery({
     queryKey: ["clientShipments"],
     queryFn: async () => {
-      const res = await fetch(`${API_URL}/tracking/my-shipments`);
+      const res = await fetch(resolveApiUrl("/api/tracking/my-shipments"));
       return res.json();
     },
   });
@@ -62,7 +61,7 @@ export default function CustomerPortalModule() {
   const downloadHBL = async (shipment: PortalShipmentItem) => {
     try {
       // Backend generated PDF
-      window.open(`${API_URL}/documents/hbl/${shipment.id}`, "_blank");
+      window.open(resolveApiUrl(`/api/documents/hbl/${shipment.id}`), "_blank");
     } catch (err) {
       console.error(err);
       alert("Error downloading document");
@@ -71,7 +70,7 @@ export default function CustomerPortalModule() {
 
   const handleBookQuote = async (quote: PortalBookedQuote) => {
     try {
-      const res = await fetch(`${API_URL}/tracking/my-shipments`, {
+      const res = await fetch(resolveApiUrl("/api/tracking/my-shipments"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(quote),

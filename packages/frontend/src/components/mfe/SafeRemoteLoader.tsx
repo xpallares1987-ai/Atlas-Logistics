@@ -9,6 +9,7 @@ import { Radio, ShieldAlert, RefreshCw, Layers } from "lucide-react";
 import { useAuth } from "../../contexts/AuthContext";
 import { probeRemoteEndpoint } from "../../lib/mfe/mfe-config";
 import { MfeSharedProps, MfeUserContext } from "../../lib/mfe/mfe-context";
+import { resolveApiBaseUrl } from "../../lib/api";
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -162,7 +163,7 @@ export function SafeRemoteLoader({
     authToken: (user as { token?: string } | null)?.token || null,
     tenantId: "tenant-atlas-bcn",
     isRemoteMode: loadingMode === "REMOTE",
-    apiBaseUrl: import.meta.env.VITE_API_URL || "http://127.0.0.1:3001",
+    apiBaseUrl: resolveApiBaseUrl(),
     ...extraProps,
   };
 

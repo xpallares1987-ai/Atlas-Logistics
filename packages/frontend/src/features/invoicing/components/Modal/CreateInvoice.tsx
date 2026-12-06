@@ -3,9 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, Plus, Trash2 } from "lucide-react";
 import { Button, Input } from "@atlas/ui";
 import { getSecureRandomInt, getSecureRandomString } from "@atlas/shared";
-import { useQueryClient } from "../../../../hooks/useApiQuery";
-
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+import { resolveApiUrl, useQueryClient } from "../../../../hooks/useApiQuery";
 
 interface LineItem {
   id: string;
@@ -90,7 +88,7 @@ export function CreateInvoiceModal({
         })),
       };
 
-      const res = await fetch(`${API_URL}/invoices`, {
+      const res = await fetch(resolveApiUrl("/api/invoices"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
