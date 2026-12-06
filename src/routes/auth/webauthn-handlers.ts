@@ -180,7 +180,10 @@ export async function handleWebAuthnLoginVerify(
     const user = userRows[0];
 
     // Create native session and set cookie
-    const session = await createSession(user.id);
+    const session = await createSession(user.id, {
+      userAgent: request.headers["user-agent"] || null,
+      ipAddress: request.ip || null,
+    });
     const sessionCookie = createSessionCookie(session.id);
     reply.setCookie(
       sessionCookie.name,
