@@ -1,1 +1,0 @@
-import{r as e}from"./useApiQuery-BVsEqb-b.js";function t(){return e([`shipments`],`/shipments`)}export{t};
