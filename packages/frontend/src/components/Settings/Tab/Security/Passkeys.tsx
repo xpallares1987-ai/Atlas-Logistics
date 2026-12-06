@@ -1,19 +1,12 @@
 /**
  * @file Passkeys.tsx
- * @description FIDO2 and WebAuthn hardware token credentials management and handshake simulation.
+ * @description FIDO2 / WebAuthn credentials registered on the server: list, enrol and revoke.
  * @module @atlas/frontend/components/Settings/Tab/Security/Passkeys
  * @see {@link docs/adr/0020-frontend-modular-decomposition-and-file-size-guardrails.md}
  */
 
 import React from "react";
-import {
-  CheckCircle2,
-  Fingerprint,
-  KeyRound,
-  RefreshCw,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { AlertTriangle, Fingerprint, KeyRound, Trash2 } from "lucide-react";
 import { Button, Input, Select } from "@atlas/ui";
 import type {
   PasskeyDeviceType,
@@ -22,36 +15,32 @@ import type {
 
 interface PasskeysProps {
   passkeys: RegisteredPasskeyDevice[];
+  passkeysLoading: boolean;
+  passkeysError: string | null;
   isAddingPasskey: boolean;
   newDeviceName: string;
   newDeviceType: PasskeyDeviceType;
-  handshakeTesting: boolean;
-  handshakeResult: {
-    success: boolean;
-    deviceModel: string;
-    timestamp: string;
-  } | null;
   onToggleAddPasskey: () => void;
   onNewDeviceNameChange: (val: string) => void;
   onNewDeviceTypeChange: (val: PasskeyDeviceType) => void;
   onAddPasskey: () => void;
   onRevokePasskey: (id: string) => void;
-  onTestHandshake: () => void;
+  onRetryLoad: () => void;
 }
 
 export const Passkeys: React.FC<PasskeysProps> = ({
   passkeys,
+  passkeysLoading,
+  passkeysError,
   isAddingPasskey,
   newDeviceName,
   newDeviceType,
-  handshakeTesting,
-  handshakeResult,
   onToggleAddPasskey,
   onNewDeviceNameChange,
   onNewDeviceTypeChange,
   onAddPasskey,
   onRevokePasskey,
-  onTestHandshake,
+  onRetryLoad,
 }) => {
   return (
     <div className="pt-6 border-t border-slate-200 dark:border-slate-800 space-y-4">
@@ -126,12 +115,38 @@ export const Passkeys: React.FC<PasskeysProps> = ({
             </Button>
             <Button
               onClick={onAddPasskey}
+              disabled={!newDeviceName.trim()}
               className="text-xs bg-indigo-600 hover:bg-indigo-700 text-white"
             >
               Complete FIDO2 Registration
             </Button>
           </div>
         </div>
+      )}
+
+      {/* Load error */}
+      {passkeysError && (
+        <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/20 border border-rose-200 dark:border-rose-900/40 text-xs flex items-center justify-between gap-3 text-rose-700 dark:text-rose-300">
+          <span className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            {passkeysError}
+          </span>
+          <Button
+            variant="ghost"
+            onClick={onRetryLoad}
+            className="text-xs text-rose-600 dark:text-rose-300 h-auto p-0"
+          >
+            Reintentar
+          </Button>
+        </div>
+      )}
+
+      {/* Empty state */}
+      {!passkeysLoading && !passkeysError && passkeys.length === 0 && (
+        <p className="p-3.5 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 text-center">
+          No tienes ninguna passkey registrada. Pulsa «Link New Key» para
+          vincular una llave de seguridad, Windows Hello o TouchID.
+        </p>
       )}
 
       {/* Registered Devices List */}
@@ -160,8 +175,11 @@ export const Passkeys: React.FC<PasskeysProps> = ({
                   </span>
                 </div>
                 <span className="text-[11px] text-slate-400 block font-mono">
-                  Registered: {new Date(dev.registeredAt).toLocaleDateString()}{" "}
-                  • Credential: {dev.credentialId.slice(0, 20)}...
+                  Registered: {dev.registeredAt}
+                  {dev.lastUsedAt ? ` • Last used: ${dev.lastUsedAt}` : ""}
+                  {dev.credentialId
+                    ? ` • Credential: ${dev.credentialId.slice(0, 20)}...`
+                    : ""}
                 </span>
               </div>
             </div>
@@ -176,44 +194,6 @@ export const Passkeys: React.FC<PasskeysProps> = ({
           </div>
         ))}
       </div>
-
-      {/* Handshake Test Banner */}
-      <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs">
-        <div>
-          <span className="font-semibold text-slate-800 dark:text-slate-200 block">
-            Biometric Handshake Test (Local Simulation)
-          </span>
-          <span className="text-slate-500 text-[11px]">
-            Verify the sensor and hardware certificate without initiating a live
-            transaction.
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <Button
-            onClick={onTestHandshake}
-            disabled={handshakeTesting}
-            variant="outline"
-            className="text-xs flex items-center gap-1.5"
-          >
-            {handshakeTesting ? (
-              <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-            ) : (
-              <Sparkles className="w-3.5 h-3.5 text-indigo-500" />
-            )}
-            Test Handshake
-          </Button>
-        </div>
-      </div>
-
-      {handshakeResult && (
-        <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-800 text-xs flex items-center gap-2 text-emerald-700 dark:text-emerald-300">
-          <CheckCircle2 className="w-4 h-4 text-emerald-500 flex-shrink-0" />
-          <span>
-            Handshake successful! Device: <b>{handshakeResult.deviceModel}</b>{" "}
-            at {handshakeResult.timestamp}.
-          </span>
-        </div>
-      )}
     </div>
   );
 };
