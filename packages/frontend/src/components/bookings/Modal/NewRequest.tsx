@@ -10,6 +10,7 @@ export const NewBookingRequestModal: React.FC<NewBookingRequestModalProps> = ({
   setNewBookingForm,
   onSubmit,
   isSubmitting,
+  error,
 }) => {
   if (!isOpen) return null;
 
@@ -144,6 +145,15 @@ export const NewBookingRequestModal: React.FC<NewBookingRequestModalProps> = ({
             />
           </div>
         </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-lg px-3 py-2 text-xs"
+          >
+            {error}
+          </div>
+        )}
 
         <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
           <Button variant="secondary" onClick={onClose} className="text-xs">
