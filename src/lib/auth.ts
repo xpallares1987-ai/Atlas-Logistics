@@ -146,26 +146,70 @@ export function hashSessionToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
+/** Throttles session `last_seen_at` writes to once per minute per session. */
+const LAST_SEEN_TOUCH_INTERVAL_MS = 60_000;
+
+export interface SessionCreateAttributes {
+  userAgent?: string | null;
+  ipAddress?: string | null;
+  [key: string]: unknown;
+}
+
+function sanitizeSessionMetadataValue(
+  value: unknown,
+  maxLength: number,
+): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, maxLength);
+}
+
+async function touchSessionLastSeenIfStale(
+  sessionId: string,
+  lastSeenAt: Date | null | undefined,
+  nowMs: number,
+): Promise<void> {
+  if (
+    lastSeenAt instanceof Date &&
+    nowMs - lastSeenAt.getTime() < LAST_SEEN_TOUCH_INTERVAL_MS
+  ) {
+    return;
+  }
+  await db
+    .update(sessions)
+    .set({ lastSeenAt: new Date(nowMs) })
+    .where(eq(sessions.id, sessionId));
+}
+
 /**
  * Generates a cryptographically secure session token and persists its SHA-256 hash in SQLite.
  *
  * @param userId - ID of the authenticating user.
- * @param _attributes - Optional database attributes for backward compatibility.
+ * @param attributes - Optional request device metadata (`userAgent`, `ipAddress`).
  * @returns Active session containing the plain token in `session.id`.
  */
 export async function createSession(
   userId: string,
-  _attributes?: Record<string, unknown>,
+  attributes?: SessionCreateAttributes,
 ): Promise<Session> {
   const plainToken = randomBytes(32).toString("hex");
   const tokenHash = hashSessionToken(plainToken);
-  const nowSec = Math.floor(Date.now() / 1000);
+  const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
   const expiresAtSec = nowSec + SESSION_DURATION_SEC;
+  const nowDate = new Date(nowMs);
+  const userAgent = sanitizeSessionMetadataValue(attributes?.userAgent, 512);
+  const ipAddress = sanitizeSessionMetadataValue(attributes?.ipAddress, 64);
 
   await db.insert(sessions).values({
     id: tokenHash,
     userId,
     expiresAt: expiresAtSec,
+    userAgent,
+    ipAddress,
+    createdAt: nowDate,
+    lastSeenAt: nowDate,
   });
 
   return {
@@ -192,6 +236,7 @@ export async function resolveTokenSession(sessionHash: string): Promise<{
     .select({
       userId: sessions.userId,
       expiresAt: sessions.expiresAt,
+      lastSeenAt: sessions.lastSeenAt,
       email: users.email,
       role: users.role,
       companyId: users.companyId,
@@ -202,11 +247,13 @@ export async function resolveTokenSession(sessionHash: string): Promise<{
     .limit(1);
   const row = rows[0];
   if (!row) return null;
+  const nowMs = Date.now();
   const expiresAtSec =
     row.expiresAt > 10_000_000_000
       ? Math.floor(row.expiresAt / 1000)
       : row.expiresAt;
-  if (Math.floor(Date.now() / 1000) >= expiresAtSec) return null;
+  if (Math.floor(nowMs / 1000) >= expiresAtSec) return null;
+  await touchSessionLastSeenIfStale(sessionHash, row.lastSeenAt, nowMs);
   return {
     userId: row.userId,
     email: row.email,
@@ -236,6 +283,7 @@ export async function validateSession(
       sessionId: sessions.id,
       userId: sessions.userId,
       expiresAt: sessions.expiresAt,
+      lastSeenAt: sessions.lastSeenAt,
       userEmail: users.email,
       userRole: users.role,
       userCompanyId: users.companyId,
@@ -255,6 +303,7 @@ export async function validateSession(
         sessionId: sessions.id,
         userId: sessions.userId,
         expiresAt: sessions.expiresAt,
+        lastSeenAt: sessions.lastSeenAt,
         userEmail: users.email,
         userRole: users.role,
         userCompanyId: users.companyId,
@@ -286,7 +335,8 @@ export async function validateSession(
       ? Math.floor(sessionRow.expiresAt / 1000)
       : sessionRow.expiresAt;
 
-  const nowSec = Math.floor(Date.now() / 1000);
+  const nowMs = Date.now();
+  const nowSec = Math.floor(nowMs / 1000);
 
   // 4. Handle expired sessions
   if (nowSec >= expiresAtSec) {
@@ -302,8 +352,14 @@ export async function validateSession(
     expiresAtSec = nowSec + SESSION_DURATION_SEC;
     await db
       .update(sessions)
-      .set({ expiresAt: expiresAtSec })
+      .set({ expiresAt: expiresAtSec, lastSeenAt: new Date(nowMs) })
       .where(eq(sessions.id, matchedSessionId));
+  } else {
+    await touchSessionLastSeenIfStale(
+      matchedSessionId,
+      sessionRow.lastSeenAt,
+      nowMs,
+    );
   }
 
   return {

@@ -176,7 +176,10 @@ export async function handleLogin(
         ? `${firstName} ${lastName}`
         : user.email.split("@")[0];
 
-    const session = await createSession(user.id);
+    const session = await createSession(user.id, {
+      userAgent: userAgent || null,
+      ipAddress: ip || null,
+    });
     const sessionCookie = createSessionCookie(session.id);
     reply.setCookie(
       sessionCookie.name,
