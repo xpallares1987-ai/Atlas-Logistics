@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, Variants } from "framer-motion";
 import { FileText, ShieldCheck, Layers, Sparkles, Scan } from "lucide-react";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 import {
   extractCommercialInvoice,
   extractPackingList,
@@ -123,8 +124,7 @@ export default function DocumentVaultModule() {
   const [shipmentsList, setShipmentsList] = useState<
     Array<{ id: string; referenceNumber?: string; [key: string]: unknown }>
   >([]);
-  const [selectedShipmentId, setSelectedShipmentId] =
-    useState<string>("sh_demo_01");
+  const [selectedShipmentId, setSelectedShipmentId] = useState<string>("");
 
   useEffect(() => {
     fetchTemplates();
@@ -143,11 +143,25 @@ export default function DocumentVaultModule() {
 
   const fetchShipmentsList = async () => {
     try {
-      const res = await fetch("/api/bookings");
-      if (res.ok) {
-        const data = await res.json();
-        setShipmentsList(data || []);
-      }
+      const res = await fetch(resolveApiUrl("/api/shipments"), {
+        credentials: "include",
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const rows = Array.isArray(data)
+        ? (data as Array<{
+            id: string;
+            trackingNumber?: string;
+            referenceNumber?: string;
+            [key: string]: unknown;
+          }>)
+        : [];
+      const mapped = rows.map((s) => ({
+        ...s,
+        referenceNumber: s.referenceNumber || s.trackingNumber || s.id,
+      }));
+      setShipmentsList(mapped);
+      setSelectedShipmentId((prev) => prev || mapped[0]?.id || "");
     } catch (e) {
       console.error("Failed to load shipments list for OCR cross-check", e);
     }
@@ -318,9 +332,13 @@ export default function DocumentVaultModule() {
       const form = new FormData();
       form.append("file", file);
       form.append("type", "Commercial Invoice");
+      if (selectedShipmentId) {
+        form.append("shipmentId", selectedShipmentId);
+      }
 
-      const res = await fetch("/api/documents/upload", {
+      const res = await fetch(resolveApiUrl("/api/documents/upload"), {
         method: "POST",
+        credentials: "include",
         body: form,
       });
 
@@ -581,14 +599,28 @@ export default function DocumentVaultModule() {
   const handleAuditShipmentDocuments = async (
     shipmentId: string = selectedShipmentId,
   ) => {
+    if (!shipmentId) {
+      setOcrNotification("Selecciona un envío para auditar sus documentos.");
+      return;
+    }
     setIsProcessingOcr(true);
     setSelectedShipmentId(shipmentId);
     try {
-      const res = await fetch(`/api/documents?shipmentId=${shipmentId}`);
-      let docs: AuditDocItem[] = [];
-      if (res.ok) {
-        docs = await res.json();
+      const res = await fetch(
+        resolveApiUrl(
+          `/api/documents?shipmentId=${encodeURIComponent(shipmentId)}`,
+        ),
+        { credentials: "include" },
+      );
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        const errMsg =
+          body && typeof body === "object" && "error" in body && body.error
+            ? String(body.error)
+            : `Error al consultar documentos (HTTP ${res.status})`;
+        throw new Error(errMsg);
       }
+      const docs: AuditDocItem[] = Array.isArray(body) ? body : [];
 
       const { invData, plData, trData, decData } =
         buildAuditShipmentDocuments(docs);
@@ -610,9 +642,9 @@ export default function DocumentVaultModule() {
       );
       setTimeout(() => setOcrNotification(null), 4000);
     } catch (err: unknown) {
-      alert(
-        `Error al auditar expedición: ${err instanceof Error ? err.message : String(err)}`,
-      );
+      const message =
+        err instanceof Error ? err.message : "Error al auditar expedición";
+      setOcrNotification(`Error en auditoría: ${message}`);
     } finally {
       setIsProcessingOcr(false);
     }

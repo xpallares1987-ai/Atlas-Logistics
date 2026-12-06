@@ -5,7 +5,9 @@
  * @see {@link docs/adr/0042-maritime-decarbonization-and-cbam-financial-ledger.md}
  */
 
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
+import { AlertTriangle } from "lucide-react";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 import {
   Header,
   Declarations,
@@ -18,189 +20,252 @@ import {
   InsettingAllocationBlock,
 } from "../components/CbamLedger";
 
-const INITIAL_DECLARATIONS: CbamDeclarationRecord[] = [
-  {
-    id: "cbam-dec-01",
-    declarationNumber: "CBAM-2026-Q3-001",
-    reportingPeriod: "2026-Q3",
-    declarantName: "Atlas Forwarding Customs SL (ESB12345678)",
-    importerName: "Iberian Steel & Renewable Structures SA",
-    totalNetMassTonnes: 1250.0,
-    totalDirectEmissionsTco2e: 2312.5,
-    totalIndirectEmissionsTco2e: 437.5,
-    totalEmbeddedEmissionsTco2e: 2750.0,
-    euEtsBenchmarkPriceEur: 85.5,
-    grossCarbonLiabilityEur: 235125.0,
-    carbonPricePaidForeignEur: 45000.0,
-    netCarbonLiabilityEur: 190125.0,
-    status: "VALIDATED",
-    linesCount: 8,
-  },
-  {
-    id: "cbam-dec-02",
-    declarationNumber: "CBAM-2026-Q3-002",
-    reportingPeriod: "2026-Q3",
-    declarantName: "Atlas Forwarding Customs SL (ESB12345678)",
-    importerName: "Mediterraneo Aluminium Extrusions SL",
-    totalNetMassTonnes: 480.0,
-    totalDirectEmissionsTco2e: 720.0,
-    totalIndirectEmissionsTco2e: 1920.0,
-    totalEmbeddedEmissionsTco2e: 2640.0,
-    euEtsBenchmarkPriceEur: 85.5,
-    grossCarbonLiabilityEur: 225720.0,
-    carbonPricePaidForeignEur: 0.0,
-    netCarbonLiabilityEur: 225720.0,
-    status: "SUBMITTED_REGISTRY",
-    linesCount: 4,
-  },
-  {
-    id: "cbam-dec-03",
-    declarationNumber: "CBAM-2026-Q2-045",
-    reportingPeriod: "2026-Q2",
-    declarantName: "Atlas Forwarding Customs SL (ESB12345678)",
-    importerName: "EuroFertilizer Agrochemie BV",
-    totalNetMassTonnes: 850.0,
-    totalDirectEmissionsTco2e: 1445.0,
-    totalIndirectEmissionsTco2e: 255.0,
-    totalEmbeddedEmissionsTco2e: 1700.0,
-    euEtsBenchmarkPriceEur: 82.0,
-    grossCarbonLiabilityEur: 139400.0,
-    carbonPricePaidForeignEur: 28000.0,
-    netCarbonLiabilityEur: 111400.0,
-    status: "SUBMITTED_REGISTRY",
-    linesCount: 3,
-  },
-];
+interface ApiInsettingTokenRow {
+  id: string;
+  tokenReference?: string;
+  tokenCode?: string;
+  fuelType?: string;
+  sustainabilityRegistry?: string;
+  certificationStandard?: string;
+  isccCertificateNumber?: string;
+  certificateNumber?: string;
+  totalVolumeMetricTonnes?: number;
+  bunkeredVolumeMt?: number;
+  totalEnergyMj?: number;
+  energyContentMj?: number;
+  certifiedGhgIntensityGco2eqPerMj?: number;
+  wtwCarbonIntensity?: number;
+  ghgAbatementTco2eqPerTonne?: number;
+  avoidedCo2eMt?: number;
+  digitalSealHash?: string;
+  genesisBlockHash?: string;
+  status?: string;
+}
 
-const INITIAL_VESSELS: PooledVessel[] = [
-  {
-    imoNumber: "9811002",
-    vesselName: "Atlas Atlantic Pioneer",
-    carrier: "Atlas Maritime Express",
-    actualGhgIntensity: 78.4,
-    targetGhgIntensity: 89.3368,
-    totalEnergyMj: 145000000,
-    complianceBalanceMj: 1585836,
-    isSurplus: true,
-    poolSharePercent: 38.5,
-  },
-  {
-    imoNumber: "9834521",
-    vesselName: "Iberian Voyager",
-    carrier: "Mediterranean Feeder Line",
-    actualGhgIntensity: 93.1,
-    targetGhgIntensity: 89.3368,
-    totalEnergyMj: 82000000,
-    complianceBalanceMj: -308577,
-    isSurplus: false,
-    poolSharePercent: 21.8,
-  },
-  {
-    imoNumber: "9790448",
-    vesselName: "Nordic Wave",
-    carrier: "Scan-Baltic Container Service",
-    actualGhgIntensity: 91.8,
-    targetGhgIntensity: 89.3368,
-    totalEnergyMj: 95000000,
-    complianceBalanceMj: -234004,
-    isSurplus: false,
-    poolSharePercent: 25.2,
-  },
-  {
-    imoNumber: "9920119",
-    vesselName: "Eco-Methanol Trader",
-    carrier: "Atlas Green Ocean",
-    actualGhgIntensity: 62.5,
-    targetGhgIntensity: 89.3368,
-    totalEnergyMj: 60000000,
-    complianceBalanceMj: 1610208,
-    isSurplus: true,
-    poolSharePercent: 14.5,
-  },
-];
-
-const INITIAL_TOKENS: InsettingToken[] = [
-  {
-    id: "tok-bio-01",
-    tokenCode: "ISCC-EU-B100-2026-094",
-    fuelType: "B100_BIODIESEL",
-    certificationStandard: "ISCC_EU",
-    certificateNumber: "ISCC-PLUS-Cert-DE100-34981",
-    bunkeredVolumeMt: 450.0,
-    energyContentMj: 16650000,
-    wtwCarbonIntensity: 18.2,
-    avoidedCo2eMt: 1215.0,
-    genesisBlockHash:
-      "0000000000000000a1b2c3d4e5f67890123456789abcdef0123456789abcdef0",
-    status: "ACTIVE",
-  },
-  {
-    id: "tok-met-02",
-    tokenCode: "RED-II-EMETH-2026-012",
-    fuelType: "E_METHANOL",
-    certificationStandard: "RED_II",
-    certificateNumber: "RED-II-DK-9921-2026",
-    bunkeredVolumeMt: 300.0,
-    energyContentMj: 6000000,
-    wtwCarbonIntensity: 8.5,
-    avoidedCo2eMt: 820.0,
-    genesisBlockHash:
-      "0000000000000000b2c3d4e5f67890123456789abcdef0123456789abcdef01",
-    status: "ACTIVE",
-  },
-];
-
-const INITIAL_BLOCKS: InsettingAllocationBlock[] = [
-  {
-    blockHeight: 1,
-    allocationRef: "INSET-2026-0001",
-    tokenCode: "ISCC-EU-B100-2026-094",
-    shipmentId: "SH-2026-EU-0841",
-    customerName: "Schneider Electric Europe",
-    avoidedTco2e: 45.2,
-    allocatedEnergyMj: 620000,
-    previousBlockHash:
-      "0000000000000000000000000000000000000000000000000000000000000000",
-    currentBlockHash:
-      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    timestamp: "2026-11-20T10:14:00Z",
-    isVerified: true,
-  },
-  {
-    blockHeight: 2,
-    allocationRef: "INSET-2026-0002",
-    tokenCode: "RED-II-EMETH-2026-012",
-    shipmentId: "SH-2026-EU-0912",
-    customerName: "Vestas Wind Systems",
-    avoidedTco2e: 82.5,
-    allocatedEnergyMj: 1100000,
-    previousBlockHash:
-      "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
-    currentBlockHash:
-      "8754b2a8d16ab0e352d4bf3812ee615c48b309e394086e115049b49ab7da603b",
-    timestamp: "2026-11-22T14:30:00Z",
-    isVerified: true,
-  },
-];
+interface ApiAllocationRow {
+  blockHeight?: number;
+  allocationReference?: string;
+  allocationRef?: string;
+  tokenReference?: string;
+  tokenCode?: string;
+  shipmentId?: string | null;
+  beneficiaryName?: string;
+  customerName?: string;
+  abatedGhgTco2eq?: number;
+  avoidedTco2e?: number;
+  allocatedEnergyMj?: number;
+  previousBlockHash?: string;
+  currentBlockHash?: string;
+  allocatedAt?: string;
+  createdAt?: string;
+  timestamp?: string;
+  isVerified?: boolean;
+}
 
 export default function CbamLedgerModule() {
   const [activeTab, setActiveTab] =
     useState<CbamLedgerTabId>("CBAM_DECLARATIONS");
-  const [declarations] =
-    useState<CbamDeclarationRecord[]>(INITIAL_DECLARATIONS);
-  const [vessels, setVessels] = useState<PooledVessel[]>(INITIAL_VESSELS);
-  const [tokens] = useState<InsettingToken[]>(INITIAL_TOKENS);
-  const [blocks] = useState<InsettingAllocationBlock[]>(INITIAL_BLOCKS);
+  const [declarations, setDeclarations] = useState<CbamDeclarationRecord[]>([]);
+  const [vessels, setVessels] = useState<PooledVessel[]>([]);
+  const [tokens, setTokens] = useState<InsettingToken[]>([]);
+  const [blocks, setBlocks] = useState<InsettingAllocationBlock[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPeriod, setSelectedPeriod] = useState("ALL");
   const [selectedDeclarationId, setSelectedDeclarationId] = useState<
     string | null
-  >(declarations[0]?.id || null);
+  >(null);
 
   const [isExecutingPool, setIsExecutingPool] = useState(false);
   const [isVerifyingChain, setIsVerifyingChain] = useState(false);
   const [chainValid, setChainValid] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadComplianceData = async () => {
+      setLoadError(null);
+      try {
+        const [decRes, poolsRes, vesselsRes, tokensRes, allocRes] =
+          await Promise.all([
+            fetch(resolveApiUrl("/api/cbam/declarations"), {
+              credentials: "include",
+            }),
+            fetch(resolveApiUrl("/api/fueleu/pools"), {
+              credentials: "include",
+            }),
+            fetch(resolveApiUrl("/api/carbon-insetting/fueleu/vessels"), {
+              credentials: "include",
+            }),
+            fetch(resolveApiUrl("/api/carbon-insetting/tokens"), {
+              credentials: "include",
+            }),
+            fetch(resolveApiUrl("/api/carbon-insetting/allocations"), {
+              credentials: "include",
+            }),
+          ]);
+
+        if (!active) return;
+
+        if (!decRes.ok || !poolsRes.ok) {
+          const decErr = await decRes.json().catch(() => ({}));
+          const poolErr = await poolsRes.json().catch(() => ({}));
+          throw new Error(
+            decErr?.error ||
+              poolErr?.error ||
+              "Failed to load CBAM declarations and FuelEU pools.",
+          );
+        }
+
+        const decRaw = (await decRes.json().catch(() => [])) as Array<
+          Partial<CbamDeclarationRecord> & { id: string }
+        >;
+        const nextDeclarations: CbamDeclarationRecord[] = Array.isArray(decRaw)
+          ? decRaw.map((d) => ({
+              id: d.id,
+              declarationNumber: d.declarationNumber || d.id,
+              reportingPeriod: d.reportingPeriod || "",
+              declarantName: d.declarantName || "",
+              importerName: d.importerName || "",
+              totalNetMassTonnes: Number(d.totalNetMassTonnes ?? 0),
+              totalDirectEmissionsTco2e: Number(
+                d.totalDirectEmissionsTco2e ?? 0,
+              ),
+              totalIndirectEmissionsTco2e: Number(
+                d.totalIndirectEmissionsTco2e ?? 0,
+              ),
+              totalEmbeddedEmissionsTco2e: Number(
+                d.totalEmbeddedEmissionsTco2e ?? 0,
+              ),
+              euEtsBenchmarkPriceEur: Number(d.euEtsBenchmarkPriceEur ?? 0),
+              grossCarbonLiabilityEur: Number(d.grossCarbonLiabilityEur ?? 0),
+              carbonPricePaidForeignEur: Number(
+                d.carbonPricePaidForeignEur ?? 0,
+              ),
+              netCarbonLiabilityEur: Number(d.netCarbonLiabilityEur ?? 0),
+              status: (d.status || "DRAFT") as CbamDeclarationRecord["status"],
+              linesCount: Number(d.linesCount ?? 0),
+            }))
+          : [];
+        setDeclarations(nextDeclarations);
+        setSelectedDeclarationId(
+          (prev) => prev || nextDeclarations[0]?.id || null,
+        );
+
+        const vesselsJson = vesselsRes.ok
+          ? await vesselsRes.json().catch(() => ({}))
+          : {};
+        if (Array.isArray(vesselsJson?.vessels)) {
+          setVessels(vesselsJson.vessels as PooledVessel[]);
+        } else {
+          const poolsJson = await poolsRes.json().catch(() => []);
+          if (Array.isArray(poolsJson) && poolsJson.length > 0) {
+            setVessels(
+              poolsJson.map((p: Record<string, unknown>) => ({
+                imoNumber: String(p.poolCode || p.id || ""),
+                vesselName: String(p.poolName || p.poolCode || "Pool"),
+                carrier: String(p.managingOperatorName || ""),
+                actualGhgIntensity: 0,
+                targetGhgIntensity: 89.3368,
+                totalEnergyMj: 0,
+                complianceBalanceMj: Number(
+                  p.consolidatedNetComplianceBalanceGco2eq ?? 0,
+                ),
+                isSurplus:
+                  Number(p.consolidatedNetComplianceBalanceGco2eq ?? 0) >= 0,
+                poolSharePercent: 0,
+              })),
+            );
+          }
+        }
+
+        if (tokensRes.ok) {
+          const tokensJson = await tokensRes.json().catch(() => ({}));
+          const rawTokens = Array.isArray(tokensJson?.tokens)
+            ? (tokensJson.tokens as ApiInsettingTokenRow[])
+            : [];
+          setTokens(
+            rawTokens.map((t) => {
+              const vol = Number(
+                t.totalVolumeMetricTonnes ?? t.bunkeredVolumeMt ?? 0,
+              );
+              const abatedPerT = Number(t.ghgAbatementTco2eqPerTonne ?? 0);
+              return {
+                id: t.id,
+                tokenCode: t.tokenReference || t.tokenCode || t.id,
+                fuelType: (t.fuelType?.includes("METHANOL")
+                  ? "E_METHANOL"
+                  : t.fuelType === "HVO100"
+                    ? "HVO100"
+                    : t.fuelType === "BIO_LNG"
+                      ? "BIO_LNG"
+                      : "B100_BIODIESEL") as InsettingToken["fuelType"],
+                certificationStandard: (t.certificationStandard ||
+                  t.sustainabilityRegistry ||
+                  "ISCC_EU") as InsettingToken["certificationStandard"],
+                certificateNumber:
+                  t.certificateNumber || t.isccCertificateNumber || "",
+                bunkeredVolumeMt: vol,
+                energyContentMj: Number(
+                  t.totalEnergyMj ?? t.energyContentMj ?? 0,
+                ),
+                wtwCarbonIntensity: Number(
+                  t.certifiedGhgIntensityGco2eqPerMj ??
+                    t.wtwCarbonIntensity ??
+                    0,
+                ),
+                avoidedCo2eMt: Number(
+                  t.avoidedCo2eMt ?? Math.round(vol * abatedPerT * 100) / 100,
+                ),
+                genesisBlockHash: t.digitalSealHash || t.genesisBlockHash || "",
+                status: (t.status === "AVAILABLE"
+                  ? "ACTIVE"
+                  : t.status === "PARTIALLY_ALLOCATED"
+                    ? "RESERVED"
+                    : t.status === "FULLY_RETIRED"
+                      ? "RETIRED"
+                      : t.status || "ACTIVE") as InsettingToken["status"],
+              };
+            }),
+          );
+        }
+
+        if (allocRes.ok) {
+          const allocJson = await allocRes.json().catch(() => ({}));
+          const rawBlocks = Array.isArray(allocJson?.allocations)
+            ? (allocJson.allocations as ApiAllocationRow[])
+            : [];
+          setBlocks(
+            rawBlocks.map((b, idx) => ({
+              blockHeight: Number(b.blockHeight ?? idx + 1),
+              allocationRef: b.allocationRef || b.allocationReference || "",
+              tokenCode: b.tokenCode || b.tokenReference || "",
+              shipmentId: b.shipmentId || "—",
+              customerName: b.customerName || b.beneficiaryName || "",
+              avoidedTco2e: Number(b.avoidedTco2e ?? b.abatedGhgTco2eq ?? 0),
+              allocatedEnergyMj: Number(b.allocatedEnergyMj ?? 0),
+              previousBlockHash: b.previousBlockHash || "",
+              currentBlockHash: b.currentBlockHash || "",
+              timestamp: b.timestamp || b.allocatedAt || b.createdAt || "",
+              isVerified: b.isVerified ?? true,
+            })),
+          );
+        }
+      } catch (err) {
+        if (!active) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Error loading CBAM and FuelEU records.",
+        );
+      }
+    };
+
+    void loadComplianceData();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // KPIs
   const kpis = useMemo(() => {
@@ -231,29 +296,65 @@ export default function CbamLedgerModule() {
     };
   }, [declarations, vessels, blocks]);
 
-  const handleExecutePool = () => {
+  const handleExecutePool = async () => {
     setIsExecutingPool(true);
-    setTimeout(() => {
-      // Rebalance pool with optimal surplus transfer
-      setVessels((prev) =>
-        prev.map((v) => ({
-          ...v,
-          complianceBalanceMj: v.isSurplus
-            ? Math.round(v.complianceBalanceMj * 0.95)
-            : 0,
-        })),
+    setLoadError(null);
+    try {
+      const res = await fetch(
+        resolveApiUrl("/api/carbon-insetting/fueleu/pool"),
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({
+            vessels,
+            reportingYear: new Date().getFullYear(),
+          }),
+        },
       );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data?.error || data?.message || "Failed to execute FuelEU pool.",
+        );
+      }
+      if (Array.isArray(data?.pool?.vessels)) {
+        setVessels(data.pool.vessels as PooledVessel[]);
+      }
+    } catch (err) {
+      setLoadError(
+        err instanceof Error ? err.message : "Error executing FuelEU pool.",
+      );
+    } finally {
       setIsExecutingPool(false);
-    }, 600);
+    }
   };
 
-  const handleVerifyChain = () => {
+  const handleVerifyChain = async () => {
     setIsVerifyingChain(true);
-    setTimeout(() => {
-      // All SHA-256 links verified
-      setChainValid(true);
+    setLoadError(null);
+    try {
+      const res = await fetch(
+        resolveApiUrl("/api/carbon-insetting/allocations/verify"),
+        { credentials: "include" },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            "Failed to verify insetting ledger chain.",
+        );
+      }
+      setChainValid(Boolean(data?.report?.isValid ?? data?.isValid ?? false));
+    } catch (err) {
+      setChainValid(false);
+      setLoadError(
+        err instanceof Error ? err.message : "Error verifying SHA-256 chain.",
+      );
+    } finally {
       setIsVerifyingChain(false);
-    }, 500);
+    }
   };
 
   const handleExportXml = (id: string) => {
@@ -289,6 +390,12 @@ export default function CbamLedgerModule() {
       <Header activeTab={activeTab} setActiveTab={setActiveTab} kpis={kpis} />
 
       <div className="p-4 md:p-8 pt-0 flex-1">
+        {loadError && (
+          <div className="mb-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+        )}
         {activeTab === "CBAM_DECLARATIONS" && (
           <Declarations
             declarations={declarations}
