@@ -26,6 +26,8 @@ import {
   handleTotpVerify,
   handleTotpValidate,
   handleTotpDisable,
+  handleTotpStatus,
+  handleTotpRegenerateBackupCodes,
 } from "./auth/totp-handlers.js";
 import { authMiddleware } from "../middleware/auth.js";
 import {
@@ -210,11 +212,70 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           "Generate TOTP secret, backup codes, and QR URI for user MFA setup",
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([401, 500]),
+          ...buildErrorResponses([401, 409, 500]),
         },
       },
     },
     handleTotpSetup,
+  );
+
+  fastify.get(
+    "/totp/status",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...AUTH_TAG],
+        summary:
+          "Report TOTP MFA enrolment state and remaining backup codes for the authenticated user",
+        response: {
+          200: {
+            type: "object",
+            required: [
+              "success",
+              "enabled",
+              "pendingSetup",
+              "backupCodesRemaining",
+            ],
+            properties: {
+              success: { type: "boolean" },
+              enabled: { type: "boolean" },
+              pendingSetup: { type: "boolean" },
+              verifiedAt: { anyOf: [{ type: "string" }, { type: "null" }] },
+              backupCodesRemaining: { type: "integer" },
+            },
+            additionalProperties: true,
+          },
+          ...buildErrorResponses([401, 500]),
+        },
+      },
+    },
+    handleTotpStatus,
+  );
+
+  fastify.post<{ Body?: { password?: string } }>(
+    "/totp/backup-codes",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...AUTH_TAG],
+        summary:
+          "Regenerate TOTP emergency backup codes (NIST Step-Up authenticated); plain codes are returned once",
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: {
+          200: {
+            type: "object",
+            required: ["success", "backupCodes"],
+            properties: {
+              success: { type: "boolean" },
+              backupCodes: { type: "array", items: { type: "string" } },
+            },
+            additionalProperties: true,
+          },
+          ...buildErrorResponses([400, 401, 404, 500]),
+        },
+      },
+    },
+    handleTotpRegenerateBackupCodes,
   );
 
   fastify.post<{ Body: { code: string } }>(

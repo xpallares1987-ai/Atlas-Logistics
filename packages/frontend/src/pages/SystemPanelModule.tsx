@@ -6,7 +6,9 @@
  */
 
 import { useState, useEffect, lazy, Suspense } from "react";
+import { AlertTriangle } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 import {
   useResolutionNotesStore,
   type ResolutionCategory,
@@ -72,6 +74,7 @@ export default function SystemPanelModule() {
 
   const [isRebuilding, setIsRebuilding] = useState(false);
   const [rebuildSuccess, setRebuildSuccess] = useState(false);
+  const [rebuildError, setRebuildError] = useState<string | null>(null);
 
   // Resolution notes store
   const { notes, addNote, deleteNote, resetToDefaults } =
@@ -130,13 +133,37 @@ export default function SystemPanelModule() {
   // ============================================================================
   // 3. HANDLERS & COMPUTATIONS
   // ============================================================================
-  const handleRebuildProjections = () => {
+  const handleRebuildProjections = async () => {
     setIsRebuilding(true);
-    setTimeout(() => {
-      setIsRebuilding(false);
+    setRebuildError(null);
+    setRebuildSuccess(false);
+    try {
+      const res = await fetch(
+        resolveApiUrl("/api/scm/v1/operational/projections/rebuild"),
+        {
+          method: "POST",
+          credentials: "include",
+        },
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data?.message ||
+            data?.error ||
+            `Failed to rebuild projections (HTTP ${res.status})`,
+        );
+      }
       setRebuildSuccess(true);
       setTimeout(() => setRebuildSuccess(false), 4000);
-    }, 1500);
+    } catch (err) {
+      setRebuildError(
+        err instanceof Error
+          ? err.message
+          : "Error rebuilding operational projections.",
+      );
+    } finally {
+      setIsRebuilding(false);
+    }
   };
 
   const handleAddPredefinedNote = (note: {
@@ -225,11 +252,17 @@ export default function SystemPanelModule() {
 
       {activeSubTab === "CONTROL_PLANE" && (
         <Suspense fallback={<TabSkeleton />}>
+          {rebuildError && (
+            <div className="mb-4 p-3 rounded-xl bg-rose-950/40 border border-rose-800/60 text-xs text-rose-300 flex items-center gap-2">
+              <AlertTriangle size={16} className="shrink-0" />
+              <span>{rebuildError}</span>
+            </div>
+          )}
           <ControlPlaneTab
             canManageControlPlane={canManageControlPlane}
             isRebuilding={isRebuilding}
             rebuildSuccess={rebuildSuccess}
-            onRebuildProjections={handleRebuildProjections}
+            onRebuildProjections={() => void handleRebuildProjections()}
           />
         </Suspense>
       )}

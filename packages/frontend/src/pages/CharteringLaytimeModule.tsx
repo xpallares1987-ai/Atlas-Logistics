@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Anchor,
   Ship,
@@ -18,6 +18,7 @@ import {
   CardContent,
 } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 
 interface FixtureRecord {
   id: string;
@@ -51,65 +52,53 @@ type CharteringTabId = "fixtures" | "sof_laytime" | "settlements";
 export default function CharteringLaytimeModule() {
   const [activeTab, setActiveTab] = useState<CharteringTabId>("fixtures");
 
-  // Sample Fixtures
-  const [fixtures] = useState<FixtureRecord[]>([
-    {
-      id: "cp_gencon_wheat_01",
-      fixtureReference: "CP-2026-SDR-0081",
-      charterType: "VOYAGE_CHARTER",
-      contractForm: "GENCON_2022",
-      ownerName: "Naviera Cantábrica SA",
-      chartererName: "AgroGrain International Traders Ltd",
-      vesselName: "MV Northern Star",
-      imoNumber: "9842109",
-      flagState: "Malta",
-      cargoDescription: "Trigo Duro a Granel (Durum Wheat in Bulk)",
-      cargoQuantityMt: 35000,
-      loadingPort: "Puerto de Santander (ESSDR)",
-      dischargingPort: "Puerto de Alexandria (EGALY)",
-      laycanStart: "2026-09-01",
-      laycanEnd: "2026-09-10",
-      freightRateUsdPerMt: 32.5,
-      dailyHireRateUsd: 18500,
-      demurrageRateUsdPerDay: 14000,
-      despatchRateUsdPerDay: 7000,
-      laytimeTerms: "SHEX_EIU",
-      loadRateMtPerDay: 5000,
-      dischargeRateMtPerDay: 3500,
-      turnTimeHours: 12.0,
-      status: "FIXED_ACTIVE",
-    },
-    {
-      id: "cp_nype_container_02",
-      fixtureReference: "CP-2026-TC-0042",
-      charterType: "TIME_CHARTER",
-      contractForm: "NYPE_2015",
-      ownerName: "Iberian Ocean Carriers SL",
-      chartererName: "Global Feeder Lines Singapore Pte",
-      vesselName: "MV Atlantic Trader",
-      imoNumber: "9721085",
-      flagState: "Cyprus",
-      cargoDescription: "Contenedores y Carga General (Containers & Breakbulk)",
-      cargoQuantityMt: 28000,
-      loadingPort: "Puerto de Valencia (ESVLC)",
-      dischargingPort: "Puerto de Santos (BRSSZ)",
-      laycanStart: "2026-08-15",
-      laycanEnd: "2026-11-15",
-      freightRateUsdPerMt: 0,
-      dailyHireRateUsd: 19800,
-      demurrageRateUsdPerDay: 15000,
-      despatchRateUsdPerDay: 7500,
-      laytimeTerms: "SHINC",
-      loadRateMtPerDay: 4000,
-      dischargeRateMtPerDay: 4000,
-      turnTimeHours: 6.0,
-      status: "FIXED_ACTIVE",
-    },
-  ]);
-
-  const [selectedFixture, setSelectedFixture] = useState<FixtureRecord>(
-    fixtures[0],
+  const [fixtures, setFixtures] = useState<FixtureRecord[]>([]);
+  const [selectedFixture, setSelectedFixture] = useState<FixtureRecord | null>(
+    null,
   );
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const loadFixtures = async () => {
+      setIsLoading(true);
+      setLoadError(null);
+      try {
+        const res = await fetch(resolveApiUrl("/api/chartering/fixtures"), {
+          credentials: "include",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            json?.error || "No se pudieron cargar los contratos Charter Party.",
+          );
+        }
+        if (!active) return;
+        const rows = Array.isArray(json?.data)
+          ? (json.data as FixtureRecord[])
+          : Array.isArray(json)
+            ? (json as FixtureRecord[])
+            : [];
+        setFixtures(rows);
+        setSelectedFixture(rows[0] ?? null);
+      } catch (err) {
+        if (!active) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Error cargando contratos de fletamento.",
+        );
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    void loadFixtures();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Laytime Simulator State
   const [simCargoMt, setSimCargoMt] = useState<number>(35000);
@@ -189,19 +178,30 @@ export default function CharteringLaytimeModule() {
 
         <div className="flex items-center gap-3">
           <Button
+            disabled={!selectedFixture}
             onClick={() =>
+              selectedFixture &&
               window.open(
-                `/api/chartering/fixtures/${selectedFixture.id}/fixture-pdf`,
+                resolveApiUrl(
+                  `/api/chartering/fixtures/${selectedFixture.id}/fixture-pdf`,
+                ),
                 "_blank",
               )
             }
-            className="bg-sky-600 hover:bg-sky-500 text-white flex items-center gap-2 text-xs"
+            className="bg-sky-600 hover:bg-sky-500 text-white flex items-center gap-2 text-xs disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             Descargar Póliza / Fixture PDF
           </Button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -211,9 +211,20 @@ export default function CharteringLaytimeModule() {
               <p className="text-xs text-slate-400 font-medium">
                 Pólizas & Fixtures Activas
               </p>
-              <h3 className="text-2xl font-bold text-slate-100 mt-1">2</h3>
+              <h3 className="text-2xl font-bold text-slate-100 mt-1">
+                {fixtures.length}
+              </h3>
               <p className="text-[11px] text-emerald-400 mt-0.5">
-                1 Voyage / 1 Time Charter
+                {
+                  fixtures.filter((f) => f.charterType === "VOYAGE_CHARTER")
+                    .length
+                }{" "}
+                Voyage /{" "}
+                {
+                  fixtures.filter((f) => f.charterType === "TIME_CHARTER")
+                    .length
+                }{" "}
+                Time Charter
               </p>
             </div>
             <div className="p-3 bg-sky-500/10 text-sky-400 rounded-xl">
@@ -319,180 +330,192 @@ export default function CharteringLaytimeModule() {
       </div>
 
       {/* TAB 1: FIXTURES */}
-      {activeTab === "fixtures" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-1 space-y-4">
-            <h3 className="text-sm font-semibold text-slate-300">
-              Contratos & Fixtures Registrados
-            </h3>
-            <div className="space-y-3">
-              {fixtures.map((f) => (
-                <div
-                  key={f.id}
-                  onClick={() => setSelectedFixture(f)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                    selectedFixture.id === f.id
-                      ? "bg-sky-500/10 border-sky-500/40 shadow-lg shadow-sky-500/5"
-                      : "bg-slate-900/40 border-slate-800 hover:border-slate-700"
-                  }`}
-                >
-                  <div className="flex justify-between items-start">
-                    <span className="font-bold text-sm text-slate-100">
-                      {f.fixtureReference}
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700 font-mono">
-                      {f.contractForm}
+      {activeTab === "fixtures" &&
+        (isLoading ? (
+          <div className="p-6 text-xs text-slate-400">
+            Cargando pólizas Charter Party desde SQLite...
+          </div>
+        ) : fixtures.length === 0 || !selectedFixture ? (
+          <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/40 text-xs text-slate-400 text-center">
+            No hay contratos de fletamento registrados.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1 space-y-4">
+              <h3 className="text-sm font-semibold text-slate-300">
+                Contratos & Fixtures Registrados
+              </h3>
+              <div className="space-y-3">
+                {fixtures.map((f) => (
+                  <div
+                    key={f.id}
+                    onClick={() => setSelectedFixture(f)}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                      selectedFixture.id === f.id
+                        ? "bg-sky-500/10 border-sky-500/40 shadow-lg shadow-sky-500/5"
+                        : "bg-slate-900/40 border-slate-800 hover:border-slate-700"
+                    }`}
+                  >
+                    <div className="flex justify-between items-start">
+                      <span className="font-bold text-sm text-slate-100">
+                        {f.fixtureReference}
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-sky-300 border border-slate-700 font-mono">
+                        {f.contractForm}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
+                      <Ship className="w-3.5 h-3.5 text-sky-400" />
+                      {f.vesselName} ({f.flagState})
+                    </p>
+                    <div className="mt-3 pt-3 border-t border-slate-800/80 flex justify-between text-xs text-slate-400">
+                      <span>
+                        {f.charterType === "VOYAGE_CHARTER"
+                          ? "Voyage FIOST"
+                          : "Time Charter"}
+                      </span>
+                      <span className="font-semibold text-slate-300">
+                        {f.charterType === "VOYAGE_CHARTER"
+                          ? `$${f.freightRateUsdPerMt}/MT`
+                          : `$${f.dailyHireRateUsd}/día`}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-2">
+              <Card className="bg-slate-900/50 border-slate-800">
+                <CardHeader className="pb-3 border-b border-slate-800">
+                  <div className="flex justify-between items-center">
+                    <CardTitle className="text-base text-slate-100 flex items-center gap-2">
+                      <Building2 className="w-4 h-4 text-sky-400" />
+                      Detalle del Contrato: {selectedFixture.fixtureReference}
+                    </CardTitle>
+                    <span className="text-xs px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      {selectedFixture.status}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
-                    <Ship className="w-3.5 h-3.5 text-sky-400" />
-                    {f.vesselName} ({f.flagState})
-                  </p>
-                  <div className="mt-3 pt-3 border-t border-slate-800/80 flex justify-between text-xs text-slate-400">
-                    <span>
-                      {f.charterType === "VOYAGE_CHARTER"
-                        ? "Voyage FIOST"
-                        : "Time Charter"}
-                    </span>
-                    <span className="font-semibold text-slate-300">
-                      {f.charterType === "VOYAGE_CHARTER"
-                        ? `$${f.freightRateUsdPerMt}/MT`
-                        : `$${f.dailyHireRateUsd}/día`}
-                    </span>
+                </CardHeader>
+                <CardContent className="p-5 space-y-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <span className="text-slate-500 block">
+                        Armador / Disponent Owner
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedFixture.ownerName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">
+                        Fletador / Charterer
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedFixture.chartererName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Buque (IMO)</span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedFixture.vesselName} (
+                        {selectedFixture.imoNumber})
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">
+                        Carga & Cantidad
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedFixture.cargoQuantityMt.toLocaleString()} MT (
+                        {selectedFixture.cargoDescription})
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">
+                        Puertos (Carga / Descarga)
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedFixture.loadingPort} ➔{" "}
+                        {selectedFixture.dischargingPort}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">
+                        Ventana Laycan
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedFixture.laycanStart} a{" "}
+                        {selectedFixture.laycanEnd}
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
+
+                  <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800 space-y-3">
+                    <h4 className="text-xs font-bold text-sky-400 flex items-center gap-1.5">
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      Términos de Plancha, Demoras y Cláusulas Marítimas
+                    </h4>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                      <div>
+                        <span className="text-slate-500 block">
+                          Régimen Plancha
+                        </span>
+                        <span className="font-semibold text-slate-200">
+                          {selectedFixture.laytimeTerms}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">
+                          Tasa de Carga
+                        </span>
+                        <span className="font-semibold text-slate-200">
+                          {selectedFixture.loadRateMtPerDay} MT/WWD
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">
+                          Demurrage Rate
+                        </span>
+                        <span className="font-semibold text-rose-400">
+                          $
+                          {selectedFixture.demurrageRateUsdPerDay.toLocaleString()}{" "}
+                          USD/d
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block">
+                          Despatch Rate (ATS)
+                        </span>
+                        <span className="font-semibold text-emerald-400">
+                          $
+                          {selectedFixture.despatchRateUsdPerDay.toLocaleString()}{" "}
+                          USD/d
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3 pt-2">
+                    <Button
+                      onClick={() =>
+                        window.open(
+                          `/api/chartering/fixtures/${selectedFixture.id}/fixture-pdf`,
+                          "_blank",
+                        )
+                      }
+                      className="bg-sky-600 hover:bg-sky-500 text-white text-xs flex items-center gap-1.5"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      Descargar Póliza / Fixture Recap PDF
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </div>
-
-          <div className="lg:col-span-2">
-            <Card className="bg-slate-900/50 border-slate-800">
-              <CardHeader className="pb-3 border-b border-slate-800">
-                <div className="flex justify-between items-center">
-                  <CardTitle className="text-base text-slate-100 flex items-center gap-2">
-                    <Building2 className="w-4 h-4 text-sky-400" />
-                    Detalle del Contrato: {selectedFixture.fixtureReference}
-                  </CardTitle>
-                  <span className="text-xs px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    {selectedFixture.status}
-                  </span>
-                </div>
-              </CardHeader>
-              <CardContent className="p-5 space-y-5">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-                  <div>
-                    <span className="text-slate-500 block">
-                      Armador / Disponent Owner
-                    </span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedFixture.ownerName}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">
-                      Fletador / Charterer
-                    </span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedFixture.chartererName}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Buque (IMO)</span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedFixture.vesselName} ({selectedFixture.imoNumber})
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">
-                      Carga & Cantidad
-                    </span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedFixture.cargoQuantityMt.toLocaleString()} MT (
-                      {selectedFixture.cargoDescription})
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">
-                      Puertos (Carga / Descarga)
-                    </span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedFixture.loadingPort} ➔{" "}
-                      {selectedFixture.dischargingPort}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Ventana Laycan</span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedFixture.laycanStart} a{" "}
-                      {selectedFixture.laycanEnd}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="p-4 bg-slate-950/60 rounded-xl border border-slate-800 space-y-3">
-                  <h4 className="text-xs font-bold text-sky-400 flex items-center gap-1.5">
-                    <ShieldCheck className="w-3.5 h-3.5" />
-                    Términos de Plancha, Demoras y Cláusulas Marítimas
-                  </h4>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                    <div>
-                      <span className="text-slate-500 block">
-                        Régimen Plancha
-                      </span>
-                      <span className="font-semibold text-slate-200">
-                        {selectedFixture.laytimeTerms}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">
-                        Tasa de Carga
-                      </span>
-                      <span className="font-semibold text-slate-200">
-                        {selectedFixture.loadRateMtPerDay} MT/WWD
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">
-                        Demurrage Rate
-                      </span>
-                      <span className="font-semibold text-rose-400">
-                        $
-                        {selectedFixture.demurrageRateUsdPerDay.toLocaleString()}{" "}
-                        USD/d
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-500 block">
-                        Despatch Rate (ATS)
-                      </span>
-                      <span className="font-semibold text-emerald-400">
-                        $
-                        {selectedFixture.despatchRateUsdPerDay.toLocaleString()}{" "}
-                        USD/d
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex gap-3 pt-2">
-                  <Button
-                    onClick={() =>
-                      window.open(
-                        `/api/chartering/fixtures/${selectedFixture.id}/fixture-pdf`,
-                        "_blank",
-                      )
-                    }
-                    className="bg-sky-600 hover:bg-sky-500 text-white text-xs flex items-center gap-1.5"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    Descargar Póliza / Fixture Recap PDF
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      )}
+        ))}
 
       {/* TAB 2: SOF & LAYTIME SIMULATOR */}
       {activeTab === "sof_laytime" && (
@@ -872,13 +895,20 @@ export default function CharteringLaytimeModule() {
 
               <div className="flex gap-3">
                 <Button
-                  onClick={() =>
+                  disabled={!selectedFixture}
+                  onClick={() => {
+                    const tcFixture =
+                      fixtures.find((f) => f.charterType === "TIME_CHARTER") ||
+                      selectedFixture;
+                    if (!tcFixture) return;
                     window.open(
-                      "/api/chartering/fixtures/cp_nype_container_02/hire-statement-pdf",
+                      resolveApiUrl(
+                        `/api/chartering/fixtures/${tcFixture.id}/hire-statement-pdf`,
+                      ),
                       "_blank",
-                    )
-                  }
-                  className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs flex items-center gap-1.5"
+                    );
+                  }}
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs flex items-center gap-1.5 disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" />
                   Descargar Estado de Liquidación Time Charter PDF

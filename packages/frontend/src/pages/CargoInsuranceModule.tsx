@@ -5,7 +5,7 @@
  * @see {@link docs/adr/0020-frontend-modular-decomposition.md}
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ShieldCheck,
   Download,
@@ -13,9 +13,11 @@ import {
   DollarSign,
   Building2,
   Scale,
+  AlertTriangle,
 } from "lucide-react";
 import { Card, CardContent } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 import {
   QuoteCalculator,
   OpenPolicies,
@@ -29,85 +31,93 @@ export default function CargoInsuranceModule() {
   const [activeTab, setActiveTab] =
     useState<InsuranceTabId>("calculator_quote");
 
-  const [openPolicies] = useState<OpenPolicyRecord[]>([
-    {
-      id: "open_pol_zurich_01",
-      policyNumber: "POL-MAR-2026-VAL-0089",
-      insurerName: "Zurich Insurance plc / Lloyd's Syndicate 1861",
-      brokerName: "Aon Marine & Global Logistics Risk SL",
-      policyHolderName: "Atlas Logistics Global Forwarding SL",
-      currency: "EUR",
-      startDate: "2026-01-01",
-      endDate: "2026-12-31",
-      conveyanceLimitAmount: 2500000.0,
-      annualEstimatedTurnover: 15000000.0,
-      baseRatePercentage: 0.2,
-      warStrikeRatePercentage: 0.04,
-      defaultDeductibleAmount: 500.0,
-      status: "ACTIVE",
-    },
-  ]);
+  const [openPolicies, setOpenPolicies] = useState<OpenPolicyRecord[]>([]);
+  const [certificates, setCertificates] = useState<
+    InsuranceCertificateRecord[]
+  >([]);
+  const [selectedCert, setSelectedCert] =
+    useState<InsuranceCertificateRecord | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [certificates] = useState<InsuranceCertificateRecord[]>([
-    {
-      id: "ins_cert_01",
-      certificateNumber: "INS-CERT-2026-VAL-0042",
-      shipmentReference: "SH-2026-VAL-0089",
-      transportMode: "MARITIME_OCEAN",
-      carrierName: "Maersk Line",
-      vesselOrFlightOrVehiclePlate: "MV Valencia Bridge",
-      originPortOrCountry: "Puerto de Valencia (ESVLC)",
-      destinationPortOrCountry: "Puerto de Singapur (SGSIN)",
-      insuredPartyName: "Iberica Export Solutions SL",
-      consigneeOrToOrderName: "TO THE ORDER OF DBS BANK SINGAPORE (L/C 45209)",
-      claimSurveyAgentNameAddress:
-        "Lloyd's Agency / SGS Marine Surveyors Singapore Ltd, 10 Anson Road, Singapore",
-      goodsDescription:
-        "Componentes electrónicos y microcontroladores de precisión",
-      commercialInvoiceValue: 115000.0,
-      commercialCurrency: "EUR",
-      markupPercentage: 10.0,
-      totalInsuredValue: 132000.0,
-      coverageClause: "ICC_A_ALL_RISKS_2009",
-      appliedRatePercentage: 0.29,
-      netPremiumAmount: 382.8,
-      grossPremiumPayable: 405.77,
-      deductibleAmount: 500.0,
-      issueDate: "2026-09-01",
-      status: "ISSUED_CERTIFIED",
-    },
-    {
-      id: "ins_cert_02",
-      certificateNumber: "INS-CERT-2026-FRA-0088",
-      shipmentReference: "SH-2026-FRA-0142",
-      transportMode: "AIR_CARGO",
-      carrierName: "Lufthansa Cargo AG",
-      vesselOrFlightOrVehiclePlate: "Boeing 777F (Flight LH8220)",
-      originPortOrCountry: "Frankfurt Airport (FRA)",
-      destinationPortOrCountry: "Chicago O'Hare Intl (ORD)",
-      insuredPartyName: "Bavarian Energy Systems GmbH",
-      consigneeOrToOrderName: "Midwest EV Battery Assembly Corp",
-      claimSurveyAgentNameAddress:
-        "Crawford & Company Marine Surveyors, Chicago O'Hare Cargo Center, IL, USA",
-      goodsDescription:
-        "Baterías de tracción y ensambles de celda de Litio para automoción",
-      commercialInvoiceValue: 380000.0,
-      commercialCurrency: "EUR",
-      markupPercentage: 10.0,
-      totalInsuredValue: 440000.0,
-      coverageClause: "ICC_AIR_ALL_RISKS",
-      appliedRatePercentage: 0.2865,
-      netPremiumAmount: 1260.6,
-      grossPremiumPayable: 1336.24,
-      deductibleAmount: 1000.0,
-      issueDate: "2026-09-01",
-      status: "ISSUED_CERTIFIED",
-    },
-  ]);
+  useEffect(() => {
+    let active = true;
+    const loadInsuranceData = async () => {
+      setIsLoading(true);
+      setLoadError(null);
+      try {
+        const [policiesRes, certsRes] = await Promise.all([
+          fetch(resolveApiUrl("/api/cargo-insurance/open-policies"), {
+            credentials: "include",
+          }),
+          fetch(resolveApiUrl("/api/cargo-insurance/certificates"), {
+            credentials: "include",
+          }),
+        ]);
 
-  const [selectedCert, setSelectedCert] = useState<InsuranceCertificateRecord>(
-    certificates[0],
+        const policiesJson = await policiesRes.json().catch(() => ({}));
+        const certsJson = await certsRes.json().catch(() => ({}));
+
+        if (!policiesRes.ok || !certsRes.ok) {
+          throw new Error(
+            policiesJson?.error ||
+              certsJson?.error ||
+              "Failed to load cargo insurance policies and certificates.",
+          );
+        }
+
+        if (!active) return;
+
+        const nextPolicies = Array.isArray(policiesJson?.data)
+          ? (policiesJson.data as OpenPolicyRecord[])
+          : Array.isArray(policiesJson)
+            ? (policiesJson as OpenPolicyRecord[])
+            : [];
+        const nextCerts = Array.isArray(certsJson?.data)
+          ? (certsJson.data as InsuranceCertificateRecord[])
+          : Array.isArray(certsJson)
+            ? (certsJson as InsuranceCertificateRecord[])
+            : [];
+
+        setOpenPolicies(nextPolicies);
+        setCertificates(nextCerts);
+        setSelectedCert(nextCerts[0] ?? null);
+      } catch (err) {
+        if (!active) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Error loading cargo insurance books.",
+        );
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    void loadInsuranceData();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const totalInsuredSum = certificates.reduce(
+    (sum, c) => sum + Number(c.totalInsuredValue || 0),
+    0,
   );
+  const totalGrossPremiums = certificates.reduce(
+    (sum, c) => sum + Number(c.grossPremiumPayable || 0),
+    0,
+  );
+  const maxPolicyLimit = openPolicies.reduce(
+    (max, p) => Math.max(max, Number(p.conveyanceLimitAmount || 0)),
+    0,
+  );
+  const activePoliciesCount = openPolicies.filter(
+    (p) => p.status === "ACTIVE",
+  ).length;
+  const activeClaimsCount = certificates.filter(
+    (c) => c.status === "CLAIM_REPORTED",
+  ).length;
 
   return (
     <div className="p-6 space-y-6 max-w-7xl mx-auto">
@@ -135,19 +145,30 @@ export default function CargoInsuranceModule() {
 
         <div className="flex items-center gap-3">
           <Button
+            disabled={!selectedCert}
             onClick={() =>
+              selectedCert &&
               window.open(
-                `/api/cargo-insurance/certificates/${selectedCert.id}/certificate-pdf`,
+                resolveApiUrl(
+                  `/api/cargo-insurance/certificates/${selectedCert.id}/certificate-pdf`,
+                ),
                 "_blank",
               )
             }
-            className="bg-sky-600 hover:bg-sky-500 text-white flex items-center gap-2 text-xs"
+            className="bg-sky-600 hover:bg-sky-500 text-white flex items-center gap-2 text-xs disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             Descargar Certificado UCP 600 PDF
           </Button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -158,10 +179,14 @@ export default function CargoInsuranceModule() {
                 Pólizas Flotantes Activas
               </p>
               <h3 className="text-2xl font-bold text-slate-100 mt-1">
-                1 Open Cover
+                {activePoliciesCount} Open Cover
               </h3>
               <p className="text-[11px] text-sky-400 mt-0.5">
-                Límite $2.5M / embarque
+                Límite €
+                {maxPolicyLimit.toLocaleString("es-ES", {
+                  maximumFractionDigits: 0,
+                })}{" "}
+                / embarque
               </p>
             </div>
             <div className="p-3 bg-sky-500/10 text-sky-400 rounded-xl">
@@ -177,10 +202,13 @@ export default function CargoInsuranceModule() {
                 Suma Asegurada en Riesgo
               </p>
               <h3 className="text-2xl font-bold text-emerald-400 mt-1">
-                $572.000 €
+                {totalInsuredSum.toLocaleString("es-ES", {
+                  maximumFractionDigits: 0,
+                })}{" "}
+                €
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Base 110% CIF / CIP
+                {certificates.length} certificado(s) · Base 110% CIF
               </p>
             </div>
             <div className="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl">
@@ -196,7 +224,11 @@ export default function CargoInsuranceModule() {
                 Primas & Recargos Fiscales
               </p>
               <h3 className="text-2xl font-bold text-indigo-400 mt-1">
-                1.742,08 €
+                {totalGrossPremiums.toLocaleString("es-ES", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}{" "}
+                €
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
                 Inc. IPS 6% + Consorcio CCS
@@ -214,9 +246,11 @@ export default function CargoInsuranceModule() {
               <p className="text-xs text-slate-400 font-medium">
                 Ratio Siniestralidad
               </p>
-              <h3 className="text-2xl font-bold text-amber-400 mt-1">17.2%</h3>
+              <h3 className="text-2xl font-bold text-amber-400 mt-1">
+                {activeClaimsCount} / {certificates.length}
+              </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Cartera Rentable (&lt; 65%)
+                Siniestros / certificados en SQLite
               </p>
             </div>
             <div className="p-3 bg-amber-500/10 text-amber-400 rounded-xl">
@@ -270,13 +304,22 @@ export default function CargoInsuranceModule() {
         <OpenPolicies openPolicies={openPolicies} />
       )}
 
-      {activeTab === "certificates_claims" && (
-        <CertificatesClaims
-          certificates={certificates}
-          selectedCert={selectedCert}
-          onSelectCert={setSelectedCert}
-        />
-      )}
+      {activeTab === "certificates_claims" &&
+        (isLoading ? (
+          <div className="p-6 text-xs text-slate-400">
+            Cargando certificados desde el libro de seguros...
+          </div>
+        ) : selectedCert ? (
+          <CertificatesClaims
+            certificates={certificates}
+            selectedCert={selectedCert}
+            onSelectCert={setSelectedCert}
+          />
+        ) : (
+          <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/40 text-xs text-slate-400 text-center">
+            No hay certificados de seguro emitidos en la base de datos.
+          </div>
+        ))}
     </div>
   );
 }
