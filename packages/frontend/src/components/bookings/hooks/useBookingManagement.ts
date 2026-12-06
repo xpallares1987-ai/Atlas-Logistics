@@ -6,16 +6,18 @@
  */
 
 import { useState, useMemo, useEffect } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { getSecureRandomInt, validateCutOffDeadlines } from "@atlas/shared";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { validateCutOffDeadlines } from "@atlas/shared";
 import { useApiMutation, useApiQuery } from "../../../hooks/useApiQuery";
 import { authFetch } from "../../../lib/api";
+import { useAppStore } from "../../../store/useAppStore";
 import type {
   TabKey,
   BookingConfirmFormData,
   NewBookingFormData,
   BookingSiStudioTabProps,
   OceanBooking,
+  RateLockQuote,
 } from "../../../types/booking-management.types";
 import type { BookingInboxItem } from "../Panel/Inbox";
 import {
@@ -30,6 +32,161 @@ import {
   buildRateLockQuotes,
 } from "../utils/helpers";
 
+// ============================================================================
+// 0. PERSISTENCE HELPERS (TESTABLE WITHOUT MOUNTING REACT HOOK TREE)
+// ============================================================================
+
+export function extractBookingApiError(
+  payload: unknown,
+  fallback: string,
+): string {
+  if (payload && typeof payload === "object") {
+    const record = payload as Record<string, unknown>;
+    if (typeof record.error === "string" && record.error.trim().length > 0) {
+      return record.error;
+    }
+    if (
+      typeof record.message === "string" &&
+      record.message.trim().length > 0
+    ) {
+      return record.message;
+    }
+  }
+  return fallback;
+}
+
+export function buildNewBookingPayload(form: NewBookingFormData) {
+  const { totalCost, ...rest } = form;
+  return {
+    ...rest,
+    rateAmount: Number(totalCost) || 0,
+    currency: "USD" as const,
+  };
+}
+
+export function buildRateBookPayload(
+  quote: RateLockQuote,
+  activeBooking: OceanBooking,
+) {
+  return {
+    carrier: quote.carrierName,
+    origin: activeBooking.originPort,
+    destination: activeBooking.destinationPort,
+    equipment: activeBooking.requestedEquipment.isoType,
+    commodity: activeBooking.commodityDescription,
+    rateAmount: quote.totalSpotUsd,
+    currency: "USD" as const,
+  };
+}
+
+export async function submitNewBookingRequest(
+  form: NewBookingFormData,
+): Promise<
+  | {
+      ok: true;
+      data: { id?: string; referenceNumber?: string };
+    }
+  | { ok: false; error: string }
+> {
+  const res = await authFetch("/api/bookings", {
+    method: "POST",
+    body: JSON.stringify(buildNewBookingPayload(form)),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: extractBookingApiError(
+        payload,
+        `Error HTTP ${res.status} al crear reserva`,
+      ),
+    };
+  }
+  return {
+    ok: true,
+    data: (payload && typeof payload === "object" ? payload : {}) as {
+      id?: string;
+      referenceNumber?: string;
+    },
+  };
+}
+
+export async function submitConfirmBookingRequest(
+  bookingId: string,
+  form: BookingConfirmFormData,
+): Promise<
+  { ok: true; data: Record<string, unknown> } | { ok: false; error: string }
+> {
+  const res = await authFetch(`/api/bookings/${bookingId}/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(form),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return {
+      ok: false,
+      error: extractBookingApiError(
+        payload,
+        `No se pudo confirmar la reserva (HTTP ${res.status})`,
+      ),
+    };
+  }
+  return {
+    ok: true,
+    data: (payload && typeof payload === "object" ? payload : {}) as Record<
+      string,
+      unknown
+    >,
+  };
+}
+
+export async function cancelDbBookingRequest(
+  bookingId: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const res = await authFetch(`/api/bookings/${bookingId}/cancel`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      reason: "Cancelled by operator in Control Tower",
+    }),
+  });
+  if (!res.ok) {
+    const payload = await res.json().catch(() => ({}));
+    return {
+      ok: false,
+      error: extractBookingApiError(
+        payload,
+        `No se pudo cancelar la reserva (HTTP ${res.status})`,
+      ),
+    };
+  }
+  return { ok: true };
+}
+
+export async function bookRateQuoteRequest(
+  quote: RateLockQuote,
+  activeBooking: OceanBooking,
+): Promise<{ id: string; referenceNumber?: string }> {
+  const res = await authFetch("/api/bookings", {
+    method: "POST",
+    body: JSON.stringify(buildRateBookPayload(quote, activeBooking)),
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      extractBookingApiError(
+        payload,
+        `No se pudo reservar la tarifa (HTTP ${res.status})`,
+      ),
+    );
+  }
+  return (payload && typeof payload === "object" ? payload : {}) as {
+    id: string;
+    referenceNumber?: string;
+  };
+}
+
 export function useBookingManagement() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<TabKey>("RATE_LOCK");
@@ -38,7 +195,17 @@ export function useBookingManagement() {
   const [searchTerm, setSearchTerm] = useState("");
   const [copiedEdi, setCopiedEdi] = useState(false);
   const [countdownSeconds, setCountdownSeconds] = useState(882);
-  const [showNewBookingModal, setShowNewBookingModal] = useState(false);
+  const [showNewBookingModal, setShowNewBookingModalState] = useState(false);
+  const [createBookingError, setCreateBookingError] = useState<string | null>(
+    null,
+  );
+  const [isCreatingBooking, setIsCreatingBooking] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
+
+  const setShowNewBookingModal = (open: boolean) => {
+    setCreateBookingError(null);
+    setShowNewBookingModalState(open);
+  };
 
   // ============================================================================
   // 1. LIVE SQLITE QUERIES
@@ -77,14 +244,18 @@ export function useBookingManagement() {
   // 2. MODAL & CONVERSION STATE
   // ============================================================================
 
-  const [confirmingBooking, setConfirmingBooking] =
+  const [confirmingBooking, setConfirmingBookingState] =
     useState<OceanBooking | null>(null);
+  const setConfirmingBooking = (bkg: OceanBooking | null) => {
+    setConfirmError(null);
+    setConfirmingBookingState(bkg);
+  };
   const [confirmForm, setConfirmForm] = useState<BookingConfirmFormData>({
     carrierBookingNumber: "",
     vesselName: "MV ATLAS HORIZON",
     voyageNumber: "VY-2026E",
-    containerNumber: "ATLU4928174",
-    sealNumber: "SL-ATLS-90124",
+    containerNumber: "",
+    sealNumber: "",
     shipperName: "Atlas Global Imports S.L.",
     consigneeName: "European Distribution Hub B.V.",
     autoDownloadPdf: true,
@@ -126,13 +297,14 @@ export function useBookingManagement() {
 
   const handleOpenConfirmModal = (bkg: BookingInboxItem) => {
     const details = bkg.parsedCargoDetails || {};
-    setConfirmingBooking(bkg as unknown as OceanBooking);
+    setConfirmError(null);
+    setConfirmingBookingState(bkg as unknown as OceanBooking);
     setConfirmForm({
-      carrierBookingNumber: `CR-${getSecureRandomInt(100000, 999999)}`,
+      carrierBookingNumber: "",
       vesselName: bkg.vessel || "MV ATLAS HORIZON",
       voyageNumber: bkg.voyage || "VY-2026E",
-      containerNumber: `ATLU${getSecureRandomInt(1000000, 9999999)}`,
-      sealNumber: `SL-${getSecureRandomInt(10000, 99999)}`,
+      containerNumber: "",
+      sealNumber: "",
       shipperName: details.customerName || "Atlas Global Imports S.L.",
       consigneeName: details.consigneeName || "European Distribution Hub B.V.",
       autoDownloadPdf: true,
@@ -148,28 +320,32 @@ export function useBookingManagement() {
   const handleConfirmBookingSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!confirmingBooking) return;
+    setConfirmError(null);
     setIsConfirmSubmitting(true);
     try {
-      const res = await authFetch(
-        `/api/bookings/${confirmingBooking.id}/confirm`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(confirmForm),
-        },
+      const outcome = await submitConfirmBookingRequest(
+        confirmingBooking.id,
+        confirmForm,
       );
-      if (res.ok) {
-        const result = await res.json();
-        setLastConversionResult(result);
+      if (outcome.ok) {
+        const result = outcome.data as {
+          booking?: { carrierBookingNumber?: string };
+          blDocument?: { documentReference?: string; sha256Hash?: string };
+          shipment?: { trackingNumber?: string };
+          container?: { containerNumber?: string; sealNumber?: string };
+        };
+        setLastConversionResult(outcome.data);
         const details = confirmingBooking.parsedCargoDetails || {};
         if (confirmForm.autoDownloadPdf) {
           downloadDraftBLModalPdf({
             blReference:
               result.blDocument?.documentReference ||
-              `BL-${result.shipment?.trackingNumber}`,
+              `BL-${result.shipment?.trackingNumber || confirmingBooking.referenceNumber || ""}`,
             bookingReference: confirmingBooking.referenceNumber,
-            carrierBookingNumber: confirmForm.carrierBookingNumber,
-            trackingNumber: result.shipment?.trackingNumber,
+            carrierBookingNumber:
+              result.booking?.carrierBookingNumber ||
+              confirmForm.carrierBookingNumber,
+            trackingNumber: result.shipment?.trackingNumber || "",
             carrier: details.carrier || "Ocean Carrier",
             shipperName: confirmForm.shipperName,
             consigneeName: confirmForm.consigneeName,
@@ -180,18 +356,32 @@ export function useBookingManagement() {
             equipment: confirmingBooking.equipment || "40HC",
             containerNumber:
               result.container?.containerNumber || confirmForm.containerNumber,
-            sealNumber: confirmForm.sealNumber,
+            sealNumber: result.container?.sealNumber || confirmForm.sealNumber,
             commodity: details.commodity || "General Cargo",
             weightKg: Number(details.weight) || 18000,
             incoterm: details.incoterm || "FOB",
             sha256Hash: result.blDocument?.sha256Hash,
           });
         }
-        setConfirmingBooking(null);
+        setConfirmingBookingState(null);
         await fetchDbBookings();
+        useAppStore.getState().addNotification({
+          id: `bkg-confirm-${Date.now()}`,
+          title: "Reserva confirmada",
+          message: `Reserva ${confirmingBooking.referenceNumber || confirmingBooking.id} convertida a shipment activo.`,
+          type: "success",
+          timestamp: new Date().toISOString(),
+          read: false,
+        });
+      } else {
+        setConfirmError(outcome.error);
       }
     } catch (err) {
-      console.error("Failed to confirm booking:", err);
+      setConfirmError(
+        err instanceof Error
+          ? err.message
+          : "Error de red al confirmar la reserva",
+      );
     } finally {
       setIsConfirmSubmitting(false);
     }
@@ -199,18 +389,39 @@ export function useBookingManagement() {
 
   const handleCancelDbBooking = async (bookingId: string) => {
     try {
-      const res = await authFetch(`/api/bookings/${bookingId}/cancel`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          reason: "Cancelled by operator in Control Tower",
-        }),
-      });
-      if (res.ok) {
+      const outcome = await cancelDbBookingRequest(bookingId);
+      if (outcome.ok) {
         await fetchDbBookings();
+        useAppStore.getState().addNotification({
+          id: `bkg-cancel-${Date.now()}`,
+          title: "Reserva cancelada",
+          message: `Reserva ${bookingId} cancelada correctamente.`,
+          type: "info",
+          timestamp: new Date().toISOString(),
+          read: false,
+        });
+      } else {
+        useAppStore.getState().addNotification({
+          id: `bkg-cancel-err-${Date.now()}`,
+          title: "Error al cancelar reserva",
+          message: outcome.error,
+          type: "error",
+          timestamp: new Date().toISOString(),
+          read: false,
+        });
       }
     } catch (err) {
-      console.error("Failed to cancel booking:", err);
+      useAppStore.getState().addNotification({
+        id: `bkg-cancel-err-${Date.now()}`,
+        title: "Error al cancelar reserva",
+        message:
+          err instanceof Error
+            ? err.message
+            : "Error de red al cancelar la reserva",
+        type: "error",
+        timestamp: new Date().toISOString(),
+        read: false,
+      });
     }
   };
 
@@ -377,18 +588,39 @@ export function useBookingManagement() {
     return validateCutOffDeadlines(activeBooking.cutOffs);
   }, [activeBooking.cutOffs]);
 
-  const bookingMutation = useApiMutation<OceanBooking, Record<string, unknown>>(
-    "/ocean-booking/request",
-    "POST",
-    {
-      onSuccess: (newBkg) => {
-        refetchDbBookings();
-        refetchOceanBookingDetails();
-        setActiveBooking(newBkg);
-        setActiveTab("CUTOFF_RADAR");
-      },
+  const bookingMutation = useMutation<
+    { id: string; referenceNumber?: string },
+    Error,
+    RateLockQuote
+  >({
+    mutationFn: (quote) => bookRateQuoteRequest(quote, activeBooking),
+    onSuccess: (created) => {
+      refetchDbBookings();
+      refetchOceanBookingDetails();
+      if (created.id) {
+        setSelectedBookingId(created.id);
+      }
+      setActiveTab("CUTOFF_RADAR");
+      useAppStore.getState().addNotification({
+        id: `bkg-rate-${Date.now()}`,
+        title: "Tarifa reservada",
+        message: `Reserva ${created.referenceNumber || created.id || ""} registrada en SQLite.`,
+        type: "success",
+        timestamp: new Date().toISOString(),
+        read: false,
+      });
     },
-  );
+    onError: (err) => {
+      useAppStore.getState().addNotification({
+        id: `bkg-rate-err-${Date.now()}`,
+        title: "Error al reservar tarifa",
+        message: err.message || "No se pudo crear la reserva.",
+        type: "error",
+        timestamp: new Date().toISOString(),
+        read: false,
+      });
+    },
+  });
 
   const releaseMutation = useApiMutation<
     { booking: OceanBooking },
@@ -427,17 +659,33 @@ export function useBookingManagement() {
   };
 
   const handleCreateNewBooking = async () => {
+    setCreateBookingError(null);
+    setIsCreatingBooking(true);
     try {
-      const res = await authFetch("/api/bookings", {
-        method: "POST",
-        body: JSON.stringify(newBookingForm),
-      });
-      if (res.ok) {
-        setShowNewBookingModal(false);
+      const outcome = await submitNewBookingRequest(newBookingForm);
+      if (outcome.ok) {
+        setShowNewBookingModalState(false);
+        if (outcome.data.id) {
+          setSelectedBookingId(outcome.data.id);
+        }
         await fetchDbBookings();
+        useAppStore.getState().addNotification({
+          id: `bkg-new-${Date.now()}`,
+          title: "Reserva creada",
+          message: `Reserva ${outcome.data.referenceNumber || outcome.data.id || ""} guardada correctamente.`,
+          type: "success",
+          timestamp: new Date().toISOString(),
+          read: false,
+        });
+      } else {
+        setCreateBookingError(outcome.error);
       }
     } catch (err) {
-      console.error("Error creating booking:", err);
+      setCreateBookingError(
+        err instanceof Error ? err.message : "Error de red al crear la reserva",
+      );
+    } finally {
+      setIsCreatingBooking(false);
     }
   };
 
@@ -454,6 +702,9 @@ export function useBookingManagement() {
     formatCountdown,
     showNewBookingModal,
     setShowNewBookingModal,
+    createBookingError,
+    isCreatingBooking,
+    confirmError,
     dbBookings,
     loadingDbBookings,
     oceanBookingDetail,

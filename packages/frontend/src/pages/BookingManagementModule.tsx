@@ -111,15 +111,7 @@ export default function BookingManagementModule() {
             countdownSeconds={vm.countdownSeconds}
             formatCountdown={vm.formatCountdown}
             onBookRate={(quote: RateLockQuote) => {
-              vm.bookingMutation.mutate({
-                carrier: quote.carrier,
-                originPort: vm.activeBooking.originPort,
-                destinationPort: vm.activeBooking.destinationPort,
-                commodityDescription: vm.activeBooking.commodityDescription,
-                isoType: vm.activeBooking.requestedEquipment.isoType,
-                quantity: vm.activeBooking.requestedEquipment.quantity,
-                rateLockToken: quote.rateLockToken,
-              });
+              vm.bookingMutation.mutate(quote);
             }}
             isBookingPending={vm.bookingMutation.isPending}
             copiedEdi={vm.copiedEdi}
@@ -191,6 +183,7 @@ export default function BookingManagementModule() {
               setConfirmForm={vm.setConfirmForm}
               onSubmit={vm.handleConfirmBookingSubmit}
               isSubmitting={vm.isConfirmSubmitting}
+              error={vm.confirmError}
               onOpenDrayage={vm.handleOpenDrayage}
             />
           )}
@@ -202,6 +195,8 @@ export default function BookingManagementModule() {
               newBookingForm={vm.newBookingForm}
               setNewBookingForm={vm.setNewBookingForm}
               onSubmit={vm.handleCreateNewBooking}
+              isSubmitting={vm.isCreatingBooking}
+              error={vm.createBookingError}
             />
           )}
         </Suspense>

@@ -64,7 +64,10 @@ export function resolveApiUrl(path: string, customBaseUrl?: string): string {
 /**
  * Performs a JSON API request against the configured backend base URL.
  */
-async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
+export async function apiFetch<T>(
+  path: string,
+  options?: RequestInit,
+): Promise<T> {
   const targetUrl = resolveApiUrl(path);
 
   const res = await fetch(targetUrl, {
@@ -77,7 +80,7 @@ async function apiFetch<T>(path: string, options?: RequestInit): Promise<T> {
   });
   if (!res.ok) {
     const error = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(error.message || `API error: ${res.status}`);
+    throw new Error(error.message || error.error || `API error: ${res.status}`);
   }
   return res.json();
 }
