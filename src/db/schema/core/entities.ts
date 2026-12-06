@@ -6,6 +6,7 @@
  * @see {@link docs/adr/0020-modular-frontend-decomposition-and-naming-standards.md}
  */
 
+import { sql } from "drizzle-orm";
 import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { commonAuditFields } from "../_common.js";
 
@@ -20,6 +21,7 @@ export const companies = sqliteTable("companies", {
   sector: text("sector"),
   headquartersCountry: text("headquarters_country"),
   taxId: text("tax_id"),
+  billingAddress: text("billing_address"),
   creditLimit: real("credit_limit"),
   ...commonAuditFields,
 });
@@ -75,8 +77,60 @@ export const users = sqliteTable("users", {
   email: text("email").notNull().unique(),
   hashedPassword: text("hashed_password"),
   role: text("role").notNull(),
+  timezone: text("timezone").default("Central European Time (CET)"),
   failedAttempts: integer("failed_attempts").notNull().default(0),
   lockedUntil: integer("locked_until", { mode: "timestamp" }),
+  ...commonAuditFields,
+});
+
+export const userNotificationPreferences = sqliteTable(
+  "user_notification_preferences",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .unique()
+      .references(() => users.id, { onDelete: "cascade" }),
+    shipmentUpdates: integer("shipment_updates", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    invoiceApprovals: integer("invoice_approvals", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    systemAlerts: integer("system_alerts", { mode: "boolean" })
+      .notNull()
+      .default(true),
+    weeklyReports: integer("weekly_reports", { mode: "boolean" })
+      .notNull()
+      .default(false),
+    ...commonAuditFields,
+  },
+);
+
+export const tenantSecurityPolicies = sqliteTable("tenant_security_policies", {
+  id: text("id").primaryKey(),
+  companyId: text("company_id")
+    .notNull()
+    .unique()
+    .references(() => companies.id, { onDelete: "cascade" }),
+  requirePasskeyForCustomsClearance: integer(
+    "require_passkey_for_customs_clearance",
+    { mode: "boolean" },
+  )
+    .notNull()
+    .default(true),
+  requirePasskeyForEblRelease: integer("require_passkey_for_ebl_release", {
+    mode: "boolean",
+  })
+    .notNull()
+    .default(true),
+  requirePasskeyForHighValuePayouts: integer(
+    "require_passkey_for_high_value_payouts",
+    { mode: "boolean" },
+  )
+    .notNull()
+    .default(true),
+  payoutThresholdEur: real("payout_threshold_eur").notNull().default(50000),
   ...commonAuditFields,
 });
 
@@ -86,6 +140,12 @@ export const sessions = sqliteTable("sessions", {
     .notNull()
     .references(() => users.id, { onDelete: "cascade" }),
   expiresAt: integer("expires_at").notNull(),
+  userAgent: text("user_agent"),
+  ipAddress: text("ip_address"),
+  createdAt: integer("created_at", { mode: "timestamp" })
+    .notNull()
+    .default(sql`(strftime('%s', 'now'))`),
+  lastSeenAt: integer("last_seen_at", { mode: "timestamp" }),
 });
 
 export const userPasskeys = sqliteTable("user_passkeys", {

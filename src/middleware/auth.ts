@@ -14,6 +14,7 @@ import {
   createSessionCookie,
   createBlankSessionCookie,
   resolveTokenSession,
+  hashSessionToken,
   SESSION_COOKIE_NAME,
   type Session,
 } from "../lib/auth.js";
@@ -39,6 +40,7 @@ declare module "@fastify/jwt" {
 declare module "fastify" {
   interface FastifyRequest {
     session?: Session | null;
+    sessionIdHash?: string | null;
   }
 }
 
@@ -86,6 +88,7 @@ export const authMiddleware = async (
             role: live.role,
             companyId: live.companyId,
           };
+          request.sessionIdHash = claims.sid;
           return;
         }
         request.user = claims;
@@ -140,6 +143,7 @@ export const authMiddleware = async (
         }
       : null;
     request.session = session;
+    request.sessionIdHash = session ? hashSessionToken(session.id) : null;
   } catch (error) {
     logger.error(error, "Error during session validation:");
     return reply.code(401).send({ error: "Invalid Session" });

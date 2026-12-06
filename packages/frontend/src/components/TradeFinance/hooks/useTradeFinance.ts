@@ -8,6 +8,11 @@
 import { useState, useEffect, useMemo } from "react";
 import { useApiQuery } from "../../../hooks/useApiQuery";
 import {
+  CANONICAL_FALLBACK_SHIPMENT_ID,
+  resolveDefaultEntityId,
+  useShipments,
+} from "../../../hooks/useShipments";
+import {
   BankFeeCalculationResult,
   GeminiUcpAuditResult,
   TradeFinanceTabId,
@@ -31,6 +36,7 @@ export function formatInstrumentFilterLabel(filterKey: string): string {
 }
 
 export function useTradeFinance() {
+  const { data: shipments = [] } = useShipments();
   const [activeTab, setActiveTab] =
     useState<TradeFinanceTabId>("INSTRUMENTS_DOCS");
   const [activeTypeFilter, setActiveTypeFilter] = useState<string>("ALL");
@@ -75,7 +81,13 @@ export function useTradeFinance() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           instrumentId: selectedInstrument?.id,
-          shipmentId: "sh_demo_01",
+          shipmentId:
+            selectedInstrument?.shipmentId ||
+            resolveDefaultEntityId(
+              shipments,
+              undefined,
+              CANONICAL_FALLBACK_SHIPMENT_ID,
+            ),
         }),
       });
       if (res.ok) {

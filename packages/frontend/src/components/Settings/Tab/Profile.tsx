@@ -1,13 +1,16 @@
 /**
  * @file Profile.tsx
- * @description User personal profile, avatar, name, and contact details configuration tab.
+ * @description User personal profile, avatar, name, timezone, and contact details configuration tab.
  * @module @atlas/frontend/components/Settings/Tab/Profile
  * @see {@link docs/adr/0020-frontend-modular-decomposition-and-file-size-guardrails.md}
  */
 
 import React, { useState, useEffect } from "react";
 import { Button, Input, Select } from "@atlas/ui";
+import { resolveApiUrl } from "../../../hooks/useApiQuery";
 import { useAppStore } from "../../../store/useAppStore";
+
+const DEFAULT_TIMEZONE = "Central European Time (CET)";
 
 export const Profile: React.FC = () => {
   const { user, checkAuth, addNotification } = useAppStore();
@@ -15,12 +18,12 @@ export const Profile: React.FC = () => {
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
-  const [timezone, setTimezone] = useState("Central European Time (CET)");
+  const [timezone, setTimezone] = useState(DEFAULT_TIMEZONE);
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
-  // Sync state whenever user profile loads/changes
+  // Sync immediate state from auth store while persisted profile loads
   useEffect(() => {
     if (user) {
       if (user.firstName !== undefined && user.lastName !== undefined) {
@@ -37,6 +40,48 @@ export const Profile: React.FC = () => {
     }
   }, [user]);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadProfile() {
+      try {
+        const res = await fetch(resolveApiUrl("/api/settings/profile"), {
+          credentials: "include",
+        });
+        const data = (await res.json().catch(() => ({}))) as {
+          success?: boolean;
+          profile?: {
+            firstName?: string;
+            lastName?: string;
+            phone?: string;
+            timezone?: string;
+          };
+        };
+        if (!active || !res.ok || !data.success || !data.profile) return;
+
+        if (data.profile.firstName !== undefined) {
+          setFirstName(data.profile.firstName);
+        }
+        if (data.profile.lastName !== undefined) {
+          setLastName(data.profile.lastName);
+        }
+        if (data.profile.phone !== undefined) {
+          setPhone(data.profile.phone);
+        }
+        if (data.profile.timezone) {
+          setTimezone(data.profile.timezone);
+        }
+      } catch {
+        // Fallback silently to store profile state
+      }
+    }
+
+    void loadProfile();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -47,7 +92,7 @@ export const Profile: React.FC = () => {
         "Content-Type": "application/json",
       };
 
-      const res = await fetch("/api/settings/profile", {
+      const res = await fetch(resolveApiUrl("/api/settings/profile"), {
         method: "PUT",
         headers,
         credentials: "include",
@@ -55,6 +100,9 @@ export const Profile: React.FC = () => {
       });
       const data = await res.json();
       if (res.ok && data.success) {
+        if (data.profile?.timezone) {
+          setTimezone(data.profile.timezone);
+        }
         setSuccessMsg(data.message || "Profile updated successfully");
         addNotification({
           id: Date.now().toString(),
@@ -169,8 +217,8 @@ export const Profile: React.FC = () => {
             <option>Central European Time (CET)</option>
             <option>Western European Time (WET)</option>
             <option>Eastern European Time (EET)</option>
-            <option>Pacific Time (PT) - US & Canada</option>
-            <option>Eastern Time (ET) - US & Canada</option>
+            <option>Pacific Time (PT) - US &amp; Canada</option>
+            <option>Eastern Time (ET) - US &amp; Canada</option>
             <option>China Standard Time (CST)</option>
           </Select>
         </div>

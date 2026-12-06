@@ -1,20 +1,46 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
+import { eq } from "drizzle-orm";
+
+const TEST_PASSKEYS_COMPANY_ID = "comp_passkeys_route_ops_test";
 
 // Mock auth middleware for integration tests
 vi.mock("../../middleware/auth.js", () => ({
-  authMiddleware: vi.fn(async () => {}),
+  authMiddleware: vi.fn(async (request: { user?: unknown }) => {
+    request.user = {
+      id: "usr_passkeys_route_test",
+      email: "officer.security@atlas-logistics.com",
+      role: "ADMIN",
+      companyId: "comp_passkeys_route_ops_test",
+    };
+  }),
   requireRole: vi.fn(() => async () => {}),
 }));
 
 import app from "../../app.js";
+import { db } from "../../db/index.js";
+import { companies, tenantSecurityPolicies } from "../../db/schema/index.js";
 import { generateTOTP, authenticateWithHardwareToken } from "@atlas/shared";
 
 describe("Passkeys & Biometric Security Routes Integration Tests", () => {
   beforeAll(async () => {
+    await db
+      .insert(companies)
+      .values({
+        id: TEST_PASSKEYS_COMPANY_ID,
+        name: "Passkeys Policy Test Logistics S.L.",
+        taxId: "ESB99887766",
+      })
+      .onConflictDoNothing();
     await app.ready();
   });
 
   afterAll(async () => {
+    await db
+      .delete(tenantSecurityPolicies)
+      .where(eq(tenantSecurityPolicies.companyId, TEST_PASSKEYS_COMPANY_ID));
+    await db
+      .delete(companies)
+      .where(eq(companies.id, TEST_PASSKEYS_COMPANY_ID));
     await app.close();
   });
 

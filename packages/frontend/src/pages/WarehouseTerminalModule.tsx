@@ -25,6 +25,11 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { isValidIso6346 } from "@atlas/shared";
+import {
+  CANONICAL_FALLBACK_SHIPMENT_ID,
+  resolveDefaultEntityId,
+  useShipments,
+} from "../hooks/useShipments";
 import { authFetch } from "../lib/api";
 import {
   CrossDock,
@@ -51,11 +56,24 @@ export default function WarehouseTerminalModule() {
   const [waveItems, setWaveItems] = useState<WavePickItem[]>([]);
 
   // Gate-In state
+  const { data: shipments = [] } = useShipments();
+  const [selectedShipmentId, setSelectedShipmentId] = useState<string>("");
   const [gateInContainer, setGateInContainer] = useState<string>("MSCU9876543");
   const [gateInSeal, setGateInSeal] = useState<string>("SEAL-USC-99014");
   const [gateInInspectionPassed, setGateInInspectionPassed] =
     useState<boolean>(false);
   const [isSubmittingGateIn, setIsSubmittingGateIn] = useState<boolean>(false);
+
+  useEffect(() => {
+    const resolved = resolveDefaultEntityId(
+      shipments,
+      selectedShipmentId,
+      CANONICAL_FALLBACK_SHIPMENT_ID,
+    );
+    if (resolved && resolved !== selectedShipmentId) {
+      setSelectedShipmentId(resolved);
+    }
+  }, [shipments, selectedShipmentId]);
 
   // Scanner state
   const [barcodeInput, setBarcodeInput] = useState<string>("");
@@ -155,7 +173,11 @@ export default function WarehouseTerminalModule() {
         body: JSON.stringify({
           containerNumber: gateInContainer,
           sealNumber: gateInSeal,
-          shipmentId: "sh_demo_01",
+          shipmentId: resolveDefaultEntityId(
+            shipments,
+            selectedShipmentId,
+            CANONICAL_FALLBACK_SHIPMENT_ID,
+          ),
           inspectionPassed: true,
           driverName: "Zebra Terminal Operator",
           remarks: "Physical Inspection Verified via Handheld Terminal",
@@ -535,6 +557,9 @@ export default function WarehouseTerminalModule() {
             setGateInSeal={setGateInSeal}
             gateInInspectionPassed={gateInInspectionPassed}
             setGateInInspectionPassed={setGateInInspectionPassed}
+            shipmentId={selectedShipmentId}
+            setShipmentId={setSelectedShipmentId}
+            shipments={shipments}
             onConfirmGateIn={handleConfirmGateIn}
             isSubmitting={isSubmittingGateIn}
           />

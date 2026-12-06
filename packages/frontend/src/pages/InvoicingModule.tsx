@@ -1,5 +1,9 @@
 import { useState, useMemo } from "react";
-import { useApiQuery, useQueryClient } from "../hooks/useApiQuery";
+import {
+  useApiQuery,
+  useQueryClient,
+  resolveApiUrl,
+} from "../hooks/useApiQuery";
 import {
   Receipt,
   Landmark,
@@ -85,6 +89,7 @@ export default function InvoicingModule() {
     null,
   );
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
+  const [statusError, setStatusError] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -187,17 +192,30 @@ export default function InvoicingModule() {
   };
 
   const markAsPaid = async (inv: Invoice) => {
+    setStatusError(null);
     try {
-      await fetch(`/api/invoices/${inv.id}/status`, {
+      const res = await fetch(resolveApiUrl(`/api/invoices/${inv.id}/status`), {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ status: "Paid" }),
       });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(
+          data?.error ||
+            data?.message ||
+            `Failed to update invoice status (HTTP ${res.status})`,
+        );
+      }
       queryClient.invalidateQueries({ queryKey: ["invoices"] });
       queryClient.invalidateQueries({ queryKey: ["agent-settlements"] });
       setSelectedInvoiceId(inv.id);
-    } catch (_err) {
-      console.error("Failed to update status");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to update invoice status";
+      console.error("Failed to update status:", err);
+      setStatusError(message);
     }
   };
 
@@ -252,6 +270,22 @@ export default function InvoicingModule() {
             </Button>
           </div>
         </div>
+
+        {statusError && (
+          <div className="mb-6 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 shrink-0" />
+              {statusError}
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatusError(null)}
+              className="text-xs text-rose-300 hover:text-white underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           <motion.div
