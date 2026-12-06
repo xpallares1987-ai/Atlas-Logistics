@@ -1,0 +1,1 @@
+import{r as e}from"./useApiQuery-DNUK2zE_.js";function t(){return e([`shipments`],`/shipments`)}export{t};
