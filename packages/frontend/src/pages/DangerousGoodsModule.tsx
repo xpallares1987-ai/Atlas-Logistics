@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   Flame,
   FileText,
@@ -10,6 +10,7 @@ import {
   Truck,
   Ship,
   Plane,
+  AlertTriangle,
 } from "lucide-react";
 import {
   Card,
@@ -18,6 +19,7 @@ import {
   CardContent,
 } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 import {
   SegregationStowage,
   MarinePollutantSpill,
@@ -156,48 +158,56 @@ export default function DangerousGoodsModule() {
     getInitialUrlTab(VALID_DG_TABS, "catalog_segregation"),
   );
 
-  const [shipments] = useState<DgShipmentRecord[]>([
-    {
-      id: "dg_ship_valencia_01",
-      shipmentReference: "DGD-2026-VAL-0089",
-      transportMode: "MARITIME_OCEAN",
-      carrierName: "Maersk Line (Ocean Carrier)",
-      vesselOrFlightOrVehiclePlate: "MV Valencia Bridge",
-      originPortOrLocation: "Puerto de Valencia (ESVLC)",
-      destinationPortOrLocation: "Puerto de Singapur (SGSIN)",
-      shipperName: "Iberica Chemical Solutions SL",
-      consigneeName: "Asia Pacific Polymers Ltd",
-      emergencyContactPhone: "+34 91 562 04 20",
-      aircraftType: "NOT_APPLICABLE",
-      totalPackages: 6,
-      totalNetQuantityKg: 2800.0,
-      totalGrossMassKg: 3120.0,
-      segregationStatus: "COMPLIANT_SEGREGATED",
-      status: "CERTIFIED_READY",
-    },
-    {
-      id: "dg_ship_frankfurt_02",
-      shipmentReference: "DGD-2026-FRA-0142",
-      transportMode: "AIR_CARGO",
-      carrierName: "Lufthansa Cargo AG",
-      vesselOrFlightOrVehiclePlate: "Boeing 777F (Flight LH8220)",
-      originPortOrLocation: "Aeropuerto de Frankfurt (FRA)",
-      destinationPortOrLocation: "Chicago O'Hare Intl (ORD)",
-      shipperName: "Bavarian Energy Storage Systems GmbH",
-      consigneeName: "Midwest EV Battery Assembly Corp",
-      emergencyContactPhone: "+1 800 424 9300",
-      aircraftType: "CARGO_AIRCRAFT_ONLY_CAO",
-      totalPackages: 8,
-      totalNetQuantityKg: 280.0,
-      totalGrossMassKg: 340.0,
-      segregationStatus: "COMPLIANT_SEGREGATED",
-      status: "CERTIFIED_READY",
-    },
-  ]);
+  const [shipments, setShipments] = useState<DgShipmentRecord[]>([]);
+  const [selectedShipment, setSelectedShipment] =
+    useState<DgShipmentRecord | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [selectedShipment, setSelectedShipment] = useState<DgShipmentRecord>(
-    shipments[0],
-  );
+  useEffect(() => {
+    let active = true;
+    const loadDgShipments = async () => {
+      setIsLoading(true);
+      setLoadError(null);
+      try {
+        const res = await fetch(
+          resolveApiUrl("/api/dangerous-goods/shipments"),
+          {
+            credentials: "include",
+          },
+        );
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            json?.error ||
+              "No se pudieron cargar los expedientes de mercancías peligrosas.",
+          );
+        }
+        if (!active) return;
+        const rows = Array.isArray(json?.data)
+          ? (json.data as DgShipmentRecord[])
+          : Array.isArray(json)
+            ? (json as DgShipmentRecord[])
+            : [];
+        setShipments(rows);
+        setSelectedShipment(rows[0] ?? null);
+      } catch (err) {
+        if (!active) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Error al cargar expedientes ADR/IMDG/IATA.",
+        );
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    void loadDgShipments();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Segregation Simulator State
   const [selectedUnA, setSelectedUnA] = useState<string>("UN 1203");
@@ -261,19 +271,30 @@ export default function DangerousGoodsModule() {
 
         <div className="flex items-center gap-3">
           <Button
+            disabled={!selectedShipment}
             onClick={() =>
+              selectedShipment &&
               window.open(
-                `/api/dangerous-goods/shipments/${selectedShipment.id}/dgd-pdf`,
+                resolveApiUrl(
+                  `/api/dangerous-goods/shipments/${selectedShipment.id}/dgd-pdf`,
+                ),
                 "_blank",
               )
             }
-            className="bg-amber-600 hover:bg-amber-500 text-white flex items-center gap-2 text-xs"
+            className="bg-amber-600 hover:bg-amber-500 text-white flex items-center gap-2 text-xs disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             Descargar Declaración IMO DGD PDF
           </Button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -283,9 +304,20 @@ export default function DangerousGoodsModule() {
               <p className="text-xs text-slate-400 font-medium">
                 Expedientes DGR Activos
               </p>
-              <h3 className="text-2xl font-bold text-slate-100 mt-1">2</h3>
+              <h3 className="text-2xl font-bold text-slate-100 mt-1">
+                {shipments.length}
+              </h3>
               <p className="text-[11px] text-amber-400 mt-0.5">
-                1 Marítimo / 1 Aéreo CAO
+                {
+                  shipments.filter((s) => s.transportMode === "MARITIME_OCEAN")
+                    .length
+                }{" "}
+                Marítimo /{" "}
+                {
+                  shipments.filter((s) => s.transportMode === "AIR_CARGO")
+                    .length
+                }{" "}
+                Aéreo CAO
               </p>
             </div>
             <div className="p-3 bg-amber-500/10 text-amber-400 rounded-xl">
@@ -697,180 +729,189 @@ export default function DangerousGoodsModule() {
       )}
 
       {/* TAB 3: DECLARATIONS & PDFS */}
-      {activeTab === "declarations" && (
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-1 space-y-4">
-            <h3 className="text-sm font-semibold text-slate-300">
-              Expedientes de Mercancías Peligrosas
-            </h3>
-            <div className="space-y-3">
-              {shipments.map((s) => (
-                <div
-                  key={s.id}
-                  onClick={() => setSelectedShipment(s)}
-                  className={`p-4 rounded-xl border cursor-pointer transition-all ${
-                    selectedShipment.id === s.id
-                      ? "bg-amber-500/10 border-amber-500/40 shadow-lg shadow-amber-500/5"
-                      : "bg-slate-900/40 border-slate-800 hover:border-slate-700"
-                  }`}
-                >
-                  <div className="flex justify-between items-start">
-                    <span className="font-bold text-sm text-slate-100">
-                      {s.shipmentReference}
-                    </span>
-                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700 font-mono">
-                      {s.transportMode}
+      {activeTab === "declarations" &&
+        (isLoading ? (
+          <div className="p-6 text-xs text-slate-400">
+            Cargando expedientes de mercancías peligrosas...
+          </div>
+        ) : shipments.length === 0 || !selectedShipment ? (
+          <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/40 text-xs text-slate-400 text-center">
+            No hay declaraciones de mercancías peligrosas registradas.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-1 space-y-4">
+              <h3 className="text-sm font-semibold text-slate-300">
+                Expedientes de Mercancías Peligrosas
+              </h3>
+              <div className="space-y-3">
+                {shipments.map((s) => (
+                  <div
+                    key={s.id}
+                    onClick={() => setSelectedShipment(s)}
+                    className={`p-4 rounded-xl border cursor-pointer transition-all ${
+                      selectedShipment.id === s.id
+                        ? "bg-amber-500/10 border-amber-500/40 shadow-lg shadow-amber-500/5"
+                        : "bg-slate-900/40 border-slate-800 hover:border-slate-700"
+                    }`}
+                  >
+                    <div className="flex justify-between items-start">
+                      <span className="font-bold text-sm text-slate-100">
+                        {s.shipmentReference}
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-amber-300 border border-slate-700 font-mono">
+                        {s.transportMode}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
+                      {s.transportMode === "AIR_CARGO" ? (
+                        <Plane className="w-3.5 h-3.5 text-amber-400" />
+                      ) : (
+                        <Ship className="w-3.5 h-3.5 text-amber-400" />
+                      )}
+                      {s.vesselOrFlightOrVehiclePlate}
+                    </p>
+                    <div className="mt-3 pt-3 border-t border-slate-800/80 flex justify-between text-xs text-slate-400">
+                      <span>
+                        {s.totalPackages} bultos ({s.totalGrossMassKg} kg)
+                      </span>
+                      <span className="font-semibold text-emerald-400">
+                        {s.segregationStatus}
+                      </span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-2">
+              <Card className="bg-slate-900/50 border-slate-800">
+                <CardHeader className="pb-3 border-b border-slate-800">
+                  <div className="flex justify-between items-center">
+                    <CardTitle className="text-base text-slate-100 flex items-center gap-2">
+                      <Flame className="w-4 h-4 text-amber-400" />
+                      Expedición: {selectedShipment.shipmentReference} (
+                      {selectedShipment.transportMode})
+                    </CardTitle>
+                    <span className="text-xs px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      {selectedShipment.status}
                     </span>
                   </div>
-                  <p className="text-xs text-slate-400 mt-1 flex items-center gap-1.5">
-                    {s.transportMode === "AIR_CARGO" ? (
-                      <Plane className="w-3.5 h-3.5 text-amber-400" />
-                    ) : (
-                      <Ship className="w-3.5 h-3.5 text-amber-400" />
-                    )}
-                    {s.vesselOrFlightOrVehiclePlate}
-                  </p>
-                  <div className="mt-3 pt-3 border-t border-slate-800/80 flex justify-between text-xs text-slate-400">
-                    <span>
-                      {s.totalPackages} bultos ({s.totalGrossMassKg} kg)
-                    </span>
-                    <span className="font-semibold text-emerald-400">
-                      {s.segregationStatus}
-                    </span>
+                </CardHeader>
+                <CardContent className="p-5 space-y-5">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+                    <div>
+                      <span className="text-slate-500 block">
+                        Expedidor / Shipper
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedShipment.shipperName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">
+                        Destinatario / Consignee
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedShipment.consigneeName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">
+                        Contacto Emergencia 24h
+                      </span>
+                      <span className="font-semibold text-amber-400">
+                        {selectedShipment.emergencyContactPhone}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">
+                        Origen ➔ Destino
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedShipment.originPortOrLocation} ➔{" "}
+                        {selectedShipment.destinationPortOrLocation}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">
+                        Transportista & Vehículo
+                      </span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedShipment.carrierName} (
+                        {selectedShipment.vesselOrFlightOrVehiclePlate})
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block">Carga Total</span>
+                      <span className="font-semibold text-slate-200">
+                        {selectedShipment.totalPackages} bultos /{" "}
+                        {selectedShipment.totalGrossMassKg} kg
+                      </span>
+                    </div>
                   </div>
-                </div>
-              ))}
+
+                  <div className="space-y-2">
+                    <h4 className="text-xs font-bold text-slate-300">
+                      Descarga de Documentación Oficial de Mercancías Peligrosas
+                      en PDF:
+                    </h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                      <Button
+                        onClick={() =>
+                          window.open(
+                            `/api/dangerous-goods/shipments/${selectedShipment.id}/dgd-pdf`,
+                            "_blank",
+                          )
+                        }
+                        className="bg-amber-600 hover:bg-amber-500 text-white text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Declaración Multimodal IMO DGD PDF
+                      </Button>
+                      <Button
+                        onClick={() =>
+                          window.open(
+                            `/api/dangerous-goods/shipments/${selectedShipment.id}/iata-dgd-pdf`,
+                            "_blank",
+                          )
+                        }
+                        className="bg-rose-600 hover:bg-rose-500 text-white text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Declaración Aérea IATA Shipper's DGD PDF
+                      </Button>
+                      <Button
+                        onClick={() =>
+                          window.open(
+                            `/api/dangerous-goods/shipments/${selectedShipment.id}/emergency-card-pdf`,
+                            "_blank",
+                          )
+                        }
+                        className="bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center justify-center gap-1.5 border border-slate-700"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Ficha de Emergencia EmS PDF
+                      </Button>
+                      <Button
+                        onClick={() =>
+                          window.open(
+                            `/api/dangerous-goods/shipments/${selectedShipment.id}/packing-cert-pdf`,
+                            "_blank",
+                          )
+                        }
+                        className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs flex items-center justify-center gap-1.5"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        Certificado de Estiba de Contenedor PDF
+                      </Button>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
           </div>
-
-          <div className="lg:col-span-2">
-            <Card className="bg-slate-900/50 border-slate-800">
-              <CardHeader className="pb-3 border-b border-slate-800">
-                <div className="flex justify-between items-center">
-                  <CardTitle className="text-base text-slate-100 flex items-center gap-2">
-                    <Flame className="w-4 h-4 text-amber-400" />
-                    Expedición: {selectedShipment.shipmentReference} (
-                    {selectedShipment.transportMode})
-                  </CardTitle>
-                  <span className="text-xs px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                    {selectedShipment.status}
-                  </span>
-                </div>
-              </CardHeader>
-              <CardContent className="p-5 space-y-5">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
-                  <div>
-                    <span className="text-slate-500 block">
-                      Expedidor / Shipper
-                    </span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedShipment.shipperName}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">
-                      Destinatario / Consignee
-                    </span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedShipment.consigneeName}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">
-                      Contacto Emergencia 24h
-                    </span>
-                    <span className="font-semibold text-amber-400">
-                      {selectedShipment.emergencyContactPhone}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">
-                      Origen ➔ Destino
-                    </span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedShipment.originPortOrLocation} ➔{" "}
-                      {selectedShipment.destinationPortOrLocation}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">
-                      Transportista & Vehículo
-                    </span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedShipment.carrierName} (
-                      {selectedShipment.vesselOrFlightOrVehiclePlate})
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-slate-500 block">Carga Total</span>
-                    <span className="font-semibold text-slate-200">
-                      {selectedShipment.totalPackages} bultos /{" "}
-                      {selectedShipment.totalGrossMassKg} kg
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <h4 className="text-xs font-bold text-slate-300">
-                    Descarga de Documentación Oficial de Mercancías Peligrosas
-                    en PDF:
-                  </h4>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                    <Button
-                      onClick={() =>
-                        window.open(
-                          `/api/dangerous-goods/shipments/${selectedShipment.id}/dgd-pdf`,
-                          "_blank",
-                        )
-                      }
-                      className="bg-amber-600 hover:bg-amber-500 text-white text-xs flex items-center justify-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Declaración Multimodal IMO DGD PDF
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        window.open(
-                          `/api/dangerous-goods/shipments/${selectedShipment.id}/iata-dgd-pdf`,
-                          "_blank",
-                        )
-                      }
-                      className="bg-rose-600 hover:bg-rose-500 text-white text-xs flex items-center justify-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Declaración Aérea IATA Shipper's DGD PDF
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        window.open(
-                          `/api/dangerous-goods/shipments/${selectedShipment.id}/emergency-card-pdf`,
-                          "_blank",
-                        )
-                      }
-                      className="bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center justify-center gap-1.5 border border-slate-700"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Ficha de Emergencia EmS PDF
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        window.open(
-                          `/api/dangerous-goods/shipments/${selectedShipment.id}/packing-cert-pdf`,
-                          "_blank",
-                        )
-                      }
-                      className="bg-indigo-600 hover:bg-indigo-500 text-white text-xs flex items-center justify-center gap-1.5"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      Certificado de Estiba de Contenedor PDF
-                    </Button>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      )}
+        ))}
 
       {activeTab === "stowage_checker" && <SegregationStowage />}
 
