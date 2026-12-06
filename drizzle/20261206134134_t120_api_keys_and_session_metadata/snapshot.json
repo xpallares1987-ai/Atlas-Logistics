@@ -1,9 +1,9 @@
 {
   "version": "7",
   "dialect": "sqlite",
-  "id": "9c288b08-b2c0-4681-b2ca-8726aa41e4ce",
+  "id": "4931b18a-5240-4348-9e5e-68bfb8449b6d",
   "prevIds": [
-    "9cefd93c-b7de-43b1-a5b8-9238a0ca32b9"
+    "b7bb617d-0f67-4b0e-9042-9e98e123c319"
   ],
   "ddl": [
     {
@@ -40,6 +40,14 @@
     },
     {
       "name": "system_sequences",
+      "entityType": "tables"
+    },
+    {
+      "name": "tenant_security_policies",
+      "entityType": "tables"
+    },
+    {
+      "name": "user_notification_preferences",
       "entityType": "tables"
     },
     {
@@ -1554,6 +1562,16 @@
     },
     {
       "table": "companies",
+      "name": "billing_address",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "companies",
       "name": "credit_limit",
       "type": "real",
       "notNull": false,
@@ -2083,6 +2101,246 @@
       "entityType": "columns"
     },
     {
+      "table": "tenant_security_policies",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "company_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "require_passkey_for_customs_clearance",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "require_passkey_for_ebl_release",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "require_passkey_for_high_value_payouts",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "payout_threshold_eur",
+      "type": "real",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "50000",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(strftime('%s', 'now'))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "is_deleted",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "is_active",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "metadata",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "tags",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "id",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "user_id",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "shipment_updates",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "invoice_approvals",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "system_alerts",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "weekly_reports",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "created_at",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "(strftime('%s', 'now'))",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "updated_at",
+      "type": "integer",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "is_deleted",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "false",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "is_active",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": "true",
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "metadata",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "tags",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
       "table": "user_passkeys",
       "name": "id",
       "type": "text",
@@ -2329,6 +2587,16 @@
       "notNull": true,
       "autoincrement": false,
       "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "users",
+      "name": "timezone",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": "'Central European Time (CET)'",
       "generated": null,
       "entityType": "columns"
     },
@@ -53726,6 +53994,36 @@
       "entityType": "fks"
     },
     {
+      "table": "tenant_security_policies",
+      "name": "fk_tenant_security_policies_company_id_companies_id_fk",
+      "columns": [
+        "company_id"
+      ],
+      "tableTo": "companies",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "fk_user_notification_preferences_user_id_users_id_fk",
+      "columns": [
+        "user_id"
+      ],
+      "tableTo": "users",
+      "columnsTo": [
+        "id"
+      ],
+      "onUpdate": "NO ACTION",
+      "onDelete": "CASCADE",
+      "nameExplicit": false,
+      "entityType": "fks"
+    },
+    {
       "table": "user_passkeys",
       "name": "fk_user_passkeys_user_id_users_id_fk",
       "columns": [
@@ -58562,6 +58860,24 @@
       "entityType": "pks"
     },
     {
+      "table": "tenant_security_policies",
+      "name": "tenant_security_policies_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "user_notification_preferences_pk",
+      "columns": [
+        "id"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
       "table": "user_passkeys",
       "name": "user_passkeys_pk",
       "columns": [
@@ -61215,6 +61531,24 @@
       ],
       "nameExplicit": false,
       "entityType": "pks"
+    },
+    {
+      "table": "tenant_security_policies",
+      "name": "tenant_security_policies_company_id_unique",
+      "columns": [
+        "company_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
+    },
+    {
+      "table": "user_notification_preferences",
+      "name": "user_notification_preferences_user_id_unique",
+      "columns": [
+        "user_id"
+      ],
+      "nameExplicit": false,
+      "entityType": "uniques"
     },
     {
       "table": "user_passkeys",
