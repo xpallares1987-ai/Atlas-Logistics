@@ -1,0 +1,1 @@
+import{r as e}from"./useApiQuery-BCiY_Z08.js";function t(){return e([`shipments`],`/shipments`)}export{t};
