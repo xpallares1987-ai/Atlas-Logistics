@@ -235,6 +235,7 @@ describe("CBAM Definitive Regime (2026+) & ISO 20022 Financial Settlement Suite"
         tenantId: testTenantId,
       });
 
+      expect(surrender.surrenderId).toMatch(/^surr-/);
       expect(surrender.declarationId).toBe(testDeclarationId);
       expect(surrender.totalCertificatesSurrendered).toBe(200);
       expect(surrender.surrenderLots.length).toBe(2);
@@ -429,6 +430,44 @@ describe("CBAM Definitive Regime (2026+) & ISO 20022 Financial Settlement Suite"
       expect(json.xml).toContain(
         "LIQUIDACION DEFINITIVA ENTREGA CERTIFICADOS CBAM",
       );
+    });
+
+    it("POST /api/cbam/certificates/surrenders/:reference/payment-order - resolves the SURRENDER-* reference", async () => {
+      const listRes = await app.inject({
+        method: "GET",
+        url: "/api/cbam/certificates/surrenders",
+        headers: authHeader,
+      });
+      const surrender = listRes.json()[0];
+
+      const res = await app.inject({
+        method: "POST",
+        url: `/api/cbam/certificates/surrenders/${surrender.surrenderReference}/payment-order`,
+        headers: authHeader,
+        payload: {
+          debtorName: "Atlas Forwarding Customs SL",
+          debtorIban: "ES9121000418450200051332",
+          debtorBic: "CAIXESBBXXX",
+        },
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().surrenderReference).toBe(surrender.surrenderReference);
+    });
+
+    it("POST /api/cbam/certificates/surrenders/:id/payment-order - returns 404 for an unknown surrender", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/cbam/certificates/surrenders/SURRENDER-UNKNOWN/payment-order",
+        headers: authHeader,
+        payload: {
+          debtorName: "Atlas Forwarding Customs SL",
+          debtorIban: "ES9121000418450200051332",
+          debtorBic: "CAIXESBBXXX",
+        },
+      });
+
+      expect(res.statusCode).toBe(404);
     });
   });
 });
