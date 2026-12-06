@@ -62,27 +62,20 @@ In accordance with repository guardrails:
 
 ## 5. Atlas Project v2 Board Synchronization Automation
 
-Pull request lifecycle events are synchronized automatically with the **Atlas Project** (Project #4: `https://github.com/users/xpallares1987-ai/projects/4`) via `.github/workflows/project-sync.yml`.
+Pull request and issue lifecycle events are synchronized with the **Atlas Project** (Project #4: `https://github.com/users/xpallares1987-ai/projects/4`) by the board's **built-in Projects v2 workflows**, configured at `https://github.com/users/xpallares1987-ai/projects/4/workflows`. No GitHub Actions workflow, Personal Access Token, or repository secret is involved.
 
-### 5.1. Workflow Lifecycle & State Transitions
+### 5.1. Built-in Workflows & State Transitions
 
-| Pull Request Event | Project Board Transition | Trigger Action |
-| :--- | :--- | :--- |
-| `opened`, `reopened`, `ready_for_review` | `Status` -> **`In Progress`** | Idempotently adds card to Project #4 and updates status field. |
-| `closed` (`merged: true`) | `Status` -> **`Done`** | Updates project card status field to Done upon successful merge. |
-| `closed` (`merged: false`) | Unchanged | Leaves card status untouched for triage or post-mortem. |
-
-### 5.2. Authentication & Permission Configuration
-
-Because the project board is user-scoped (`users/xpallares1987-ai/projects/4`), the default repository `GITHUB_TOKEN` does not have write access to user-level Projects v2.
-
-To enable automated synchronization:
-1. Generate a GitHub Personal Access Token (Fine-Grained or Classic) with the `project` scope.
-2. Add the token to repository secrets as `ATLAS_PROJECT_PAT` (`https://github.com/xpallares1987-ai/Atlas-Logistics/settings/secrets/actions`).
-3. Alternatively, enable built-in native project workflows directly within GitHub Projects v2 settings at `https://github.com/users/xpallares1987-ai/projects/4/workflows`.
+| Built-in workflow | Project Board Transition |
+| :--- | :--- |
+| **Auto-add to project** (filter `repo:xpallares1987-ai/Atlas-Logistics is:pr,issue`) | New items are added to Project #4. |
+| **Item added to project** | `Status` -> **`In Progress`** |
+| **Item reopened** | `Status` -> **`In Progress`** |
+| **Pull request merged** | `Status` -> **`Done`** |
+| **Item closed** | `Status` -> **`Done`** |
 
 > [!NOTE]
-> The workflow includes defensive handling: if `ATLAS_PROJECT_PAT` is not configured, the workflow emits a non-blocking informational notice and exits cleanly with code 0, ensuring pull request checks are never disrupted.
+> The former `.github/workflows/project-sync.yml` Action (which required an `ATLAS_PROJECT_PAT` secret with `project` scope) was removed; it was never a required status check. If it is ever restored, the `ATLAS_PROJECT_PAT` secret must be provisioned first.
 
 ---
 
@@ -111,3 +104,4 @@ Verify that required status checks are marked as mandatory on the pull request.
 
 - **2026-11-09**: Initial ruleset creation with CodeQL and build status check.
 - **2026-11-14**: Hardened target branch to `~DEFAULT_BRANCH`; added native `code_scanning` evaluation, `njsscan code scanning`, and `End-to-End Playwright Tests` to mandatory status checks; added pull request thread resolution requirement; provisioned Atlas Project v2 automated board sync workflow (`.github/workflows/project-sync.yml`).
+- **2026-12-05**: Removed `.github/workflows/project-sync.yml` and the `ATLAS_PROJECT_PAT` dependency; board synchronization moved to built-in Projects v2 workflows.
