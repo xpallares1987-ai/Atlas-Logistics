@@ -46,8 +46,13 @@ import {
 import { startSpan } from "./observability/tracer.js";
 import { redactUrlSecrets } from "./lib/redact-url.js";
 import { Span, SpanStatusCode } from "@opentelemetry/api";
+import {
+  buildRateLimitOptions,
+  resolveTrustProxyConfig,
+} from "./config/env.js";
 
-const app = Fastify({ loggerInstance: logger });
+const trustProxy = resolveTrustProxyConfig(process.env.TRUST_PROXY);
+const app = Fastify({ loggerInstance: logger, trustProxy });
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -320,9 +325,7 @@ app.register(fastifyCors, {
 const isTestEnvironment =
   process.env.CI === "true" || process.env.NODE_ENV === "test";
 app.register(fastifyRateLimit, {
-  max: isTestEnvironment ? 1000 : 5000,
-  timeWindow: "15 minutes",
-  allowList: ["127.0.0.1", "::1"],
+  ...buildRateLimitOptions({ trustProxy, isTestEnvironment }),
   redis: redis, // Use shared Redis (or mock) for rate limiting
 });
 
