@@ -7,13 +7,15 @@
  * @see {@link docs/adr/0031-sovereign-native-identity-and-authentication-engine.md}
  */
 
+if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) {
+  process.env.JWT_SECRET = "atlas-t120-settings-test-jwt-secret-32chars-min";
+}
+
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomBytes } from "node:crypto";
-import Fastify, { FastifyInstance } from "fastify";
-import fastifyCookie from "@fastify/cookie";
-import fastifyJwt from "@fastify/jwt";
 import jwt from "jsonwebtoken";
 import { eq, inArray } from "drizzle-orm";
+import app from "../src/app.js";
 import { db } from "../src/db/index.js";
 import { apiKeys } from "../src/db/schema/api_keys.js";
 import { companies, sessions, users } from "../src/db/schema/core/entities.js";
@@ -25,14 +27,9 @@ import {
   hashSessionToken,
   validateSession,
 } from "../src/lib/auth.js";
-import { authMiddleware } from "../src/middleware/auth.js";
-import apiKeysRoutes, {
-  hashApiKey,
-} from "../src/routes/settings/api-keys.routes.js";
-import authSessionsRoutes from "../src/routes/auth/sessions.routes.js";
+import { hashApiKey } from "../src/routes/settings/api-keys.routes.js";
 
 describe("T-120: Account Settings API Keys & Active Device Sessions", () => {
-  let app: FastifyInstance;
   const testCompanyId = `comp_t120_${Date.now()}`;
   const userAId = `usr_t120_a_${Date.now()}`;
   const userBId = `usr_t120_b_${Date.now()}`;
@@ -41,19 +38,6 @@ describe("T-120: Account Settings API Keys & Active Device Sessions", () => {
   const createdUserIds = [userAId, userBId];
 
   beforeAll(async () => {
-    app = Fastify({ trustProxy: "loopback" });
-    await app.register(fastifyCookie, { secret: getJWTConfig().secret });
-    await app.register(fastifyJwt, { secret: getJWTConfig().secret });
-
-    app.addHook("onRequest", async (request, reply) => {
-      if (request.url.startsWith("/api/settings/")) {
-        await authMiddleware(request, reply);
-        if (reply.sent) return reply;
-      }
-    });
-
-    await app.register(apiKeysRoutes, { prefix: "/api/settings/api-keys" });
-    await app.register(authSessionsRoutes, { prefix: "/api/auth/sessions" });
     await app.ready();
 
     const hashedPassword = await hashPassword("StrongTestPass2026!");
@@ -82,14 +66,13 @@ describe("T-120: Account Settings API Keys & Active Device Sessions", () => {
         role: "OPERATIONS",
       },
     ]);
-  });
+  }, 120_000);
 
   afterAll(async () => {
     await db.delete(apiKeys).where(inArray(apiKeys.userId, createdUserIds));
     await db.delete(sessions).where(inArray(sessions.userId, createdUserIds));
     await db.delete(users).where(inArray(users.id, createdUserIds));
     await db.delete(companies).where(eq(companies.id, testCompanyId));
-    await app.close();
   });
 
   it("enforces authentication on both /api/settings/api-keys and /api/auth/sessions", async () => {

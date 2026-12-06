@@ -52,6 +52,7 @@ const NO_TENANT_DATA: Readonly<Record<string, string>> = {
   "src/routes/admin-seed.routes.ts": "ADMIN-only plugin hook (outside tests)",
   "src/routes/health.routes.ts": "liveness and readiness probes",
   "src/routes/auth.routes.ts": "the caller's own identity and sessions",
+  "src/routes/auth/sessions.routes.ts": "the caller's own active sessions",
   "src/modules/passkeys/passkeys.routes.ts":
     "the caller's own WebAuthn credentials",
   "src/routes/operations.routes.ts":
@@ -60,6 +61,7 @@ const NO_TENANT_DATA: Readonly<Record<string, string>> = {
     "only registers finance sub-plugins that scope themselves",
   "src/routes/settings.routes.ts":
     "the caller's own profile, password and company",
+  "src/routes/settings/api-keys.routes.ts": "the caller's own API keys",
   "src/routes/schedules.routes.ts":
     "shared carrier sailing schedules and lane rates",
 };

@@ -13,6 +13,7 @@ import { z } from "zod";
 import { db } from "../../db/index.js";
 import { apiKeys } from "../../db/schema/api_keys.js";
 import { users } from "../../db/schema/core/entities.js";
+import { authMiddleware } from "../../middleware/auth.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   OPENAPI_ID_PARAMS_SCHEMA,
@@ -113,6 +114,7 @@ const apiKeysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/",
     {
+      preHandler: [authMiddleware],
       schema: {
         tags: [...SETTINGS_API_KEYS_TAG],
         summary: "List B2B API keys belonging to the authenticated user",
@@ -163,6 +165,7 @@ const apiKeysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/",
     {
+      preHandler: [authMiddleware],
       schema: {
         tags: [...SETTINGS_API_KEYS_TAG],
         summary:
@@ -237,6 +240,7 @@ const apiKeysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete<{ Params: { id: string } }>(
     "/:id",
     {
+      preHandler: [authMiddleware],
       schema: {
         tags: [...SETTINGS_API_KEYS_TAG],
         summary: "Revoke an existing B2B API key owned by the user",
