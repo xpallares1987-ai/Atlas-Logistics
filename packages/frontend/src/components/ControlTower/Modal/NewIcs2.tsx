@@ -8,6 +8,10 @@
 
 import React from "react";
 import { FileCheck2, X } from "lucide-react";
+import {
+  formatShipmentOptionLabel,
+  type Shipment,
+} from "../../../hooks/useShipments";
 
 export interface Ics2FormData {
   declarantEori: string;
@@ -22,6 +26,7 @@ export interface NewIcs2ModalProps {
   onSubmit: (e: React.FormEvent) => void;
   data: Ics2FormData;
   onChangeData: (data: Ics2FormData) => void;
+  shipments?: Shipment[];
 }
 
 export const NewIcs2: React.FC<NewIcs2ModalProps> = ({
@@ -30,6 +35,7 @@ export const NewIcs2: React.FC<NewIcs2ModalProps> = ({
   onSubmit,
   data,
   onChangeData,
+  shipments = [],
 }) => {
   if (!isOpen) return null;
 
@@ -92,14 +98,30 @@ export const NewIcs2: React.FC<NewIcs2ModalProps> = ({
           <label className="text-slate-400 font-medium">
             Expediente / Envío:
           </label>
-          <input
-            type="text"
-            value={data.shipmentId}
-            onChange={(e) =>
-              onChangeData({ ...data, shipmentId: e.target.value })
-            }
-            className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white"
-          />
+          {shipments.length > 0 ? (
+            <select
+              value={data.shipmentId}
+              onChange={(e) =>
+                onChangeData({ ...data, shipmentId: e.target.value })
+              }
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono"
+            >
+              {shipments.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {formatShipmentOptionLabel(s)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={data.shipmentId}
+              onChange={(e) =>
+                onChangeData({ ...data, shipmentId: e.target.value })
+              }
+              className="bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white"
+            />
+          )}
         </div>
 
         <div className="flex flex-col gap-1.5">
