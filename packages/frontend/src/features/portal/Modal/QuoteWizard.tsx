@@ -10,15 +10,23 @@ import {
   Package,
   MapPin,
   X,
+  AlertTriangle,
 } from "lucide-react";
 import { Button, Input, Select, Modal } from "@atlas/ui";
-import { getSecureRandomInt } from "@atlas/shared";
+import { resolveApiUrl } from "../../../hooks/useApiQuery";
 
 export interface PortalGeneratedQuote {
+  id?: string;
+  quoteNumber?: string;
   price: number;
+  buyRateTotal?: number;
+  sellMargin?: number;
+  carrier?: string;
+  equipment?: string;
   currency: string;
   eta: string;
   validUntil: string;
+  validToIso?: string;
 }
 
 export interface PortalBookedQuote extends PortalGeneratedQuote {
@@ -32,7 +40,34 @@ export interface PortalBookedQuote extends PortalGeneratedQuote {
 interface QuoteWizardModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onBook: (quote: PortalBookedQuote) => void;
+  onBook: (quote: PortalBookedQuote) => Promise<void> | void;
+}
+
+function deriveEquipmentCode(cargo: string): string {
+  if (cargo.includes("40")) return "40HC";
+  if (cargo.includes("LCL")) return "LCL";
+  if (cargo.includes("Air")) return "AIR";
+  return "20GP";
+}
+
+function estimateBaseRateUsd(
+  type: string,
+  equipment: string,
+  weightKg: number,
+): { buyRateTotal: number; transitDays: number } {
+  const modeBase =
+    type === "Air"
+      ? 2400
+      : type === "Rail"
+        ? 1950
+        : equipment === "40HC"
+          ? 2950
+          : equipment === "LCL"
+            ? 980
+            : 1850;
+  const weightSurcharge = weightKg > 0 ? Math.round(weightKg * 0.12) : 0;
+  const transitDays = type === "Air" ? 4 : type === "Rail" ? 18 : 24;
+  return { buyRateTotal: modeBase + weightSurcharge, transitDays };
 }
 
 export function QuoteWizardModal({
@@ -49,47 +84,142 @@ export function QuoteWizardModal({
     weight: "",
   });
   const [isQuoting, setIsQuoting] = useState(false);
+  const [isBooking, setIsBooking] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
   const [generatedQuote, setGeneratedQuote] =
     useState<PortalGeneratedQuote | null>(null);
 
-  const handleNext = () => {
-    if (step === 2) {
-      // Simulate generating quote
-      setIsQuoting(true);
-      setTimeout(() => {
-        setGeneratedQuote({
-          price: getSecureRandomInt(1500, 4500),
-          currency: "USD",
-          eta: "14-18 Days",
-          validUntil: new Date(
-            Date.now() + 7 * 24 * 60 * 60 * 1000,
-          ).toLocaleDateString(),
-        });
-        setIsQuoting(false);
-        setStep(3);
-      }, 1500);
-    } else {
+  const handleNext = async () => {
+    setQuoteError(null);
+    if (step !== 2) {
       setStep(step + 1);
+      return;
+    }
+
+    setIsQuoting(true);
+    try {
+      const equipment = deriveEquipmentCode(formData.cargo);
+      const weightKg = Number(formData.weight) || 0;
+      let carrier = "Atlas Multimodal Line";
+      let { buyRateTotal, transitDays } = estimateBaseRateUsd(
+        formData.type,
+        equipment,
+        weightKg,
+      );
+
+      const ratesRes = await fetch(
+        resolveApiUrl(
+          `/api/rates?origin=${encodeURIComponent(formData.origin)}&destination=${encodeURIComponent(formData.destination)}`,
+        ),
+        { credentials: "include" },
+      ).catch(() => null);
+
+      if (ratesRes?.ok) {
+        const ratesList = (await ratesRes.json().catch(() => [])) as Array<{
+          carrier?: string;
+          totalFreight?: number;
+          baseOceanFreight?: number;
+          transitTime?: number;
+        }>;
+        const firstRate = Array.isArray(ratesList) ? ratesList[0] : undefined;
+        if (firstRate) {
+          const catalogTotal = Number(
+            firstRate.totalFreight ?? firstRate.baseOceanFreight ?? 0,
+          );
+          if (catalogTotal > 0) {
+            buyRateTotal = Math.round(catalogTotal);
+          }
+          if (firstRate.carrier) {
+            carrier = firstRate.carrier;
+          }
+          if (firstRate.transitTime && firstRate.transitTime > 0) {
+            transitDays = firstRate.transitTime;
+          }
+        }
+      }
+
+      const sellMargin = Math.round(buyRateTotal * 0.15);
+      const sellRateTotal = buyRateTotal + sellMargin;
+      const validToDate = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const quoteNumber = `QT-${Date.now().toString().slice(-6)}`;
+
+      const createRes = await fetch(resolveApiUrl("/api/quotes"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({
+          quoteNumber,
+          origin: formData.origin,
+          destination: formData.destination,
+          carrier,
+          equipment,
+          buyRateTotal,
+          sellMargin,
+          sellRateTotal,
+          status: "DRAFT",
+          validTo: validToDate.toISOString(),
+        }),
+      });
+
+      const created = await createRes.json().catch(() => ({}));
+      if (!createRes.ok) {
+        throw new Error(
+          created?.error ||
+            created?.message ||
+            `Failed to generate quote (HTTP ${createRes.status})`,
+        );
+      }
+
+      setGeneratedQuote({
+        id: created.id,
+        quoteNumber: created.quoteNumber || quoteNumber,
+        price: Number(created.sellRateTotal ?? sellRateTotal),
+        buyRateTotal,
+        sellMargin,
+        carrier,
+        equipment,
+        currency: "USD",
+        eta: `${Math.max(1, transitDays - 2)}-${transitDays + 2} Days`,
+        validUntil: validToDate.toLocaleDateString(),
+        validToIso: validToDate.toISOString(),
+      });
+      setStep(3);
+    } catch (err) {
+      setQuoteError(
+        err instanceof Error ? err.message : "Failed to calculate quote.",
+      );
+    } finally {
+      setIsQuoting(false);
     }
   };
 
-  const handleBook = () => {
+  const handleBook = async () => {
     if (!generatedQuote) return;
-    onBook({ ...formData, ...generatedQuote });
-    // Reset state after booking
-    setStep(1);
-    setFormData({
-      origin: "",
-      destination: "",
-      type: "Ocean",
-      cargo: "20ft Container",
-      weight: "",
-    });
-    setGeneratedQuote(null);
+    setQuoteError(null);
+    setIsBooking(true);
+    try {
+      await onBook({ ...formData, ...generatedQuote });
+      setStep(1);
+      setFormData({
+        origin: "",
+        destination: "",
+        type: "Ocean",
+        cargo: "20ft Container",
+        weight: "",
+      });
+      setGeneratedQuote(null);
+    } catch (err) {
+      setQuoteError(
+        err instanceof Error ? err.message : "Failed to complete booking.",
+      );
+    } finally {
+      setIsBooking(false);
+    }
   };
 
   const closeModal = () => {
     setStep(1);
+    setQuoteError(null);
     setFormData({
       origin: "",
       destination: "",
@@ -143,6 +273,12 @@ export function QuoteWizardModal({
 
       {/* Content */}
       <div className="p-8 flex-1 overflow-y-auto bg-slate-50">
+        {quoteError && (
+          <div className="mb-4 p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{quoteError}</span>
+          </div>
+        )}
         {step === 1 && (
           <motion.div
             initial={{ opacity: 0, x: 20 }}
@@ -344,13 +480,18 @@ export function QuoteWizardModal({
 
         {!isQuoting && (
           <Button
-            onClick={step === 3 ? handleBook : handleNext}
-            disabled={step === 1 && (!formData.origin || !formData.destination)}
+            onClick={
+              step === 3 ? () => void handleBook() : () => void handleNext()
+            }
+            disabled={
+              isBooking ||
+              (step === 1 && (!formData.origin || !formData.destination))
+            }
             className="px-8 py-3 rounded-xl font-bold shadow-lg shadow-indigo-600/20"
           >
             {step === 1 && "Next Step"}
             {step === 2 && "Generate Quote"}
-            {step === 3 && "Book Now"}
+            {step === 3 && (isBooking ? "Booking..." : "Book Now")}
             {step !== 3 && <ArrowRight className="w-5 h-5 ml-2" />}
           </Button>
         )}

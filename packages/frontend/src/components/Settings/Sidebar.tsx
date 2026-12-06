@@ -9,6 +9,8 @@ import React from "react";
 import { LogOut } from "lucide-react";
 import { Button } from "@atlas/ui";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../../contexts/AuthContext";
+import { useAppStore } from "../../store/useAppStore";
 import type {
   SettingsTabId,
   SettingsTabItem,
@@ -26,6 +28,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onTabChange,
 }) => {
   const { t } = useTranslation();
+  const { logout } = useAuth();
+
+  const handleSignOut = async () => {
+    await useAppStore.getState().logout();
+    logout();
+  };
 
   return (
     <div className="w-full md:w-64 shrink-0 space-y-1">
@@ -53,6 +61,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
       <Button
         variant="ghost"
+        onClick={() => void handleSignOut()}
         className="w-full justify-start gap-3 px-4 py-3 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors h-auto"
       >
         <LogOut className="w-5 h-5" />

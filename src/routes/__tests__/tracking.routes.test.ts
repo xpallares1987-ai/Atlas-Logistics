@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeAll,
+  beforeEach,
+  afterAll,
+} from "vitest";
 import request from "supertest";
 import app from "../../app.js";
 import { db } from "../../db/index.js";
@@ -27,6 +35,14 @@ vi.mock("../../db/index.js", () => ({
 }));
 
 describe("Public Tracking Routes", () => {
+  beforeAll(async () => {
+    await app.ready();
+  }, 30_000);
+
+  afterAll(async () => {
+    await app.close();
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -89,5 +105,93 @@ describe("Public Tracking Routes", () => {
     expect(response.body.origin).toBe("CNSHA (Shanghai)");
     expect(response.body.destination).toBe("ESBCN (Barcelona)");
     expect(response.body.events.length).toBeGreaterThan(0);
+  });
+
+  it("GET /api/tracking/my-shipments returns real origin/destination ordered by createdAt desc up to 50 rows", async () => {
+    const orderBySpy = vi.fn().mockImplementation(() => ({
+      limit: limitSpy,
+    }));
+    const limitSpy = vi.fn().mockResolvedValue([
+      {
+        id: "shp-new-2",
+        referenceNumber: "TRK-NEW-002",
+        origin: "CNNGB (Ningbo)",
+        destination: "NLRTM (Rotterdam)",
+        status: "IN_TRANSIT",
+        createdAt: new Date("2026-12-02T12:00:00Z"),
+      },
+      {
+        id: "shp-old-1",
+        referenceNumber: null,
+        origin: "ESBCN (Barcelona)",
+        destination: "USNYC (New York)",
+        status: "DELIVERED",
+        createdAt: new Date("2026-11-10T08:00:00Z"),
+      },
+    ]);
+
+    let selectCall = 0;
+    (db.select as any).mockImplementation(() => ({
+      from: vi.fn().mockImplementation(() => ({
+        where: vi.fn().mockImplementation(() => {
+          selectCall++;
+          if (selectCall === 1) {
+            return {
+              orderBy: orderBySpy,
+            };
+          }
+          return Promise.resolve([
+            {
+              shipmentId: "shp-new-2",
+              status: "DEPARTED_POL",
+              location: "CNNGB (Ningbo)",
+              recordedAt: new Date("2026-12-03T06:00:00Z"),
+            },
+          ]);
+        }),
+      })),
+    }));
+
+    const { authMiddleware } = await import("../../middleware/auth.js");
+    (authMiddleware as any).mockImplementationOnce(async (req: any) => {
+      req.user = { id: "user-portal-1", role: "CUSTOMER", companyId: "comp-1" };
+    });
+
+    await app.ready();
+    const response = await request(app.server).get(
+      "/api/tracking/my-shipments",
+    );
+
+    expect(response.status).toBe(200);
+    expect(orderBySpy).toHaveBeenCalledTimes(1);
+    expect(limitSpy).toHaveBeenCalledWith(50);
+    expect(response.body).toHaveLength(2);
+    expect(response.body[0]).toMatchObject({
+      id: "shp-new-2",
+      referenceNumber: "TRK-NEW-002",
+      origin: "CNNGB (Ningbo)",
+      destination: "NLRTM (Rotterdam)",
+      events: [
+        {
+          status: "DEPARTED_POL",
+          location: "CNNGB (Ningbo)",
+        },
+      ],
+    });
+    expect(response.body[1]).toMatchObject({
+      id: "shp-old-1",
+      referenceNumber: "shp-old-1",
+      origin: "ESBCN (Barcelona)",
+      destination: "USNYC (New York)",
+      events: [],
+    });
+  });
+
+  it("GET /api/tracking/my-shipments returns 401 when request.user is absent", async () => {
+    await app.ready();
+    const response = await request(app.server).get(
+      "/api/tracking/my-shipments",
+    );
+    expect(response.status).toBe(401);
   });
 });
