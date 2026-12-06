@@ -76,10 +76,24 @@ LOG_LEVEL=info
 DATABASE_URL=file:/app/data/prod.db
 REDIS_URL=redis://redis-host:6379
 JWT_SECRET=<generate-secure-secret>
+# Reverse proxy trust (recommended when exposing port 3001 via Tailscale Funnel)
+TRUST_PROXY=loopback
 
 # Frontend
 VITE_API_URL=https://api.example.com
 ```
+
+### Zero-Cost Public Exposure via Tailscale Funnel
+
+When exposing the local backend (`BACKEND_PORT=3001`) to a hosted SPA (e.g. Vercel) through **Tailscale Funnel** (`https://<pc>.<tailnet>.ts.net`), `tailscaled` forwards all public requests from `127.0.0.1` with client `X-Forwarded-For` headers. Configure:
+
+```env
+TRUST_PROXY=loopback
+CORS_ORIGIN=https://your-vercel-app.vercel.app
+SESSION_COOKIE_SAMESITE=none
+```
+
+Setting `TRUST_PROXY=loopback` enables Fastify `trustProxy` exclusively for loopback hops so `request.ip` resolves the real caller IP for audit logs and throttling, while automatically disabling the localhost `allowList` in `@fastify/rate-limit` so public traffic cannot bypass rate limits.
 
 ### Docker Compose Production
 
