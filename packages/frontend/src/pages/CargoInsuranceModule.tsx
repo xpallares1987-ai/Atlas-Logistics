@@ -244,13 +244,13 @@ export default function CargoInsuranceModule() {
           <CardContent className="p-4 flex items-center justify-between">
             <div>
               <p className="text-xs text-slate-400 font-medium">
-                Siniestros Declarados
+                Ratio Siniestralidad
               </p>
               <h3 className="text-2xl font-bold text-amber-400 mt-1">
                 {activeClaimsCount} / {certificates.length}
               </h3>
               <p className="text-[11px] text-slate-400 mt-0.5">
-                Cartera auditada en SQLite
+                Siniestros / certificados en SQLite
               </p>
             </div>
             <div className="p-3 bg-amber-500/10 text-amber-400 rounded-xl">

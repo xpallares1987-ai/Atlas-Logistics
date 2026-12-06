@@ -40,13 +40,24 @@ interface GaSecurityRecord {
   id: string;
   securityType: string;
   securityReference: string;
-  guarantorName?: string | null;
-  policyOrAccountReference?: string | null;
-  securedAmountUsd: number;
-  cargoReleased: boolean;
-  bondSigned: boolean;
+  cargoConsigneeName: string;
+  insurerName?: string | null;
+  insurerPolicyNumber?: string | null;
+  depositBankName?: string | null;
+  depositBankAccountNumber?: string | null;
+  cashDepositReceiptNumber?: string | null;
+  securityAmountUsd: number;
+  cargoReleaseAuthorized: boolean;
+  averageBondSigned: boolean;
   status: string;
 }
+
+const SECURITY_TYPE_LABELS: Record<string, string> = {
+  AVERAGE_BOND_AND_GUARANTEE: "Average Bond + Guarantee",
+  CASH_DEPOSIT: "Cash Deposit",
+  UNDERWRITER_GUARANTEE_ONLY: "Underwriter Guarantee Only",
+  INSURER_DIRECT_UNDERTAKING: "Insurer Direct Undertaking",
+};
 
 export default function GeneralAverageModule() {
   const [activeTab, setActiveTab] = useState<GeneralAverageTabId>("cases");
@@ -366,10 +377,13 @@ export default function GeneralAverageModule() {
                     >
                       <div className="flex justify-between items-start gap-2">
                         <span className="font-bold text-sm text-slate-200">
-                          {sec.securityReference} ({sec.securityType})
+                          {sec.securityReference} (
+                          {SECURITY_TYPE_LABELS[sec.securityType] ??
+                            sec.securityType}
+                          )
                         </span>
                         <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                          {sec.cargoReleased ? (
+                          {sec.cargoReleaseAuthorized ? (
                             <Unlock className="w-3 h-3" />
                           ) : (
                             <CheckCircle2 className="w-3 h-3" />
@@ -378,15 +392,23 @@ export default function GeneralAverageModule() {
                         </span>
                       </div>
                       <div className="text-xs text-slate-400 space-y-1">
-                        {sec.guarantorName && (
+                        <p>
+                          <strong className="text-slate-300">
+                            Consignatario:
+                          </strong>{" "}
+                          {sec.cargoConsigneeName}
+                        </p>
+                        {sec.insurerName && (
                           <p>
                             <strong className="text-slate-300">
                               Garante / Aseguradora:
                             </strong>{" "}
-                            {sec.guarantorName}
-                            {sec.policyOrAccountReference
-                              ? ` (${sec.policyOrAccountReference})`
-                              : ""}
+                            {sec.insurerName}
+                            {sec.insurerPolicyNumber
+                              ? ` (${sec.insurerPolicyNumber})`
+                              : sec.cashDepositReceiptNumber
+                                ? ` (CDR ${sec.cashDepositReceiptNumber})`
+                                : ""}
                           </p>
                         )}
                         <p>
@@ -394,7 +416,7 @@ export default function GeneralAverageModule() {
                             Importe Garantizado:
                           </strong>{" "}
                           $
-                          {Number(sec.securedAmountUsd || 0).toLocaleString(
+                          {Number(sec.securityAmountUsd || 0).toLocaleString(
                             "en-US",
                             { minimumFractionDigits: 2 },
                           )}{" "}
@@ -414,7 +436,7 @@ export default function GeneralAverageModule() {
                           className="bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center gap-1 border border-slate-700"
                         >
                           <Download className="w-3 h-3" />
-                          Lloyd's Average Bond PDF
+                          Lloyd&apos;s Average Bond (LAB 77 PDF)
                         </Button>
                         <Button
                           onClick={() =>
