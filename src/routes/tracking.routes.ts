@@ -16,12 +16,11 @@ import { broadcastEvent } from "./events.routes.js";
 import { db } from "../db/index.js";
 import {
   shipments,
-  locations,
   bookings,
   shipmentContainers,
   shipmentEventLogs,
 } from "../db/schema/index.js";
-import { eq, inArray, or } from "drizzle-orm";
+import { desc, eq, inArray, or } from "drizzle-orm";
 import { scopeByTenant } from "../lib/tenancy/index.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -189,18 +188,19 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         const baseQuery = db
           .select({
             id: shipments.id,
-            referenceNumber: shipments.id,
-            origin: locations.name,
-            destination: locations.name,
+            referenceNumber: shipments.trackingNumber,
+            origin: shipments.origin,
+            destination: shipments.destination,
             status: shipments.status,
+            createdAt: shipments.createdAt,
           })
-          .from(shipments)
-          .leftJoin(locations, eq(shipments.portOfEntryId, locations.id));
+          .from(shipments);
 
         // Operator staff and admins see every company; others see their own.
         const clientShipments = await baseQuery
           .where(scopeByTenant(shipments.companyId))
-          .limit(10);
+          .orderBy(desc(shipments.createdAt))
+          .limit(50);
 
         const shipmentIds = clientShipments.map((s) => s.id);
         const allEvents =
@@ -224,6 +224,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           const events = eventsByShipment.get(shipment.id) || [];
           return {
             ...shipment,
+            referenceNumber: shipment.referenceNumber || shipment.id,
             events: events.map((e) => ({
               status: e.status,
               location: e.location,
