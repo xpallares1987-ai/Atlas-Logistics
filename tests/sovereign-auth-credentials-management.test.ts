@@ -22,6 +22,7 @@ import {
   createSessionCookie,
 } from "../src/lib/auth.js";
 import { getJWTConfig } from "../src/config/jwt.js";
+import { generateTotpCode } from "../src/lib/totp.js";
 import app from "../src/app.js";
 
 describe("Sovereign Credentials Management & Security API (ADR 0031 Phase 4)", () => {
@@ -190,6 +191,12 @@ describe("Sovereign Credentials Management & Security API (ADR 0031 Phase 4)", (
   // 2. TOTP MFA SETUP WITH QR SVG & DEACTIVATION
   // ==========================================================================
   describe("TOTP MFA Setup & Deactivation", () => {
+    let pendingSecret = "";
+    const authHeaders = () => ({
+      authorization: `Bearer ${authToken}`,
+      cookie: sessionCookieHeader,
+    });
+
     it("POST /api/auth/totp/setup returns secret, otpauthUri, backupCodes and qrSvgDataUrl", async () => {
       const res = await app.inject({
         method: "POST",
@@ -209,6 +216,107 @@ describe("Sovereign Credentials Management & Security API (ADR 0031 Phase 4)", (
       expect(data.qrSvgDataUrl).toContain("data:image/svg+xml");
       expect(Array.isArray(data.backupCodes)).toBe(true);
       expect(data.backupCodes.length).toBe(8);
+      pendingSecret = data.secret;
+    });
+
+    it("GET /api/auth/totp/status reports a pending, not yet enabled, enrolment", async () => {
+      const res = await app.inject({
+        method: "GET",
+        url: "/api/auth/totp/status",
+        headers: authHeaders(),
+      });
+
+      expect(res.statusCode).toBe(200);
+      const data = res.json();
+      expect(data.enabled).toBe(false);
+      expect(data.pendingSetup).toBe(true);
+      expect(data.backupCodesRemaining).toBe(0);
+      expect(data).not.toHaveProperty("secret");
+    });
+
+    it("POST /api/auth/totp/backup-codes returns 404 while TOTP is not enabled", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/auth/totp/backup-codes",
+        headers: authHeaders(),
+        payload: { password: plainPassword },
+      });
+
+      expect(res.statusCode).toBe(404);
+    });
+
+    it("POST /api/auth/totp/verify enables MFA and status reports 8 backup codes", async () => {
+      const verify = await app.inject({
+        method: "POST",
+        url: "/api/auth/totp/verify",
+        headers: authHeaders(),
+        payload: { code: generateTotpCode(pendingSecret) },
+      });
+      expect(verify.statusCode).toBe(200);
+
+      const status = await app.inject({
+        method: "GET",
+        url: "/api/auth/totp/status",
+        headers: authHeaders(),
+      });
+      const data = status.json();
+      expect(data.enabled).toBe(true);
+      expect(data.pendingSetup).toBe(false);
+      expect(data.backupCodesRemaining).toBe(8);
+      expect(typeof data.verifiedAt).toBe("string");
+    });
+
+    it("POST /api/auth/totp/setup refuses to overwrite an enabled second factor", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/auth/totp/setup",
+        headers: authHeaders(),
+      });
+
+      expect(res.statusCode).toBe(409);
+    });
+
+    it("POST /api/auth/totp/backup-codes rejects a wrong step-up password", async () => {
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/auth/totp/backup-codes",
+        headers: authHeaders(),
+        payload: { password: "InvalidPassword!" },
+      });
+
+      expect(res.statusCode).toBe(401);
+    });
+
+    it("POST /api/auth/totp/backup-codes rotates the codes and writes an audit event", async () => {
+      const before = await db
+        .select({ backupCodes: userTotpCredentials.backupCodes })
+        .from(userTotpCredentials)
+        .where(eq(userTotpCredentials.userId, testUserId));
+
+      const res = await app.inject({
+        method: "POST",
+        url: "/api/auth/totp/backup-codes",
+        headers: authHeaders(),
+        payload: { password: plainPassword },
+      });
+
+      expect(res.statusCode).toBe(200);
+      const data = res.json();
+      expect(data.backupCodes).toHaveLength(8);
+
+      const after = await db
+        .select({ backupCodes: userTotpCredentials.backupCodes })
+        .from(userTotpCredentials)
+        .where(eq(userTotpCredentials.userId, testUserId));
+      expect(after[0].backupCodes).not.toBe(before[0].backupCodes);
+
+      const auditRows = await db
+        .select()
+        .from(authAuditLogs)
+        .where(eq(authAuditLogs.userId, testUserId));
+      expect(
+        auditRows.some((l) => l.eventType === "MFA_BACKUP_CODES_REGENERATED"),
+      ).toBe(true);
     });
 
     it("DELETE /api/auth/totp rejects with 401 when step-up password is wrong", async () => {

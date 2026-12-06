@@ -49,7 +49,7 @@ test.describe("Passkeys Biometrics, FIDO2 & TOTP 2FA (/settings#security)", () =
     ).toBeVisible({ timeout: 10000 });
   });
 
-  test("should toggle Passkey linking modal and perform biometric handshake test", async ({
+  test("should toggle Passkey linking modal and validate registration inputs", async ({
     page,
   }) => {
     await page.goto("/settings#security", { waitUntil: "domcontentloaded" });
@@ -67,34 +67,34 @@ test.describe("Passkeys Biometrics, FIDO2 & TOTP 2FA (/settings#security)", () =
     await expect(addKeyBtn).toBeVisible({ timeout: 10000 });
     await addKeyBtn.click();
 
-    // Verify form input is visible
+    // Verify form input and disabled submit button when empty
     await expect(
       page
         .locator("text=Register New FIDO2 / WebAuthn Device")
         .or(page.locator("text=Registrar Nuevo Dispositivo FIDO2 / WebAuthn")),
     ).toBeVisible();
+    const completeBtn = page
+      .locator("button:has-text('Complete FIDO2 Registration')")
+      .or(page.locator("button:has-text('Completar Registro FIDO2')"));
+    await expect(completeBtn).toBeVisible();
+    await expect(completeBtn).toBeDisabled();
+
+    // Filling a device name enables registration submit; Cancel hides the form
+    const keyNameInput = page.locator(
+      'input[placeholder="e.g. YubiKey 5 NFC Office"]',
+    );
+    await keyNameInput.fill("YubiKey 5C Office Test");
+    await expect(completeBtn).toBeEnabled();
+
+    await page.locator("button:has-text('Cancel')").click();
     await expect(
       page
-        .locator("button:has-text('Complete FIDO2 Registration')")
-        .or(page.locator("button:has-text('Completar Registro FIDO2')")),
-    ).toBeVisible();
-
-    // Test Handshake button
-    const testHandshakeBtn = page
-      .locator("button:has-text('Test Handshake')")
-      .or(page.locator("button:has-text('Probar Handshake')"));
-    await expect(testHandshakeBtn).toBeVisible();
-    await testHandshakeBtn.click();
-
-    // Verify Handshake success toast/badge
-    await expect(
-      page
-        .locator("text=Handshake successful!")
-        .or(page.locator("text=¡Handshake exitoso!")),
-    ).toBeVisible({ timeout: 10000 });
+        .locator("text=Register New FIDO2 / WebAuthn Device")
+        .or(page.locator("text=Registrar Nuevo Dispositivo FIDO2 / WebAuthn")),
+    ).not.toBeVisible();
   });
 
-  test("should display TOTP 2FA secret, live timer, and Step-Up security policies", async ({
+  test("should display TOTP 2FA secret, QR code, and Step-Up security policies", async ({
     page,
   }) => {
     await page.goto("/settings#security");
@@ -106,42 +106,49 @@ test.describe("Passkeys Biometrics, FIDO2 & TOTP 2FA (/settings#security)", () =
     await securityTabBtn.click();
 
     // Verify TOTP Section
-    await expect(
-      page
-        .locator("h3:has-text('Two-Factor Authentication (TOTP RFC 6238)')")
-        .or(
-          page.locator(
-            "h3:has-text('Autenticación en Dos Pasos (TOTP RFC 6238)')",
-          ),
-        ),
-    ).toBeVisible({ timeout: 10000 });
-
-    // Enable 2FA switch if not already checked to reveal code and secret
-    const totpToggle = page
-      .locator(
-        "div:has(> div > h3:has-text('Two-Factor Authentication (TOTP RFC 6238)')) input[type='checkbox']",
-      )
+    const totpHeader = page
+      .locator("h3:has-text('Two-Factor Authentication (TOTP RFC 6238)')")
       .or(
         page.locator(
-          "div:has(h3:has-text('Two-Factor Authentication (TOTP RFC 6238)')) input[type='checkbox']",
+          "h3:has-text('Autenticación en Dos Pasos (TOTP RFC 6238)')",
         ),
-      )
-      .first();
-    if ((await totpToggle.count()) > 0 && !(await totpToggle.isChecked())) {
-      await totpToggle.check({ force: true });
-    }
+      );
+    await expect(totpHeader).toBeVisible({ timeout: 10000 });
 
-    // Verify live countdown timer or code preview
-    await expect(
-      page
-        .locator("text=Live Test Code")
-        .or(page.locator("text=Código de Prueba en Vivo")),
-    ).toBeVisible();
-    await expect(
-      page
-        .locator("text=Base32 Secret Key:")
-        .or(page.locator("text=Clave Secreta Base32:")),
-    ).toBeVisible();
+    // Enable 2FA switch if not already checked and wait for server-issued TOTP setup
+    const totpContainer = page
+      .locator("div.space-y-4", { has: totpHeader })
+      .first();
+    const totpToggle = totpContainer.locator("input[type='checkbox']").first();
+    const switchLabel = totpContainer
+      .locator("label:has(input[type='checkbox'])")
+      .first();
+
+    if ((await totpToggle.count()) > 0 && !(await totpToggle.isChecked())) {
+      const setupResponsePromise = page.waitForResponse(
+        (res) => res.url().includes("/api/auth/totp/setup") && res.ok(),
+        { timeout: 15000 },
+      );
+      await switchLabel.click();
+      await setupResponsePromise;
+
+      // Verify server-issued QR Code, Base32 Secret Key, and Verify control
+      await expect(page.locator('img[alt="TOTP QR Code"]')).toBeVisible({
+        timeout: 10000,
+      });
+      await expect(
+        page
+          .locator("text=Base32 Secret Key:")
+          .or(page.locator("text=Clave Secreta Base32:")),
+      ).toBeVisible();
+      await expect(page.locator("button:has-text('Verify')")).toBeVisible();
+    } else {
+      await expect(
+        page.locator(
+          "text=La autenticación en dos pasos está activa en tu cuenta.",
+        ),
+      ).toBeVisible();
+    }
 
     // Verify Step-Up policy switches
     await expect(
