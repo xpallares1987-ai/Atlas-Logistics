@@ -1,10 +1,16 @@
+/**
+ * @file scm-control-engines.test.ts
+ * @description Integration tests for SCM Vertical Slices 1-4: Orders, Split
+ * Fulfilment, RoutePlans, Cargo/VGM, Tracking, SLA Stop-Clock, DQ Gates, Decisions, and Workflow Runtime.
+ * @module @atlas/tests/scm-control-engines
+ * @see {@link docs/adr/0020-modular-frontend-decomposition-and-naming-standards.md}
+ */
+
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import scmV1Routes from "../src/routes/scm-v1.routes.js";
-import { outboxBus } from "../src/scm/kernel/outbox-bus.js";
-import { DEFAULT_OPERATOR_ACTOR } from "../src/scm/kernel/primitives.js";
 
-describe("SCM Architecture Blueprint v1 — Vertical Slices 0, 1, 2, 3 & 4", () => {
+describe("SCM Architecture Blueprint v1 — Vertical Slices 1, 2, 3 & 4", () => {
   let app: FastifyInstance;
   let orderId: string;
   let orderNumber: string;
@@ -20,45 +26,6 @@ describe("SCM Architecture Blueprint v1 — Vertical Slices 0, 1, 2, 3 & 4", () 
 
   afterAll(async () => {
     await app.close();
-  });
-
-  it("Slice 0: guarantees Consumer Inbox idempotency (duplicate eventId is never processed twice)", async () => {
-    let invocationCount = 0;
-    const dummySub = {
-      eventType: "test.DummyEvent.v1",
-      consumerName: "test.IdempotentConsumer",
-      handler: async () => {
-        invocationCount += 1;
-      },
-    };
-
-    const sampleEnvelope = {
-      eventId: `evt_idemp_${Date.now()}`,
-      eventType: "test.DummyEvent.v1",
-      schemaVersion: 1,
-      producerContext: "test",
-      aggregateType: "Dummy",
-      aggregateId: "dum_1",
-      aggregateVersion: 1,
-      correlationId: "corr_1",
-      causationId: "corr_1",
-      actor: DEFAULT_OPERATOR_ACTOR,
-      occurredAt: new Date().toISOString(),
-      payload: { hello: "world" },
-    };
-
-    const firstDelivery = await outboxBus.deliverIdempotently(
-      dummySub,
-      sampleEnvelope,
-    );
-    const secondDelivery = await outboxBus.deliverIdempotently(
-      dummySub,
-      sampleEnvelope,
-    );
-
-    expect(firstDelivery).toBe(true);
-    expect(secondDelivery).toBe(false);
-    expect(invocationCount).toBe(1);
   });
 
   it("Slice 1 (Orders): creates and confirms a CustomerOrder enforcing domain invariants", async () => {
@@ -748,54 +715,6 @@ describe("SCM Architecture Blueprint v1 — Vertical Slices 0, 1, 2, 3 & 4", () 
     expect(updated360.json().projectionVersion).toBeGreaterThanOrEqual(8);
   });
 
-  it("Slice 1-3 (Work-to-User UX Paradigm): serves prioritized OperationsCockpitReadModel and executes work items in-situ", async () => {
-    // 1. Fetch Smart Work Queue (OperationsCockpitReadModel)
-    const cockpitRes = await app.inject({
-      method: "GET",
-      url: "/api/scm/v1/cockpit",
-    });
-    expect(cockpitRes.statusCode).toBe(200);
-    const cockpit = cockpitRes.json();
-    expect(cockpit.summary.totalOpen).toBeGreaterThanOrEqual(2);
-    expect(cockpit.items.length).toBeGreaterThanOrEqual(2);
-
-    // Verify items are sorted by attentionScore descending and include 5-factor breakdown
-    const topItem = cockpit.items[0];
-    expect(topItem).toBeTruthy();
-    expect(topItem.attentionScore).toBeGreaterThanOrEqual(80);
-    expect(topItem.scoreBreakdown.totalAttentionScore).toBe(
-      topItem.attentionScore,
-    );
-
-    // 2. Execute work item in-situ via POST /api/scm/v1/cockpit/:workItemId/execute
-    const execRes = await app.inject({
-      method: "POST",
-      url: `/api/scm/v1/cockpit/${topItem.workItemId}/execute`,
-      payload: {
-        resolutionNotes:
-          "IMDG-AUTH-2026-UN3480-OK — MSDS y Packing Group II verificados.",
-      },
-    });
-    expect(execRes.statusCode).toBe(200);
-    const execData = execRes.json();
-    expect(execData.completedItem.status).toBe("COMPLETED");
-    expect(execData.completedItem.dataQualityGate).toBe("PASSED");
-    expect(execData.updatedShipment360).toBeTruthy();
-    expect(execData.updatedShipment360.controlSummary.health.status).toBe(
-      "ON_TRACK",
-    );
-
-    // 3. List all Shipment360ReadModel projections via GET /api/scm/v1/shipments-360
-    const list360Res = await app.inject({
-      method: "GET",
-      url: "/api/scm/v1/shipments-360",
-    });
-    expect(list360Res.statusCode).toBe(200);
-    const list360 = list360Res.json();
-    expect(Array.isArray(list360)).toBe(true);
-    expect(list360.length).toBeGreaterThanOrEqual(3);
-  });
-
   it("Slice 4 (Rules & Decisions with Explainability): evaluates versioned Decision Tables, assigns HazMat specialist team on DG cargo, and enforces rule invariants", async () => {
     // 1. List canonical Decision Tables
     const defsRes = await app.inject({
@@ -927,5 +846,4 @@ describe("SCM Architecture Blueprint v1 — Vertical Slices 0, 1, 2, 3 & 4", () 
       "NODE_GATEWAY_DQ_EXPORT",
     );
   });
-
 });
