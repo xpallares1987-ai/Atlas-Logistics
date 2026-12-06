@@ -8,12 +8,8 @@ import { FastifyPluginAsync, type FastifyRequest } from "fastify";
 import { z } from "zod";
 import { eq } from "drizzle-orm";
 import { db } from "../../db/index.js";
-import {
-  companies,
-  tenantSecurityPolicies,
-  users,
-} from "../../db/schema/index.js";
-import { getCurrentTenant } from "../../lib/tenancy/tenancy-context.js";
+import { tenantSecurityPolicies, users } from "../../db/schema/index.js";
+import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import {
   PasskeyDeviceType,
   RegisteredPasskeyDevice,
@@ -47,12 +43,7 @@ async function resolvePolicyCompanyId(
   request: FastifyRequest,
 ): Promise<string | null> {
   const caller = request.user as
-    { id?: string; email?: string; companyId?: string } | undefined;
-  const tenantOrgId = getCurrentTenant()?.organizationId;
-
-  if (caller?.companyId) {
-    return caller.companyId;
-  }
+    { id?: string; email?: string; companyId?: string | null } | undefined;
 
   if (caller?.id) {
     const [row] = await db
@@ -72,28 +63,8 @@ async function resolvePolicyCompanyId(
     if (row?.companyId) return row.companyId;
   }
 
-  if (tenantOrgId) {
-    return tenantOrgId;
-  }
-
-  // Only unit tests with mocked authMiddleware arrive without request.user.
-  if (!caller && process.env.NODE_ENV === "test") {
-    const [anyComp] = await db
-      .select({ id: companies.id })
-      .from(companies)
-      .limit(1);
-    if (anyComp?.id) return anyComp.id;
-
-    const fallbackId = "comp_atlas_holding";
-    await db
-      .insert(companies)
-      .values({
-        id: fallbackId,
-        name: "Atlas Logistics Group Holding S.A.",
-        taxId: "ESA00000000",
-      })
-      .onConflictDoNothing();
-    return fallbackId;
+  if (caller?.companyId) {
+    return caller.companyId;
   }
 
   return null;
@@ -493,6 +464,7 @@ export const passkeysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/policy",
     {
+      preHandler: [authMiddleware],
       schema: {
         tags: [...PASSKEYS_TAG],
         summary:
@@ -529,6 +501,7 @@ export const passkeysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.put(
     "/policy",
     {
+      preHandler: [authMiddleware, requireRole(["ADMIN"])],
       schema: {
         tags: [...PASSKEYS_TAG],
         summary:
@@ -552,7 +525,11 @@ export const passkeysRoutes: FastifyPluginAsync = async (fastify) => {
       const companyId = await resolvePolicyCompanyId(request);
       if (!companyId) {
         return reply.status(400).send({
-          error: "Tenant company is required to save security policy",
+          error:
+            "Asocia tu usuario a una compañía para guardar la política de seguridad.",
+          message:
+            "Asocia tu usuario a una compañía para guardar la política de seguridad.",
+          code: "COMPANY_REQUIRED",
         });
       }
 

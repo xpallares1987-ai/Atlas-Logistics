@@ -339,5 +339,65 @@ describe("Account Settings & Per-Tenant Step-Up Policy APIs (T-122)", () => {
     });
     expect(getB.statusCode).toBe(200);
     expect(getB.json().policy).toEqual(DEFAULT_STEP_UP_POLICY);
+
+    // Non-ADMIN roles (external CUSTOMER and internal OPERATIONS) are rejected with 403
+    const forbiddenCustomer = await app.inject({
+      method: "PUT",
+      url: "/api/passkeys/policy",
+      headers: headersB,
+      payload: {
+        requirePasskeyForCustomsClearance: false,
+        requirePasskeyForEblRelease: false,
+        requirePasskeyForHighValuePayouts: false,
+        payoutThresholdEur: 1000,
+      },
+    });
+    expect(forbiddenCustomer.statusCode).toBe(403);
+
+    const opsHeaders = {
+      authorization: `Bearer ${signUserToken({
+        id: userAId,
+        email: `t122_a_${suffix}@atlas.local`,
+        role: "OPERATIONS",
+        companyId: companyAId,
+      })}`,
+    };
+    const forbiddenOps = await app.inject({
+      method: "PUT",
+      url: "/api/passkeys/policy",
+      headers: opsHeaders,
+      payload: {
+        requirePasskeyForCustomsClearance: false,
+        requirePasskeyForEblRelease: false,
+        requirePasskeyForHighValuePayouts: false,
+        payoutThresholdEur: 1000,
+      },
+    });
+    expect(forbiddenOps.statusCode).toBe(403);
+
+    // ADMIN without assigned companyId gets clean 200 default on GET and 400 (no FK 500) on PUT
+    const getNoCompany = await app.inject({
+      method: "GET",
+      url: "/api/passkeys/policy",
+      headers: headersNoCompany,
+    });
+    expect(getNoCompany.statusCode).toBe(200);
+    expect(getNoCompany.json().policy).toEqual(DEFAULT_STEP_UP_POLICY);
+
+    const putNoCompany = await app.inject({
+      method: "PUT",
+      url: "/api/passkeys/policy",
+      headers: headersNoCompany,
+      payload: {
+        requirePasskeyForCustomsClearance: true,
+        requirePasskeyForEblRelease: true,
+        requirePasskeyForHighValuePayouts: true,
+        payoutThresholdEur: 50000,
+      },
+    });
+    expect(putNoCompany.statusCode).toBe(400);
+    expect(putNoCompany.json().error).toContain(
+      "Asocia tu usuario a una compañía",
+    );
   });
 });

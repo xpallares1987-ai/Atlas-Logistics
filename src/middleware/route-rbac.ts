@@ -50,6 +50,7 @@ export const SENSITIVE_WRITE_RULES: readonly WriteRule[] = [
   { prefix: "/api/admin", roles: ["ADMIN"] },
   { prefix: "/api/ai/configure-key", roles: ["ADMIN"] },
   { prefix: "/api/ai/clear-cache", roles: ["ADMIN"] },
+  { prefix: "/api/passkeys/policy", roles: ["ADMIN"] },
   { prefix: "/api/settings/company", roles: ["MANAGEMENT"] },
   { prefix: "/api/erp-integrations", roles: [...MONEY, "OPERATIONS"] },
   { prefix: "/api/financial", roles: MONEY },
