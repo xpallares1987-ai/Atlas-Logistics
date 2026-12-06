@@ -124,6 +124,8 @@ export interface CbamSurrenderLotItem {
 }
 
 export interface CbamSurrenderResult {
+  /** Primary key of the surrender record (older backends may omit it). */
+  surrenderId?: string;
   surrenderReference: string;
   declarationId: string;
   declarationNumber: string;
