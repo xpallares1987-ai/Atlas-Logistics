@@ -2,7 +2,7 @@ import { Worker, Queue, Job } from "bullmq";
 import { logger } from "../config/logger.js";
 import { AtlasWorker, AtlasWorkerJob } from "./utils/worker-base.js";
 import { BPMNParser, BPMNNode } from "./utils/bpmn-parser.js";
-import { redis } from "../config/redis.js";
+import { redis, USE_MOCK } from "../config/redis.js";
 
 export type WorkflowVariables = Record<string, unknown>;
 
@@ -65,9 +65,10 @@ const getWorkflowTask = async (_data: { id: string }) => ({
   },
 });
 
-const isMock =
-  process.env.NODE_ENV !== "production" &&
-  process.env.USE_REDIS_MOCK !== "false";
+// ioredis-mock cannot run BullMQ's Lua scripts (no cmsgpack), so the queue and
+// worker exist only against a real Redis, whatever NODE_ENV is: a production
+// backend without REDIS_URL also uses the mock.
+const isMock = USE_MOCK;
 
 export const workflowQueue = isMock
   ? null
