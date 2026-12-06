@@ -49,6 +49,7 @@ docs/
 - [**Security, Backup & Leak Prevention Policy**](setup-guides/security-backup-policy.md) — Pre-commit leak scanning, secrets rotation, and SQLite online backup routines.
 - [**Production Deployment Handbook**](deployment/DEPLOYMENT_HANDBOOK.md) — Production Compose rollout, load testing, and operational verification.
 - [**GitHub Pages SPA Continuous Deployment Guide**](deployment/pages-spa-deployment.md) — Gated production deployment, ephemeral PR preview environments, and SPA client routing 404 fallback.
+- [**Public Backend via Tailscale Funnel**](runbooks/public-backend-tailscale-funnel.md) — Zero-cost HTTPS exposure of the workstation backend for the Vercel SPA (Funnel, CORS, cross-site session cookie, logon task).
 - [**SQLite WAL Disaster Recovery & Rollback Runbook**](runbooks/DISASTER_RECOVERY.md) — Online `VACUUM INTO` snapshot recovery, corruption remediation, and emergency rollback procedures.
 - [**GitHub Secrets & CI/CD Pipeline Setup Guide**](setup-guides/GITHUB_SETUP.md) — Encrypted repository secrets, container registries, and workflow configuration.
 
