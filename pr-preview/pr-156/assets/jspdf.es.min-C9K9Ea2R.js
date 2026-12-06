@@ -1,1 +1,0 @@
-export{n as default,n as jsPDF}from"./jspdf-vendor-acoq6B5m.js";

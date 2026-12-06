@@ -1,1 +1,0 @@
-export{t as Manifest,t as default}from"./Manifest-BptZ4dar.js";
