@@ -549,7 +549,9 @@ export const SurrenderWizard: React.FC<SurrenderWizardProps> = ({
                     type="button"
                     onClick={() =>
                       onDownloadSurrenderPaymentOrder({
-                        surrenderId: surrenderResult.surrenderReference, // or reference
+                        surrenderId:
+                          surrenderResult.surrenderId ??
+                          surrenderResult.surrenderReference,
                         surrenderReference: surrenderResult.surrenderReference,
                       })
                     }

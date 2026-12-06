@@ -45,6 +45,19 @@ try {
 // Intercept API fetch calls to resolve the base API URL and send the session cookie
 const originalFetch = window.fetch;
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  // Vercel Web Analytics and Speed Insights post to /_vercel/* on the SPA host;
+  // rewriting them to the API base sends them to the backend (404).
+  const rawUrl =
+    typeof input === "string"
+      ? input
+      : input instanceof URL
+        ? input.pathname
+        : input instanceof Request
+          ? new URL(input.url, window.location.href).pathname
+          : "";
+  if (rawUrl.startsWith("/_vercel/")) {
+    return originalFetch(input, init);
+  }
   let resolvedInput = input;
   let url = "";
 
