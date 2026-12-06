@@ -1,0 +1,1 @@
+import{r as e}from"./useApiQuery-E_MMD-tC.js";function t(){return e([`shipments`],`/shipments`)}export{t};
