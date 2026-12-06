@@ -1,5 +1,11 @@
 import { useState } from "react";
-import { PackageSearch, FileText, Search, PlusCircle } from "lucide-react";
+import {
+  PackageSearch,
+  FileText,
+  Search,
+  PlusCircle,
+  AlertTriangle,
+} from "lucide-react";
 import {
   ShipmentTracker,
   DocumentUpload,
@@ -11,6 +17,12 @@ import { motion } from "framer-motion";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { resolveApiUrl } from "../hooks/useApiQuery";
 
+interface PortalShipmentEvent {
+  status: string;
+  location: string;
+  date: string | Date;
+}
+
 interface PortalShipmentItem {
   id: string;
   referenceNumber: string;
@@ -19,41 +31,67 @@ interface PortalShipmentItem {
   destination: string;
   status: string;
   progress: number;
+  events: PortalShipmentEvent[];
 }
 
 export default function CustomerPortalModule() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isQuoteModalOpen, setIsQuoteModalOpen] = useState(false);
+  const [bookingError, setBookingError] = useState<string | null>(null);
   const queryClient = useQueryClient();
 
-  const { data: rawShipments = [], isLoading } = useQuery({
+  const {
+    data: rawShipments = [],
+    isLoading,
+    isError: isShipmentsError,
+    error: shipmentsError,
+  } = useQuery({
     queryKey: ["clientShipments"],
     queryFn: async () => {
-      const res = await fetch(resolveApiUrl("/api/tracking/my-shipments"));
-      return res.json();
+      const res = await fetch(resolveApiUrl("/api/tracking/my-shipments"), {
+        credentials: "include",
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        const message =
+          body && typeof body === "object" && "error" in body && body.error
+            ? String(body.error)
+            : body &&
+                typeof body === "object" &&
+                "message" in body &&
+                body.message
+              ? String(body.message)
+              : `Failed to fetch shipments (HTTP ${res.status})`;
+        throw new Error(message);
+      }
+      return Array.isArray(body) ? body : [];
     },
   });
 
   const shipments: PortalShipmentItem[] = rawShipments.map(
     (s: {
       id: string;
+      referenceNumber?: string;
       status: string;
-      origin?: string;
-      destination?: string;
+      origin?: string | null;
+      destination?: string | null;
+      events?: PortalShipmentEvent[];
     }) => {
       let prog = 10;
       if (s.status === "IN_TRANSIT") prog = 60;
       if (s.status === "CUSTOMS_CLEARED" || s.status === "CUSTOMS") prog = 80;
       if (s.status === "DELIVERED") prog = 100;
 
+      const shortRef = s.id.substring(0, 8).toUpperCase();
       return {
         id: s.id,
-        referenceNumber: s.id.substring(0, 8).toUpperCase(),
-        poNumber: `PO-${s.id.substring(0, 8).toUpperCase()}`,
-        origin: s.origin || "Shanghai",
-        destination: s.destination || "Los Angeles",
+        referenceNumber: s.referenceNumber || shortRef,
+        poNumber: `PO-${shortRef}`,
+        origin: s.origin || "—",
+        destination: s.destination || "—",
         status: s.status,
         progress: prog,
+        events: Array.isArray(s.events) ? s.events : [],
       };
     },
   );
@@ -64,25 +102,48 @@ export default function CustomerPortalModule() {
       window.open(resolveApiUrl(`/api/documents/hbl/${shipment.id}`), "_blank");
     } catch (err) {
       console.error(err);
-      alert("Error downloading document");
+      setBookingError("Error downloading document");
     }
   };
 
   const handleBookQuote = async (quote: PortalBookedQuote) => {
-    try {
-      const res = await fetch(resolveApiUrl("/api/tracking/my-shipments"), {
+    setBookingError(null);
+    const quoteId = quote.id || "dynamic";
+    const res = await fetch(
+      resolveApiUrl(`/api/quotes/${quoteId}/accept-and-book`),
+      {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(quote),
-      });
-      if (res.ok) {
-        setIsQuoteModalOpen(false);
-        queryClient.invalidateQueries({ queryKey: ["clientShipments"] });
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Error booking shipment");
+        credentials: "include",
+        body: JSON.stringify({
+          quoteNumber: quote.quoteNumber,
+          origin: quote.origin,
+          destination: quote.destination,
+          carrier: quote.carrier || "Atlas Direct Carrier",
+          equipment: quote.equipment || quote.cargo,
+          rateAmount: quote.price,
+          buyRateTotal: quote.buyRateTotal,
+          sellMargin: quote.sellMargin,
+          currency: quote.currency || "USD",
+          validTo: quote.validToIso,
+          grossWeightKg: quote.weight ? Number(quote.weight) : undefined,
+          paymentMode: "NET_30_CREDIT",
+        }),
+      },
+    );
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg =
+        data?.error ||
+        data?.message ||
+        `Failed to book quote (HTTP ${res.status})`;
+      setBookingError(msg);
+      throw new Error(msg);
     }
+
+    setIsQuoteModalOpen(false);
+    queryClient.invalidateQueries({ queryKey: ["clientShipments"] });
   };
 
   const filteredShipments = shipments.filter(
@@ -137,6 +198,17 @@ export default function CustomerPortalModule() {
 
       <div className="flex-1 overflow-auto p-8">
         <div className="max-w-7xl mx-auto space-y-6">
+          {(bookingError || isShipmentsError) && (
+            <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>
+                {bookingError ||
+                  (shipmentsError instanceof Error
+                    ? shipmentsError.message
+                    : "Unable to load shipments.")}
+              </span>
+            </div>
+          )}
           {isLoading && (
             <div className="flex justify-center p-10">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-indigo-600"></div>
