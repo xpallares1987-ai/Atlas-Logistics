@@ -69,6 +69,7 @@ export const EXTERNAL_WRITE_ALLOWLIST: readonly string[] = [
   "/api/passkeys",
   "/api/settings/password",
   "/api/settings/profile",
+  "/api/settings/notifications",
   "/api/events/ticket",
   "/api/bookings",
   "/api/quotes",
