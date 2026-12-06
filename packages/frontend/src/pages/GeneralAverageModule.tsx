@@ -424,34 +424,53 @@ export default function GeneralAverageModule() {
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2 pt-2">
-                        <Button
-                          onClick={() =>
-                            window.open(
-                              resolveApiUrl(
-                                `/api/general-average/securities/${sec.id}/bond-pdf`,
-                              ),
-                              "_blank",
-                            )
-                          }
-                          className="bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center gap-1 border border-slate-700"
-                        >
-                          <Download className="w-3 h-3" />
-                          Lloyd&apos;s Average Bond (LAB 77 PDF)
-                        </Button>
-                        <Button
-                          onClick={() =>
-                            window.open(
-                              resolveApiUrl(
-                                `/api/general-average/securities/${sec.id}/guarantee-pdf`,
-                              ),
-                              "_blank",
-                            )
-                          }
-                          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs flex items-center gap-1"
-                        >
-                          <Download className="w-3 h-3" />
-                          Average Guarantee PDF
-                        </Button>
+                        {sec.securityType === "CASH_DEPOSIT" ? (
+                          <Button
+                            onClick={() =>
+                              window.open(
+                                resolveApiUrl(
+                                  `/api/general-average/securities/${sec.id}/guarantee-pdf`,
+                                ),
+                                "_blank",
+                              )
+                            }
+                            className="bg-amber-600 hover:bg-amber-500 text-white text-xs flex items-center gap-1"
+                          >
+                            <Download className="w-3 h-3" />
+                            Recibo de Depósito Fiduciario (CDR PDF)
+                          </Button>
+                        ) : (
+                          <>
+                            <Button
+                              onClick={() =>
+                                window.open(
+                                  resolveApiUrl(
+                                    `/api/general-average/securities/${sec.id}/bond-pdf`,
+                                  ),
+                                  "_blank",
+                                )
+                              }
+                              className="bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center gap-1 border border-slate-700"
+                            >
+                              <Download className="w-3 h-3" />
+                              Lloyd&apos;s Average Bond (LAB 77 PDF)
+                            </Button>
+                            <Button
+                              onClick={() =>
+                                window.open(
+                                  resolveApiUrl(
+                                    `/api/general-average/securities/${sec.id}/guarantee-pdf`,
+                                  ),
+                                  "_blank",
+                                )
+                              }
+                              className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs flex items-center gap-1"
+                            >
+                              <Download className="w-3 h-3" />
+                              Average Guarantee PDF
+                            </Button>
+                          </>
+                        )}
                       </div>
                     </div>
                   ))}
