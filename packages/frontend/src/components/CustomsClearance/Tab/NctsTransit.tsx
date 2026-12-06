@@ -21,6 +21,12 @@ import {
   Plus,
   Box,
 } from "lucide-react";
+import {
+  CANONICAL_FALLBACK_SHIPMENT_ID,
+  formatShipmentOptionLabel,
+  resolveDefaultEntityId,
+  useShipments,
+} from "../../../hooks/useShipments";
 import { authFetch } from "../../../lib/api";
 
 export interface NctsTransitOp {
@@ -53,6 +59,7 @@ export interface NctsTransitOp {
 }
 
 export function NctsTransit() {
+  const { data: shipments = [] } = useShipments();
   const [operations, setOperations] = useState<NctsTransitOp[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [selectedOp, setSelectedOp] = useState<NctsTransitOp | null>(null);
@@ -77,7 +84,7 @@ export function NctsTransit() {
     sealNumber: string;
     notes: string;
   }>({
-    shipmentId: "sh_demo_01",
+    shipmentId: "",
     declarationType: "T1",
     customsOfficeOfDeparture: "ES000801",
     customsOfficeOfDestination: "FR000240",
@@ -91,6 +98,17 @@ export function NctsTransit() {
     sealNumber: "SEAL-ES-2026-9912",
     notes: "Multimodal rail-road bonded transit corridor",
   });
+
+  useEffect(() => {
+    const resolved = resolveDefaultEntityId(
+      shipments,
+      formData.shipmentId,
+      CANONICAL_FALLBACK_SHIPMENT_ID,
+    );
+    if (resolved && resolved !== formData.shipmentId) {
+      setFormData((prev) => ({ ...prev, shipmentId: resolved }));
+    }
+  }, [shipments, formData.shipmentId]);
 
   const fetchOperations = useCallback(async () => {
     setIsLoading(true);
@@ -546,6 +564,38 @@ export function NctsTransit() {
               onSubmit={handleCreateOperation}
               className="flex flex-col gap-3"
             >
+              <div>
+                <label className="text-slate-400 font-medium">
+                  Expediente / Envío (Shipment)
+                </label>
+                {shipments.length > 0 ? (
+                  <select
+                    value={formData.shipmentId}
+                    onChange={(e) =>
+                      setFormData({ ...formData, shipmentId: e.target.value })
+                    }
+                    className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-mono"
+                  >
+                    {shipments.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {formatShipmentOptionLabel(s)}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    type="text"
+                    value={formData.shipmentId}
+                    onChange={(e) =>
+                      setFormData({ ...formData, shipmentId: e.target.value })
+                    }
+                    placeholder="Shipment ID"
+                    className="w-full mt-1 bg-slate-950 border border-slate-800 rounded-lg p-2 text-white font-mono"
+                    required
+                  />
+                )}
+              </div>
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="text-slate-400 font-medium">Régimen</label>

@@ -30,6 +30,7 @@ export interface UcpDiscrepancy {
 
 export interface TradeInstrument {
   id: string;
+  shipmentId?: string | null;
   instrumentReference: string;
   instrumentType: string;
   applicableRules: string;

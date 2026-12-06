@@ -21,6 +21,12 @@ import {
   Droplets,
   Zap,
 } from "lucide-react";
+import {
+  CANONICAL_FALLBACK_SHIPMENT_ID,
+  formatShipmentOptionLabel,
+  resolveDefaultEntityId,
+  useShipments,
+} from "../../../hooks/useShipments";
 import { authFetch } from "../../../lib/api";
 
 export interface WaterDraughtAssessment {
@@ -90,6 +96,7 @@ export interface IntermodalDispatchOrder {
 }
 
 export const IntermodalDispatch: React.FC = () => {
+  const { data: shipments = [] } = useShipments();
   // Input parameters for evaluation
   const [origin, setOrigin] = useState<string>("Rotterdam ECT Delta Terminal");
   const [destination, setDestination] = useState<string>(
@@ -99,7 +106,23 @@ export const IntermodalDispatch: React.FC = () => {
   const [teuCount, setTeuCount] = useState<number>(1);
   const [waterGauge, setWaterGauge] = useState<number>(2.1);
   const [containerNumber, setContainerNumber] = useState<string>("MSKU9284712");
-  const [shipmentRef, setShipmentRef] = useState<string>("BK-2026-67116");
+  const [selectedShipmentId, setSelectedShipmentId] = useState<string>("");
+  const [shipmentRef, setShipmentRef] = useState<string>("");
+
+  useEffect(() => {
+    const resolvedId = resolveDefaultEntityId(
+      shipments,
+      selectedShipmentId,
+      CANONICAL_FALLBACK_SHIPMENT_ID,
+    );
+    if (resolvedId && resolvedId !== selectedShipmentId) {
+      setSelectedShipmentId(resolvedId);
+      const matched = shipments.find((s) => s.id === resolvedId);
+      if (matched && !shipmentRef) {
+        setShipmentRef(matched.trackingNumber || matched.id);
+      }
+    }
+  }, [shipments, selectedShipmentId, shipmentRef]);
 
   // State
   const [comparison, setComparison] = useState<MultiModalComparison | null>(
@@ -169,8 +192,12 @@ export const IntermodalDispatch: React.FC = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           tenantId: "c-1",
-          shipmentId: "sh_demo_01",
-          shipmentReference: shipmentRef,
+          shipmentId: resolveDefaultEntityId(
+            shipments,
+            selectedShipmentId,
+            CANONICAL_FALLBACK_SHIPMENT_ID,
+          ),
+          shipmentReference: shipmentRef || selectedShipmentId,
           selectedCorridorType: option.corridorType,
           originLocation: origin,
           destinationLocation: destination,
@@ -430,12 +457,32 @@ export const IntermodalDispatch: React.FC = () => {
             <label className="block text-xs font-semibold text-slate-300 mb-1">
               Shipment Booking Reference
             </label>
-            <input
-              type="text"
-              value={shipmentRef}
-              onChange={(e) => setShipmentRef(e.target.value)}
-              className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
-            />
+            {shipments.length > 0 ? (
+              <select
+                value={selectedShipmentId}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedShipmentId(nextId);
+                  const matched = shipments.find((s) => s.id === nextId);
+                  setShipmentRef(matched?.trackingNumber || nextId);
+                }}
+                className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
+              >
+                {shipments.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {formatShipmentOptionLabel(s)}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={shipmentRef}
+                onChange={(e) => setShipmentRef(e.target.value)}
+                placeholder="Booking / Shipment reference"
+                className="w-full bg-slate-900/80 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 font-mono"
+              />
+            )}
           </div>
           <div>
             <label className="block text-xs font-semibold text-slate-300 mb-1">
