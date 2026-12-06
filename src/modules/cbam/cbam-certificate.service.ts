@@ -13,7 +13,7 @@ import {
   cbamDeclarations,
   type CbamSurrenderLotAllocation,
 } from "../../db/schema/cbam.js";
-import { eq, and, asc, sql } from "drizzle-orm";
+import { eq, and, asc, or, sql } from "drizzle-orm";
 import { escapeXml } from "../../scm/engines/swift-iso20022.engine.js";
 
 export interface PurchaseCertificateLotInput {
@@ -65,6 +65,8 @@ export interface CbamSurrenderPaymentOrderInput {
 }
 
 export interface SurrenderResult {
+  /** Primary key of the persisted surrender record. */
+  surrenderId: string;
   surrenderReference: string;
   declarationId: string;
   declarationNumber: string;
@@ -257,10 +259,11 @@ export class CbamCertificateService {
         .digest("hex");
 
       const surrenderRef = `SURRENDER-${declaration.reportingPeriod}-${Date.now().toString(36).toUpperCase()}`;
+      const surrenderId = `surr-${crypto.randomUUID()}`;
 
       await db.transaction(async (tx) => {
         await tx.insert(cbamCertificateSurrenders).values({
-          id: `surr-${crypto.randomUUID()}`,
+          id: surrenderId,
           tenantId,
           surrenderReference: surrenderRef,
           declarationId: declaration.id,
@@ -283,6 +286,7 @@ export class CbamCertificateService {
       });
 
       return {
+        surrenderId,
         surrenderReference: surrenderRef,
         declarationId: declaration.id,
         declarationNumber: declaration.declarationNumber,
@@ -384,6 +388,7 @@ export class CbamCertificateService {
       .digest("hex");
 
     const surrenderRef = `SURRENDER-${declaration.reportingPeriod}-${Date.now().toString(36).toUpperCase()}`;
+    const surrenderId = `surr-${crypto.randomUUID()}`;
 
     // 7. Atomic SQLite WAL Transaction
     await db.transaction(async (tx) => {
@@ -401,7 +406,7 @@ export class CbamCertificateService {
 
       // Record surrender event
       await tx.insert(cbamCertificateSurrenders).values({
-        id: `surr-${crypto.randomUUID()}`,
+        id: surrenderId,
         tenantId,
         surrenderReference: surrenderRef,
         declarationId: declaration.id,
@@ -428,6 +433,7 @@ export class CbamCertificateService {
     });
 
     return {
+      surrenderId,
       surrenderReference: surrenderRef,
       declarationId: declaration.id,
       declarationNumber: declaration.declarationNumber,
@@ -535,7 +541,12 @@ export class CbamCertificateService {
     const surrenderResults = await db
       .select()
       .from(cbamCertificateSurrenders)
-      .where(eq(cbamCertificateSurrenders.id, input.surrenderId))
+      .where(
+        or(
+          eq(cbamCertificateSurrenders.id, input.surrenderId),
+          eq(cbamCertificateSurrenders.surrenderReference, input.surrenderId),
+        ),
+      )
       .limit(1);
 
     if (surrenderResults.length === 0) {
@@ -614,7 +625,7 @@ export class CbamCertificateService {
     await db
       .update(cbamCertificateSurrenders)
       .set({ iso20022PaymentTransmissionId: messageId })
-      .where(eq(cbamCertificateSurrenders.id, input.surrenderId));
+      .where(eq(cbamCertificateSurrenders.id, surrender.id));
 
     return {
       messageId,
