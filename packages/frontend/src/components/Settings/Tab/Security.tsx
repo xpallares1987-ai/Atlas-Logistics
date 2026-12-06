@@ -27,27 +27,32 @@ export const Security: React.FC = () => {
     handlePasswordSubmit,
 
     passkeys,
+    passkeysLoading,
+    passkeysError,
+    fetchPasskeys,
     isAddingPasskey,
     setIsAddingPasskey,
     newDeviceName,
     setNewDeviceName,
     newDeviceType,
     setNewDeviceType,
-    handshakeTesting,
-    handshakeResult,
     handleAddPasskey,
     handleRevokePasskey,
-    handleTestHandshake,
 
     is2FaEnabled,
     setIs2FaEnabled,
+    totpSetupPending,
+    totpLoading,
+    totpError,
+    restartTotpSetup,
     totpSecret,
-    setTotpSecret,
     qrSvgDataUrl,
     totpInputCode,
     setTotpInputCode,
     totpVerifiedStatus,
-    backupCodes,
+    freshBackupCodes,
+    backupCodesRemaining,
+    regenerateBackupCodes,
     copiedSecret,
     copiedBackupCodes,
     handleVerifyTotp,
@@ -88,29 +93,32 @@ export const Security: React.FC = () => {
       {/* 2. Passkeys & Hardware Security Keys */}
       <Passkeys
         passkeys={passkeys}
+        passkeysLoading={passkeysLoading}
+        passkeysError={passkeysError}
         isAddingPasskey={isAddingPasskey}
         newDeviceName={newDeviceName}
         newDeviceType={newDeviceType}
-        handshakeTesting={handshakeTesting}
-        handshakeResult={handshakeResult}
         onToggleAddPasskey={() => setIsAddingPasskey(!isAddingPasskey)}
         onNewDeviceNameChange={setNewDeviceName}
         onNewDeviceTypeChange={setNewDeviceType}
         onAddPasskey={handleAddPasskey}
         onRevokePasskey={handleRevokePasskey}
-        onTestHandshake={handleTestHandshake}
+        onRetryLoad={() => void fetchPasskeys()}
       />
 
       {/* 3. Two-Factor Authentication (TOTP) */}
       <Totp
         is2FaEnabled={is2FaEnabled}
+        totpSetupPending={totpSetupPending}
+        totpLoading={totpLoading}
+        totpError={totpError}
         totpSecret={totpSecret}
         qrSvgDataUrl={qrSvgDataUrl}
         totpInputCode={totpInputCode}
         totpVerifiedStatus={totpVerifiedStatus}
         copiedSecret={copiedSecret}
         onToggle2Fa={setIs2FaEnabled}
-        onSecretChange={setTotpSecret}
+        onRestartSetup={() => void restartTotpSetup()}
         onInputCodeChange={setTotpInputCode}
         onVerifyTotp={handleVerifyTotp}
         onCopySecret={handleCopySecret}
@@ -119,9 +127,11 @@ export const Security: React.FC = () => {
       {/* Backup Codes (Displayed when 2FA is active) */}
       {is2FaEnabled && (
         <BackupCodes
-          backupCodes={backupCodes}
+          freshBackupCodes={freshBackupCodes}
+          backupCodesRemaining={backupCodesRemaining}
           copiedBackupCodes={copiedBackupCodes}
           onCopyBackupCodes={handleCopyBackupCodes}
+          onRegenerateBackupCodes={regenerateBackupCodes}
         />
       )}
 
@@ -201,7 +211,9 @@ export const Security: React.FC = () => {
                 <p className="text-xs text-slate-500">
                   {stepUpAction === "REVOKE_PASSKEY"
                     ? "¿Estás seguro de que deseas revocar esta Passkey? Esta acción es irreversible."
-                    : "¿Estás seguro de que deseas desactivar la autenticación en dos pasos (2FA)?"}
+                    : stepUpAction === "REGENERATE_BACKUP_CODES"
+                      ? "Se generará un juego nuevo de códigos de recuperación y los actuales dejarán de funcionar."
+                      : "¿Estás seguro de que deseas desactivar la autenticación en dos pasos (2FA)?"}
                 </p>
               </div>
             </div>

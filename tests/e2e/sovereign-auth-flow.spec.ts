@@ -217,7 +217,8 @@ test.describe
 
     await expect(
       page
-        .locator("text=✓ Code verified successfully.")
+        .locator("text=La autenticación en dos pasos está activa en tu cuenta.")
+        .or(page.locator("text=✓ Code verified successfully."))
         .or(page.locator("text=2FA TOTP Activado")),
     ).toBeVisible({ timeout: 10000 });
   });

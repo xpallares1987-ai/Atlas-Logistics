@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Button, Input } from "@atlas/ui";
+import { useAppStore } from "../../../../store/useAppStore";
 
 interface PasswordProps {
   currentPassword: string;
@@ -29,8 +30,19 @@ export const Password: React.FC<PasswordProps> = ({
   onConfirmPasswordChange,
   onSubmit,
 }) => {
+  const accountEmail = useAppStore((state) => state.user?.email ?? "");
   return (
     <form onSubmit={onSubmit} className="space-y-4">
+      {/* Hidden username lets password managers associate the new password
+          with the account (Chrome DOM accessibility audit). */}
+      <input
+        type="text"
+        name="username"
+        autoComplete="username"
+        value={accountEmail}
+        readOnly
+        hidden
+      />
       <div>
         <h3 className="text-sm font-semibold text-slate-800 dark:text-slate-200">
           Account Password
