@@ -10,6 +10,7 @@ export const BookingConfirmModal: React.FC<BookingConfirmModalProps> = ({
   setConfirmForm,
   onSubmit,
   isSubmitting,
+  error,
   onOpenDrayage,
 }) => {
   if (!confirmingBooking) return null;
@@ -40,12 +41,12 @@ export const BookingConfirmModal: React.FC<BookingConfirmModalProps> = ({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="text-slate-300 font-semibold block mb-1">
-                Nº Confirmación Naviera (Carrier Booking Ref) *
+                Nº Confirmación Naviera (Carrier Booking Ref)
               </label>
               <input
                 type="text"
-                required
                 value={confirmForm.carrierBookingNumber}
+                placeholder="Se genera automáticamente si se deja vacío"
                 onChange={(e) =>
                   setConfirmForm({
                     ...confirmForm,
@@ -96,6 +97,7 @@ export const BookingConfirmModal: React.FC<BookingConfirmModalProps> = ({
               <input
                 type="text"
                 value={confirmForm.containerNumber}
+                placeholder="Se genera automáticamente si se deja vacío"
                 onChange={(e) =>
                   setConfirmForm({
                     ...confirmForm,
@@ -232,6 +234,15 @@ export const BookingConfirmModal: React.FC<BookingConfirmModalProps> = ({
               <strong>Borrador Bill of Lading (PDF)</strong> con sello SHA-256
             </span>
           </label>
+
+          {error && (
+            <div
+              role="alert"
+              className="bg-rose-500/10 border border-rose-500/40 text-rose-300 rounded-lg px-3 py-2 text-xs"
+            >
+              {error}
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-800">
             <Button

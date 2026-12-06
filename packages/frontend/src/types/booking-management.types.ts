@@ -195,6 +195,7 @@ export interface BookingConfirmModalProps {
   setConfirmForm: React.Dispatch<React.SetStateAction<BookingConfirmFormData>>;
   onSubmit: (e: React.FormEvent) => void;
   isSubmitting: boolean;
+  error?: string | null;
   onOpenDrayage: (
     originId?: string,
     bkgRef?: string,
@@ -209,4 +210,5 @@ export interface NewBookingRequestModalProps {
   setNewBookingForm: React.Dispatch<React.SetStateAction<NewBookingFormData>>;
   onSubmit: () => Promise<void>;
   isSubmitting?: boolean;
+  error?: string | null;
 }
