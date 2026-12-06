@@ -1,5 +1,5 @@
 import { Queue, Worker, Job } from "bullmq";
-import { redis, isRedisAvailable } from "../../config/redis.js";
+import { redis, isRedisAvailable, USE_MOCK } from "../../config/redis.js";
 import { logger } from "../../config/logger.js";
 
 // ── Track 1: Transactional Job Bus (BullMQ + Resilient In-Memory Fallback) ──
@@ -30,7 +30,14 @@ export class TransactionalJobBus {
       handler(payload as T);
     this.handlers.set(queueName, wrappedHandler);
 
-    if (isRedisAvailable && redis && !this.workers.has(queueName)) {
+    // BullMQ Workers cannot poll ioredis-mock (no cmsgpack in its Lua VM);
+    // with the mock, jobs run through the in-memory fallback instead.
+    if (
+      isRedisAvailable &&
+      !USE_MOCK &&
+      redis &&
+      !this.workers.has(queueName)
+    ) {
       try {
         const worker = new Worker(
           queueName,

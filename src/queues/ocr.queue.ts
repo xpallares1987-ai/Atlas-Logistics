@@ -1,5 +1,5 @@
 import { Queue, Worker, Job } from "bullmq";
-import { redis, isRedisAvailable } from "../config/redis.js";
+import { redis, isRedisAvailable, USE_MOCK } from "../config/redis.js";
 import { logger } from "../config/logger.js";
 
 const QUEUE_NAME = "ocr-parsing";
@@ -39,9 +39,10 @@ async function processOcrJob(data: OcrJobData) {
 }
 
 export function startOcrWorker() {
-  if (!isRedisAvailable) {
+  // A Worker cannot poll ioredis-mock (no cmsgpack in its Lua VM).
+  if (!isRedisAvailable || USE_MOCK) {
     logger.warn(
-      "Skipping BullMQ OCR Worker start because Redis is unavailable.",
+      "Skipping BullMQ OCR Worker start because no real Redis is configured.",
     );
     return null;
   }

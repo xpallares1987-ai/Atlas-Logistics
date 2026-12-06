@@ -3,13 +3,12 @@ import { processAiTask } from "../../services/gemini.service.js";
 import { db } from "../../db/index.js";
 import { pendingAiReviews } from "../../db/schema/index.js";
 import { eq } from "drizzle-orm";
-import { redis } from "../../config/redis.js";
+import { redis, USE_MOCK } from "../../config/redis.js";
 
-const isMock =
-  process.env.NODE_ENV !== "production" &&
-  process.env.USE_REDIS_MOCK !== "false";
-
-export const aiWorker = isMock
+// ioredis-mock cannot run BullMQ's Lua scripts (no cmsgpack), so a Worker on
+// the mock fails on every poll. Run it only against a real Redis, whatever
+// NODE_ENV is: a production backend without REDIS_URL also uses the mock.
+export const aiWorker = USE_MOCK
   ? null
   : new Worker(
       "ai-tasks",
