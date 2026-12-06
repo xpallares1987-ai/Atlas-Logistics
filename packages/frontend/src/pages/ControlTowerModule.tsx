@@ -23,6 +23,11 @@ import {
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import {
+  CANONICAL_FALLBACK_SHIPMENT_ID,
+  resolveDefaultEntityId,
+  useShipments,
+} from "../hooks/useShipments";
+import {
   RadarTab,
   KanbanTab,
   AuditTab,
@@ -54,6 +59,7 @@ import type {
 
 export default function ControlTowerModule() {
   const { user } = useAuth();
+  const { data: shipments = [] } = useShipments();
   const [activeTab, setActiveTab] = useState<
     "radar" | "kanban" | "audit" | "customs" | "spot"
   >(() => getInitialUrlTab(VALID_CONTROL_TOWER_TABS, "radar"));
@@ -81,7 +87,7 @@ export default function ControlTowerModule() {
     impactAmountEur: 1200,
     delayHours: 12,
     locationName: "",
-    shipmentId: "sh_demo_01",
+    shipmentId: "",
   });
 
   // 3-Way Match Freight Audit
@@ -97,9 +103,37 @@ export default function ControlTowerModule() {
   const [ics2Form, setIcs2Form] = useState({
     declarantEori: "ESB99482716",
     customsOfficeCode: "ES004611",
-    shipmentId: "sh_demo_01",
+    shipmentId: "",
     notes: "Despacho anticipado de mercancía general.",
   });
+
+  useEffect(() => {
+    const resolvedShipmentId = resolveDefaultEntityId(
+      shipments,
+      newIncidentData.shipmentId,
+      CANONICAL_FALLBACK_SHIPMENT_ID,
+    );
+    if (
+      resolvedShipmentId &&
+      resolvedShipmentId !== newIncidentData.shipmentId
+    ) {
+      setNewIncidentData((prev) => ({
+        ...prev,
+        shipmentId: resolvedShipmentId,
+      }));
+    }
+    const resolvedIcs2ShipmentId = resolveDefaultEntityId(
+      shipments,
+      ics2Form.shipmentId,
+      CANONICAL_FALLBACK_SHIPMENT_ID,
+    );
+    if (
+      resolvedIcs2ShipmentId &&
+      resolvedIcs2ShipmentId !== ics2Form.shipmentId
+    ) {
+      setIcs2Form((prev) => ({ ...prev, shipmentId: resolvedIcs2ShipmentId }));
+    }
+  }, [shipments, newIncidentData.shipmentId, ics2Form.shipmentId]);
 
   // Spot Rate Calculator
   const [spotParams, setSpotParams] = useState({
@@ -546,6 +580,7 @@ export default function ControlTowerModule() {
         onSubmit={handleCreateIncident}
         data={newIncidentData}
         onChangeData={setNewIncidentData}
+        shipments={shipments}
       />
 
       <NewIcs2Modal
@@ -554,6 +589,7 @@ export default function ControlTowerModule() {
         onSubmit={handleFileIcs2}
         data={ics2Form}
         onChangeData={setIcs2Form}
+        shipments={shipments}
       />
     </div>
   );
