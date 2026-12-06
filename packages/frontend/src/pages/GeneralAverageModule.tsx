@@ -5,7 +5,7 @@
  * @see {@link docs/adr/0020-frontend-modular-decomposition.md}
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   ShieldAlert,
   Flame,
@@ -18,6 +18,7 @@ import {
   Lock,
   Unlock,
   Scale,
+  AlertTriangle,
 } from "lucide-react";
 import {
   Card,
@@ -26,6 +27,7 @@ import {
   CardContent,
 } from "../components/ui/Card";
 import { Button } from "../components/ui/Button";
+import { resolveApiUrl } from "../hooks/useApiQuery";
 import {
   Cases,
   AdjusterSimulator,
@@ -34,63 +36,94 @@ import {
   type GeneralAverageTabId,
 } from "../components/GeneralAverage";
 
+interface GaSecurityRecord {
+  id: string;
+  securityType: string;
+  securityReference: string;
+  guarantorName?: string | null;
+  policyOrAccountReference?: string | null;
+  securedAmountUsd: number;
+  cargoReleased: boolean;
+  bondSigned: boolean;
+  status: string;
+}
+
 export default function GeneralAverageModule() {
   const [activeTab, setActiveTab] = useState<GeneralAverageTabId>("cases");
 
-  const [cases] = useState<GaCaseRecord[]>([
-    {
-      id: "ga_case_valencia_01",
-      caseReference: "GA-2026-VAL-0012",
-      vesselName: "MV Valencia Bridge",
-      imoNumber: "9751024",
-      flagState: "Liberia",
-      shipownerName: "Mediterranean Shipping Carriers SA",
-      masterName: "Capt. Rodrigo Alarcón",
-      casualtyType: "FIRE_EXPLOSION",
-      casualtyDate: "2026-08-10",
-      casualtyLocation: "Golfo de León (42° 15' N, 004° 20' E)",
-      voyageOrigin: "Puerto de Valencia (ESVLC)",
-      voyageDestination: "Puerto de Génova (ITGOA)",
-      portOfRefuge: "Puerto de Marsella (FRMRS)",
-      governingRules: "YAR_2016",
-      salvageContractType: "LOF_2024_SCOPIC",
-      salvorName: "Smit Salvage BV / Boluda Towage",
-      averageAdjusterFirm: "Richards Hogg Lindley (RHL London & Madrid)",
-      leadAdjusterName: "Senior Adjuster David Sterling",
-      estimatedLossUsd: 1845000.0,
-      estimatedContributionPercentage: 7.5,
-      declarationNarrative:
-        "Durante la travesía se declaró un incendio grave en la Bodega N° 2. Para salvar la aventura marítima común, el Capitán ordenó inundar con agua y espuma las bodegas adyacentes y solicitar asistencia de remolcadores de salvamento bajo contrato Lloyd's Open Form (LOF 2024 con cláusula SCOPIC), desviando el buque al puerto de refugio de Marsella.",
-      status: "SECURITY_COLLECTION",
-    },
-    {
-      id: "ga_case_cadiz_02",
-      caseReference: "GA-2026-CDZ-0034",
-      vesselName: "MV Atlantic Pioneer",
-      imoNumber: "9642019",
-      flagState: "Panama",
-      shipownerName: "Iberian Bulk Carriers SL",
-      masterName: "Capt. Manuel Barrientos",
-      casualtyType: "GROUNDING_REFLOATING",
-      casualtyDate: "2026-07-25",
-      casualtyLocation: "Bajo de Las Puercas - Bahía de Cádiz",
-      voyageOrigin: "Puerto de Santos (BRSSZ)",
-      voyageDestination: "Puerto de Santander (ESSDR)",
-      portOfRefuge: "Puerto de Cádiz (ESCAD)",
-      governingRules: "YAR_2016",
-      salvageContractType: "LOF_2024_SCOPIC",
-      salvorName: "Boluda Towage Cadiz",
-      averageAdjusterFirm: "Clyde & Co Average Adjusters",
-      leadAdjusterName: "Adjuster Beatriz Fuentes",
-      estimatedLossUsd: 920000.0,
-      estimatedContributionPercentage: 4.8,
-      declarationNarrative:
-        "Varada involuntaria en bajo arenoso a la entrada del canal. Para evitar la pérdida del buque, se forzaron máquinas y calderas (Regla VII) y se efectuó alijo parcial de 3.500 MT de mineral en barcazas (Regla VIII).",
-      status: "ADJUSTMENT_IN_PROGRESS",
-    },
-  ]);
+  const [cases, setCases] = useState<GaCaseRecord[]>([]);
+  const [selectedCase, setSelectedCase] = useState<GaCaseRecord | null>(null);
+  const [securities, setSecurities] = useState<GaSecurityRecord[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const [selectedCase, setSelectedCase] = useState<GaCaseRecord>(cases[0]);
+  useEffect(() => {
+    let active = true;
+    const loadCases = async () => {
+      setIsLoading(true);
+      setLoadError(null);
+      try {
+        const res = await fetch(resolveApiUrl("/api/general-average/cases"), {
+          credentials: "include",
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            json?.error || "Failed to load General Average cases.",
+          );
+        }
+        if (!active) return;
+        const rows = Array.isArray(json?.data)
+          ? (json.data as GaCaseRecord[])
+          : Array.isArray(json)
+            ? (json as GaCaseRecord[])
+            : [];
+        setCases(rows);
+        setSelectedCase(rows[0] ?? null);
+      } catch (err) {
+        if (!active) return;
+        setLoadError(
+          err instanceof Error
+            ? err.message
+            : "Error loading General Average cases.",
+        );
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+
+    void loadCases();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!selectedCase?.id) {
+      setSecurities([]);
+      return;
+    }
+    let active = true;
+    const loadCaseDetail = async () => {
+      try {
+        const res = await fetch(
+          resolveApiUrl(`/api/general-average/cases/${selectedCase.id}`),
+          { credentials: "include" },
+        );
+        if (!res.ok) return;
+        const json = await res.json().catch(() => ({}));
+        if (!active) return;
+        const detailSecurities = json?.data?.securities;
+        setSecurities(Array.isArray(detailSecurities) ? detailSecurities : []);
+      } catch {
+        if (active) setSecurities([]);
+      }
+    };
+    void loadCaseDetail();
+    return () => {
+      active = false;
+    };
+  }, [selectedCase?.id]);
 
   const sim = useAdjusterSimulator();
   const { totalContributoryValue, totalAllowances, rateOfContribution } = sim;
@@ -120,19 +153,30 @@ export default function GeneralAverageModule() {
 
         <div className="flex items-center gap-3">
           <Button
+            disabled={!selectedCase}
             onClick={() =>
+              selectedCase &&
               window.open(
-                `/api/general-average/cases/${selectedCase.id}/declaration-pdf`,
+                resolveApiUrl(
+                  `/api/general-average/cases/${selectedCase.id}/declaration-pdf`,
+                ),
                 "_blank",
               )
             }
-            className="bg-rose-600 hover:bg-rose-500 text-white flex items-center gap-2 text-xs"
+            className="bg-rose-600 hover:bg-rose-500 text-white flex items-center gap-2 text-xs disabled:opacity-50"
           >
             <Download className="w-4 h-4" />
             Descargar Declaración Notarial PDF
           </Button>
         </div>
       </div>
+
+      {loadError && (
+        <div className="p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{loadError}</span>
+        </div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -142,9 +186,20 @@ export default function GeneralAverageModule() {
               <p className="text-xs text-slate-400 font-medium">
                 Expedientes de Siniestro Activos
               </p>
-              <h3 className="text-2xl font-bold text-slate-100 mt-1">2</h3>
+              <h3 className="text-2xl font-bold text-slate-100 mt-1">
+                {cases.length}
+              </h3>
               <p className="text-[11px] text-rose-400 mt-0.5">
-                1 Incendio / 1 Varada con Alijo
+                {
+                  cases.filter((c) => c.casualtyType === "FIRE_EXPLOSION")
+                    .length
+                }{" "}
+                Incendio /{" "}
+                {
+                  cases.filter((c) => c.casualtyType === "GROUNDING_REFLOATING")
+                    .length
+                }{" "}
+                Varada
               </p>
             </div>
             <div className="p-3 bg-rose-500/10 text-rose-400 rounded-xl">
@@ -258,17 +313,32 @@ export default function GeneralAverageModule() {
       </div>
 
       {/* TAB 1: CASES */}
-      {activeTab === "cases" && (
-        <Cases
-          cases={cases}
-          selectedCase={selectedCase}
-          onSelectCase={setSelectedCase}
-        />
-      )}
+      {activeTab === "cases" &&
+        (isLoading ? (
+          <div className="p-6 text-xs text-slate-400">
+            Cargando expedientes de avería gruesa desde SQLite...
+          </div>
+        ) : cases.length === 0 || !selectedCase ? (
+          <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/40 text-xs text-slate-400 text-center">
+            No hay expedientes de avería gruesa registrados.
+          </div>
+        ) : (
+          <Cases
+            cases={cases}
+            selectedCase={selectedCase}
+            onSelectCase={setSelectedCase}
+          />
+        ))}
 
-      {activeTab === "adjuster_simulator" && (
-        <AdjusterSimulator sim={sim} selectedCase={selectedCase} />
-      )}
+      {activeTab === "adjuster_simulator" &&
+        (selectedCase ? (
+          <AdjusterSimulator sim={sim} selectedCase={selectedCase} />
+        ) : (
+          <div className="p-6 rounded-xl border border-slate-800 bg-slate-900/40 text-xs text-slate-400 text-center">
+            Selecciona o registra un expediente de avería gruesa para ejecutar
+            la liquidación de prorrateo.
+          </div>
+        ))}
 
       {/* TAB 3: SECURITIES */}
       {activeTab === "securities" && (
@@ -282,104 +352,89 @@ export default function GeneralAverageModule() {
               </CardTitle>
             </CardHeader>
             <CardContent className="p-5 space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 bg-slate-950/80 rounded-xl border border-slate-800 space-y-3">
-                  <div className="flex justify-between items-start">
-                    <span className="font-bold text-sm text-slate-200">
-                      SEC-2026-VAL-001 (Average Bond + Guarantee)
-                    </span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                      <Unlock className="w-3 h-3" /> CARGO RELEASED
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-400 space-y-1">
-                    <p>
-                      <strong className="text-slate-300">Receptor:</strong>{" "}
-                      TransMed Auto Parts Italia SRL
-                    </p>
-                    <p>
-                      <strong className="text-slate-300">Aseguradora:</strong>{" "}
-                      Mapfre Global Risks SA (POL-MAR-2026-99210)
-                    </p>
-                    <p>
-                      <strong className="text-slate-300">
-                        Importe Garantizado:
-                      </strong>{" "}
-                      $180,000.00 USD
-                    </p>
-                  </div>
-                  <div className="flex gap-2 pt-2">
-                    <Button
-                      onClick={() =>
-                        window.open(
-                          "/api/general-average/securities/ga_sec_val_01/bond-pdf",
-                          "_blank",
-                        )
-                      }
-                      className="bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center gap-1 border border-slate-700"
+              {securities.length === 0 ? (
+                <p className="text-xs text-slate-400">
+                  No hay garantías ni depósitos registrados para el expediente{" "}
+                  {selectedCase?.caseReference || "seleccionado"}.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {securities.map((sec) => (
+                    <div
+                      key={sec.id}
+                      className="p-4 bg-slate-950/80 rounded-xl border border-slate-800 space-y-3"
                     >
-                      <Download className="w-3 h-3" />
-                      Lloyd's Average Bond (LAB 77 PDF)
-                    </Button>
-                    <Button
-                      onClick={() =>
-                        window.open(
-                          "/api/general-average/securities/ga_sec_val_01/guarantee-pdf",
-                          "_blank",
-                        )
-                      }
-                      className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs flex items-center gap-1"
-                    >
-                      <Download className="w-3 h-3" />
-                      Average Guarantee PDF
-                    </Button>
-                  </div>
+                      <div className="flex justify-between items-start gap-2">
+                        <span className="font-bold text-sm text-slate-200">
+                          {sec.securityReference} ({sec.securityType})
+                        </span>
+                        <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+                          {sec.cargoReleased ? (
+                            <Unlock className="w-3 h-3" />
+                          ) : (
+                            <CheckCircle2 className="w-3 h-3" />
+                          )}
+                          {sec.status}
+                        </span>
+                      </div>
+                      <div className="text-xs text-slate-400 space-y-1">
+                        {sec.guarantorName && (
+                          <p>
+                            <strong className="text-slate-300">
+                              Garante / Aseguradora:
+                            </strong>{" "}
+                            {sec.guarantorName}
+                            {sec.policyOrAccountReference
+                              ? ` (${sec.policyOrAccountReference})`
+                              : ""}
+                          </p>
+                        )}
+                        <p>
+                          <strong className="text-slate-300">
+                            Importe Garantizado:
+                          </strong>{" "}
+                          $
+                          {Number(sec.securedAmountUsd || 0).toLocaleString(
+                            "en-US",
+                            { minimumFractionDigits: 2 },
+                          )}{" "}
+                          USD
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2 pt-2">
+                        <Button
+                          onClick={() =>
+                            window.open(
+                              resolveApiUrl(
+                                `/api/general-average/securities/${sec.id}/bond-pdf`,
+                              ),
+                              "_blank",
+                            )
+                          }
+                          className="bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center gap-1 border border-slate-700"
+                        >
+                          <Download className="w-3 h-3" />
+                          Lloyd's Average Bond PDF
+                        </Button>
+                        <Button
+                          onClick={() =>
+                            window.open(
+                              resolveApiUrl(
+                                `/api/general-average/securities/${sec.id}/guarantee-pdf`,
+                              ),
+                              "_blank",
+                            )
+                          }
+                          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs flex items-center gap-1"
+                        >
+                          <Download className="w-3 h-3" />
+                          Average Guarantee PDF
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-
-                <div className="p-4 bg-slate-950/80 rounded-xl border border-slate-800 space-y-3">
-                  <div className="flex justify-between items-start">
-                    <span className="font-bold text-sm text-slate-200">
-                      SEC-2026-VAL-002 (Cash Deposit Receipt)
-                    </span>
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                      <CheckCircle2 className="w-3 h-3" /> ESCROW DEPOSIT
-                      VERIFIED
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-400 space-y-1">
-                    <p>
-                      <strong className="text-slate-300">Receptor:</strong>{" "}
-                      Iberica Chem Trading SL (Autoseguro)
-                    </p>
-                    <p>
-                      <strong className="text-slate-300">
-                        Cuenta Fiduciaria:
-                      </strong>{" "}
-                      Banco Santander (Joint Trust Account RHL)
-                    </p>
-                    <p>
-                      <strong className="text-slate-300">
-                        Depósito en Efectivo:
-                      </strong>{" "}
-                      $241,500.00 USD (Recibo CDR-2026-0089)
-                    </p>
-                  </div>
-                  <div className="flex gap-2 pt-2">
-                    <Button
-                      onClick={() =>
-                        window.open(
-                          "/api/general-average/securities/ga_sec_val_02/bond-pdf",
-                          "_blank",
-                        )
-                      }
-                      className="bg-slate-800 hover:bg-slate-700 text-white text-xs flex items-center gap-1 border border-slate-700"
-                    >
-                      <Download className="w-3 h-3" />
-                      Average Bond Signed PDF
-                    </Button>
-                  </div>
-                </div>
-              </div>
+              )}
             </CardContent>
           </Card>
         </div>
