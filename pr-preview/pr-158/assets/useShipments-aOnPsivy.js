@@ -1,1 +1,0 @@
-import{r as e}from"./useApiQuery-PJvfVBPo.js";function t(){return e([`shipments`],`/shipments`)}export{t};
