@@ -124,6 +124,16 @@ export const ENV_CONTRACT_CATALOG: Record<string, EnvVarDescriptor> = {
     environments: ["production"],
     secret: false,
   },
+  TRUST_PROXY: {
+    description:
+      'Opt-in Fastify trustProxy setting for reverse proxies such as Tailscale Funnel ("loopback", comma-separated IPs/CIDRs, or "true"). Disables loopback rate-limit exemption when enabled.',
+    type: "string",
+    scope: "backend-config",
+    requiredInProduction: false,
+    defaultValue: "false",
+    environments: ["development", "test", "production"],
+    secret: false,
+  },
 
   // --- 3. BACKEND SECRETS (Sensitive — Encrypt in Secret Manager; NEVER Vercel) ---
   DATABASE_AUTH_TOKEN: {
@@ -257,6 +267,20 @@ export const envSchema = z
     GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
     REDIS_URL: z.string().optional(),
     TEAMS_WEBHOOK_ALLOWLIST: z.string().optional(),
+    TRUST_PROXY: z
+      .string()
+      .optional()
+      .refine(
+        (val) => {
+          if (!val) return true;
+          const trimmed = val.trim();
+          return trimmed === "0" || !/^\d+$/.test(trimmed);
+        },
+        {
+          message:
+            'TRUST_PROXY cannot be a bare positive hop count; use "loopback", comma-separated IPs/CIDRs, or "true"/"false".',
+        },
+      ),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production") {
@@ -293,4 +317,57 @@ export function validateEnv(
     );
   }
   return parsed.data;
+}
+
+// ============================================================================
+// 3. REVERSE PROXY & RATE-LIMIT CONFIGURATION HELPERS
+// ============================================================================
+
+const DISABLED_PROXY_VALUES = new Set(["false", "0", "off", "no"]);
+const ENABLED_ALL_PROXY_VALUES = new Set(["true", "on", "yes"]);
+
+/**
+ * Resolves `TRUST_PROXY` into a Fastify v5 `trustProxy` value (`boolean | string`).
+ * Fails closed (`false`) on empty strings, disabled literals, or bare hop-count integers.
+ */
+export function resolveTrustProxyConfig(rawValue?: string): boolean | string {
+  const trimmed = (rawValue ?? "").trim();
+  if (!trimmed) return false;
+
+  const lower = trimmed.toLowerCase();
+  if (DISABLED_PROXY_VALUES.has(lower)) return false;
+  if (ENABLED_ALL_PROXY_VALUES.has(lower)) return true;
+
+  // Fastify v5 disables numeric hop-count trust; fail closed rather than crashing proxy-addr.
+  if (/^\d+$/.test(trimmed)) return false;
+
+  const normalized = trimmed
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0)
+    .join(",");
+
+  return normalized.length > 0 ? normalized : false;
+}
+
+/**
+ * Builds `@fastify/rate-limit` options. Localhost stays exempt only when `trustProxy` is
+ * disabled; behind a local proxy (e.g. Tailscale Funnel -> `127.0.0.1`), `allowList` is omitted
+ * so external callers with missing or spoofed loopback forwarded headers cannot bypass limits.
+ */
+export function buildRateLimitOptions(options: {
+  trustProxy: boolean | string;
+  isTestEnvironment: boolean;
+}): {
+  max: number;
+  timeWindow: "15 minutes";
+  allowList?: string[];
+} {
+  return {
+    max: options.isTestEnvironment ? 1000 : 5000,
+    timeWindow: "15 minutes",
+    ...(options.trustProxy === false
+      ? { allowList: ["127.0.0.1", "::1"] }
+      : {}),
+  };
 }
