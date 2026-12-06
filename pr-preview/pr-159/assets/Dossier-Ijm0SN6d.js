@@ -1,0 +1,1 @@
+export{t as Dossier,t as default}from"./Dossier-Cq-pS7fl.js";
