@@ -1,0 +1,1 @@
+export{n as default,n as jsPDF}from"./jspdf-vendor-CSu_olCm.js";
