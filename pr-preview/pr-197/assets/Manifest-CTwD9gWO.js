@@ -1,0 +1,1 @@
+export{t as Manifest,t as default}from"./Manifest-f_Spoan8.js";
