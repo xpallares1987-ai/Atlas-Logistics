@@ -59,8 +59,13 @@ async function readJson<T>(res: Response): Promise<Partial<T>> {
   }
 }
 
-function errorMessage(data: { error?: unknown }, fallback: string): string {
-  return typeof data.error === "string" && data.error ? data.error : fallback;
+function errorMessage(
+  data: { error?: unknown; message?: unknown },
+  fallback: string,
+): string {
+  if (typeof data.error === "string" && data.error) return data.error;
+  if (typeof data.message === "string" && data.message) return data.message;
+  return fallback;
 }
 
 function formatDate(value?: string | null): string | undefined {
@@ -252,7 +257,7 @@ export function useSecuritySettings() {
           useAppStore.getState().logout();
         }, 2000);
       } else {
-        alert(data.error || "Failed to update password");
+        alert(errorMessage(data, "Failed to update password"));
       }
     } catch (err: unknown) {
       alert(
