@@ -29,6 +29,10 @@
     "type-check": {
       "dependsOn": ["^type-check"],
       "outputs": []
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": []
     }
   }
 }

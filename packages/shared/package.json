@@ -8,7 +8,8 @@
   "types": "src/index.ts",
   "scripts": {
     "type-check": "tsc --noEmit",
-    "build": "tsc"
+    "build": "tsc",
+    "test": "vitest run src"
   },
   "dependencies": {
     "dexie": "^4.4.6",
