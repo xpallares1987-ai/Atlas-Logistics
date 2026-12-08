@@ -96,6 +96,8 @@ const DEFAULT_IGNORES = [
   '.tmp.driveupload',
   '.tmp.drivedownload',
   'backups',
+  '.worktrees',
+  '.claude/worktrees',
   '.pnpm-store',
   'pnpm-lock.yaml',
   'package-lock.json',
