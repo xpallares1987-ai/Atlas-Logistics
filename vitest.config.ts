@@ -15,6 +15,7 @@ export default defineConfig({
       "**/dist/**",
       "**/tests/e2e/**",
       "**/.worktrees/**",
+      "**/.claude/**",
       "**/.{idea,git,cache,output,temp}/**",
     ],
     coverage: {
