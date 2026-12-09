@@ -208,4 +208,28 @@ describe("Public Tracking Routes", () => {
     );
     expect(response.status).toBe(401);
   });
+
+  it("GET /api/tracking/:ref masks internal errors with generic 500 and sets no-store Cache-Control", async () => {
+    (db.select as any).mockImplementationOnce(() => ({
+      from: vi.fn().mockImplementation(() => ({
+        where: vi.fn().mockImplementation(() => ({
+          limit: vi
+            .fn()
+            .mockRejectedValue(
+              new Error("SQLITE_ERROR: secret table schema detail"),
+            ),
+        })),
+      })),
+    }));
+
+    await app.ready();
+    const response = await request(app.server).get("/api/tracking/TRK-SECRET");
+
+    expect(response.status).toBe(500);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual({
+      error: "Failed to retrieve tracking info",
+    });
+    expect(JSON.stringify(response.body)).not.toContain("SQLITE_ERROR");
+  });
 });
