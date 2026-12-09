@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, Suspense, lazy } from "react";
 import {
   Ship,
   AlertCircle,
@@ -16,10 +16,7 @@ import {
   Navigation,
 } from "lucide-react";
 import { Loader2 } from "lucide-react";
-import RfqGeneratorModal from "./Modal/RfqGenerator";
-import DrayageRouteModal, {
-  type DrayageRouteQuote,
-} from "./Modal/DrayageRoute";
+import type { DrayageRouteQuote } from "./Modal/DrayageRoute";
 import { QuoteBookingModal, type QuoteDrayageInfo } from "@atlas/ui";
 import { useAppStore } from "../store";
 

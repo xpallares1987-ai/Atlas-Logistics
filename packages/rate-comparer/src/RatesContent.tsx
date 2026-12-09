@@ -1,12 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, Suspense, lazy } from "react";
 import { useAppStore } from "./store";
 import RateTable, { type RateTableItem } from "./components/RateTable";
 import LocationAutocomplete, {
   type Location,
 } from "./components/LocationAutocomplete";
 import type { DrayageRouteQuote } from "./components/Modal/DrayageRoute";
-import AdvancedFiltersDrawer from "./components/Drawer/AdvancedFilters";
-import RouteAnalyticsChart from "./components/RouteAnalyticsChart";
 import { drizzleRateService } from "./services/drizzle-rate.service";
 import {
   Search,
@@ -26,6 +24,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "./components";
 import { RateIngestionModal } from "@atlas/ui";
+
+const RouteAnalyticsChart = lazy(
+  () => import("./components/RouteAnalyticsChart"),
+);
+const AdvancedFiltersDrawer = lazy(
+  () => import("./components/Drawer/AdvancedFilters"),
+);
 
 interface WarehouseOption {
   id: string;
@@ -743,26 +748,30 @@ export default function RatesContent() {
         />
       </div>
       {/* Content Area */}
-      <AdvancedFiltersDrawer
-        isOpen={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-        availableCarriers={availableCarriers}
-        selectedCarriers={selectedCarriers}
-        maxAvailableTransit={maxAvailableTransit}
-        maxTransitTime={maxTransitTime}
-        maxAvailableCO2={maxAvailableCO2}
-        maxCO2={maxCO2}
-        requireDirect={requireDirect}
-        maxAvailablePrice={maxAvailablePrice}
-        maxPrice={maxPrice}
-        onApplyFilters={(filters) => {
-          setSelectedCarriers(filters.selectedCarriers);
-          setMaxTransitTime(filters.maxTransitTime);
-          setMaxCO2(filters.maxCO2);
-          setRequireDirect(filters.requireDirect);
-          setMaxPrice(filters.maxPrice);
-        }}
-      />
+      {isDrawerOpen && (
+        <Suspense fallback={null}>
+          <AdvancedFiltersDrawer
+            isOpen={isDrawerOpen}
+            onClose={() => setIsDrawerOpen(false)}
+            availableCarriers={availableCarriers}
+            selectedCarriers={selectedCarriers}
+            maxAvailableTransit={maxAvailableTransit}
+            maxTransitTime={maxTransitTime}
+            maxAvailableCO2={maxAvailableCO2}
+            maxCO2={maxCO2}
+            requireDirect={requireDirect}
+            maxAvailablePrice={maxAvailablePrice}
+            maxPrice={maxPrice}
+            onApplyFilters={(filters) => {
+              setSelectedCarriers(filters.selectedCarriers);
+              setMaxTransitTime(filters.maxTransitTime);
+              setMaxCO2(filters.maxCO2);
+              setRequireDirect(filters.requireDirect);
+              setMaxPrice(filters.maxPrice);
+            }}
+          />
+        </Suspense>
+      )}
 
       <RateIngestionModal
         isOpen={ingestionOpen}

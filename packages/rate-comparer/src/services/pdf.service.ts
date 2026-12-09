@@ -1,5 +1,4 @@
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import type { jsPDF } from "jspdf";
 import { FreightRate, TranslationSet } from "../types";
 import { formatCurrency } from "./currency.service";
 
