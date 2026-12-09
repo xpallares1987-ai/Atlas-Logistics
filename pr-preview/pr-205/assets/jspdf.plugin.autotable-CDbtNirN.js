@@ -1,1 +1,0 @@
-export{_ as Cell,v as CellHookData,y as Column,b as HookData,x as Row,S as Table,C as __createTable,w as __drawTable,T as applyPlugin,E as autoTable,E as default}from"./jspdf-vendor-DG_GgpgB.js";
