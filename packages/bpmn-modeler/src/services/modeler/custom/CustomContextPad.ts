@@ -1,15 +1,33 @@
+interface BpmnContextPad {
+  registerProvider: (provider: CustomContextPad) => void;
+}
+
+interface BpmnCreateService {
+  start: (event: Event, shape: unknown, source?: unknown) => void;
+}
+
+interface BpmnElementFactory {
+  createShape: (attrs: Record<string, unknown>) => unknown;
+}
+
+type TranslateFn = (template: string) => string;
+
+interface BpmnElement {
+  type?: string;
+}
+
 export default class CustomContextPad {
   static $inject: string[];
-  _contextPad: any;
-  _create: any;
-  _elementFactory: any;
-  _translate: any;
+  _contextPad: BpmnContextPad;
+  _create: BpmnCreateService;
+  _elementFactory: BpmnElementFactory;
+  _translate: TranslateFn;
 
   constructor(
-    contextPad: any,
-    create: any,
-    elementFactory: any,
-    translate: any,
+    contextPad: BpmnContextPad,
+    create: BpmnCreateService,
+    elementFactory: BpmnElementFactory,
+    translate: TranslateFn,
   ) {
     this._contextPad = contextPad;
     this._create = create;
@@ -19,18 +37,18 @@ export default class CustomContextPad {
     contextPad.registerProvider(this);
   }
 
-  getContextPadEntries(element: any) {
+  getContextPadEntries(element: BpmnElement) {
     const { _create, _elementFactory, _translate } = this;
 
     function appendAction(
       type: string,
       className: string,
       title: string,
-      options?: any,
+      options?: Record<string, unknown>,
     ) {
-      function appendListener(event: any, element: any) {
+      function appendListener(event: Event, targetElement: BpmnElement) {
         const shape = _elementFactory.createShape({ type, ...options });
-        _create.start(event, shape, element);
+        _create.start(event, shape, targetElement);
       }
 
       return {

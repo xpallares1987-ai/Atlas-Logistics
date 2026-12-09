@@ -17,6 +17,28 @@ import {
   sortByPreferredDirection,
 } from "@atlas/shared";
 
+export interface AddressContactItem {
+  id: string;
+  fullName: string;
+  jobTitle?: string;
+  roleCategory?: string;
+  isPrimary?: boolean;
+}
+
+export interface AddressSelectorEntity {
+  id: string;
+  companyName?: string;
+  tradeName?: string;
+  taxId?: string;
+  addressType?: string;
+  unLocode?: string;
+  street1?: string;
+  zipCode?: string;
+  city?: string;
+  country?: string;
+  contacts?: AddressContactItem[];
+}
+
 export interface AddressSelectorProps {
   id: string;
   name?: string;
@@ -25,7 +47,10 @@ export interface AddressSelectorProps {
   preferredDirection?: "ORIGIN" | "DESTINATION";
   selectedAddressId?: string | null;
   selectedContactId?: string | null;
-  onAddressSelect: (address: any | null, contact: any | null) => void;
+  onAddressSelect: (
+    address: AddressSelectorEntity | null,
+    contact: AddressContactItem | null,
+  ) => void;
   // Negotiable "To Order" support (for Consignee)
   enableToOrder?: boolean;
   isToOrder?: boolean;
@@ -62,11 +87,19 @@ export const AddressSelector: React.FC<AddressSelectorProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [addresses, setAddresses] = useState<any[]>([]);
+  const [addresses, setAddresses] = useState<AddressSelectorEntity[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [selectedEntity, setSelectedEntity] = useState<any | null>(null);
+  const [selectedEntity, setSelectedEntity] =
+    useState<AddressSelectorEntity | null>(null);
   const [isNewAddressModalOpen, setIsNewAddressModalOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isOpen) {
+      searchInputRef.current?.focus();
+    }
+  }, [isOpen]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -101,21 +134,30 @@ export const AddressSelector: React.FC<AddressSelectorProps> = ({
 
         const res = await fetch(`/api/addresses?${params.toString()}`);
         if (res.ok) {
-          const data = await res.json();
+          const data = (await res.json()) as AddressSelectorEntity[];
           if (isMounted) {
             let filtered = data;
             if (expandedRoleCodes.length > 0) {
-              filtered = data.filter((item: any) =>
-                expandedRoleCodes.includes(item.addressType),
+              filtered = data.filter(
+                (item) =>
+                  item.addressType !== undefined &&
+                  (expandedRoleCodes as readonly string[]).includes(
+                    item.addressType,
+                  ),
               );
             }
             setAddresses(
-              sortByPreferredDirection(filtered, preferredDirection),
+              sortByPreferredDirection(
+                filtered as unknown as Parameters<
+                  typeof sortByPreferredDirection
+                >[0],
+                preferredDirection,
+              ) as unknown as AddressSelectorEntity[],
             );
 
             // Populate selectedEntity if selectedAddressId is set
             if (selectedAddressId) {
-              const match = data.find((a: any) => a.id === selectedAddressId);
+              const match = data.find((a) => a.id === selectedAddressId);
               if (match) setSelectedEntity(match);
             }
           }
@@ -134,14 +176,12 @@ export const AddressSelector: React.FC<AddressSelectorProps> = ({
   }, [isOpen, searchQuery, roleType, preferredDirection, selectedAddressId]);
 
   // Select an address
-  const handleSelect = (addr: any) => {
+  const handleSelect = (addr: AddressSelectorEntity) => {
     setSelectedEntity(addr);
     setIsOpen(false);
     setSearchQuery("");
     const primary =
-      addr.contacts?.find((c: any) => c.isPrimary) ||
-      addr.contacts?.[0] ||
-      null;
+      addr.contacts?.find((c) => c.isPrimary) || addr.contacts?.[0] || null;
     onAddressSelect(addr, primary);
   };
 
@@ -159,7 +199,7 @@ export const AddressSelector: React.FC<AddressSelectorProps> = ({
       return;
     }
     const contact =
-      selectedEntity.contacts?.find((c: any) => c.id === contactId) || null;
+      selectedEntity.contacts?.find((c) => c.id === contactId) || null;
     onAddressSelect(selectedEntity, contact);
   };
 
@@ -304,15 +344,14 @@ export const AddressSelector: React.FC<AddressSelectorProps> = ({
                       aria-label="Contacto de atención para B/L"
                       value={
                         selectedContactId ||
-                        selectedEntity.contacts.find((c: any) => c.isPrimary)
-                          ?.id ||
+                        selectedEntity.contacts.find((c) => c.isPrimary)?.id ||
                         "NONE"
                       }
                       onChange={(e) => handleContactChange(e.target.value)}
                       disabled={disabled}
                       className="text-[11px] bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 rounded px-2 py-0.5 outline-none font-medium text-slate-800 dark:text-slate-200"
                     >
-                      {selectedEntity.contacts.map((c: any) => (
+                      {selectedEntity.contacts.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.fullName} ({c.jobTitle || c.roleCategory})
                         </option>
@@ -327,20 +366,22 @@ export const AddressSelector: React.FC<AddressSelectorProps> = ({
           ) : (
             /* Input Search Trigger */
             <div>
-              <div
+              <button
+                type="button"
+                disabled={disabled}
                 onClick={() => !disabled && setIsOpen(true)}
-                className={`flex items-center justify-between px-3 py-2 text-xs bg-white dark:bg-slate-900 border ${
+                className={`w-full flex items-center justify-between px-3 py-2 text-xs bg-white dark:bg-slate-900 border ${
                   isOpen
                     ? "border-indigo-500 ring-2 ring-indigo-500/20"
                     : "border-slate-300 dark:border-slate-700"
-                } rounded-xl cursor-pointer hover:border-slate-400 transition-colors shadow-2xs`}
+                } rounded-xl cursor-pointer hover:border-slate-400 transition-colors shadow-2xs text-left`}
               >
                 <div className="flex items-center gap-2 text-slate-400 truncate">
                   <Search className="w-3.5 h-3.5 shrink-0" />
                   <span className="truncate">{placeholder}</span>
                 </div>
                 <ChevronDown className="w-4 h-4 text-slate-400 shrink-0" />
-              </div>
+              </button>
 
               {/* Smart Suggestion Pill */}
               {matchingSuggestion && !selectedEntity && (
@@ -370,11 +411,11 @@ export const AddressSelector: React.FC<AddressSelectorProps> = ({
               {/* Internal Search Bar */}
               <div className="p-1 sticky top-0 bg-white dark:bg-slate-900 z-10 border-b border-slate-100 dark:border-slate-800">
                 <input
+                  ref={searchInputRef}
                   id={`${id}-dropdown-search`}
                   name={`${name || id}_search`}
                   aria-label="Buscar dirección en directorio"
                   type="text"
-                  autoFocus
                   placeholder="Escriba para filtrar por nombre o CIF..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
@@ -451,7 +492,7 @@ export const AddressSelector: React.FC<AddressSelectorProps> = ({
         onSuccess={(savedAddress) => {
           setIsNewAddressModalOpen(false);
           if (savedAddress) {
-            handleSelect(savedAddress);
+            handleSelect(savedAddress as unknown as AddressSelectorEntity);
           }
         }}
       />

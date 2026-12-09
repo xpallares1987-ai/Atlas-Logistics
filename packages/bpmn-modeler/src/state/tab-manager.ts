@@ -8,6 +8,7 @@ import {
 import { getDiagramXml, loadXmlFromUrl } from "../services/xml-service";
 import { saveTabsSession } from "../services/storage-service";
 import { setDiagramName, renderTabs } from "../ui/render";
+import { showConfirmDialog } from "../ui/dialog";
 import type { AppUi, DiagramTab } from "../types";
 import type { AppState } from "../state";
 import APP_CONFIG from "../config";
@@ -80,12 +81,14 @@ export async function handleSwitchTab(state: AppState, tabId: string) {
 export async function handleCloseTab(state: AppState, tabId: string) {
   const tab = state.tabs.find((t) => t.id === tabId);
   if (tab?.isDirty) {
-    if (
-      !confirm(
-        `El diagrama "${tab.name}" tiene cambios sin guardar. ¿Cerrar de todos modos?`,
-      )
-    )
-      return;
+    const confirmed = await showConfirmDialog({
+      title: "Cambios sin guardar",
+      message: `El diagrama "${tab.name}" tiene cambios sin guardar. ¿Cerrar de todos modos?`,
+      confirmLabel: "Cerrar",
+      cancelLabel: "Cancelar",
+      destructive: true,
+    });
+    if (!confirmed) return;
   }
 
   const index = state.tabs.findIndex((t) => t.id === tabId);

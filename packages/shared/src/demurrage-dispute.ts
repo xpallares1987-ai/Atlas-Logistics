@@ -306,7 +306,6 @@ export function calculateTieredDemurrageFee(
 
   let totalFee = 0;
   let remainingDays = billableDays;
-  let currentDayOffset = 1;
 
   for (const tier of tiers) {
     if (remainingDays <= 0) break;
@@ -314,7 +313,6 @@ export function calculateTieredDemurrageFee(
     const daysInThisTier = Math.min(remainingDays, tierSpan);
     totalFee += daysInThisTier * tier.dailyRate;
     remainingDays -= daysInThisTier;
-    currentDayOffset += daysInThisTier;
   }
 
   if (remainingDays > 0) {
@@ -389,7 +387,7 @@ export function calculateDemurrageAudit(params: {
     defaultRate,
   );
 
-  let carrierInvoicedAmount = invoice.invoicedAmount;
+  const carrierInvoicedAmount = invoice.invoicedAmount;
   let disputedWaiverAmount = Math.max(
     0,
     carrierInvoicedAmount - auditedLegalAmount,

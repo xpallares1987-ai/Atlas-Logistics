@@ -1,13 +1,12 @@
-// @ts-nocheck
-/**
- * RatesContent — the freight comparer content area without the standalone sidebar/shell.
- * Used when this package is embedded inside a host app that already provides navigation
- * (e.g. @atlas/frontend AppLayout). App.tsx retains the full-page standalone version.
- */
-import React, { useState, useEffect, Suspense, lazy } from "react";
+import { useState, useEffect } from "react";
 import { useAppStore } from "./store";
-import RateTable from "./components/RateTable";
-import LocationAutocomplete from "./components/LocationAutocomplete";
+import RateTable, { type RateTableItem } from "./components/RateTable";
+import LocationAutocomplete, {
+  type Location,
+} from "./components/LocationAutocomplete";
+import type { DrayageRouteQuote } from "./components/Modal/DrayageRoute";
+import AdvancedFiltersDrawer from "./components/Drawer/AdvancedFilters";
+import RouteAnalyticsChart from "./components/RouteAnalyticsChart";
 import { drizzleRateService } from "./services/drizzle-rate.service";
 import {
   Search,
@@ -18,46 +17,58 @@ import {
   ArrowRightLeft,
   MapPin,
   Zap,
-  ChevronDown,
   Check,
   SlidersHorizontal,
   FileSpreadsheet,
   Compass,
   Truck,
   Warehouse,
-  Navigation,
 } from "lucide-react";
 import { useAuth } from "./components";
 import { RateIngestionModal } from "@atlas/ui";
 
-const RouteAnalyticsChart = lazy(
-  () => import("./components/RouteAnalyticsChart"),
-);
-const AdvancedFiltersDrawer = lazy(
-  () => import("./components/Drawer/AdvancedFilters"),
-);
+interface WarehouseOption {
+  id: string;
+  addressType?: string;
+  lat?: number | string | null;
+  lon?: number | string | null;
+  companyName?: string;
+  name?: string;
+  city?: string;
+  country?: string;
+}
+
+interface QuoteRateRow extends RateTableItem {
+  carrier: string;
+  rate: number;
+  transit: number;
+  co2Emissions: number;
+  isDirect: boolean;
+}
 
 export default function RatesContent() {
   const { currency, setCurrency } = useAppStore();
-  const { tenantId } = useAuth();
+  const { tenantId: _tenantId } = useAuth();
 
   // Search state
   const [transportMode, setTransportMode] = useState<"FCL" | "LCL" | "AIR">(
     "FCL",
   );
-  const [origin, setOrigin] = useState<any>(null);
-  const [destination, setDestination] = useState<any>(null);
+  const [origin, setOrigin] = useState<Location | null>(null);
+  const [destination, setDestination] = useState<Location | null>(null);
   const [date, setDate] = useState<string>("");
   const [equipment, setEquipment] = useState<string>("40HC");
   const [ingestionOpen, setIngestionOpen] = useState(false);
 
   // Port Drayage Integration State
   const [includeDrayage, setIncludeDrayage] = useState<boolean>(false);
-  const [warehouses, setWarehouses] = useState<any[]>([]);
+  const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
   const [selectedWarehouseId, setSelectedWarehouseId] = useState<string>("");
-  const [drayageQuote, setDrayageQuote] = useState<any | null>(null);
-  const [isDrayageLoading, setIsDrayageLoading] = useState<boolean>(false);
-  const [drayageError, setDrayageError] = useState<string | null>(null);
+  const [drayageQuote, setDrayageQuote] = useState<DrayageRouteQuote | null>(
+    null,
+  );
+  const [_isDrayageLoading, setIsDrayageLoading] = useState<boolean>(false);
+  const [_drayageError, setDrayageError] = useState<string | null>(null);
 
   // Load destination warehouses from Addresses Hub
   useEffect(() => {
@@ -78,8 +89,9 @@ export default function RatesContent() {
             "PLL",
             "PDL",
           ]);
-          const filtered = all.filter((a: any) =>
-            deliveryTypes.has(a.addressType),
+          const filtered = all.filter(
+            (a: WarehouseOption) =>
+              a.addressType !== undefined && deliveryTypes.has(a.addressType),
           );
           setWarehouses(filtered.length > 0 ? filtered : all);
           if (filtered.length > 0) setSelectedWarehouseId(filtered[0].id);
@@ -98,7 +110,6 @@ export default function RatesContent() {
       return;
     }
 
-    const destPortCode = destination?.locode || destination?.name || "ESBCN";
     async function calcDrayage() {
       setIsDrayageLoading(true);
       setDrayageError(null);
@@ -118,9 +129,10 @@ export default function RatesContent() {
           containerType: equipment || "40HC",
         });
         setDrayageQuote(quote);
-      } catch (err: any) {
+      } catch (err: unknown) {
         setDrayageError(
-          err.message || "No se pudo calcular el drayage portuario",
+          (err instanceof Error ? err.message : "") ||
+            "No se pudo calcular el drayage portuario",
         );
       } finally {
         setIsDrayageLoading(false);
@@ -131,9 +143,9 @@ export default function RatesContent() {
   }, [includeDrayage, destination, selectedWarehouseId, equipment, warehouses]);
 
   // Camunda Backend API State
-  const [quotes, setQuotes] = useState<any[]>([]);
+  const [quotes, setQuotes] = useState<QuoteRateRow[]>([]);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
 
   // Filter State
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -167,26 +179,78 @@ export default function RatesContent() {
     return true;
   });
 
-  const POPULAR_CORRIDORS = [
+  const POPULAR_CORRIDORS: Array<{
+    label: string;
+    origin: Location;
+    destination: Location;
+  }> = [
     {
       label: "Barcelona (ESBCN) → Rotterdam (NLRTM)",
-      origin: { locode: "ESBCN", name: "Barcelona (ESBCN), Spain" },
-      destination: { locode: "NLRTM", name: "Rotterdam (NLRTM), Netherlands" },
+      origin: {
+        locode: "ESBCN",
+        name: "Barcelona (ESBCN), Spain",
+        countryCode: "ES",
+        countryName: "Spain",
+        type: "SEAPORT",
+      },
+      destination: {
+        locode: "NLRTM",
+        name: "Rotterdam (NLRTM), Netherlands",
+        countryCode: "NL",
+        countryName: "Netherlands",
+        type: "SEAPORT",
+      },
     },
     {
       label: "Shanghai (CNSHA) → Rotterdam (NLRTM)",
-      origin: { locode: "CNSHA", name: "Shanghai (CNSHA), China" },
-      destination: { locode: "NLRTM", name: "Rotterdam (NLRTM), Netherlands" },
+      origin: {
+        locode: "CNSHA",
+        name: "Shanghai (CNSHA), China",
+        countryCode: "CN",
+        countryName: "China",
+        type: "SEAPORT",
+      },
+      destination: {
+        locode: "NLRTM",
+        name: "Rotterdam (NLRTM), Netherlands",
+        countryCode: "NL",
+        countryName: "Netherlands",
+        type: "SEAPORT",
+      },
     },
     {
       label: "Valencia (ESVLC) → New York (USNYC)",
-      origin: { locode: "ESVLC", name: "Valencia (ESVLC), Spain" },
-      destination: { locode: "USNYC", name: "New York (USNYC), USA" },
+      origin: {
+        locode: "ESVLC",
+        name: "Valencia (ESVLC), Spain",
+        countryCode: "ES",
+        countryName: "Spain",
+        type: "SEAPORT",
+      },
+      destination: {
+        locode: "USNYC",
+        name: "New York (USNYC), USA",
+        countryCode: "US",
+        countryName: "USA",
+        type: "SEAPORT",
+      },
     },
     {
       label: "Ningbo (CNNGB) → Barcelona (ESBCN)",
-      origin: { locode: "CNNGB", name: "Ningbo (CNNGB), China" },
-      destination: { locode: "ESBCN", name: "Barcelona (ESBCN), Spain" },
+      origin: {
+        locode: "CNNGB",
+        name: "Ningbo (CNNGB), China",
+        countryCode: "CN",
+        countryName: "China",
+        type: "SEAPORT",
+      },
+      destination: {
+        locode: "ESBCN",
+        name: "Barcelona (ESBCN), Spain",
+        countryCode: "ES",
+        countryName: "Spain",
+        type: "SEAPORT",
+      },
     },
   ];
 
@@ -223,7 +287,7 @@ export default function RatesContent() {
             ? Number(drayageQuote.co2WtwKg)
             : 0;
 
-        const mappedQuotes = rates.map((r) => {
+        const mappedQuotes: QuoteRateRow[] = rates.map((r) => {
           const numId = parseInt(r.id?.substring(0, 8) || "0", 16) || 0;
           const oceanBase = r.baseOceanFreight;
           const oceanSurcharges = (r.baf || 0) + (r.pss || 0) + (r.thc || 0);
@@ -239,6 +303,7 @@ export default function RatesContent() {
             origin: r.originLocode || origCode || "Global",
             destination: r.destinationLocode || destCode || "Global",
             containerType: r.containerType,
+            baseOceanFreight: oceanBase,
             baseFreightCost: oceanBase,
             oceanTotalCost: oceanTotal,
             totalCost: totalRate,
@@ -258,8 +323,11 @@ export default function RatesContent() {
           setError("No se encontraron tarifas para la ruta seleccionada.");
         }
       }
-    } catch (err: any) {
-      setError(err.message || "Error al conectar con el motor de tarifas");
+    } catch (err: unknown) {
+      setError(
+        (err instanceof Error ? err.message : "") ||
+          "Error al conectar con el motor de tarifas",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -675,22 +743,26 @@ export default function RatesContent() {
         />
       </div>
       {/* Content Area */}
-      {isDrawerOpen && (
-        <Suspense fallback={null}>
-          <AdvancedFiltersDrawer
-            isOpen={isDrawerOpen}
-            onClose={() => setIsDrawerOpen(false)}
-            availableCarriers={availableCarriers}
-            onApplyFilters={(filters) => {
-              setSelectedCarriers(filters.selectedCarriers);
-              setMaxTransitTime(filters.maxTransitTime);
-              setMaxCO2(filters.maxCO2);
-              setRequireDirect(filters.requireDirect);
-              setMaxPrice(filters.maxPrice);
-            }}
-          />
-        </Suspense>
-      )}
+      <AdvancedFiltersDrawer
+        isOpen={isDrawerOpen}
+        onClose={() => setIsDrawerOpen(false)}
+        availableCarriers={availableCarriers}
+        selectedCarriers={selectedCarriers}
+        maxAvailableTransit={maxAvailableTransit}
+        maxTransitTime={maxTransitTime}
+        maxAvailableCO2={maxAvailableCO2}
+        maxCO2={maxCO2}
+        requireDirect={requireDirect}
+        maxAvailablePrice={maxAvailablePrice}
+        maxPrice={maxPrice}
+        onApplyFilters={(filters) => {
+          setSelectedCarriers(filters.selectedCarriers);
+          setMaxTransitTime(filters.maxTransitTime);
+          setMaxCO2(filters.maxCO2);
+          setRequireDirect(filters.requireDirect);
+          setMaxPrice(filters.maxPrice);
+        }}
+      />
 
       <RateIngestionModal
         isOpen={ingestionOpen}

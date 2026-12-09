@@ -22,18 +22,29 @@ export const SysMetadataSchema = z.object({
 
 export type SysMetadata = z.infer<typeof SysMetadataSchema>;
 
-const extractRawData = (bo: any) => ({
+interface BpmnBusinessObject {
+  get?: (name: string) => unknown;
+  costHR?: unknown;
+  status?: unknown;
+  formKey?: unknown;
+  decisionRef?: unknown;
+  $type?: string;
+  name?: unknown;
+  $instanceOf?: (type: string) => boolean;
+}
+
+const extractRawData = (bo: BpmnBusinessObject) => ({
   costHR: bo.get ? bo.get("sys:costHR") : bo.costHR,
   status: bo.get ? bo.get("sys:status") : bo.status,
   formKey: bo.get ? bo.get("sys:formKey") : bo.formKey,
   decisionRef: bo.get ? bo.get("sys:decisionRef") : bo.decisionRef,
 });
 
-export function getValidatedMetadata(bo: any): SysMetadata {
+export function getValidatedMetadata(bo: BpmnBusinessObject): SysMetadata {
   return SysMetadataSchema.parse(extractRawData(bo));
 }
 
-export function safeGetMetadata(bo: any): SysMetadata {
+export function safeGetMetadata(bo: BpmnBusinessObject): SysMetadata {
   const result = SysMetadataSchema.safeParse(extractRawData(bo));
 
   if (!result.success) {
@@ -47,13 +58,14 @@ export function safeGetMetadata(bo: any): SysMetadata {
   return result.data;
 }
 
-export function validateProperty(key: string, value: any): any {
-  const schemaKey = key.startsWith("sys:") ? key.slice(4) : key;
-  const partialSchema = SysMetadataSchema.pick({
-    [schemaKey as any]: true,
-  } as any);
+export function validateProperty<K extends keyof SysMetadata>(
+  key: string,
+  value: unknown,
+): SysMetadata[K] {
+  const schemaKey = (key.startsWith("sys:") ? key.slice(4) : key) as K;
+  const fieldSchema = SysMetadataSchema.shape[schemaKey];
 
-  const result = partialSchema.safeParse({ [schemaKey]: value });
+  const result = fieldSchema.safeParse(value);
 
   if (!result.success) {
     const firstError =
@@ -61,5 +73,5 @@ export function validateProperty(key: string, value: any): any {
     throw new Error(firstError);
   }
 
-  return (result.data as any)[schemaKey];
+  return result.data as SysMetadata[K];
 }

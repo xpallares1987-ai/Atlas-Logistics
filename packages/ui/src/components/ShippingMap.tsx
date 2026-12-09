@@ -5,6 +5,30 @@ import { LogisticsOverlay } from "./LogisticsOverlay";
 
 import { useNominatimGeocoding } from "./hooks/useNominatimGeocoding";
 
+export interface ShippingShipment {
+  vesselLatitude?: number;
+  vesselLongitude?: number;
+  carrier?: string;
+  bookingReference?: string;
+  pol?: string;
+  pod?: string;
+  status: string;
+  coordinatesLastUpdated?: string | number | Date;
+}
+
+interface LiveVessel {
+  vesselId: string;
+  name: string;
+  lat: number;
+  lng: number;
+  heading: number;
+}
+
+type LeafletModule = typeof import("leaflet");
+type LeafletClusterModule = LeafletModule & {
+  markerClusterGroup: (options: Record<string, unknown>) => L.FeatureGroup;
+};
+
 /**
  * Advanced Shipping Map component with Marker Clustering support.
  * Consolidated from Shipment-Dashboard into @torre/ui.
@@ -13,14 +37,14 @@ export function ShippingMap({
   shipments = [],
   searchQuery = "",
 }: {
-  shipments?: any[];
+  shipments?: ShippingShipment[];
   searchQuery?: string;
 }) {
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const [leafletLoaded, setLeafletLoaded] = useState(false);
   const mapRef = useRef<L.Map | null>(null);
 
-  const [liveVessels, setLiveVessels] = useState<any[]>([]);
+  const [liveVessels, setLiveVessels] = useState<LiveVessel[]>([]);
   const liveVesselMarkersRef = useRef<Record<string, L.Marker>>({});
 
   useEffect(() => {
@@ -37,7 +61,9 @@ export function ShippingMap({
             return [...filtered, data.metadata];
           });
         }
-      } catch (e) {}
+      } catch {
+        // Ignore malformed SSE payload
+      }
     };
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     // SSE tickets expire after 60 s, so the browser's automatic reconnect would
@@ -66,7 +92,7 @@ export function ShippingMap({
 
   useEffect(() => {
     if (!mapRef.current) return;
-    const L = (window as any).L;
+    const L = (window as Window & { L?: LeafletModule }).L;
     if (!L) return;
 
     liveVessels.forEach((v) => {
@@ -167,18 +193,16 @@ export function ShippingMap({
   useEffect(() => {
     // Dynamic import to prevent SSR compilation failure on leaflet
     let isMounted = true;
-    let animationFrameId: number;
 
     const initMap = async () => {
       try {
         const L = await import("leaflet");
         // Expose L globally so leaflet.markercluster can augment it
         if (typeof window !== "undefined") {
-          (window as any).L = L;
+          (window as Window & { L?: LeafletModule }).L = L;
         }
 
         // Import leaflet styles dynamically
-        // @ts-ignore
         await import("leaflet/dist/leaflet.css");
 
         if (!isMounted || !mapContainerRef.current || mapRef.current) return;
@@ -203,15 +227,17 @@ export function ShippingMap({
         // Load marker cluster plugin and its CSS
         // Note: In a workspace setting, ensure 'leaflet.markercluster' is in dependencies
         await import("leaflet.markercluster");
-        // @ts-ignore
         await import("leaflet.markercluster/dist/MarkerCluster.css");
-        // @ts-ignore
         await import("leaflet.markercluster/dist/MarkerCluster.Default.css");
 
         // Apply dark-themed CARTO tile layout with API Key and OSM fallback
         const rawApiKey =
           (typeof import.meta !== "undefined" &&
-            (import.meta as any).env?.VITE_CARTO_API_KEY) ||
+            (
+              import.meta as ImportMeta & {
+                env?: Record<string, string | undefined>;
+              }
+            ).env?.VITE_CARTO_API_KEY) ||
           (typeof process !== "undefined" && process.env?.CARTO_API_KEY) ||
           "";
         const cartoApiKey =
@@ -239,7 +265,9 @@ export function ShippingMap({
         tileLayer.addTo(map);
 
         // Create a Marker Cluster Group for better UX
-        const clusterGroup = (L as any).markerClusterGroup({
+        const clusterGroup = (
+          L as unknown as LeafletClusterModule
+        ).markerClusterGroup({
           showCoverageOnHover: false,
           spiderfyOnMaxZoom: true,
           zoomToBoundsOnClick: true,
@@ -273,15 +301,7 @@ export function ShippingMap({
         // Add cluster group to map
         map.addLayer(clusterGroup);
 
-        // Draw dashed route lanes and place shipping vessel simulations
-        const activeVessels: {
-          marker: L.Marker;
-          path: number[][];
-          progress: number;
-          speed: number;
-          route: (typeof routes)[0];
-        }[] = [];
-
+        // Draw dashed route corridors
         routes.forEach((route) => {
           L.polyline(route.path as L.LatLngExpression[], {
             color: "#3b82f6",
@@ -289,38 +309,9 @@ export function ShippingMap({
             dashArray: "5, 10",
             opacity: 0.5,
           }).addTo(map);
-
-          // Ship simulation marker along the lane path (only if no real shipments available)
-          if (shipments.length === 0) {
-            const shipIcon = L.divIcon({
-              html: `<div class="relative">
-                       <div class="absolute inset-0 bg-blue-500 rounded-full animate-ping opacity-50"></div>
-                       <div style="font-size: 1.5rem; text-shadow: 0 0 15px #3b82f6; cursor: pointer; position: relative; z-index: 10;">🚢</div>
-                     </div>`,
-              className: "custom-ship-icon",
-              iconSize: [24, 24],
-              iconAnchor: [12, 12],
-            });
-
-            const marker = L.marker(route.path[0] as L.LatLngExpression, {
-              icon: shipIcon,
-            })
-              .bindPopup(
-                `<b>Vessel Transit</b><br/>En-route: ${route.from} ➔ ${route.to}<br/>Speed: 0.0 kts<br/>Heading: 000°`,
-              )
-              .addTo(map);
-
-            activeVessels.push({
-              marker,
-              path: route.path,
-              progress: 0,
-              speed: 0.001 + Math.random() * 0.001,
-              route,
-            });
-          }
         });
 
-        // Plot real live shipments if available
+        // Plot live shipments only when backed by real telemetry coordinates
         if (shipments.length > 0) {
           shipments.forEach((shipment) => {
             if (
@@ -337,17 +328,13 @@ export function ShippingMap({
                 iconAnchor: [12, 12],
               });
 
-              // Mock some speed/heading if not fully available
-              const mockSpeed = (15 + Math.random() * 5).toFixed(1);
-
               const popupContent = `
                 <div style="font-family: sans-serif; font-size: 12px;">
                   <b style="font-size: 14px; color: #1e293b;">Live Vessel (${shipment.carrier})</b><br/>
                   <span style="color: #64748b;">Ref: ${shipment.bookingReference}</span><br/><br/>
                   <b>Route:</b> ${shipment.pol} ➔ ${shipment.pod}<br/>
                   <b>Status:</b> <span style="color: #3b82f6;">${shipment.status.replace(/_/g, " ")}</span><br/>
-                  <b>Speed:</b> ${mockSpeed} kts<br/>
-                  <b>Updated:</b> ${shipment.coordinatesLastUpdated ? new Date(shipment.coordinatesLastUpdated).toLocaleString() : "Just now"}
+                  <b>Updated:</b> ${shipment.coordinatesLastUpdated ? new Date(shipment.coordinatesLastUpdated).toLocaleString() : "Telemetry active"}
                 </div>
               `;
 
@@ -364,51 +351,6 @@ export function ShippingMap({
           });
         }
 
-        let lastTime = performance.now();
-        const animate = (time: number) => {
-          if (!isMounted) return;
-          const delta = time - lastTime;
-          lastTime = time;
-
-          activeVessels.forEach((vessel) => {
-            vessel.progress += vessel.speed * (delta / 16);
-            if (vessel.progress >= vessel.path.length - 1) {
-              vessel.progress = 0; // Loop the simulation
-            }
-
-            const index = Math.floor(vessel.progress);
-            const nextIndex = index + 1;
-            const fraction = vessel.progress - index;
-
-            const startNode = vessel.path[index];
-            const endNode = vessel.path[nextIndex];
-
-            const lat = startNode[0] + (endNode[0] - startNode[0]) * fraction;
-            const lng = startNode[1] + (endNode[1] - startNode[1]) * fraction;
-
-            vessel.marker.setLatLng([lat, lng] as L.LatLngExpression);
-
-            // Calculate heading
-            const latDiff = endNode[0] - startNode[0];
-            const lngDiff = endNode[1] - startNode[1];
-            let heading = Math.atan2(lngDiff, latDiff) * (180 / Math.PI);
-            if (heading < 0) heading += 360;
-            const headingStr = Math.round(heading).toString().padStart(3, "0");
-
-            // Mock speed telemetry (base 15-20 knots + small fluctuation)
-            const baseSpeed = 15 + vessel.speed * 1000;
-            const mockSpeed = (baseSpeed + Math.sin(time / 1000) * 1.5).toFixed(
-              1,
-            );
-
-            const popupContent = `<b>Vessel Transit</b><br/>En-route: ${vessel.route.from} ➔ ${vessel.route.to}<br/>Speed: ${mockSpeed} kts<br/>Heading: ${headingStr}°`;
-            vessel.marker.setPopupContent(popupContent);
-          });
-
-          animationFrameId = requestAnimationFrame(animate);
-        };
-        animationFrameId = requestAnimationFrame(animate);
-
         setLeafletLoaded(true);
       } catch (err) {
         console.error("Failed to load Leaflet:", err);
@@ -419,7 +361,6 @@ export function ShippingMap({
 
     return () => {
       isMounted = false;
-      if (animationFrameId) cancelAnimationFrame(animationFrameId);
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;

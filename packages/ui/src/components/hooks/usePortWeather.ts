@@ -90,8 +90,12 @@ export function usePortWeather(lat: number, lon: number) {
           icon,
           timestamp: Date.now(),
         });
-      } catch (err: any) {
-        if (mounted) setError(err.message);
+      } catch (err: unknown) {
+        if (mounted) {
+          setError(
+            err instanceof Error ? err.message : "Failed to fetch weather",
+          );
+        }
       } finally {
         if (mounted) setLoading(false);
       }

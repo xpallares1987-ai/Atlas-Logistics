@@ -1,4 +1,5 @@
-// @ts-nocheck
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import { FreightRate, TranslationSet } from "../types";
 import { formatCurrency } from "./currency.service";
 
@@ -55,7 +56,9 @@ export async function generateExecutiveReport(
   });
 
   // Comparison Table
-  const lastY = (doc as any).lastAutoTable?.finalY || 50;
+  const lastY =
+    (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable
+      ?.finalY || 50;
   doc.text("Carrier Comparison Details", 14, lastY + 15);
 
   const tableData = rates.map((r) => [
@@ -190,7 +193,9 @@ export async function generateCustomerQuote(
   });
 
   // Terms and Conditions
-  const lastY = (doc as any).lastAutoTable?.finalY || 150;
+  const lastY =
+    (doc as jsPDF & { lastAutoTable?: { finalY?: number } }).lastAutoTable
+      ?.finalY || 150;
   doc.setFontSize(8);
   doc.setTextColor(100);
   doc.text("Terms and Conditions:", 14, lastY + 20);

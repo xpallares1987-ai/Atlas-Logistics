@@ -20,8 +20,13 @@ const data = {
   ],
 };
 
+export interface LogisticsSankeyData {
+  nodes: Array<{ name: string }>;
+  links: Array<{ source: number; target: number; value: number }>;
+}
+
 export interface LogisticsSankeyProps {
-  data?: any;
+  data?: LogisticsSankeyData;
 }
 
 export const LogisticsSankey: React.FC<LogisticsSankeyProps> = ({
@@ -29,8 +34,8 @@ export const LogisticsSankey: React.FC<LogisticsSankeyProps> = ({
 }) => {
   const [selectedNode, setSelectedNode] = React.useState<string | null>(null);
 
-  const handleNodeClick = (node: any) => {
-    console.log("Sankey Node clicked:", node.name);
+  const handleNodeClick = (node: { name?: string }) => {
+    if (!node.name) return;
     setSelectedNode(node.name === selectedNode ? null : node.name);
   };
 

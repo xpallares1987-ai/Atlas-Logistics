@@ -9,6 +9,7 @@ import { state } from "../state";
 import { getDiagramXml } from "../services/xml-service";
 import { on } from "@atlas/shared";
 import { Toast } from "@atlas/ui";
+import { showConfirmDialog, showPromptDialog } from "./dialog";
 
 interface RemoteDiagramVersion {
   id: string;
@@ -70,7 +71,12 @@ export function initVersionHistory() {
 
   on(saveBtn, "click", async () => {
     if (!state.modeler || !state.activeTabId) return;
-    const label = prompt("Enter a label for this version:");
+    const label = await showPromptDialog({
+      title: "Save Version",
+      message: "Enter a label for this version:",
+      placeholder: "e.g. Initial checkpoint",
+      confirmLabel: "Save",
+    });
     if (label === null) return;
 
     const xml = await getDiagramXml(state.modeler);
@@ -166,11 +172,15 @@ export async function refreshVersions() {
       restoreBtn.textContent = "Restore";
 
       on(restoreBtn, "click", async () => {
-        if (
-          confirm(
+        const confirmed = await showConfirmDialog({
+          title: "Restore Version",
+          message:
             "Are you sure you want to restore this version? Unsaved current changes will be lost.",
-          )
-        ) {
+          confirmLabel: "Restore",
+          cancelLabel: "Cancel",
+          destructive: true,
+        });
+        if (confirmed) {
           await loadDiagramInNewTab(
             state,
             v.xmlContent,

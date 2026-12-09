@@ -1,5 +1,4 @@
-// @ts-nocheck
-import React, { useState, useMemo, Suspense, lazy } from "react";
+import { useState, useMemo } from "react";
 import {
   Ship,
   AlertCircle,
@@ -15,28 +14,67 @@ import {
   Zap,
   Truck,
   Navigation,
-  Leaf,
 } from "lucide-react";
 import { Loader2 } from "lucide-react";
-import { QuoteBookingModal } from "@atlas/ui";
+import RfqGeneratorModal from "./Modal/RfqGenerator";
+import DrayageRouteModal, {
+  type DrayageRouteQuote,
+} from "./Modal/DrayageRoute";
+import { QuoteBookingModal, type QuoteDrayageInfo } from "@atlas/ui";
 import { useAppStore } from "../store";
-import { drizzleRateService } from "../services/drizzle-rate.service";
+
+export interface RateTableSurcharge {
+  name: string;
+  amount: number;
+}
+
+export interface RateTableItem {
+  id: string;
+  quoteNumber?: string;
+  pol?: string;
+  pod?: string;
+  origin?: string;
+  originPort?: string;
+  destination?: string;
+  destinationPort?: string;
+  carrier: string | { name?: string };
+  carrierName?: string;
+  containerType?: string;
+  equipment?: string;
+  currency?: string;
+  rate?: number;
+  totalCost: number;
+  baseOceanFreight: number;
+  baseFreightCost?: number;
+  oceanTotalCost?: number;
+  transit?: number;
+  transitTimeDays?: number;
+  isDirect?: boolean;
+  co2Emissions?: number;
+  hasDrayage?: boolean;
+  drayageCostUsd?: number;
+  drayageQuote?: DrayageRouteQuote | null;
+  destinationAddressId?: string;
+  validTo?: string;
+  validityDate?: string;
+  surcharges?: RateTableSurcharge[];
+}
 
 const RfqGeneratorModal = lazy(() => import("./Modal/RfqGenerator"));
 const DrayageRouteModal = lazy(() => import("./Modal/DrayageRoute"));
 
 interface RateTableProps {
-  rates: any[];
+  rates: RateTableItem[];
   isLoading?: boolean;
-  error?: any;
+  error?: string | null;
   includeDrayage?: boolean;
-  drayageQuote?: any;
+  drayageQuote?: DrayageRouteQuote | null;
 }
 
 export default function RateTable({
   rates,
   isLoading,
-  error,
+  error: _error,
   includeDrayage,
   drayageQuote,
 }: RateTableProps) {
@@ -58,36 +96,11 @@ export default function RateTable({
   const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
 
   const [expandedRowId, setExpandedRowId] = useState<string | null>(null);
-  const [isBooking, setIsBooking] = useState<string | null>(null);
-  const [rfqRate, setRfqRate] = useState<any | null>(null);
-  const [drawerRate, setDrawerRate] = useState<any | null>(null);
-  const [routeModalQuote, setRouteModalQuote] = useState<any | null>(null);
-
-  const handleBookingConfirm = async (bookingData: any) => {
-    const rateId = bookingData.id;
-    setIsBooking(rateId);
-    try {
-      const customerId = "11111111-1111-1111-1111-111111111111"; // Default Corporate Client
-
-      const savedBooking = await drizzleRateService.saveBooking(
-        bookingData,
-        customerId,
-      );
-
-      if (!bookedRates.find((r) => r.id === rateId)) {
-        addToCart({
-          ...bookingData,
-          bookingReference: savedBooking?.referenceNumber,
-        } as any);
-      }
-      return savedBooking;
-    } catch (error) {
-      console.error("Failed to book shipment:", error);
-      throw error;
-    } finally {
-      setIsBooking(null);
-    }
-  };
+  const [isBooking] = useState<string | null>(null);
+  const [rfqRate, setRfqRate] = useState<RateTableItem | null>(null);
+  const [drawerRate, setDrawerRate] = useState<RateTableItem | null>(null);
+  const [routeModalQuote, setRouteModalQuote] =
+    useState<DrayageRouteQuote | null>(null);
 
   const convertAmount = (amount: number, baseCurrency: string) => {
     if (baseCurrency === activeCurrency) return amount;
@@ -135,11 +148,11 @@ export default function RateTable({
     result.sort((a, b) => {
       const aVal =
         sortKey === "total"
-          ? convertAmount(a.totalCost, a.currency)
+          ? convertAmount(a.totalCost, a.currency || "USD")
           : a[sortKey];
       const bVal =
         sortKey === "total"
-          ? convertAmount(b.totalCost, b.currency)
+          ? convertAmount(b.totalCost, b.currency || "USD")
           : b[sortKey];
 
       if (aVal < bVal) return sortOrder === "asc" ? -1 : 1;
@@ -428,8 +441,8 @@ export default function RateTable({
                     <span className="text-sm font-bold text-slate-300 font-mono">
                       {activeCurrency}{" "}
                       {convertAmount(
-                        rate.baseFreightCost,
-                        rate.currency,
+                        rate.baseFreightCost || 0,
+                        rate.currency || "USD",
                       ).toLocaleString()}
                     </span>
                   </div>
@@ -447,8 +460,8 @@ export default function RateTable({
                       <span className="text-xs font-black">
                         + {activeCurrency}{" "}
                         {convertAmount(
-                          rate.totalCost - rate.baseFreightCost,
-                          rate.currency,
+                          rate.totalCost - (rate.baseFreightCost || 0),
+                          rate.currency || "USD",
                         ).toLocaleString()}
                       </span>
                       {isExpanded ? (
@@ -468,7 +481,7 @@ export default function RateTable({
                         {activeCurrency}{" "}
                         {convertAmount(
                           rate.totalCost,
-                          rate.currency,
+                          rate.currency || "USD",
                         ).toLocaleString()}
                       </span>
                     </div>
@@ -530,40 +543,45 @@ export default function RateTable({
                       Surcharge Breakdown
                     </h4>
                     <div className="space-y-4">
-                      {rate.surcharges.map((s: any, i: number) => {
-                        const amount = convertAmount(s.amount, rate.currency);
-                        const total = convertAmount(
-                          rate.totalCost,
-                          rate.currency,
-                        );
-                        const percentage =
-                          Math.round((amount / total) * 100) || 0;
+                      {rate.surcharges.map(
+                        (s: RateTableSurcharge, i: number) => {
+                          const amount = convertAmount(
+                            s.amount,
+                            rate.currency || "USD",
+                          );
+                          const total = convertAmount(
+                            rate.totalCost,
+                            rate.currency || "USD",
+                          );
+                          const percentage =
+                            Math.round((amount / total) * 100) || 0;
 
-                        return (
-                          <div
-                            key={i}
-                            className="flex items-center gap-4 sm:gap-6"
-                          >
-                            <span className="w-24 sm:w-32 text-xs font-black text-slate-300 uppercase tracking-wider">
-                              {s.name}
-                            </span>
-                            <div className="flex-1 h-2.5 sm:h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700/50 shadow-inner">
-                              <div
-                                className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full shadow-[0_0_10px_rgba(79,70,229,0.5)] relative"
-                                style={{ width: `${percentage}%` }}
-                              >
-                                <div className="absolute top-0 left-0 right-0 h-px bg-white/30" />
-                              </div>
-                            </div>
-                            <span className="w-24 sm:w-32 text-right text-sm font-mono font-black text-slate-200">
-                              {activeCurrency} {amount.toLocaleString()}{" "}
-                              <span className="text-slate-500 text-[10px] font-bold ml-1">
-                                ({percentage}%)
+                          return (
+                            <div
+                              key={i}
+                              className="flex items-center gap-4 sm:gap-6"
+                            >
+                              <span className="w-24 sm:w-32 text-xs font-black text-slate-300 uppercase tracking-wider">
+                                {s.name}
                               </span>
-                            </span>
-                          </div>
-                        );
-                      })}
+                              <div className="flex-1 h-2.5 sm:h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700/50 shadow-inner">
+                                <div
+                                  className="h-full bg-gradient-to-r from-indigo-600 to-indigo-400 rounded-full shadow-[0_0_10px_rgba(79,70,229,0.5)] relative"
+                                  style={{ width: `${percentage}%` }}
+                                >
+                                  <div className="absolute top-0 left-0 right-0 h-px bg-white/30" />
+                                </div>
+                              </div>
+                              <span className="w-24 sm:w-32 text-right text-sm font-mono font-black text-slate-200">
+                                {activeCurrency} {amount.toLocaleString()}{" "}
+                                <span className="text-slate-500 text-[10px] font-bold ml-1">
+                                  ({percentage}%)
+                                </span>
+                              </span>
+                            </div>
+                          );
+                        },
+                      )}
                     </div>
 
                     {/* Drayage Port-to-Door Breakdown Card */}
@@ -578,7 +596,7 @@ export default function RateTable({
                             type="button"
                             onClick={() =>
                               setRouteModalQuote(
-                                rate.drayageQuote || drayageQuote,
+                                (rate.drayageQuote || drayageQuote) ?? null,
                               )
                             }
                             className="px-3 py-1.5 rounded-xl bg-indigo-600/30 hover:bg-indigo-600 text-indigo-300 hover:text-white border border-indigo-500/40 text-xs font-bold transition-all flex items-center gap-1.5 shadow-md w-fit cursor-pointer"
@@ -621,12 +639,12 @@ export default function RateTable({
                             </span>
                             <span className="text-emerald-400 font-mono font-bold block mt-0.5">
                               €
-                              {(
+                              {Number(
                                 (rate.drayageQuote || drayageQuote)
                                   ?.totalGrossCost ||
-                                (rate.drayageQuote || drayageQuote)
-                                  ?.totalGross ||
-                                0
+                                  (rate.drayageQuote || drayageQuote)
+                                    ?.totalGross ||
+                                  0,
                               ).toFixed(2)}{" "}
                               EUR
                             </span>
@@ -706,7 +724,7 @@ export default function RateTable({
             id: drawerRate.id,
             quoteNumber:
               drawerRate.quoteNumber ||
-              `QT-2026-${Math.floor(10000 + Math.random() * 90000)}`,
+              `QT-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
             origin: drawerRate.origin || drawerRate.originPort || "CNSHA",
             destination:
               drawerRate.destination || drawerRate.destinationPort || "ESBCN",
@@ -726,11 +744,13 @@ export default function RateTable({
             currency: activeCurrency || drawerRate.currency || "USD",
             transitDays: drawerRate.transitTimeDays || drawerRate.transit || 28,
             validTo: drawerRate.validTo || "2026-12-31",
-            drayageQuote: drawerRate.drayageQuote || drayageQuote || null,
+            drayageQuote: (drawerRate.drayageQuote ||
+              drayageQuote ||
+              null) as QuoteDrayageInfo | null,
             drayageDestinationAddressId:
               drawerRate.destinationAddressId ||
               drayageQuote?.destinationAddressId ||
-              null,
+              undefined,
           }}
           onClose={() => setDrawerRate(null)}
           onSuccess={(result) => {

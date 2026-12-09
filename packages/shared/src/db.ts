@@ -33,7 +33,7 @@ export interface DbSyncJob {
   id?: number;
   entity: string; // e.g., 'shipments', 'warehouseTraffic'
   action: "CREATE" | "UPDATE" | "DELETE";
-  payload: any;
+  payload: object;
   status: "PENDING" | "COMPLETED" | "FAILED";
   createdAt: number;
 }

@@ -52,7 +52,7 @@ export interface AddressModalProps {
   isOpen: boolean;
   onClose: () => void;
   addressToEdit?: AddressFormData | null;
-  onSuccess?: (savedAddress: any) => void;
+  onSuccess?: (savedAddress: Record<string, unknown>) => void;
   companyId?: string;
   canManageCorporateGroups?: boolean;
   corporateGroups?: CorporateGroupOption[];
