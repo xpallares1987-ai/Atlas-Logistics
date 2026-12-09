@@ -45,6 +45,8 @@ export interface StationAccessValidationResult {
 // In-memory cache for resolved stations to avoid duplicate DB queries per request
 const stationCache = new Map<string, StationContext | null>();
 const CACHE_TTL_MS = 60_000;
+/** The header is read before authentication, so the cache must stay bounded. */
+const CACHE_MAX_ENTRIES = 500;
 let lastCacheReset = Date.now();
 
 function getCachedStation(key: string): StationContext | null | undefined {
@@ -55,6 +57,19 @@ function getCachedStation(key: string): StationContext | null | undefined {
   }
   return stationCache.get(key);
 }
+
+function cacheStation(key: string, value: StationContext | null): void {
+  // Unknown codes are cached too, so a flood of random headers would grow
+  // the map; drop the oldest entry once the bound is reached.
+  if (stationCache.size >= CACHE_MAX_ENTRIES && !stationCache.has(key)) {
+    const oldest = stationCache.keys().next().value;
+    if (oldest !== undefined) stationCache.delete(oldest);
+  }
+  stationCache.set(key, value);
+}
+
+/** Station codes, UN/LOCODEs, IATA codes and branch ids are all short. */
+const MAX_STATION_HEADER_LENGTH = 64;
 
 // ============================================================================
 // 2. GLOBAL FASTIFY ON_REQUEST HOOK
@@ -85,6 +100,11 @@ export async function stationContextHook(
   }
 
   request.rawStationHeader = rawCode;
+  if (rawCode.length > MAX_STATION_HEADER_LENGTH) {
+    request.stationContext = null;
+    request.stationResolutionFailed = true;
+    return;
+  }
   const cacheKey = rawCode.toUpperCase();
   const cached = getCachedStation(cacheKey);
 
@@ -121,11 +141,11 @@ export async function stationContextHook(
     if (found.length > 0) {
       request.stationContext = found[0];
       request.stationResolutionFailed = false;
-      stationCache.set(cacheKey, found[0]);
+      cacheStation(cacheKey, found[0]);
     } else {
       request.stationContext = null;
       request.stationResolutionFailed = true;
-      stationCache.set(cacheKey, null);
+      cacheStation(cacheKey, null);
     }
   } catch {
     request.stationContext = null;

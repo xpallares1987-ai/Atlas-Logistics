@@ -71,6 +71,16 @@ const adminDbRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         .status(403)
         .send({ error: "Forbidden: ADMIN role required" });
     }
+    // Schema changes in production go through versioned migrations only
+    // (`pnpm run db:migrate`), so `audit:ddl-drift` keeps matching the live
+    // database. The table designer stays available in development.
+    if (request.method !== "GET" && process.env.NODE_ENV === "production") {
+      return reply.status(403).send({
+        error:
+          "Runtime DDL is disabled in production; add a Drizzle migration instead",
+        code: "RUNTIME_DDL_DISABLED",
+      });
+    }
   });
 
   // Get full schema

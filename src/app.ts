@@ -179,7 +179,10 @@ app.addHook("onSend", async (request, reply, payload) => {
   return payload;
 });
 
-// Gracefully handle empty application/json payloads without throwing 400 FST_ERR_CTP_EMPTY_JSON_BODY
+// Gracefully handle empty application/json payloads without throwing 400 FST_ERR_CTP_EMPTY_JSON_BODY.
+// Non-empty bodies go through Fastify's own JSON parser, which rejects
+// `__proto__` and `constructor.prototype` keys (prototype poisoning).
+const defaultJsonParser = app.getDefaultJsonParser("error", "error");
 app.addContentTypeParser(
   "application/json",
   { parseAs: "string" },
@@ -189,11 +192,7 @@ app.addContentTypeParser(
       done(null, {});
       return;
     }
-    try {
-      done(null, JSON.parse(body));
-    } catch (err) {
-      done(err as Error, undefined);
-    }
+    defaultJsonParser(req, body, done);
   },
 );
 
