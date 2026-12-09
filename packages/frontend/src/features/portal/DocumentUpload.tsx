@@ -121,10 +121,7 @@ export function DocumentUpload({ shipmentId }: { shipmentId: string }) {
               </p>
             </div>
           ) : (
-            <div
-              onClick={() => fileInputRef.current?.click()}
-              className={`rounded-xl transition-colors cursor-pointer flex flex-col items-center justify-center ${isUploading ? "opacity-50" : "hover:bg-slate-100"}`}
-            >
+            <>
               <Input
                 type="file"
                 ref={fileInputRef}
@@ -132,20 +129,27 @@ export function DocumentUpload({ shipmentId }: { shipmentId: string }) {
                 onChange={handleFileChange}
                 disabled={isUploading}
               />
-              {isUploading ? (
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mb-3"></div>
-              ) : (
-                <UploadCloud className="w-8 h-8 text-slate-400 mb-3" />
-              )}
-              <p className="text-sm font-bold text-slate-700">
-                {isUploading
-                  ? "Uploading..."
-                  : "Click or Drag & Drop to upload more files"}
-              </p>
-              <p className="text-xs text-slate-500 mt-1">
-                Commercial Invoice, Packing List, PO
-              </p>
-            </div>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+                className={`w-full rounded-xl transition-colors cursor-pointer flex flex-col items-center justify-center ${isUploading ? "opacity-50" : "hover:bg-slate-100"}`}
+              >
+                {isUploading ? (
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600 mb-3"></div>
+                ) : (
+                  <UploadCloud className="w-8 h-8 text-slate-400 mb-3" />
+                )}
+                <p className="text-sm font-bold text-slate-700">
+                  {isUploading
+                    ? "Uploading..."
+                    : "Click or Drag & Drop to upload more files"}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Commercial Invoice, Packing List, PO
+                </p>
+              </button>
+            </>
           )}
         </div>
       </div>

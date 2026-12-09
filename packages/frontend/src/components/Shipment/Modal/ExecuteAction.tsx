@@ -21,6 +21,7 @@ export const ExecuteAction: React.FC<ExecuteActionModalProps> = ({
     <div className="fixed inset-0 z-50 overflow-hidden">
       {/* Backdrop */}
       <div
+        role="presentation"
         className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />

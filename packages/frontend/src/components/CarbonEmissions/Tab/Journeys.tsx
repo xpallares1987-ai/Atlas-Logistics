@@ -112,7 +112,15 @@ export function Journeys({
             return (
               <div
                 key={calc.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => onSelectCalculation(calc)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectCalculation(calc);
+                  }
+                }}
                 className={`p-4 rounded-xl border transition cursor-pointer text-left ${
                   isSelected
                     ? "bg-emerald-950/40 border-emerald-500/50 shadow-lg shadow-emerald-950/50"

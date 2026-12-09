@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
 import { authFetch } from "../lib/api";
+import { requestConfirm } from "../store/useUiFeedbackStore";
 import {
   Activity,
   AlertCircle,
@@ -136,12 +137,14 @@ export default function ControlPlaneModule() {
 
   // Rebuild all projections
   const handleRebuildProjections = async () => {
-    if (
-      !window.confirm(
+    const confirmed = await requestConfirm({
+      title: "Rebuild CQRS Projections",
+      message:
         "Trigger authoritative rebuild of all CQRS read model projections?",
-      )
-    )
-      return;
+      confirmLabel: "Rebuild Projections",
+      tone: "warning",
+    });
+    if (!confirmed) return;
 
     try {
       setRebuilding(true);

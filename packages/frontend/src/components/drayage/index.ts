@@ -20,3 +20,5 @@ export {
   ShipmentDrayageDrawer as ShipmentDetails,
   type DrayageShipment,
 } from "./Drawer/ShipmentDetails";
+export { DispatchBoardTab } from "./Tab/DispatchBoard";
+export { HauliersTab, type HaulierDirectoryEntry } from "./Tab/Hauliers";

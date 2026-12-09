@@ -326,7 +326,15 @@ export default function MyWorkQueueModule() {
                 return (
                   <div
                     key={item.workItemId}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => handleSelectCard(item)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleSelectCard(item);
+                      }
+                    }}
                     className={`p-4 rounded-2xl border cursor-pointer transition-all space-y-3 ${
                       isSelected
                         ? "bg-slate-900 border-indigo-500 shadow-xl shadow-indigo-500/10 ring-1 ring-indigo-500/30"

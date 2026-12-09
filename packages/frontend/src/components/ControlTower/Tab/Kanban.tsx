@@ -70,7 +70,15 @@ export const Kanban: React.FC<ControlTowerKanbanTabProps> = ({
                 colIncidents.map((inc) => (
                   <div
                     key={inc.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onSelectIncident(inc)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectIncident(inc);
+                      }
+                    }}
                     className={`p-3 rounded-lg border text-xs cursor-pointer hover:border-slate-500 transition-all ${col.color}`}
                   >
                     <div className="flex items-center justify-between">

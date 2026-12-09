@@ -51,7 +51,15 @@ export function CertificatesClaims({
           {certificates.map((c) => (
             <div
               key={c.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectCert(c)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectCert(c);
+                }
+              }}
               className={`p-4 rounded-xl border cursor-pointer transition-all ${
                 selectedCert.id === c.id
                   ? "bg-sky-500/10 border-sky-500/40 shadow-lg shadow-sky-500/5"

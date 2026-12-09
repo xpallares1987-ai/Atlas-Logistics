@@ -81,12 +81,13 @@ export const TopNavbar: React.FC<TopNavbarProps> = ({ setMobileMenuOpen }) => {
             <div className="absolute top-full right-0 mt-2 w-80 bg-white rounded-xl shadow-2xl border border-slate-200 z-50 overflow-hidden">
               <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50">
                 <h3 className="font-bold text-slate-800">Notifications</h3>
-                <span
+                <button
+                  type="button"
                   onClick={markAllNotificationsAsRead}
                   className="text-xs text-indigo-600 cursor-pointer hover:underline font-medium"
                 >
                   Mark all as read
-                </span>
+                </button>
               </div>
               <div className="max-h-96 overflow-y-auto">
                 {notifications.length === 0 ? (

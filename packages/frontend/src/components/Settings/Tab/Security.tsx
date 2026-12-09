@@ -227,7 +227,6 @@ export const Security: React.FC = () => {
                 placeholder="Contraseña actual"
                 value={stepUpPassword}
                 onChange={(e) => setStepUpPassword(e.target.value)}
-                autoFocus
               />
               {stepUpError && (
                 <p className="text-xs font-semibold text-rose-600 dark:text-rose-400 flex items-center gap-1 mt-1">

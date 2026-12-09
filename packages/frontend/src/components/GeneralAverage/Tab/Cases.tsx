@@ -27,7 +27,15 @@ export function Cases({ cases, selectedCase, onSelectCase }: CasesProps) {
           {cases.map((c) => (
             <div
               key={c.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectCase(c)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectCase(c);
+                }
+              }}
               className={`p-4 rounded-xl border cursor-pointer transition-all ${
                 selectedCase.id === c.id
                   ? "bg-rose-500/10 border-rose-500/40 shadow-lg shadow-rose-500/5"

@@ -18,6 +18,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { MARITIME_TEMPLATES, MaritimeTemplate } from "./maritime-templates";
+import { notify, requestConfirm } from "../store/useUiFeedbackStore";
 
 export default function WorkflowManagerModule() {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -103,15 +104,22 @@ export default function WorkflowManagerModule() {
       handleZoomFit();
     } catch (err) {
       console.error("Error al cargar la plantilla:", err);
-      alert("No se pudo cargar la plantilla seleccionada.");
+      notify.error(
+        "No se pudo cargar la plantilla seleccionada.",
+        "Workflow BPMN",
+      );
     }
   };
 
-  const handleResetDiagram = () => {
-    if (
-      window.confirm("¿Deseas reiniciar el diagrama a la plantilla FCL base?")
-    ) {
-      handleSelectTemplate(MARITIME_TEMPLATES[0]);
+  const handleResetDiagram = async () => {
+    const confirmed = await requestConfirm({
+      title: "Reiniciar Diagrama BPMN",
+      message: "¿Deseas reiniciar el diagrama a la plantilla FCL base?",
+      confirmLabel: "Reiniciar",
+      tone: "warning",
+    });
+    if (confirmed) {
+      await handleSelectTemplate(MARITIME_TEMPLATES[0]);
     }
   };
 
@@ -215,11 +223,14 @@ ${activeTemplate.milestones.map((m, i) => `${i + 1}. **${m}**`).join("\n")}
         setSaveSuccess(true);
         setTimeout(() => setSaveSuccess(false), 3000);
       } else {
-        alert("Error al guardar el flujo de trabajo en el servidor.");
+        notify.error(
+          "Error al guardar el flujo de trabajo en el servidor.",
+          "Workflow BPMN",
+        );
       }
     } catch (err) {
       console.error(err);
-      alert("Error al conectar con la API de BPMN.");
+      notify.error("Error al conectar con la API de BPMN.", "Workflow BPMN");
     } finally {
       setIsSaving(false);
     }
@@ -406,12 +417,20 @@ ${activeTemplate.milestones.map((m, i) => `${i + 1}. **${m}**`).join("\n")}
               {MARITIME_TEMPLATES.map((tmpl) => (
                 <div
                   key={tmpl.id}
+                  role="button"
+                  tabIndex={0}
                   className={`p-4 rounded-xl border transition-all cursor-pointer ${
                     activeTemplate.id === tmpl.id
                       ? "bg-indigo-950/40 border-indigo-500 shadow-lg shadow-indigo-950/50"
                       : "bg-slate-950/60 border-slate-800/80 hover:border-slate-700 hover:bg-slate-800/40"
                   }`}
                   onClick={() => handleSelectTemplate(tmpl)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      handleSelectTemplate(tmpl);
+                    }
+                  }}
                 >
                   <div className="flex items-start justify-between gap-4 mb-2">
                     <div>

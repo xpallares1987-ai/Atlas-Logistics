@@ -49,7 +49,15 @@ export function Declarations({
           {shipments.map((s) => (
             <div
               key={s.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectShipment(s)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectShipment(s);
+                }
+              }}
               className={`p-4 rounded-xl border cursor-pointer transition-all ${
                 selectedShipment.id === s.id
                   ? "bg-amber-500/10 border-amber-500/40 shadow-lg shadow-amber-500/5"

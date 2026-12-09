@@ -21,6 +21,7 @@ import {
 import { authFetch } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
 import { useAppStore, canManageCorporateGroups } from "../store/useAppStore";
+import { requestConfirm } from "../store/useUiFeedbackStore";
 import {
   AddressCard,
   type AddressRecord,
@@ -126,11 +127,14 @@ export default function AddressesHubModule() {
 
   // Delete address
   const handleDeleteAddress = async (id: string, name: string) => {
-    if (
-      !window.confirm(
-        `¿Está seguro de que desea eliminar la dirección de "${name}" y todos sus contactos asociados?`,
-      )
-    ) {
+    const confirmed = await requestConfirm({
+      title: "Eliminar dirección",
+      message: `¿Está seguro de que desea eliminar la dirección de "${name}" y todos sus contactos asociados?`,
+      confirmLabel: "Eliminar",
+      cancelLabel: "Cancelar",
+      tone: "danger",
+    });
+    if (!confirmed) {
       return;
     }
 

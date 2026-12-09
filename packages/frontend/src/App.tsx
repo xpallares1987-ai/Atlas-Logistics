@@ -15,6 +15,7 @@ import { AppRoutes } from "./components/layout/AppRoutes";
 
 import { AuthProvider } from "./contexts/AuthContext";
 import { useNotificationsWebSocket } from "./hooks/useNotificationsWebSocket";
+import { UiFeedbackHost } from "./components/common/UiFeedbackHost";
 
 const DEFAULT_SPEED_INSIGHTS_DSN = "pVDDrvdEnPaWq0YIX5kHGQVLwpj";
 
@@ -88,6 +89,7 @@ export default function App() {
           <GlobalNavigationListener />
           <RouteAwareSpeedInsights />
           <VercelAnalytics />
+          <UiFeedbackHost />
           <div
             className={`flex h-screen font-sans overflow-hidden ${theme === "dark" ? "dark bg-slate-950 text-white" : "bg-slate-50 text-slate-900"}`}
           >

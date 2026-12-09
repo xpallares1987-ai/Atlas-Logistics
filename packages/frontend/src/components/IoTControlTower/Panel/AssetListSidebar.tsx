@@ -50,7 +50,15 @@ export function AssetListSidebar({
           return (
             <div
               key={asset.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectAsset(asset.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectAsset(asset.id);
+                }
+              }}
               className={`p-4 rounded-xl border transition cursor-pointer ${
                 isSelected
                   ? "bg-cyan-950/40 border-cyan-500/50 shadow-lg"

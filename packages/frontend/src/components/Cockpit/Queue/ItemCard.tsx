@@ -40,7 +40,15 @@ export const ItemCard: React.FC<ItemCardProps> = ({
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => onSelect(item)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelect(item);
+        }
+      }}
       className={`p-4 rounded-xl border transition cursor-pointer relative ${
         isSelected
           ? "bg-slate-900 border-indigo-500 shadow-lg shadow-indigo-950/50"
