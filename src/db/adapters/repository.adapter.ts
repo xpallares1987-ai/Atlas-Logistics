@@ -178,6 +178,9 @@ export class SqliteLibsqlRepositoryAdapter implements IDatabaseRepositoryAdapter
     await this.client.execute("PRAGMA journal_mode = WAL;");
     await this.client.execute("PRAGMA synchronous = NORMAL;");
     await this.client.execute("PRAGMA foreign_keys = ON;");
+    await this.client.execute("PRAGMA temp_store = MEMORY;");
+    await this.client.execute("PRAGMA cache_size = -64000;");
+    await this.client.execute("PRAGMA wal_autocheckpoint = 1000;");
   }
 
   async disconnect(): Promise<void> {

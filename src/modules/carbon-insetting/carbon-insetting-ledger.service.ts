@@ -69,22 +69,32 @@ export class CarbonInsettingLedgerService {
   public static async getTokens(filter?: {
     status?: string;
     fuelType?: string;
+    limit?: number;
   }) {
-    const query = db.select().from(schema.carbonInsettingTokens);
-
-    const tokens = await query.orderBy(
-      desc(schema.carbonInsettingTokens.createdAt),
-    );
-
-    let filtered = tokens;
+    const conditions: SQL[] = [];
     if (filter?.status && filter.status !== "ALL") {
-      filtered = filtered.filter((t) => t.status === filter.status);
+      const matchedStatus = schema.carbonInsettingTokens.status.enumValues.find(
+        (value) => value === filter.status,
+      );
+      if (!matchedStatus) {
+        return [];
+      }
+      conditions.push(eq(schema.carbonInsettingTokens.status, matchedStatus));
     }
     if (filter?.fuelType && filter.fuelType !== "ALL") {
-      filtered = filtered.filter((t) => t.fuelType === filter.fuelType);
+      conditions.push(
+        eq(schema.carbonInsettingTokens.fuelType, filter.fuelType),
+      );
     }
 
-    return filtered;
+    const safeLimit = Math.min(Math.max(filter?.limit ?? 200, 1), 500);
+
+    return await db
+      .select()
+      .from(schema.carbonInsettingTokens)
+      .where(conditions.length > 0 ? and(...conditions) : undefined)
+      .orderBy(desc(schema.carbonInsettingTokens.createdAt))
+      .limit(safeLimit);
   }
 
   /**
