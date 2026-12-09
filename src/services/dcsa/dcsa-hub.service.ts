@@ -14,7 +14,7 @@ import {
   shipments,
   scmLogicalShipments,
 } from "../../db/schema/index.js";
-import { eq, desc, sql, type SQL } from "drizzle-orm";
+import { eq, or, desc, sql, type SQL } from "drizzle-orm";
 import { raiseOperationalException } from "../../scm/contexts/operational-intelligence/operational-exceptions.context.js";
 import { ingestOperationalTrackingEvent } from "../../scm/contexts/tracking-events/tracking-events.context.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
@@ -58,6 +58,20 @@ export interface CreateDcsaSubscriptionInput {
   eventTypeFilters?: string[];
   bookingReference?: string;
   equipmentReference?: string;
+}
+
+export type DcsaSignatureRejection =
+  "missing_credentials" | "invalid_signature";
+
+/** Raised when a carrier webhook fails authentication; routes answer 401. */
+export class DcsaSignatureError extends Error {
+  constructor(
+    public readonly reason: DcsaSignatureRejection,
+    message: string,
+  ) {
+    super(message);
+    this.name = "DcsaSignatureError";
+  }
 }
 
 export class DcsaHubService {
@@ -110,6 +124,82 @@ export class DcsaHubService {
   }
 
   /**
+   * Throws {@link DcsaSignatureError} unless `signatureHeader` is a valid HMAC
+   * SHA-256 of `rawBody` under the secret of an active subscription for
+   * `carrierCode`. Missing headers, unknown carriers and paused subscriptions
+   * are all refused.
+   */
+  public static async assertValidCarrierSignature(
+    rawBody: string,
+    signatureHeader: string | undefined,
+    carrierCode: string | undefined,
+  ): Promise<void> {
+    const carrier = carrierCode?.trim();
+    if (!carrier || !signatureHeader?.trim()) {
+      throw new DcsaSignatureError(
+        "missing_credentials",
+        "Carrier webhook requires x-carrier-code and an HMAC signature header",
+      );
+    }
+    const subs = await db
+      .select({
+        secretToken: dcsaEventSubscriptions.secretToken,
+        status: dcsaEventSubscriptions.status,
+      })
+      .from(dcsaEventSubscriptions)
+      .where(eq(dcsaEventSubscriptions.carrierCode, carrier));
+    const verified = subs.some(
+      (sub) =>
+        sub.status === "ACTIVE" &&
+        Boolean(sub.secretToken) &&
+        DcsaHubService.verifyHmacSignature(
+          rawBody,
+          signatureHeader,
+          sub.secretToken,
+        ),
+    );
+    if (!verified) {
+      throw new DcsaSignatureError(
+        "invalid_signature",
+        `Cryptographic signature check failed: Invalid DCSA HMAC signature for carrier ${carrier}`,
+      );
+    }
+  }
+
+  /**
+   * Finds the shipment a carrier event belongs to by exact match on the SCM
+   * shipment reference, then on the legacy shipment id or tracking number.
+   */
+  public static async findLinkedShipmentId(
+    carrierBookingReference?: string,
+    transportDocumentReference?: string,
+  ): Promise<string | undefined> {
+    const refs = [carrierBookingReference, transportDocumentReference]
+      .map((r) => (r || "").trim())
+      .filter((r) => r.length > 0);
+    for (const ref of refs) {
+      try {
+        const [scm] = await db
+          .select({ shipmentId: scmLogicalShipments.shipmentId })
+          .from(scmLogicalShipments)
+          .where(eq(scmLogicalShipments.shipmentReference, ref))
+          .limit(1);
+        if (scm) return scm.shipmentId;
+
+        const [legacy] = await db
+          .select({ id: shipments.id })
+          .from(shipments)
+          .where(or(eq(shipments.trackingNumber, ref), eq(shipments.id, ref)))
+          .limit(1);
+        if (legacy) return legacy.id;
+      } catch (err: unknown) {
+        logger.warn({ err, ref }, "Error linking DCSA event to a shipment");
+      }
+    }
+    return undefined;
+  }
+
+  /**
    * Ingest and process a DCSA 3.0 event (from Carrier Webhook or Internal Simulator)
    */
   public static async processEvent(
@@ -125,106 +215,63 @@ export class DcsaHubService {
     status: "PROCESSED" | "FLAGGED_EXCEPTION";
     shipmentLinked?: string;
     exceptionRaised?: boolean;
+    duplicate?: boolean;
     details: string;
   }> {
-    const eventId = event.eventId || `dcsa_evt_${crypto.randomUUID()}`;
     const raw = options.rawPayload || JSON.stringify(event);
+    // Without a carrier eventId, the id is derived from the exact bytes received,
+    // so a replayed webhook body maps to the same id and is ignored below.
+    const eventId =
+      event.eventId ||
+      `dcsa_evt_${crypto.createHash("sha256").update(raw, "utf8").digest("hex").slice(0, 32)}`;
     const locode = event.location?.unLocationCode || "ESVLC";
     const now = new Date();
 
-    // Verify signature against active subscriptions if secret provided
-    let signatureVerified = true;
-    if (
-      !options.skipSignatureCheck &&
-      options.signatureHeader &&
-      options.carrierCode
-    ) {
-      const subs = await db
-        .select()
-        .from(dcsaEventSubscriptions)
-        .where(eq(dcsaEventSubscriptions.carrierCode, options.carrierCode))
-        .limit(1);
-
-      if (subs.length > 0 && subs[0].secretToken) {
-        signatureVerified = this.verifyHmacSignature(
-          raw,
-          options.signatureHeader,
-          subs[0].secretToken,
-        );
-      }
-    }
-
-    if (!signatureVerified) {
-      throw new Error(
-        `Cryptographic signature check failed: Invalid DCSA HMAC signature for carrier ${options.carrierCode || "UNKNOWN"}`,
+    // Fail closed: a carrier webhook is accepted only when it names a carrier
+    // with an active subscription and carries a valid HMAC of the raw body.
+    // Only internal callers (operator staff, the simulator) skip the check.
+    let signatureVerified = false;
+    if (!options.skipSignatureCheck) {
+      await DcsaHubService.assertValidCarrierSignature(
+        raw,
+        options.signatureHeader,
+        options.carrierCode,
       );
+      signatureVerified = true;
     }
 
-    // Try linking with an existing SCM shipment
-    let linkedShipmentId: string | undefined;
-    if (event.carrierBookingReference || event.transportDocumentReference) {
-      const bkg = (event.carrierBookingReference || "").trim();
-      const doc = (event.transportDocumentReference || "").trim();
-
-      // Check SCM logical shipments by exact reference first
-      try {
-        if (bkg) {
-          const directMatch = await db
-            .select()
-            .from(scmLogicalShipments)
-            .where(eq(scmLogicalShipments.shipmentReference, bkg))
-            .limit(1);
-          if (directMatch.length > 0) {
-            linkedShipmentId = directMatch[0].shipmentId;
-          }
-        }
-        if (!linkedShipmentId && doc) {
-          const docMatch = await db
-            .select()
-            .from(scmLogicalShipments)
-            .where(eq(scmLogicalShipments.shipmentReference, doc))
-            .limit(1);
-          if (docMatch.length > 0) {
-            linkedShipmentId = docMatch[0].shipmentId;
-          }
-        }
-        if (!linkedShipmentId) {
-          const scmCandidates = await db
-            .select()
-            .from(scmLogicalShipments)
-            .orderBy(desc(scmLogicalShipments.createdAt))
-            .limit(100);
-          const scmMatched = scmCandidates.find((s) => {
-            const ref = s.shipmentReference || s.shipmentId;
-            return (
-              (bkg && (ref.includes(bkg) || bkg.includes(ref))) ||
-              (doc && (ref.includes(doc) || doc.includes(ref)))
-            );
-          });
-          if (scmMatched) {
-            linkedShipmentId = scmMatched.shipmentId;
-          }
-        }
-      } catch (_e: unknown) {
-        logger.warn({ _e }, "Error linking SCM shipment");
-      }
-
-      if (!linkedShipmentId) {
-        try {
-          const candidates = await db.select().from(shipments).limit(50);
-          const matched = candidates.find((s) => {
-            const ref = s.trackingNumber || s.id;
-            return (
-              (bkg && (ref.includes(bkg) || bkg.includes(ref))) ||
-              (doc && (ref.includes(doc) || doc.includes(ref)))
-            );
-          });
-          if (matched) {
-            linkedShipmentId = matched.id;
-          }
-        } catch (_e) {}
-      }
+    // Idempotency: an event already in the log is not processed again, so a
+    // replayed webhook cannot raise duplicate exceptions or milestones.
+    const [alreadyLogged] = await db
+      .select({
+        eventId: dcsaEventsLog.eventId,
+        processedStatus: dcsaEventsLog.processedStatus,
+        scmLinkedShipmentId: dcsaEventsLog.scmLinkedShipmentId,
+      })
+      .from(dcsaEventsLog)
+      .where(eq(dcsaEventsLog.eventId, eventId))
+      .limit(1);
+    if (alreadyLogged) {
+      return {
+        eventId,
+        status:
+          alreadyLogged.processedStatus === "FLAGGED_EXCEPTION"
+            ? "FLAGGED_EXCEPTION"
+            : "PROCESSED",
+        shipmentLinked: alreadyLogged.scmLinkedShipmentId || undefined,
+        exceptionRaised: false,
+        duplicate: true,
+        details: `DCSA event ${eventId} was already processed; duplicate ignored`,
+      };
     }
+
+    // Link to a shipment by exact reference only. A carrier event that names no
+    // known booking or transport document stays unlinked rather than being
+    // attached to whichever shipment happens to share a substring.
+    const linkedShipmentId = await DcsaHubService.findLinkedShipmentId(
+      event.carrierBookingReference,
+      event.transportDocumentReference,
+    );
 
     // Hybrid risk logic: check for disruptions (ROLLOVER, HOLD, or severe DELAY > 12h)
     const isDisruption =
