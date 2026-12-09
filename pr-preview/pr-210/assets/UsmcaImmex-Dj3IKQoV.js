@@ -1,1 +1,0 @@
-export{t as UsmcaImmex}from"./UsmcaImmex-D6oFroch.js";
