@@ -148,7 +148,13 @@ export const StationSelectorPill: React.FC = () => {
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800/90 hover:bg-slate-700/90 border border-slate-700 text-slate-200 transition-all shadow-sm focus:outline-none focus:ring-1 focus:ring-indigo-500"
         title="Operating Freight Forwarding Branch Station"
-        aria-label="Select Operating Station"
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        aria-label={`${
+          activeStationId === "ALL"
+            ? "Global Network"
+            : activeStation?.stationCode || activeStationCode
+        } — Select Operating Station`}
       >
         {activeStationId === "ALL" ? (
           <Globe className="w-3.5 h-3.5 text-indigo-400" />

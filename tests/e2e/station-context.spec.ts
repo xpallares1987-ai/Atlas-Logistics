@@ -19,7 +19,7 @@ test.describe("Global Station Context & Navigation Cockpit Selector", () => {
   }) => {
     // Locate the station context pill in the top navigation bar
     const stationPill = page.locator(
-      'button[aria-label="Select Operating Station"]',
+      'button[aria-label*="Select Operating Station"]',
     );
     await expect(stationPill).toBeVisible({ timeout: 15000 });
 
@@ -32,7 +32,7 @@ test.describe("Global Station Context & Navigation Cockpit Selector", () => {
     page,
   }) => {
     const stationPill = page.locator(
-      'button[aria-label="Select Operating Station"]',
+      'button[aria-label*="Select Operating Station"]',
     );
     await expect(stationPill).toBeVisible({ timeout: 15000 });
 

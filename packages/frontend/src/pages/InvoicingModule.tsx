@@ -521,7 +521,7 @@ export default function InvoicingModule() {
                 <div className="flex-1 overflow-y-auto p-8 bg-[#0f172a] flex justify-center custom-scrollbar">
                   {/* The Paper Document */}
                   <motion.div
-                    initial={{ opacity: 0, y: 20 }}
+                    initial={false}
                     animate={{ opacity: 1, y: 0 }}
                     key={selectedInvoice.id}
                     className="bg-white w-full max-w-[800px] min-h-[1056px] shadow-2xl rounded-sm p-6 md:p-12 text-slate-800 relative"
@@ -559,7 +559,7 @@ export default function InvoicingModule() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <h2 className="text-4xl font-black text-slate-200 tracking-widest uppercase">
+                        <h2 className="text-4xl font-black text-slate-600 tracking-widest uppercase">
                           Invoice
                         </h2>
                         <p className="text-slate-900 font-bold mt-2">
@@ -709,13 +709,20 @@ export default function InvoicingModule() {
 
                     {/* Footer */}
                     <div className="absolute bottom-12 left-12 right-12 pt-8 border-t border-slate-200 text-center">
-                      <p className="text-sm text-slate-500 font-medium">
+                      <p className="text-sm text-slate-600 font-medium">
                         Thank you for your business.
                       </p>
-                      <p className="text-xs text-slate-400 mt-1">
+                      <p className="text-xs text-slate-600 mt-1">
                         Payment is due within 30 days. Please include the
                         invoice number on your check or wire transfer.
                       </p>
+                      <button
+                        type="button"
+                        onClick={() => downloadPdf(selectedInvoice)}
+                        className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900 underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
+                      >
+                        Download Official PDF
+                      </button>
                     </div>
                   </motion.div>
                 </div>

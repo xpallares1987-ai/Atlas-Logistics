@@ -183,7 +183,7 @@ export default function SailingSchedulesModule() {
               />
             </div>
 
-            <div className="flex items-center justify-center text-slate-500 px-2 hidden md:block">
+            <div className="flex items-center justify-center text-slate-400 px-2 hidden md:block">
               <ArrowRight className="w-5 h-5" />
             </div>
 
@@ -275,7 +275,7 @@ export default function SailingSchedulesModule() {
             <p className="text-xl font-medium text-slate-300">
               Ready to explore global shipping routes?
             </p>
-            <p className="text-slate-500 mt-2 max-w-md text-center">
+            <p className="text-slate-400 mt-2 max-w-md text-center">
               Enter your origin, destination, and preferred date to discover the
               most efficient and cost-effective sailing schedules.
             </p>
@@ -373,9 +373,9 @@ export default function SailingSchedulesModule() {
                               )}
                             </h4>
                             <p className="text-sm text-slate-400 flex items-center gap-2 mt-1 font-medium">
-                              <Ship className="w-4 h-4 text-slate-500" />{" "}
+                              <Ship className="w-4 h-4 text-slate-400" />{" "}
                               {sch.vessel}
-                              <span className="text-slate-600">
+                              <span className="text-slate-500">
                                 •
                               </span> Voy: {sch.voyage}
                             </p>
@@ -384,11 +384,11 @@ export default function SailingSchedulesModule() {
                         <div className="text-right">
                           <div className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-teal-300">
                             {sch.transitTime}
-                            <span className="text-base font-medium text-slate-500 ml-1">
+                            <span className="text-base font-medium text-slate-400 ml-1">
                               Days
                             </span>
                           </div>
-                          <p className="text-[10px] text-slate-500 mt-1 uppercase tracking-widest font-bold">
+                          <p className="text-[10px] text-slate-400 mt-1 uppercase tracking-widest font-bold">
                             Transit Time
                           </p>
                         </div>
@@ -399,7 +399,7 @@ export default function SailingSchedulesModule() {
                         {/* Timeline */}
                         <div className="flex items-center gap-6 md:gap-10 w-full lg:w-auto flex-1">
                           <div className="w-24 md:w-32">
-                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
                               Departure
                             </p>
                             <p className="text-lg font-bold text-white">
@@ -414,13 +414,13 @@ export default function SailingSchedulesModule() {
                             <div className="absolute inset-0 flex items-center">
                               <div className="w-full border-t-2 border-dashed border-white/20"></div>
                             </div>
-                            <div className="bg-slate-950 px-3 relative z-10 text-slate-500 group-hover:text-indigo-400 transition-colors">
+                            <div className="bg-slate-950 px-3 relative z-10 text-slate-400 group-hover:text-indigo-400 transition-colors">
                               <Ship className="w-5 h-5" />
                             </div>
                           </div>
 
                           <div className="text-right w-24 md:w-32">
-                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1.5">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
                               Arrival
                             </p>
                             <p className="text-lg font-bold text-white">
@@ -438,7 +438,7 @@ export default function SailingSchedulesModule() {
                         {/* Cut-offs */}
                         <div className="flex justify-between lg:justify-start gap-6 md:gap-8 w-full lg:w-auto">
                           <div>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
                               <Clock className="w-3 h-3 text-slate-400" /> VGM
                             </p>
                             <p className="text-sm font-medium text-slate-300">
@@ -446,7 +446,7 @@ export default function SailingSchedulesModule() {
                             </p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
                               <Clock className="w-3 h-3 text-slate-400" /> SI
                             </p>
                             <p className="text-sm font-medium text-slate-300">
@@ -454,7 +454,7 @@ export default function SailingSchedulesModule() {
                             </p>
                           </div>
                           <div>
-                            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 flex items-center gap-1.5">
+                            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-1.5">
                               <Clock className="w-3 h-3 text-rose-400/70" /> CY
                             </p>
                             <p className="text-sm font-bold text-rose-300">

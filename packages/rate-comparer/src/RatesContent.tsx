@@ -451,7 +451,9 @@ export default function RatesContent() {
 
                 {/* Swap Button */}
                 <button
+                  type="button"
                   onClick={swapLocations}
+                  aria-label="Swap origin and destination"
                   className="z-40 h-12 w-12 shrink-0 rounded-full bg-slate-800 border border-slate-600 flex items-center justify-center hover:bg-slate-700 hover:scale-110 transition-all duration-300 shadow-xl mx-auto md:absolute md:left-1/2 md:-ml-6 group"
                 >
                   <ArrowRightLeft className="w-5 h-5 text-slate-400 group-hover:text-indigo-400 transition-colors" />
@@ -477,7 +479,7 @@ export default function RatesContent() {
                     <div className="flex flex-col w-full relative">
                       <label
                         htmlFor="rate-departure-date"
-                        className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1 cursor-pointer"
+                        className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 cursor-pointer"
                       >
                         Departure
                       </label>
@@ -498,7 +500,7 @@ export default function RatesContent() {
                     <div className="flex flex-col w-full">
                       <label
                         htmlFor="rate-equipment-type"
-                        className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1 cursor-pointer"
+                        className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1 cursor-pointer"
                       >
                         Equipment
                       </label>

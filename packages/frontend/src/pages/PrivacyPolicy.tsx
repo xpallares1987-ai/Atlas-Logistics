@@ -2,7 +2,7 @@ import { Shield, Lock, Eye } from "lucide-react";
 
 export default function PrivacyPolicy() {
   return (
-    <div className="w-full h-full overflow-y-auto bg-slate-950 text-slate-200 p-8">
+    <div className="w-full min-h-full bg-slate-950 text-slate-200 p-8">
       <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in duration-500">
         <div className="flex items-center gap-4 mb-12 border-b border-slate-800 pb-8">
           <div className="p-4 bg-indigo-500/10 rounded-2xl border border-indigo-500/20">
@@ -58,7 +58,7 @@ export default function PrivacyPolicy() {
           </p>
         </section>
 
-        <div className="pt-8 border-t border-slate-800 mt-12 text-center text-sm text-slate-500">
+        <div className="pt-8 border-t border-slate-800 mt-12 text-center text-sm text-slate-400">
           <p>
             © {new Date().getFullYear()} Atlas Logistics. Todos los derechos
             reservados.

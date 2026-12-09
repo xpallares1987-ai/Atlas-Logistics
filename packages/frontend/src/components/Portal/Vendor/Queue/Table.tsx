@@ -106,7 +106,7 @@ export const Table: React.FC<TableProps> = ({
           <tbody className="divide-y divide-slate-800/60">
             {loading ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-slate-500">
+                <td colSpan={8} className="py-8 text-center text-slate-400">
                   <div className="inline-flex items-center gap-2">
                     <div className="w-4 h-4 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
                     <span>Loading purchase orders...</span>
@@ -115,7 +115,7 @@ export const Table: React.FC<TableProps> = ({
               </tr>
             ) : filteredOrders.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-slate-500">
+                <td colSpan={8} className="py-8 text-center text-slate-400">
                   No purchase orders found matching the criteria.
                 </td>
               </tr>
@@ -162,7 +162,7 @@ export const Table: React.FC<TableProps> = ({
                           {po.promisedCargoReadyDate}
                         </span>
                       ) : (
-                        <span className="text-slate-500 italic">Not set</span>
+                        <span className="text-slate-400 italic">Not set</span>
                       )}
                     </td>
 

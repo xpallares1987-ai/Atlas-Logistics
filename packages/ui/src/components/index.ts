@@ -5,7 +5,6 @@
  * @see {@link docs/adr/0020-modular-frontend-decomposition-and-naming-standards.md}
  */
 
-import "./index.css";
 import "./i18n";
 
 export * from "./hooks";

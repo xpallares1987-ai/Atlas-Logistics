@@ -70,10 +70,10 @@ export default function PublicTracking() {
     <div className="min-h-screen bg-gray-50 flex flex-col items-center py-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-3xl w-full space-y-8">
         <div>
-          <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
+          <h2 className="mt-6 text-center text-3xl font-extrabold text-slate-900">
             Atlas Track & Trace
           </h2>
-          <p className="mt-2 text-center text-sm text-gray-600">
+          <p className="mt-2 text-center text-sm text-slate-700">
             Public Tracking Portal for Atlas Logistics
           </p>
         </div>
@@ -89,6 +89,7 @@ export default function PublicTracking() {
             <Input
               type="text"
               required
+              aria-label="Shipment reference number"
               placeholder="Enter Reference Number (e.g. BKG-123456)"
               value={searchRef}
               onChange={(e) => setSearchRef(e.target.value)}
@@ -110,12 +111,12 @@ export default function PublicTracking() {
           <div className="bg-white shadow overflow-hidden sm:rounded-lg">
             <div className="px-4 py-5 sm:px-6 flex justify-between items-center">
               <div>
-                <h3 className="text-lg leading-6 font-medium text-gray-900">
+                <h3 className="text-lg leading-6 font-medium text-slate-900">
                   Tracking Details
                 </h3>
-                <p className="mt-1 max-w-2xl text-sm text-gray-500">
+                <p className="mt-1 max-w-2xl text-sm text-slate-600">
                   Reference:{" "}
-                  <span className="font-semibold text-gray-800">
+                  <span className="font-semibold text-slate-900">
                     {trackingData.referenceNumber}
                   </span>
                 </p>
@@ -126,7 +127,7 @@ export default function PublicTracking() {
                     trackingData.status === "DELIVERED"
                       ? "bg-green-100 text-green-800"
                       : trackingData.status === "DRAFT"
-                        ? "bg-gray-100 text-gray-800"
+                        ? "bg-slate-200 text-slate-900"
                         : "bg-blue-100 text-blue-800"
                   }`}
                 >
@@ -177,10 +178,10 @@ export default function PublicTracking() {
             <div className="border-t border-gray-200 px-4 py-5 sm:p-0">
               <dl className="sm:divide-y sm:divide-gray-200">
                 <div className="py-4 sm:py-5 sm:grid sm:grid-cols-3 sm:gap-4 sm:px-6">
-                  <dt className="text-sm font-medium text-gray-500">
+                  <dt className="text-sm font-medium text-slate-700">
                     Timeline
                   </dt>
-                  <dd className="mt-1 text-sm text-gray-900 sm:mt-0 sm:col-span-2">
+                  <dd className="mt-1 text-sm text-slate-900 sm:mt-0 sm:col-span-2">
                     <ul className="space-y-4">
                       {trackingData.events.map((event, idx: number) => (
                         <li key={event.id} className="relative">
@@ -210,11 +211,11 @@ export default function PublicTracking() {
                             </div>
                             <div className="min-w-0 flex-1 pt-1.5 flex justify-between space-x-4">
                               <div>
-                                <p className="text-sm text-gray-500">
+                                <p className="text-sm text-slate-700">
                                   {event.description}
                                 </p>
                               </div>
-                              <div className="text-right text-sm whitespace-nowrap text-gray-500">
+                              <div className="text-right text-sm whitespace-nowrap text-slate-700">
                                 <time
                                   dateTime={
                                     event.milestoneDate || event.timestamp || ""

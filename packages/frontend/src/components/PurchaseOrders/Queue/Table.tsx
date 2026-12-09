@@ -182,7 +182,7 @@ export const Table: React.FC<TableProps> = ({
                   <p className="text-sm font-medium">
                     No purchase orders found
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-400 mt-1">
                     Try adjusting search filters or create a new order.
                   </p>
                 </td>
@@ -222,7 +222,7 @@ export const Table: React.FC<TableProps> = ({
                       <span className="text-slate-200 font-medium">
                         {po.totalQuantity}
                       </span>
-                      <span className="text-slate-500 text-xs block">
+                      <span className="text-slate-400 text-xs block">
                         ({po.totalItemsCount} SKUs)
                       </span>
                     </td>
@@ -230,7 +230,7 @@ export const Table: React.FC<TableProps> = ({
                       <span className="text-cyan-400 font-medium">
                         {po.totalAllocatedQuantity}
                       </span>
-                      <span className="text-slate-500 text-xs block">
+                      <span className="text-slate-400 text-xs block">
                         Rem: {po.remainingQuantity}
                       </span>
                     </td>

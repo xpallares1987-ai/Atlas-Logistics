@@ -381,7 +381,7 @@ export default function OperationsCockpitModule() {
         {/* Left Column: Work Item Cards */}
         <div className="lg:col-span-5 flex flex-col gap-3">
           {loading && displayedItems.length === 0 ? (
-            <div className="p-12 text-center text-slate-500 text-sm bg-slate-900/30 rounded-xl border border-slate-800">
+            <div className="p-12 text-center text-slate-400 text-sm bg-slate-900/30 rounded-xl border border-slate-800">
               <RefreshCw className="w-6 h-6 animate-spin mx-auto mb-2 text-indigo-400" />
               Loading prioritized operational items...
             </div>
@@ -400,7 +400,7 @@ export default function OperationsCockpitModule() {
                       : ""}
                     .
                   </p>
-                  <p className="text-xs text-slate-500 mt-1">
+                  <p className="text-xs text-slate-400 mt-1">
                     All consignments are within SLA. Queue is clear!
                   </p>
                 </div>
@@ -435,7 +435,7 @@ export default function OperationsCockpitModule() {
               onInvestigateIn360={handleNavigateResolveIn360}
             />
           ) : (
-            <div className="p-12 text-center text-slate-500 text-sm bg-slate-900/30 rounded-2xl border border-slate-800">
+            <div className="p-12 text-center text-slate-400 text-sm bg-slate-900/30 rounded-2xl border border-slate-800">
               Select an item from the queue to inspect and act upon.
             </div>
           )}

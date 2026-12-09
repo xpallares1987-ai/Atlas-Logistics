@@ -365,12 +365,12 @@ export default function FinancialClearingModule() {
                 {/* Left Side: Transmissions List */}
                 <div className="lg:col-span-5 flex flex-col gap-3 overflow-y-auto custom-scrollbar pr-1">
                   {loadingTransmissions ? (
-                    <div className="flex flex-col items-center justify-center h-48 text-slate-500 gap-3">
+                    <div className="flex flex-col items-center justify-center h-48 text-slate-400 gap-3">
                       <RefreshCw className="w-6 h-6 animate-spin opacity-50" />
                       <p className="text-xs">Loading ISO transmissions...</p>
                     </div>
                   ) : filteredTransmissions.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center h-48 text-slate-500 text-xs">
+                    <div className="flex flex-col items-center justify-center h-48 text-slate-400 text-xs">
                       No ISO transmissions found.
                     </div>
                   ) : (
@@ -383,8 +383,16 @@ export default function FinancialClearingModule() {
                       {filteredTransmissions.map((t) => (
                         <motion.div
                           key={t.id}
+                          role="button"
+                          tabIndex={0}
                           variants={itemVariants}
                           onClick={() => setSelectedTransmission(t)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setSelectedTransmission(t);
+                            }
+                          }}
                           className={`p-3.5 rounded-xl border transition-all cursor-pointer ${
                             selectedTransmission?.id === t.id
                               ? "bg-indigo-500/15 border-indigo-500/40 shadow-lg shadow-indigo-500/10"
@@ -414,7 +422,7 @@ export default function FinancialClearingModule() {
                             </span>
                           </div>
 
-                          <div className="flex items-center justify-between pt-2 border-t border-white/5 text-[10px] text-slate-500">
+                          <div className="flex items-center justify-between pt-2 border-t border-white/5 text-[10px] text-slate-400">
                             <span>
                               {new Date(t.createdAt).toLocaleDateString(
                                 undefined,
