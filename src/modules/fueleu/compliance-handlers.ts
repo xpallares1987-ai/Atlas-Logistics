@@ -9,7 +9,7 @@ import { FastifyRequest, FastifyReply } from "fastify";
 import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
-import { eq, desc } from "drizzle-orm";
+import { and, eq, desc, type SQL } from "drizzle-orm";
 import {
   FuelEuCalculatorService,
   FuelConsumptionItem,
@@ -181,24 +181,39 @@ export async function handleListVoyages(
   request: FastifyRequest,
   reply: FastifyReply,
 ) {
-  const { vesselId, scope } = request.query as {
+  const { vesselId, scope, limit, offset } = request.query as {
     vesselId?: string;
     scope?: string;
+    limit?: string;
+    offset?: string;
   };
 
-  const query = db.select().from(schema.marineVoyages);
-
-  const voyages = await query.orderBy(desc(schema.marineVoyages.departureDate));
-
-  let filtered = voyages;
+  const conditions: SQL[] = [];
   if (vesselId && vesselId !== "ALL") {
-    filtered = filtered.filter((v) => v.vesselId === vesselId);
+    conditions.push(eq(schema.marineVoyages.vesselId, vesselId));
   }
   if (scope && scope !== "ALL") {
-    filtered = filtered.filter((v) => v.geographicScope === scope);
+    const matchedScope = schema.marineVoyages.geographicScope.enumValues.find(
+      (value) => value === scope,
+    );
+    if (!matchedScope) {
+      return reply.send([]);
+    }
+    conditions.push(eq(schema.marineVoyages.geographicScope, matchedScope));
   }
 
-  return reply.send(filtered);
+  const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
+  const safeOffset = Math.max(Number(offset) || 0, 0);
+
+  const voyages = await db
+    .select()
+    .from(schema.marineVoyages)
+    .where(conditions.length > 0 ? and(...conditions) : undefined)
+    .orderBy(desc(schema.marineVoyages.departureDate))
+    .limit(safeLimit)
+    .offset(safeOffset);
+
+  return reply.send(voyages);
 }
 
 export async function handleGetVoyageById(
