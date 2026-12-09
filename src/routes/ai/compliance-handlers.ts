@@ -64,7 +64,11 @@ export async function handleAiConfigureKey(
     );
     setRuntimeGeminiApiKey(apiKey);
 
-    if (persistToEnvLocal) {
+    // Production keeps secrets in the secret store, never in a file the
+    // process writes: the key stays in memory until the next restart.
+    const persisted =
+      persistToEnvLocal && process.env.NODE_ENV !== "production";
+    if (persisted) {
       const envLocalPath = path.resolve(process.cwd(), ".env.local");
       let existing = "";
       if (fs.existsSync(envLocalPath)) {
@@ -73,7 +77,7 @@ export async function handleAiConfigureKey(
       const lines = existing
         .split(/\r?\n/)
         .filter((l) => !l.startsWith("GEMINI_API_KEY="));
-      lines.push(`GEMINI_API_KEY=${apiKey.trim()}`);
+      lines.push(`GEMINI_API_KEY=${apiKey}`);
       fs.writeFileSync(
         envLocalPath,
         lines.filter(Boolean).join("\n") + "\n",
@@ -83,6 +87,7 @@ export async function handleAiConfigureKey(
 
     return {
       success: true,
+      persisted,
       message:
         "Google AI Studio API Key linked successfully (Free-Tier On-Demand mode active).",
       status: getGeminiServiceStatus(),

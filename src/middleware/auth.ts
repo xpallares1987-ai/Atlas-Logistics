@@ -91,6 +91,15 @@ export const authMiddleware = async (
           request.sessionIdHash = claims.sid;
           return;
         }
+        // Every token the API issues is bound to a session. A token without
+        // `sid` could only come from a leaked signing secret or a test
+        // harness, and its role and company would be taken on trust, so it is
+        // refused outside the test environment.
+        if (process.env.NODE_ENV !== "test") {
+          return reply
+            .code(401)
+            .send({ error: "Invalid or expired authorization token" });
+        }
         request.user = claims;
         return;
       } catch (tokenErr) {

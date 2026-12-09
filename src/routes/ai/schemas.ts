@@ -20,7 +20,14 @@ export const taskSchema = z.object({
 });
 
 export const configureKeySchema = z.object({
-  apiKey: z.string().min(10),
+  // Letters, digits, "-", "_" and "." only: the key is written as one line of
+  // .env.local, so a newline or "=" would let the caller set other variables.
+  apiKey: z
+    .string()
+    .trim()
+    .min(10)
+    .max(256)
+    .regex(/^[A-Za-z0-9._-]+$/, "API key contains invalid characters"),
   persistToEnvLocal: z.boolean().default(true),
 });
 
