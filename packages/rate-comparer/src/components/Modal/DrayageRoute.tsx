@@ -9,10 +9,41 @@ import {
 } from "lucide-react";
 import { DrayageRouteMap } from "@atlas/ui";
 
+export interface DrayageRouteQuote {
+  originTerminalName?: string;
+  originCoords?: { lat?: number; lon?: number };
+  destinationAddressId?: string;
+  destinationPort?: string;
+  destinationAddressName?: string;
+  destinationName?: string;
+  destinationCity?: string;
+  destinationCoords?: { lat?: number; lon?: number };
+  originLat?: number;
+  originLon?: number;
+  destinationLat?: number;
+  destinationLon?: number;
+  distanceKm?: number | string;
+  estimatedMinutes?: number | string;
+  estimatedTransitMinutes?: number | string;
+  baseRate?: number | string;
+  baseRateEuro?: number | string;
+  fuelSurcharge?: number | string;
+  fuelSurchargeEuro?: number | string;
+  tollsCost?: number | string;
+  tollsEurovignette?: number | string;
+  totalGrossCost?: number | string;
+  totalGross?: number | string;
+  co2WtwKg?: number | string;
+  co2TtwKg?: number | string;
+  co2WteKg?: number | string;
+  conventionalDieselKgCO2e?: number | string;
+  emissionsIntensityFactor?: number | string;
+}
+
 export interface DrayageRouteModalProps {
   isOpen: boolean;
   onClose: () => void;
-  drayageQuote: any;
+  drayageQuote: DrayageRouteQuote | null;
   destinationPort?: string;
 }
 

@@ -27,12 +27,33 @@ const formatEta = (eta?: string) => {
   return eta;
 };
 
+interface WarehouseTrafficItem {
+  id: string;
+  deviceNumber?: string;
+  driverName?: string;
+  type?: string;
+  status?: string;
+  assignedDock?: string;
+  eta?: string;
+  cargoExpected?: string;
+  carrier?: string;
+}
+
+interface WarehouseInventoryItem {
+  id: string;
+  sku?: string;
+  zone?: string;
+  quantity?: number;
+  unit?: string;
+  description?: string;
+}
+
 // Custom Isometric Grid View
 const IsometricWarehouse = ({
   traffic,
   docks = 8,
 }: {
-  traffic: any[];
+  traffic: WarehouseTrafficItem[];
   docks?: number;
 }) => {
   return (
@@ -108,36 +129,38 @@ export default function WarehouseOpsModule() {
     "traffic" | "inventory" | "map" | "fulfillment"
   >("traffic");
 
-  const { data: trafficRes, isLoading: loadingTraffic } = useQuery({
+  const { data: trafficRes, isLoading: loadingTraffic } = useQuery<{
+    data?: WarehouseTrafficItem[];
+  }>({
     queryKey: ["warehouse-traffic"],
     queryFn: async () => {
       const res = await fetch(`${API_URL}/api/warehouse/traffic`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to load traffic");
-      return res.json();
+      return res.json() as Promise<{ data?: WarehouseTrafficItem[] }>;
     },
   });
 
-  const { data: inventoryRes, isLoading: loadingInventory } = useQuery({
+  const { data: inventoryRes, isLoading: loadingInventory } = useQuery<{
+    data?: WarehouseInventoryItem[];
+  }>({
     queryKey: ["warehouse-inventory"],
     queryFn: async () => {
       const res = await fetch(`${API_URL}/api/warehouse/inventory`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to load inventory");
-      return res.json();
+      return res.json() as Promise<{ data?: WarehouseInventoryItem[] }>;
     },
   });
 
   const traffic = trafficRes?.data || [];
   const inventory = inventoryRes?.data || [];
 
-  const activeVehicles = traffic.filter(
-    (t: any) => t.status !== "Completed",
-  ).length;
+  const activeVehicles = traffic.filter((t) => t.status !== "Completed").length;
   const totalPallets = inventory.reduce(
-    (acc: number, curr: any) => acc + (curr.quantity || 0),
+    (acc: number, curr) => acc + (curr.quantity || 0),
     0,
   );
 
@@ -315,7 +338,7 @@ export default function WarehouseOpsModule() {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5">
-                            {traffic.map((t: any) => (
+                            {traffic.map((t) => (
                               <tr
                                 key={t.id}
                                 className="hover:bg-white/5 transition-colors group"
@@ -412,7 +435,7 @@ export default function WarehouseOpsModule() {
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {inventory.map((inv: any) => (
+                        {inventory.map((inv) => (
                           <div
                             key={inv.id}
                             className="bg-slate-900/80 border border-white/10 rounded-2xl p-5 hover:border-emerald-500/50 transition-colors group"

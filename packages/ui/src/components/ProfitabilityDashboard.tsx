@@ -204,7 +204,15 @@ export const ProfitabilityDashboard: React.FC<ProfitabilityDashboardProps> = ({
                     ? { source: i + 3, target: 2, value: profit }
                     : null;
                 })
-                .filter(Boolean),
+                .filter(
+                  (
+                    link,
+                  ): link is {
+                    source: number;
+                    target: number;
+                    value: number;
+                  } => link !== null,
+                ),
             ],
           }}
         />

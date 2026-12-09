@@ -39,7 +39,7 @@ export async function generateSOP(modeler: Modeler): Promise<string> {
         reject(err);
       }
     });
-  } catch (err) {
+  } catch {
     return "Error generating SOP";
   }
 }

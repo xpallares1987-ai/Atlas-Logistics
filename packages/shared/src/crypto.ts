@@ -103,7 +103,7 @@ export async function decryptToken(
 /**
  * Generic AES-GCM encryption for JSON-serializable data.
  */
-export async function encryptData(data: any, pin: string): Promise<string> {
+export async function encryptData(data: unknown, pin: string): Promise<string> {
   const jsonStr = JSON.stringify(data);
   return await encryptToken(jsonStr, pin);
 }
@@ -139,13 +139,15 @@ export interface EncryptedPayloadEnvelope {
 export function isEncryptedEnvelope(
   obj: unknown,
 ): obj is EncryptedPayloadEnvelope {
+  if (typeof obj !== "object" || obj === null) {
+    return false;
+  }
+  const candidate = obj as Record<string, unknown>;
   return (
-    typeof obj === "object" &&
-    obj !== null &&
-    (obj as any)._encrypted === true &&
-    typeof (obj as any).ciphertext === "string" &&
-    typeof (obj as any).iv === "string" &&
-    typeof (obj as any).salt === "string"
+    candidate._encrypted === true &&
+    typeof candidate.ciphertext === "string" &&
+    typeof candidate.iv === "string" &&
+    typeof candidate.salt === "string"
   );
 }
 
@@ -207,7 +209,7 @@ export async function encryptPayloadEnvelope(
 /**
  * Automatically decrypts an incoming AES-256-GCM envelope back into its typed object.
  */
-export async function decryptPayloadEnvelope<T = any>(
+export async function decryptPayloadEnvelope<T = unknown>(
   envelope: EncryptedPayloadEnvelope,
   secret: string = DEFAULT_TRANSPORT_SECRET,
 ): Promise<T> {

@@ -45,8 +45,7 @@ export default function RouteAnalyticsChart({
   destination,
   currentLowestRate,
 }: RouteAnalyticsChartProps) {
-  const store = useAppStore() as any;
-  const activeCurrency = store.currency || "USD";
+  const { currency: activeCurrency } = useAppStore();
   const exchangeRates = { EUR: 0.92, USD: 1.0 };
 
   const convertAmount = (amount: number) => {
@@ -85,7 +84,8 @@ export default function RouteAnalyticsChart({
         savingsPercent: 0,
       };
 
-    let { months, marketRates, atlasRates } = data;
+    const { months } = data;
+    let { marketRates, atlasRates } = data;
 
     // Apply currency conversions
     // Months without rate or quote data come back as null and render as gaps.

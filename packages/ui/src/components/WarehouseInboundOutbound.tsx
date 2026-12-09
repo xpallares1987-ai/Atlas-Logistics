@@ -15,85 +15,53 @@ interface Props {
   mode: "inbound" | "outbound";
 }
 
-const mockData: WarehouseInventoryItem[] = [
-  {
-    id: "WHR-101",
-    warehouseId: "WH-BCN-01",
-    ownership: "INTERNAL",
-    customer: "PrintSolutions Corp",
-    productCode: "PAPER-RLL-80",
-    description: "Offset Paper Roll 80gsm",
-    quantity: 1,
-    zone: "DRY",
-    metadata: {
-      grammage: 80,
-      diameter: 120,
-      rollWidth: 100,
-      rollLength: 5000,
-      netWeight: 1500,
-      grossWeight: 1520,
-      customerOrder: "CO-9001",
-      purchaseOrder: "PO-888",
-    },
-    receivedAt: new Date().toISOString(),
-    status: "IN_STOCK",
-  },
-  {
-    id: "WHR-102",
-    warehouseId: "WH-EXT-VAL",
-    ownership: "EXTERNAL",
-    customer: "Global Packaging",
-    productCode: "KRAFT-RLL-120",
-    description: "Kraft Paper Roll 120gsm",
-    quantity: 1,
-    zone: "CROSS_DOCK",
-    metadata: {
-      grammage: 120,
-      diameter: 140,
-      rollWidth: 120,
-      rollLength: 4500,
-      netWeight: 2100,
-      grossWeight: 2150,
-      customerOrder: "CO-9045",
-    },
-    receivedAt: new Date().toISOString(),
-    status: "IN_STOCK",
-  },
-];
-
 export function WarehouseInboundOutbound({ mode }: Props) {
   const [items, setItems] = useState<WarehouseInventoryItem[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
   const [deviceNumber, setDeviceNumber] = useState(
     mode === "inbound" ? "1234-ABC (Truck)" : "HLXU1234567 (Container)",
   );
 
   useEffect(() => {
     const loadData = async () => {
+      setIsLoading(true);
+      setLoadError(null);
       try {
         const res = await fetch("/api/operations/warehouse/inventory");
-        if (!res.ok) throw new Error("Failed to load inventory");
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
-
-        let data = json.data;
-        if (!data || data.length === 0) {
-          data = mockData; // fallback
-        }
-        setItems(data);
+        setItems(Array.isArray(json.data) ? json.data : []);
       } catch (err) {
         console.error("Failed to load inventory from backend", err);
-        setItems(mockData);
+        setLoadError("Unable to load live warehouse inventory from server.");
+        setItems([]);
+      } finally {
+        setIsLoading(false);
       }
     };
-    loadData();
+    void loadData();
   }, []);
 
+  const filteredItems = items.filter((item) => {
+    if (!searchQuery.trim()) return true;
+    const q = searchQuery.toLowerCase();
+    return (
+      item.customer.toLowerCase().includes(q) ||
+      item.productCode.toLowerCase().includes(q) ||
+      (item.metadata.purchaseOrder ?? "").toLowerCase().includes(q) ||
+      (item.metadata.customerOrder ?? "").toLowerCase().includes(q)
+    );
+  });
+
   const saveReceiptOffline = async () => {
-    // Generate a mock new item for demonstration based on mode
+    const receiptId = `WHR-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
     const newItem: WarehouseInventoryItem = {
-      id: `WHR-${Math.floor(Math.random() * 1000)}`,
+      id: receiptId,
       warehouseId: "WH-BCN-01",
       ownership: "INTERNAL",
-      customer: "Auto-Generated Receipt",
+      customer: "Operator Receipt",
       productCode: "NEW-RLL-99",
       description: `Receipt from ${deviceNumber}`,
       quantity: 1,
@@ -187,6 +155,7 @@ export function WarehouseInboundOutbound({ mode }: Props) {
               </div>
               <input
                 type="text"
+                aria-label="Device Number"
                 value={deviceNumber}
                 onChange={(e) => setDeviceNumber(e.target.value)}
                 className="bg-transparent border-none text-white font-bold text-sm outline-none w-48"
@@ -220,6 +189,9 @@ export function WarehouseInboundOutbound({ mode }: Props) {
             />
             <input
               type="text"
+              aria-label="Buscar por Customer, PO o CO"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar por Customer, PO, CO..."
               className="w-full bg-slate-900/50 border border-slate-700 rounded-lg pl-10 pr-4 py-2 text-sm text-white focus:border-indigo-500 outline-none"
             />
@@ -249,78 +221,100 @@ export function WarehouseInboundOutbound({ mode }: Props) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-700/50 bg-slate-800/30">
-              {items.map((item) => (
-                <tr
-                  key={item.id}
-                  className="hover:bg-slate-700/30 transition-colors"
-                >
-                  <td className="p-4">
-                    <span
-                      className={`px-2 py-1 text-[10px] font-bold rounded uppercase tracking-wider border ${
-                        item.ownership === "INTERNAL"
-                          ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30"
-                          : "bg-amber-500/20 text-amber-300 border-amber-500/30"
-                      }`}
-                    >
-                      {item.ownership === "INTERNAL" ? "PROPIO" : "EXTERNO"}
-                    </span>
-                    <div className="text-xs mt-1 text-slate-500">
-                      {item.warehouseId}
-                    </div>
-                  </td>
-                  <td className="p-4 font-bold text-white">{item.customer}</td>
-                  <td className="p-4">
-                    <div className="font-bold text-slate-200">
-                      {item.productCode}
-                    </div>
-                    <div className="text-xs text-slate-500 truncate max-w-[150px]">
-                      {item.description}
-                    </div>
-                  </td>
-                  <td className="p-4 text-center font-black text-white text-lg">
-                    {item.quantity}
-                  </td>
-                  <td className="p-4 text-xs font-mono text-slate-400">
-                    <div className="flex gap-2">
-                      <span className="text-emerald-400">
-                        {item.metadata.grammage}g
-                      </span>
-                      <span className="text-blue-400">
-                        Ø{item.metadata.diameter}
-                      </span>
-                    </div>
-                    <div>
-                      {item.metadata.rollWidth}x{item.metadata.rollLength}
-                    </div>
-                  </td>
-                  <td className="p-4 text-xs font-mono">
-                    <span className="text-white">
-                      {item.metadata.netWeight}
-                    </span>{" "}
-                    /{" "}
-                    <span className="text-slate-500">
-                      {item.metadata.grossWeight} kg
-                    </span>
-                  </td>
-                  <td className="p-4 text-xs text-slate-400">
-                    <div>{item.metadata.purchaseOrder || "-"}</div>
-                    <div className="text-indigo-400">
-                      {item.metadata.customerOrder || "-"}
-                    </div>
-                  </td>
-                  <td className="p-4">
-                    {mode === "inbound" ? (
-                      <span className="px-3 py-1 bg-slate-900/50 border border-slate-600 rounded text-xs font-bold text-slate-300">
-                        {item.zone}
-                      </span>
-                    ) : (
-                      <span className="px-3 py-1 bg-slate-900 border border-slate-700 rounded text-xs font-bold text-slate-500">
-                        Pending LIFO
-                      </span>
-                    )}
+              {isLoading ? (
+                <tr>
+                  <td colSpan={8} className="p-6 text-center text-slate-400">
+                    Loading live warehouse inventory...
                   </td>
                 </tr>
-              ))}
+              ) : loadError ? (
+                <tr>
+                  <td colSpan={8} className="p-6 text-center text-rose-400">
+                    {loadError}
+                  </td>
+                </tr>
+              ) : filteredItems.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="p-6 text-center text-slate-400">
+                    No warehouse inventory records found.
+                  </td>
+                </tr>
+              ) : (
+                filteredItems.map((item) => (
+                  <tr
+                    key={item.id}
+                    className="hover:bg-slate-700/30 transition-colors"
+                  >
+                    <td className="p-4">
+                      <span
+                        className={`px-2 py-1 text-[10px] font-bold rounded uppercase tracking-wider border ${
+                          item.ownership === "INTERNAL"
+                            ? "bg-indigo-500/20 text-indigo-300 border-indigo-500/30"
+                            : "bg-amber-500/20 text-amber-300 border-amber-500/30"
+                        }`}
+                      >
+                        {item.ownership === "INTERNAL" ? "PROPIO" : "EXTERNO"}
+                      </span>
+                      <div className="text-xs mt-1 text-slate-500">
+                        {item.warehouseId}
+                      </div>
+                    </td>
+                    <td className="p-4 font-bold text-white">
+                      {item.customer}
+                    </td>
+                    <td className="p-4">
+                      <div className="font-bold text-slate-200">
+                        {item.productCode}
+                      </div>
+                      <div className="text-xs text-slate-500 truncate max-w-[150px]">
+                        {item.description}
+                      </div>
+                    </td>
+                    <td className="p-4 text-center font-black text-white text-lg">
+                      {item.quantity}
+                    </td>
+                    <td className="p-4 text-xs font-mono text-slate-400">
+                      <div className="flex gap-2">
+                        <span className="text-emerald-400">
+                          {item.metadata.grammage}g
+                        </span>
+                        <span className="text-blue-400">
+                          Ø{item.metadata.diameter}
+                        </span>
+                      </div>
+                      <div>
+                        {item.metadata.rollWidth}x{item.metadata.rollLength}
+                      </div>
+                    </td>
+                    <td className="p-4 text-xs font-mono">
+                      <span className="text-white">
+                        {item.metadata.netWeight}
+                      </span>{" "}
+                      /{" "}
+                      <span className="text-slate-500">
+                        {item.metadata.grossWeight} kg
+                      </span>
+                    </td>
+                    <td className="p-4 text-xs text-slate-400">
+                      <div>{item.metadata.purchaseOrder || "-"}</div>
+                      <div className="text-indigo-400">
+                        {item.metadata.customerOrder || "-"}
+                      </div>
+                    </td>
+                    <td className="p-4">
+                      {mode === "inbound" ? (
+                        <span className="px-3 py-1 bg-slate-900/50 border border-slate-600 rounded text-xs font-bold text-slate-300">
+                          {item.zone}
+                        </span>
+                      ) : (
+                        <span className="px-3 py-1 bg-slate-900 border border-slate-700 rounded text-xs font-bold text-slate-500">
+                          Pending LIFO
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

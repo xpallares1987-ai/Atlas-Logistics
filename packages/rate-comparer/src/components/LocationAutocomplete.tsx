@@ -1,7 +1,5 @@
-// @ts-nocheck
 import React, { useState, useEffect, useRef } from "react";
 import { Search, MapPin, Plane, Anchor, Loader2 } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
 // Mock hook for locations until backend API is ready
 const useSearchLocations = ({ query }: { query: string }) => {
   const [data, setData] = useState<{ locations: Location[] } | null>(null);
@@ -57,7 +55,7 @@ const useSearchLocations = ({ query }: { query: string }) => {
 
   return { data, isLoading, error: null };
 };
-interface Location {
+export interface Location {
   locode: string;
   name: string;
   countryCode: string;
@@ -198,11 +196,12 @@ export default function LocationAutocomplete({
               </div>
             )}
 
-          {locations.map((loc: any) => (
-            <div
+          {locations.map((loc: Location) => (
+            <button
+              type="button"
               key={loc.locode}
               onClick={() => handleSelect(loc)}
-              className="flex items-center gap-4 p-4 hover:bg-slate-700/50 cursor-pointer transition-colors border-b border-slate-700/30 last:border-0"
+              className="w-full text-left flex items-center gap-4 p-4 hover:bg-slate-700/50 cursor-pointer transition-colors border-b border-slate-700/30 last:border-0"
             >
               <div
                 className={`p-2 rounded-xl ${loc.type === "AIRPORT" ? "bg-sky-500/10 text-sky-400" : loc.type === "INLAND_PORT" ? "bg-amber-500/10 text-amber-400" : "bg-blue-500/10 text-blue-400"}`}
@@ -223,7 +222,7 @@ export default function LocationAutocomplete({
                   <span>{loc.countryName || loc.countryCode}</span>
                 </div>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       )}
