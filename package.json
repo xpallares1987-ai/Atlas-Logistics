@@ -100,6 +100,7 @@
     "pdfkit": "^0.21.0",
     "pino": "^10.4.0",
     "qrcode": "^1.5.4",
+    "tsx": "^4.23.15",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -146,7 +147,6 @@
     "semantic-release": "^26.0.1",
     "supertest": "^7.3.2",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
     "turbo": "^2.11.13",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.74.0",

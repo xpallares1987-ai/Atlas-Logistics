@@ -28,10 +28,12 @@ COPY packages ./packages
 # ============================================================================
 FROM base AS prod-deps
 
+# Install production dependencies (tsx lives in root dependencies for tsx/esm runtime)
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --prod --ignore-scripts || \
-    pnpm install --frozen-lockfile --prod --ignore-scripts || \
-    pnpm install --frozen-lockfile --prod --ignore-scripts
+    (pnpm install --frozen-lockfile --prod --ignore-scripts || \
+     pnpm install --frozen-lockfile --prod --ignore-scripts || \
+     pnpm install --frozen-lockfile --prod --ignore-scripts) && \
+    node --import tsx/esm -e "process.exit(0)"
 
 # ============================================================================
 # STAGE 3: PRODUCTION — Lightweight Worker runtime
@@ -63,5 +65,9 @@ RUN (id -u node >/dev/null 2>&1 || (addgroup -g 1000 node && adduser -D -u 1000 
 
 USER node
 
-# Start worker in watch mode for zero-downtime redeploys
+# Production healthcheck verifying worker heartbeat & DB connectivity
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=30s \
+    CMD ["node", "--import", "tsx/esm", "src/worker-healthcheck.ts"]
+
+# Start production worker node
 CMD ["node", "--import", "tsx/esm", "src/worker-node.ts"]

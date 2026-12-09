@@ -67,8 +67,9 @@ CMD ["pnpm", "start:backend"]
 # ============================================================================
 FROM dependencies AS production-deps
 
-# Prune dev dependencies for production
-RUN pnpm prune --prod --ignore-scripts
+# Prune dev dependencies for production (tsx lives in root dependencies for tsx/esm runtime)
+RUN pnpm prune --prod --ignore-scripts && \
+    node --import tsx/esm -e "process.exit(0)"
 
 # ============================================================================
 # STAGE 5: PRODUCTION — Lightweight Fastify runtime
