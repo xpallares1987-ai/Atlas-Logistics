@@ -20,10 +20,18 @@ import {
   detectRateColumnMapping,
 } from "../utils/rate-ingestion-csv";
 
+interface RateImportResult {
+  batchId?: string;
+  insertedCount?: number;
+  updatedCount?: number;
+  failedCount?: number;
+  [key: string]: unknown;
+}
+
 export interface RateIngestionModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: (result: any) => void;
+  onSuccess?: (result: RateImportResult) => void;
   defaultCarrier?: string;
   apiUrl?: string;
 }
@@ -47,7 +55,7 @@ export function RateIngestionModal({
   const [errorMsg, setErrorMsg] = useState("");
 
   const [rawHeaders, setRawHeaders] = useState<string[]>([]);
-  const [parsedRows, setParsedRows] = useState<any[]>([]);
+  const [parsedRows, setParsedRows] = useState<Record<string, string>[]>([]);
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>({
     origin: "",
     destination: "",
@@ -74,7 +82,9 @@ export function RateIngestionModal({
     sameCount: 0,
     invalidCount: 0,
   });
-  const [importResult, setImportResult] = useState<any>(null);
+  const [importResult, setImportResult] = useState<RateImportResult | null>(
+    null,
+  );
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -95,9 +105,9 @@ export function RateIngestionModal({
         setParsedRows(rows);
         setColumnMapping(detectRateColumnMapping(headers, columnMapping));
         setStep("MAPPING");
-      } catch (err: any) {
+      } catch (err: unknown) {
         setErrorMsg(
-          err?.message ||
+          (err instanceof Error ? err.message : "") ||
             "Error al leer el archivo. Asegúrate de que sea un CSV válido.",
         );
       } finally {
@@ -158,9 +168,10 @@ export function RateIngestionModal({
       } else {
         setStep("PREVIEW");
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMsg(
-        err.message || "Error al previsualizar tarifas en el backend.",
+        (err instanceof Error ? err.message : "") ||
+          "Error al previsualizar tarifas en el backend.",
       );
     } finally {
       setLoading(false);
@@ -207,9 +218,10 @@ export function RateIngestionModal({
       setImportResult(result);
       setStep("RESULT");
       if (onSuccess) onSuccess(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMsg(
-        err.message || "Error al ejecutar la importación en base de datos.",
+        (err instanceof Error ? err.message : "") ||
+          "Error al ejecutar la importación en base de datos.",
       );
     } finally {
       setLoading(false);
@@ -334,7 +346,22 @@ export function RateIngestionModal({
                 </div>
               </div>
 
-              <div
+              <input
+                id="rateFileInput"
+                name="rateFile"
+                aria-label="Archivo de tarifas CSV, TSV o texto"
+                ref={fileInputRef}
+                type="file"
+                accept=".csv,.tsv,.txt"
+                className="hidden"
+                onChange={(e) => {
+                  if (e.target.files && e.target.files[0]) {
+                    handleFile(e.target.files[0]);
+                  }
+                }}
+              />
+              <button
+                type="button"
                 onDragEnter={() => setDragActive(true)}
                 onDragLeave={() => setDragActive(false)}
                 onDragOver={(e) => e.preventDefault()}
@@ -346,26 +373,12 @@ export function RateIngestionModal({
                   }
                 }}
                 onClick={() => fileInputRef.current?.click()}
-                className={`flex flex-col items-center justify-center p-8 border-2 border-dashed rounded-2xl cursor-pointer transition ${
+                className={`w-full flex flex-col items-center justify-center p-8 border-2 border-dashed rounded-2xl cursor-pointer transition ${
                   dragActive
                     ? "border-indigo-500 bg-indigo-50/50"
                     : "border-slate-300 bg-slate-50 hover:bg-slate-100"
                 }`}
               >
-                <input
-                  id="rateFileInput"
-                  name="rateFile"
-                  aria-label="Archivo de tarifas CSV, TSV o texto"
-                  ref={fileInputRef}
-                  type="file"
-                  accept=".csv,.tsv,.txt"
-                  className="hidden"
-                  onChange={(e) => {
-                    if (e.target.files && e.target.files[0]) {
-                      handleFile(e.target.files[0]);
-                    }
-                  }}
-                />
                 <div className="p-4 bg-white rounded-full shadow-sm border border-slate-200 mb-3">
                   <UploadCloud className="w-8 h-8 text-indigo-600" />
                 </div>
@@ -376,7 +389,7 @@ export function RateIngestionModal({
                   Soporta tarifas de Flete Marítimo (POL, POD, Flete Base, BAF,
                   THC, etc.)
                 </p>
-              </div>
+              </button>
             </div>
           )}
 

@@ -155,7 +155,10 @@ export class OfflineDocumentQueue {
    * Synchronizes the queue using an injected upload processor.
    */
   async processQueue(
-    uploadFn: (shipmentId: string, payload: any) => Promise<any>,
+    uploadFn: (
+      shipmentId: string,
+      payload: Record<string, unknown>,
+    ) => Promise<unknown>,
     options: { force?: boolean } = {},
   ): Promise<{
     successCount: number;
@@ -192,13 +195,13 @@ export class OfflineDocumentQueue {
 
         this.remove(doc.id);
         successCount++;
-      } catch (err: any) {
+      } catch (err: unknown) {
         const nextRetryCount = doc.retryCount + 1;
         const isDeadLetter = nextRetryCount >= QUEUE_CONFIG.MAX_RETRIES;
 
         doc.retryCount = nextRetryCount;
         doc.lastAttemptAt = Date.now();
-        doc.lastError = err?.message || "Sync failed";
+        doc.lastError = err instanceof Error ? err.message : "Sync failed";
         doc.status = isDeadLetter ? "dead_letter" : "retrying";
         doc.nextRetryAt = isDeadLetter
           ? undefined

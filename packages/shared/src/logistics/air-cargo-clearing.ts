@@ -429,7 +429,8 @@ export function parseCargoImpFsu(teletype: string): {
 
   // Line 3: Milestone Segment (e.g. DEP/MAD/25MAY0830/T1K250.0/IB6253)
   const parts = lines[2].split("/");
-  const milestoneCode = parts[0] as any;
+  const milestoneCode = parts[0] as
+    "RCS" | "DEP" | "ARR" | "RCF" | "NFD" | "AWD" | "DLV" | "DIS" | undefined;
   const eventAirport = parts[1];
   const weightPart = parts[3];
   const flightNumber = parts[4];

@@ -13,15 +13,14 @@ export default tseslint.config(
       "**/coverage/**",
       ".worktrees/**",
       "backups-test/**",
-      "packages/bpmn-modeler/**",
       "packages/client-sdk/**",
-      "packages/mfe-dashboard/**",
-      "packages/mfe-warehouse/**",
-      "packages/rate-comparer/**",
-      "packages/shared/**",
-      "packages/ui/**",
       "packages/frontend/dist/**",
       "packages/frontend/dev-dist/**",
+      "packages/*/.storybook/**",
+      "**/vitest.config.*",
+      "**/vitest.shims.d.ts",
+      "**/postcss.config.*",
+      "**/tailwind.config.*",
       "functions/**",
       ".turbo/**",
       "**/e2e/**",
@@ -44,7 +43,14 @@ export default tseslint.config(
     },
     languageOptions: {
       parserOptions: {
-        project: ["./tsconfig.json", "./packages/frontend/tsconfig.json"],
+        project: [
+          "./tsconfig.json",
+          "./packages/frontend/tsconfig.json",
+          "./packages/ui/tsconfig.json",
+          "./packages/rate-comparer/tsconfig.json",
+          "./packages/bpmn-modeler/tsconfig.json",
+          "./packages/shared/tsconfig.json",
+        ],
         tsconfigRootDir: import.meta.dirname,
       },
     },
@@ -244,6 +250,66 @@ export default tseslint.config(
           ],
         },
       ],
+    },
+  },
+  {
+    // Joint Audit AUD-B07: Extend jsx-a11y & strict no-explicit-any to sibling UI/MFE workspaces
+    files: [
+      "packages/ui/src/**/*.{ts,tsx}",
+      "packages/rate-comparer/src/**/*.{ts,tsx}",
+      "packages/mfe-dashboard/src/**/*.{ts,tsx}",
+      "packages/mfe-warehouse/src/**/*.{ts,tsx}",
+      "packages/bpmn-modeler/src/**/*.{ts,tsx}",
+    ],
+    ignores: [
+      "packages/*/src/**/__tests__/**",
+      "packages/*/src/**/*.test.{ts,tsx}",
+      "packages/*/src/**/*.stories.{ts,tsx}",
+    ],
+    extends: [jsxA11y.flatConfigs.recommended],
+    rules: {
+      // Disabled until root pnpm minimatch override is resolved (breaking jsx-a11y CJS default import)
+      "jsx-a11y/label-has-associated-control": "off",
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+    },
+  },
+  {
+    // Joint Audit AUD-B07: Strict no-explicit-any for @atlas/shared contracts & utilities
+    files: ["packages/shared/src/**/*.ts"],
+    ignores: [
+      "packages/shared/src/**/__tests__/**",
+      "packages/shared/src/**/*.test.ts",
+    ],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unused-vars": [
+        "error",
+        {
+          argsIgnorePattern: "^_",
+          varsIgnorePattern: "^_",
+          caughtErrorsIgnorePattern: "^_",
+        },
+      ],
+    },
+  },
+  {
+    // MFEs without standalone tsconfig use parser without project program lookup
+    files: [
+      "packages/mfe-dashboard/src/**/*.{ts,tsx}",
+      "packages/mfe-warehouse/src/**/*.{ts,tsx}",
+    ],
+    languageOptions: {
+      parserOptions: {
+        project: null,
+      },
     },
   },
   storybook.configs["flat/recommended"],

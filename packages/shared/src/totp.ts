@@ -10,23 +10,40 @@ import { getSecureRandomString } from "./crypto.js";
 
 const BASE32_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 
+interface NodeCryptoLike {
+  createHmac?: (
+    algorithm: string,
+    key: Buffer,
+  ) => {
+    update: (data: Buffer | Uint8Array) => void;
+    digest: () => Buffer | Uint8Array;
+  };
+}
+
 /**
  * Resolves Node.js crypto module dynamically without static import statements,
  * preventing browser bundlers (Vite/Rollup) from externalizing node builtins.
  */
-function getNodeCrypto(): any {
+function getNodeCrypto(): NodeCryptoLike | null {
   if (typeof process !== "undefined") {
-    if (typeof (process as any).getBuiltinModule === "function") {
+    const procWithBuiltin = process as typeof process & {
+      getBuiltinModule?: (id: string) => unknown;
+    };
+    if (typeof procWithBuiltin.getBuiltinModule === "function") {
       try {
-        return (process as any).getBuiltinModule("crypto");
+        return procWithBuiltin.getBuiltinModule(
+          "crypto",
+        ) as NodeCryptoLike | null;
       } catch {
         // Fallback
       }
     }
     try {
-      const g = globalThis as any;
+      const g = globalThis as typeof globalThis & {
+        require?: (id: string) => unknown;
+      };
       if (typeof g.require === "function") {
-        return g.require("crypto");
+        return g.require("crypto") as NodeCryptoLike | null;
       }
     } catch {
       // Fallback

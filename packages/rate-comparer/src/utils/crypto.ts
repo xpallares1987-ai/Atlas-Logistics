@@ -1,10 +1,8 @@
-// @ts-nocheck
 // Helper para convertir Base64 a Uint8Array
 function base64ToUint8Array(b64: string): Uint8Array {
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
 }
 
-// @ts-nocheck
 /**
  * Función para desencriptar los datos usando Web Crypto API.
  * @param password La contraseña introducida por el usuario.
@@ -29,17 +27,22 @@ export async function decryptData(
   );
 
   const aesKey = await crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt: salt, iterations: 150000, hash: "SHA-256" } as any,
+    {
+      name: "PBKDF2",
+      salt: salt as unknown as BufferSource,
+      iterations: 150000,
+      hash: "SHA-256",
+    },
     baseKey,
-    { name: "AES-GCM", length: 256 } as any,
+    { name: "AES-GCM", length: 256 },
     false,
     ["decrypt"],
   );
 
   const plainBuf = await crypto.subtle.decrypt(
-    { name: "AES-GCM", iv: iv } as any,
+    { name: "AES-GCM", iv: iv as unknown as BufferSource },
     aesKey,
-    cipher as any,
+    cipher as unknown as BufferSource,
   );
 
   return JSON.parse(new TextDecoder().decode(plainBuf));
