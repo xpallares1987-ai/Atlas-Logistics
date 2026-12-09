@@ -111,10 +111,10 @@ export async function sanitizeXml(
 
   try {
     return await sanitizeXmlViaWorker(xml, fileName);
-  } catch (error) {
+  } catch {
     try {
       return processXmlFallback(xml, fileName, false);
-    } catch {
+    } catch (error) {
       throw new Error(
         `Error en sanitización: ${error instanceof Error ? error.message : "Unknown error"}`,
       );
@@ -141,7 +141,7 @@ export async function openLocalXmlFromInput(fileInput: HTMLInputElement) {
     const result = await openTextFile(fileInput);
     if (!result) return null;
     return await sanitizeXml(result.text, result.name || "diagram.bpmn");
-  } catch (error) {
+  } catch {
     throw new Error("El archivo no parece ser un XML/BPMN válido.");
   } finally {
     resetFileInput(fileInput);

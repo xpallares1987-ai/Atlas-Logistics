@@ -47,15 +47,19 @@ export const BlCardPreview: React.FC<BlCardPreviewProps> = ({
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
   const primaryContact = contacts.find((c) => c.isPrimary) || contacts[0];
+  type BlBoxesInput = Parameters<typeof formatAllBlBoxes>[0];
+  const typedAddress = address as unknown as BlBoxesInput["shipper"];
+  const typedContact =
+    primaryContact as unknown as BlBoxesInput["shipperContact"];
   const blBoxes = formatAllBlBoxes({
-    shipper: address as any,
-    shipperContact: primaryContact as any,
-    consignee: address as any,
-    consigneeContact: primaryContact as any,
-    notify: address as any,
-    notifyContact: primaryContact as any,
-    agent: address as any,
-    agentContact: primaryContact as any,
+    shipper: typedAddress,
+    shipperContact: typedContact,
+    consignee: typedAddress,
+    consigneeContact: typedContact,
+    notify: typedAddress,
+    notifyContact: typedContact,
+    agent: typedAddress,
+    agentContact: typedContact,
   });
 
   const copyToClipboard = async (text: string, key: string) => {

@@ -90,6 +90,7 @@ export default function AdvancedFiltersDrawer({
       {/* Backdrop */}
       {isOpen && (
         <div
+          aria-hidden="true"
           className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-40 transition-opacity animate-in fade-in duration-300"
           onClick={onClose}
         />

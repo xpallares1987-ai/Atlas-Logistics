@@ -164,10 +164,13 @@ export function LclConsolidationEngine({
               const type = CARGO_TYPES[item.typeId];
               const isSelected = selectedPoolIds.has(item.id);
               return (
-                <div
+                <button
+                  type="button"
                   key={item.id}
                   onClick={() => toggleSelection(item.id)}
                   style={{
+                    width: "100%",
+                    textAlign: "left",
                     padding: "0.75rem",
                     borderRadius: "8px",
                     border: `1px solid ${isSelected ? "var(--accent)" : "var(--border)"}`,
@@ -211,7 +214,7 @@ export function LclConsolidationEngine({
                   {isSelected && (
                     <CheckCircle2 size={16} className="text-accent" />
                   )}
-                </div>
+                </button>
               );
             })}
             {unassignedPool.length === 0 && (

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.5
@@ -32,7 +31,7 @@ export async function initializeCurrencyRates(): Promise<void> {
     if (cachedRates && cachedExpiry && now < Number(cachedExpiry)) {
       const parsed = JSON.parse(cachedRates);
       Object.assign(CURRENCY_RATES, parsed);
-      console.log(
+      console.info(
         "[CurrencyService] Loaded cached exchange rates:",
         CURRENCY_RATES,
       );
@@ -53,7 +52,7 @@ export async function initializeCurrencyRates(): Promise<void> {
       Object.assign(CURRENCY_RATES, newRates);
       localStorage.setItem(CACHE_KEY, JSON.stringify(newRates));
       localStorage.setItem(CACHE_EXPIRY_KEY, (now + CACHE_DURATION).toString());
-      console.log(
+      console.info(
         "[CurrencyService] Fetched and updated live exchange rates:",
         CURRENCY_RATES,
       );

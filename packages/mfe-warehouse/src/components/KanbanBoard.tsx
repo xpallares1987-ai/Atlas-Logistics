@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
@@ -10,7 +10,6 @@ import {
   DragEndEvent,
 } from "@dnd-kit/core";
 import {
-  arrayMove,
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
@@ -22,8 +21,16 @@ import { ClipboardList } from "lucide-react";
 const API_URL = import.meta.env.VITE_API_URL || "";
 const COLUMNS = ["PICK", "PACK", "DISPATCH", "COMPLETED"];
 
+interface WarehouseTask {
+  id: string;
+  status: string;
+  priority?: string;
+  customerName?: string;
+  orderId?: string;
+}
+
 // Kanban Card Component
-function SortableTaskCard({ task }: { task: any }) {
+function SortableTaskCard({ task }: { task: WarehouseTask }) {
   const {
     attributes,
     listeners,
@@ -71,7 +78,13 @@ function SortableTaskCard({ task }: { task: any }) {
 }
 
 // Kanban Column Component
-function KanbanColumn({ title, tasks }: { title: string; tasks: any[] }) {
+function KanbanColumn({
+  title,
+  tasks,
+}: {
+  title: string;
+  tasks: WarehouseTask[];
+}) {
   return (
     <div className="bg-slate-900/50 border border-white/5 rounded-2xl p-4 flex flex-col h-full min-h-[400px]">
       <h3 className="font-bold text-slate-300 mb-4 flex items-center gap-2 uppercase text-sm tracking-wider">
@@ -122,7 +135,7 @@ export default function KanbanBoard() {
       : `${protocol}//${window.location.host}/api/warehouse/ws`;
 
     let ws: WebSocket;
-    let reconnectTimer: any;
+    let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
 
     // WebSocket cannot send an Authorization header and the session cookie may
@@ -156,14 +169,17 @@ export default function KanbanBoard() {
             const data = JSON.parse(event.data);
             const taskObj = data.task || data.payload?.task || data.payload;
             if (data.type === "TASK_UPDATED" && taskObj) {
-              queryClient.setQueryData(["warehouse-tasks"], (old: any[]) => {
-                if (!old) return old;
-                return old.map((task) =>
-                  task.id === taskObj.id
-                    ? { ...task, status: taskObj.status }
-                    : task,
-                );
-              });
+              queryClient.setQueryData<WarehouseTask[]>(
+                ["warehouse-tasks"],
+                (old) => {
+                  if (!old) return old;
+                  return old.map((task) =>
+                    task.id === taskObj.id
+                      ? { ...task, status: taskObj.status }
+                      : task,
+                  );
+                },
+              );
             }
           } catch (err) {
             console.error("Failed to parse websocket message", err);
@@ -196,14 +212,14 @@ export default function KanbanBoard() {
     };
   }, [queryClient]);
 
-  const { data: tasksData = [], isLoading } = useQuery({
+  const { data: tasksData = [], isLoading } = useQuery<WarehouseTask[]>({
     queryKey: ["warehouse-tasks"],
     queryFn: async () => {
       const res = await fetch(`${API_URL}/api/warehouse/tasks`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch tasks");
-      return res.json();
+      return res.json() as Promise<WarehouseTask[]>;
     },
   });
 
@@ -222,8 +238,10 @@ export default function KanbanBoard() {
     },
     onMutate: async ({ id, status }) => {
       await queryClient.cancelQueries({ queryKey: ["warehouse-tasks"] });
-      const previousTasks = queryClient.getQueryData(["warehouse-tasks"]);
-      queryClient.setQueryData(["warehouse-tasks"], (old: any[]) =>
+      const previousTasks = queryClient.getQueryData<WarehouseTask[]>([
+        "warehouse-tasks",
+      ]);
+      queryClient.setQueryData<WarehouseTask[]>(["warehouse-tasks"], (old) =>
         old?.map((task) => (task.id === id ? { ...task, status } : task)),
       );
       return { previousTasks };
@@ -252,14 +270,14 @@ export default function KanbanBoard() {
     const activeId = active.id as string;
     const overId = over.id as string;
 
-    const activeTask = tasksData.find((t: any) => t.id === activeId);
+    const activeTask = tasksData.find((t) => t.id === activeId);
     if (!activeTask) return;
 
     // Check if dropping over a column or another task
     let targetStatus = activeTask.status;
 
     // If dropping over another task, find its status
-    const overTask = tasksData.find((t: any) => t.id === overId);
+    const overTask = tasksData.find((t) => t.id === overId);
     if (overTask) {
       targetStatus = overTask.status;
     } else if (COLUMNS.includes(overId)) {
@@ -299,7 +317,7 @@ export default function KanbanBoard() {
             <div key={columnId} id={columnId} className="h-full">
               <KanbanColumn
                 title={columnId}
-                tasks={tasksData.filter((t: any) => t.status === columnId)}
+                tasks={tasksData.filter((t) => t.status === columnId)}
               />
             </div>
           ))}

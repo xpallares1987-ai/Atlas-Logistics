@@ -10,14 +10,29 @@ const ICONS: Record<string, string> = {
   "Operación Cross-dock": "M7 10l5 5 5-5 M12 3v12 M21 18H3",
 };
 
+interface BpmnRenderer {
+  drawShape: (parentNode: SVGElement, element: unknown) => SVGElement;
+}
+
+interface BpmnEventBus {
+  on: (
+    event: string,
+    callback: (event: {
+      type: string;
+      element: unknown;
+      gfx: SVGElement;
+    }) => unknown,
+  ) => void;
+}
+
 export default class CustomRenderer {
   static $inject: string[];
-  bpmnRenderer: any;
+  bpmnRenderer: BpmnRenderer;
 
-  constructor(eventBus: any, bpmnRenderer: any) {
+  constructor(eventBus: BpmnEventBus, bpmnRenderer: BpmnRenderer) {
     this.bpmnRenderer = bpmnRenderer;
 
-    eventBus.on("render.shape", (event: any) => {
+    eventBus.on("render.shape", (event) => {
       const { type, element, gfx } = event;
 
       if (type === "bpmn:Task") {
@@ -26,7 +41,7 @@ export default class CustomRenderer {
     });
   }
 
-  drawShape(parentNode: SVGElement, element: any) {
+  drawShape(parentNode: SVGElement, element: unknown) {
     const shape = this.bpmnRenderer.drawShape(parentNode, element);
     const bo = getBusinessObject(element);
 

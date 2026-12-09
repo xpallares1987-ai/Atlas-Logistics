@@ -17,7 +17,7 @@ export interface DigitalSignaturePayload {
     | "GENERAL_AVERAGE_SECURITY";
   issuerId: string;
   issuerOrg: string;
-  content: string | Record<string, any>;
+  content: string | Record<string, unknown>;
   timestamp?: number;
 }
 

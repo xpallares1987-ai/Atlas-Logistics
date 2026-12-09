@@ -319,8 +319,8 @@ export function buildM365DeadLetterAdaptiveCard(
   type: string;
   $schema: string;
   version: string;
-  body: any[];
-  actions: any[];
+  body: Array<Record<string, unknown>>;
+  actions: Array<Record<string, unknown>>;
 } {
   return {
     type: "AdaptiveCard",
