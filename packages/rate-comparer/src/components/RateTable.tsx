@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, Suspense, lazy } from "react";
 import {
   Ship,
   AlertCircle,
@@ -16,10 +16,7 @@ import {
   Navigation,
 } from "lucide-react";
 import { Loader2 } from "lucide-react";
-import RfqGeneratorModal from "./Modal/RfqGenerator";
-import DrayageRouteModal, {
-  type DrayageRouteQuote,
-} from "./Modal/DrayageRoute";
+import type { DrayageRouteQuote } from "./Modal/DrayageRoute";
 import { QuoteBookingModal, type QuoteDrayageInfo } from "@atlas/ui";
 import { useAppStore } from "../store";
 
@@ -59,6 +56,9 @@ export interface RateTableItem {
   validityDate?: string;
   surcharges?: RateTableSurcharge[];
 }
+
+const RfqGeneratorModal = lazy(() => import("./Modal/RfqGenerator"));
+const DrayageRouteModal = lazy(() => import("./Modal/DrayageRoute"));
 
 interface RateTableProps {
   rates: RateTableItem[];
@@ -710,7 +710,9 @@ export default function RateTable({
       </div>
 
       {rfqRate && (
-        <RfqGeneratorModal rate={rfqRate} onClose={() => setRfqRate(null)} />
+        <Suspense fallback={null}>
+          <RfqGeneratorModal rate={rfqRate} onClose={() => setRfqRate(null)} />
+        </Suspense>
       )}
       {drawerRate && (
         <QuoteBookingModal
@@ -760,12 +762,14 @@ export default function RateTable({
       )}
 
       {routeModalQuote && (
-        <DrayageRouteModal
-          isOpen={Boolean(routeModalQuote)}
-          onClose={() => setRouteModalQuote(null)}
-          drayageQuote={routeModalQuote}
-          destinationPort={routeModalQuote.destinationPort || "ESBCN"}
-        />
+        <Suspense fallback={null}>
+          <DrayageRouteModal
+            isOpen={Boolean(routeModalQuote)}
+            onClose={() => setRouteModalQuote(null)}
+            drayageQuote={routeModalQuote}
+            destinationPort={routeModalQuote.destinationPort || "ESBCN"}
+          />
+        </Suspense>
       )}
     </div>
   );

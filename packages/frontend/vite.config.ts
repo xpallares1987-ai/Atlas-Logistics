@@ -63,7 +63,31 @@ export default defineConfig({
         ],
       },
       workbox: {
-        maximumFileSizeToCacheInBytes: 5000000,
+        maximumFileSizeToCacheInBytes: 2500000,
+        globIgnores: [
+          "**/*three-*vendor*.js",
+          "**/*three-*core*.js",
+          "**/*bpmn-vendor*.js",
+          "**/*jspdf*.js",
+          "**/*recharts-vendor*.js",
+          "**/*d3-vendor*.js",
+          "**/*html2canvas*.js",
+          "**/*DynamicRateEngine-*.js",
+        ],
+        runtimeCaching: [
+          {
+            urlPattern:
+              /\/assets\/.*(?:three|bpmn|jspdf|recharts|d3|html2canvas|DynamicRateEngine).*\.js$/i,
+            handler: "StaleWhileRevalidate",
+            options: {
+              cacheName: "atlas-on-demand-chunks",
+              expiration: {
+                maxEntries: 30,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+            },
+          },
+        ],
       },
     }),
   ],

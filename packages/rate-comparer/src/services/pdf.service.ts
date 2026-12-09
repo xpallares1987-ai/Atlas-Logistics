@@ -1,5 +1,4 @@
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import type { jsPDF } from "jspdf";
 import { FreightRate, TranslationSet } from "../types";
 import { formatCurrency } from "./currency.service";
 
@@ -11,6 +10,10 @@ export async function generateExecutiveReport(
   t: TranslationSet,
   searchParams: { origin?: string; destination?: string },
 ) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
   const doc = new jsPDF();
   const timestamp = new Date().toLocaleString();
 
@@ -107,6 +110,10 @@ export async function generateCustomerQuote(
   rate: FreightRate,
   customerName: string = "Valued Customer",
 ) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
   const doc = new jsPDF();
   const date = new Date().toLocaleDateString();
 
