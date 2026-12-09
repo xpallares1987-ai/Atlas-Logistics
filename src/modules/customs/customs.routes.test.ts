@@ -296,11 +296,17 @@ describe("Customs Routes Integration Tests", () => {
     // 1. Fetch a declaration to clear
     const listRes = await app.inject({
       method: "GET",
-      url: "/api/customs-declarations?limit=1",
+      url: "/api/customs-declarations?limit=200",
     });
     const declarations = JSON.parse(listRes.payload);
     expect(declarations.length).toBeGreaterThan(0);
-    const targetDecl = declarations[0];
+    // A granted release is final (409 on re-dispatch), so pick one that has
+    // not been released yet.
+    const targetDecl = declarations.find(
+      (d: { duaData?: unknown }) =>
+        !JSON.stringify(d.duaData ?? "").includes("LEVANTE_CONCEDIDO"),
+    );
+    expect(targetDecl).toBeDefined();
 
     // 2. Dispatch clearance to Green Channel with e-Firma signing metadata
     const clearanceRes = await app.inject({
@@ -311,6 +317,7 @@ describe("Customs Routes Integration Tests", () => {
         certificateSerial: "30001000000504829103",
         rfcTitular: "ESB88492019",
         razonSocial: "Atlas Logistics Customs Brokerage SL (OEA-F)",
+        releaseReference: "AEAT-CSV-TEST0001",
         remarks: "Levante concedido tras verificacion documental favorable",
       },
     });
@@ -326,7 +333,8 @@ describe("Customs Routes Integration Tests", () => {
     expect(result.efirma.status).toBe("VALIDATED_AND_SEALED");
     expect(result.efirma.certificateSerial).toBe("30001000000504829103");
     expect(result.efirma.tamperSealHash).toMatch(/^[a-f0-9]{64}$/);
-    expect(result.efirma.csvCode).toMatch(/^AEAT-CSV-/);
+    // The CSV is the one AEAT issued, never one invented by the server.
+    expect(result.efirma.csvCode).toBe("AEAT-CSV-TEST0001");
 
     // Assert Operational Milestone
     expect(result.milestone).toBeDefined();
@@ -354,6 +362,17 @@ describe("Customs Routes Integration Tests", () => {
     expect(updated.status).toBe("Green Channel");
     expect(updated.efirma).toBeDefined();
     expect(updated.efirma.certificateSerial).toBe("30001000000504829103");
+
+    // 3b. A second dispatch must not book the disbursement twice.
+    const repeatRes = await app.inject({
+      method: "POST",
+      url: `/api/customs-declarations/${targetDecl.id}/clearance`,
+      payload: { channel: "Green Channel" },
+    });
+    expect(repeatRes.statusCode).toBe(409);
+    expect(JSON.parse(repeatRes.payload).code).toBe(
+      "CLEARANCE_ALREADY_GRANTED",
+    );
 
     // 4. Cross-tenant check: Clearing under foreign tenant is rejected with 403
     const foreignRes = await app.inject({

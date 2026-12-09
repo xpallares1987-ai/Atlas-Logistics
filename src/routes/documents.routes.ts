@@ -19,7 +19,7 @@ import {
 import { storageService } from "../services/storage/storage.service.js";
 import { db } from "../db/index.js";
 import { shipments, locations, documents } from "../db/schema/index.js";
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import crypto from "crypto";
 import fs from "fs";
 import path from "path";
@@ -36,7 +36,6 @@ import {
 import {
   assertTenantAccess,
   isTenantBoundCaller,
-  scopeByTenant,
   TenantAccessDeniedError,
 } from "../lib/tenancy/index.js";
 import { ownerOfDocumentUrl } from "../lib/tenancy/tenant-guard.js";
@@ -516,65 +515,36 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
           return reply.code(400).send({ error: "No file provided" });
         }
 
+        // Resolve and authorize the target shipment before anything touches
+        // the disk, so a refused upload leaves no orphan file. A document
+        // must name its shipment: there is no demo or "first" fallback.
+        const requestedShipmentId = (bodyFields.shipmentId || "").trim();
+        if (!requestedShipmentId || requestedShipmentId === "sh_general") {
+          return reply.code(400).send({ error: "shipmentId is required" });
+        }
+        const found = await db
+          .select({ id: shipments.id, companyId: shipments.companyId })
+          .from(shipments)
+          .where(eq(shipments.id, requestedShipmentId))
+          .limit(1);
+        if (found.length === 0) {
+          return reply.code(400).send({
+            error: `Shipment '${requestedShipmentId}' does not exist`,
+          });
+        }
+        // Multipart fields bypass the central guard, so check here.
+        assertTenantAccess(found[0].companyId);
+        const resolvedShipmentId = found[0].id;
+
         const cleanBaseName = sanitizeHeaderFilename(originalFilename);
         const uploadDir = path.resolve(process.cwd(), "uploads");
-        await fs.promises.mkdir(uploadDir, { recursive: true });
         const safeFilename = `${crypto.randomUUID()}-${cleanBaseName}`;
         const filePath = path.resolve(uploadDir, safeFilename);
         if (!filePath.startsWith(uploadDir + path.sep)) {
           return reply.code(400).send({ error: "Invalid upload filename" });
         }
+        await fs.promises.mkdir(uploadDir, { recursive: true });
         await fs.promises.writeFile(filePath, fileBuffer);
-
-        const requestedShipmentId = (bodyFields.shipmentId || "").trim();
-        let resolvedShipmentId = "";
-        if (requestedShipmentId && requestedShipmentId !== "sh_general") {
-          const found = await db
-            .select({ id: shipments.id, companyId: shipments.companyId })
-            .from(shipments)
-            .where(eq(shipments.id, requestedShipmentId))
-            .limit(1);
-          if (found.length === 0) {
-            return reply.code(400).send({
-              error: `Shipment '${requestedShipmentId}' does not exist`,
-            });
-          }
-          // Multipart fields bypass the central guard, so check here.
-          assertTenantAccess(found[0].companyId);
-          resolvedShipmentId = found[0].id;
-        } else {
-          // Fall back only to a shipment the caller's company may use.
-          const tenantShipments = scopeByTenant(shipments.companyId);
-          const demoOrFirst = await db
-            .select({ id: shipments.id })
-            .from(shipments)
-            .where(and(eq(shipments.id, "sh_demo_01"), tenantShipments))
-            .limit(1);
-          if (demoOrFirst.length > 0) {
-            resolvedShipmentId = demoOrFirst[0].id;
-          } else {
-            const anyShipment = await db
-              .select({ id: shipments.id })
-              .from(shipments)
-              .where(tenantShipments)
-              .limit(1);
-            if (anyShipment.length === 0) {
-              return reply.code(400).send({
-                error: "No valid shipment exists to attach uploaded document",
-              });
-            }
-            resolvedShipmentId = anyShipment[0].id;
-          }
-        }
-
-        if (resolvedShipmentId) {
-          const owner = await db
-            .select({ companyId: shipments.companyId })
-            .from(shipments)
-            .where(eq(shipments.id, resolvedShipmentId))
-            .limit(1);
-          assertTenantAccess(owner[0]?.companyId);
-        }
 
         const fileUrl = `/api/documents/download/${safeFilename}`;
         const docType = bodyFields.type || "Commercial Invoice";
@@ -585,16 +555,22 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
           .update(fileBuffer)
           .digest("hex");
 
-        await db.insert(documents).values({
-          id: docId,
-          shipmentId: resolvedShipmentId,
-          name: cleanBaseName,
-          type: docType,
-          url: fileUrl,
-          sha256Hash: sha256,
-          fileSize: fileBuffer.length,
-          status: "EMITTED",
-        });
+        try {
+          await db.insert(documents).values({
+            id: docId,
+            shipmentId: resolvedShipmentId,
+            name: cleanBaseName,
+            type: docType,
+            url: fileUrl,
+            sha256Hash: sha256,
+            fileSize: fileBuffer.length,
+            status: "EMITTED",
+          });
+        } catch (insertError) {
+          // Keep disk and database in step: no row, no file.
+          await fs.promises.rm(filePath, { force: true });
+          throw insertError;
+        }
 
         return reply.send({
           success: true,
@@ -608,9 +584,8 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         if (error instanceof TenantAccessDeniedError) {
           return reply.code(403).send({ error: error.message });
         }
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ error: message });
+        request.log.error({ err: error }, "document upload failed");
+        return reply.code(500).send({ error: "Failed to upload document" });
       }
     },
   });

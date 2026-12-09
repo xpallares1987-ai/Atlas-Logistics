@@ -30,9 +30,8 @@
   - Strictly prohibited from passing `JSON.stringify(...)` into inserts or updates for `{ mode: "json" }` columns. Always pass raw JavaScript objects or arrays directly. Passing a stringified literal causes double-serialization (stored as a quoted string literal) and breaks Fastify response schema validation and type guards.
 
 ## 2. Git Workflow & Code Security
-- **Git Flow & Remote Synchronization**:
-  - Work and commit directly on the `main` branch.
-  - **Authorized Exception for Atlas-Logistics**: Sychronization and execution of `git push origin main` is authorized exclusively for this repository (`xpallares1987-ai/Atlas-Logistics`) to maintain 100% alignment with GitHub and trigger CI/CD pipelines, provided tests and leak audits pass with exit code 0.
+- **Git Flow & Pull Request Governance**:
+  - Never push or commit directly to `main`; all changes to `main` MUST go through a dedicated feature branch and Pull Request (`git checkout -b ...`, `gh pr create`), awaiting PR status checks and review/merge.
   - Never configure unofficial remote repositories or force push to protected branches.
   - **Explicit File Staging on Windows**: Always stage modified files by explicit path (`git add <file1> <file2>`) rather than `git add -A` or `git add .`, preventing `core.autocrlf` stat-cache refreshes from marking untouched files dirty.
 - **Zero-Cost Infrastructure & CI Mandate**:
@@ -51,11 +50,11 @@
 - **Isolation of C:\PowerShell**: Strictly prohibited from creating git repositories or modifying remotes in `C:\PowerShell`.
 - **Dependabot Pull Request Lifecycle & Local Integration**:
   - Dependabot bot PRs do not inherit repository secrets (e.g., Bitwarden Secrets Manager tokens) and will report CI failures on secret-dependent steps.
-  - Rather than modifying workflow security boundaries or merging failing bot PRs, dependency groups must be validated locally on `main`:
-    1. Bump package versions via `pnpm update <package>@<version>`.
-    2. Run full verification (`pnpm run type-check`, `pnpm run build`, `pnpm vitest run`).
-    3. Commit and push directly to `origin main`.
-    4. Close the Dependabot PR with `gh pr close <number> --comment 'Resolved and merged locally on main with full verification.'`.
+  - Rather than merging failing bot PRs or modifying workflow security boundaries, dependency groups must be validated on a clean feature branch:
+    1. Create a branch from `origin/main` and bump package versions via `pnpm update <package>@<version>`.
+    2. Run full verification (`pnpm run type-check`, `pnpm run build`, `pnpm vitest run`, `pnpm run audit:leaks`).
+    3. Push the feature branch and open a Pull Request (`gh pr create`).
+    4. Once merged via PR, close any superseded Dependabot PR (`gh pr close <number> --comment 'Superseded by #<pr> with full verification.'`).
 
 ## 3. Architecture & Verification
 - **Fastify & API Contracts**: All endpoints serving data to the UI must prioritize real relational SQLite entities over in-memory mocks.
@@ -63,7 +62,7 @@
   - **Fastify v5 Hook Reply & Return Semantics**: In `onRequest` and `preHandler` hooks, if a reply is dispatched (e.g. `reply.code(401).send(...)`), the hook handler MUST `return reply`. Omitting `return reply` allows Fastify to proceed into route handlers, causing `ERR_HTTP_HEADERS_SENT` and `"Reply was already sent"`. In `onSend` hooks (`async (request, reply, payload) => payload`), the hook MUST return `payload`. Omitting the return replaces the HTTP response body with `undefined`.
   - **Fastify v5 OpenAPI Route Schemas (`src/routes/openapi.schemas.ts`)**: When declaring `schema.response`, preserve literal HTTP status-code keys (`{ [K in T[number]]: ... }` via `buildErrorResponses`) so `reply.code(400|404|500)` satisfies Fastify v5 strict type inference. Use `additionalProperties: true` on object response schemas so `fast-json-stringify` does not strip relational fields, and omit `200` JSON object schemas on binary PDF (`Buffer`) and XML endpoints. Avoid union arrays like `type: ["string", "number"]` which fail Ajv strict mode; use `anyOf: [{ type: "string" }, { type: "number" }]` instead. Every array schema (`type: "array"`) in responses MUST include an explicit `items` definition (e.g. `items: { type: "object", additionalProperties: true }`); omitting `items` causes `fast-json-stringify` to reject payloads at runtime with 500 Internal Server Error (`The value of '#/properties/...' does not match schema definition.`).
   - **SCM Transactional Outbox Security Actor Context**: When invoking `outboxBus.publish()`, the `actor` field strictly requires a full `SecurityActorContext` (`{ userId, organizationId, legalEntityId, branchId, teamIds, roles }`). Never construct partial actor literals (`{ userId, role }`); use `DEFAULT_OPERATOR_ACTOR` from `src/scm/kernel/primitives.js` or map the complete authenticated user context.
-- **Proportional TDD & Verification**: Match verification scope to change risk—run targeted `pnpm vitest run <file>` + `tsc --noEmit` for isolated edits, mandatory `check-ddl-drift.mjs` for schema/migration changes, and full static guardrails + `pnpm run build` + test suites before dependency bumps or `git push origin main`. Read-only audits and pure doc edits do not require redundant full builds.
+- **Proportional TDD & Verification**: Match verification scope to change risk—run targeted `pnpm vitest run <file>` + `tsc --noEmit` for isolated edits, mandatory `check-ddl-drift.mjs` for schema/migration changes, and full static guardrails + `pnpm run build` + test suites before dependency bumps or opening/updating Pull Requests against `main`. Read-only audits and pure doc edits do not require redundant full builds.
 - **Auth Mocks in Fastify Controller Tests**: In controller test suites (`app.inject()`), explicitly mock `../../middleware/auth.js` (`authMiddleware: vi.fn()`, `requireRole: vi.fn()`) to prevent `401 Unauthorized` failures on protected routes.
 - **Prometheus Registry Ownership**: Metrics use `@prometheus-io/client` (not `prom-client`). `fastify-metrics` owns `http_request_duration_seconds` on the shared global registry — never re-declare it; resolve it via `register.getSingleMetric()`. Proxy wrappers around metric methods must narrow arguments (`typeof x === "number"`) before calling `observe`/`inc`, because the library's strict overloads reject `any` pass-through.
 - **Environment Contract Parity (`src/config/env.ts`)**: Enforce strict 3-bucket separation across `ENV_CONTRACT_CATALOG` and `.env.example`: `frontend-public` (`VITE_*`, plaintext in browser — NEVER secrets), `backend-config` (non-secret runtime/dev settings using `FRONTEND_PORT` instead of `VITE_PORT`), and `backend-secret` (encrypted in Secret Manager / gitignored `.env.local`). `tests/env-contract-validation.test.ts` enforces 100% parity, zero secrets in `VITE_*`, and an anti-zombie guard failing CI if any catalogued variable has zero active code references. Pure domain engines (`src/scm/engines/**`) must never import `drizzle-orm`, `@libsql/client`, or `fastify` (enforced by ESLint `no-restricted-imports`).

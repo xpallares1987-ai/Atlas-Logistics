@@ -12,6 +12,7 @@ import { scmCockpitWorkItems } from "../../../../db/schema/scm_foundation.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../../kernel/primitives.js";
 import { registerShipment360Projectors } from "../shipment360.projector.js";
 import { seedCockpitDemoShipments } from "./demo-seed-shipments.js";
+import { isRuntimeDemoDataEnabled } from "../../../../lib/demo-data.js";
 import {
   calculateAttentionScore,
   type OperationsCockpitItemReadModel,
@@ -29,6 +30,8 @@ let seedInitialized = false;
 export async function ensureScmDemoSeedData(): Promise<void> {
   if (seedInitialized) return;
   registerShipment360Projectors();
+  // Demo work items are for development and tests only.
+  if (!isRuntimeDemoDataEnabled()) return;
 
   const existingSeedItem = await db
     .select({ workItemId: scmCockpitWorkItems.workItemId })

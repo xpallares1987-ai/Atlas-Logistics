@@ -8,37 +8,119 @@
 import { Redis } from "ioredis";
 import { logger } from "./logger.js";
 
-let REDIS_HOST = process.env.REDIS_HOST || "127.0.0.1";
-let REDIS_PORT = process.env.REDIS_PORT
-  ? parseInt(process.env.REDIS_PORT, 10)
-  : 6379;
+export interface ParsedRedisConnectionConfig {
+  host: string;
+  port: number;
+  username?: string;
+  password?: string;
+  db?: number;
+  tls?: Record<string, never>;
+}
 
-if (process.env.REDIS_URL) {
+/**
+ * Parses Redis connection parameters from environment variables, preserving
+ * credentials (`username`/`password`), database index, and TLS (`rediss://`)
+ * declared in `REDIS_URL`.
+ */
+export function parseRedisConnectionOptions(
+  env: NodeJS.ProcessEnv = process.env,
+): ParsedRedisConnectionConfig {
+  const defaultPort = env.REDIS_PORT
+    ? Number.parseInt(env.REDIS_PORT, 10)
+    : 6379;
+  const config: ParsedRedisConnectionConfig = {
+    host: env.REDIS_HOST || "127.0.0.1",
+    port: Number.isFinite(defaultPort) && defaultPort > 0 ? defaultPort : 6379,
+  };
+
+  if (!env.REDIS_URL) {
+    return config;
+  }
+
   try {
-    const parsed = new URL(process.env.REDIS_URL);
+    const parsed = new URL(env.REDIS_URL);
     if (parsed.hostname) {
-      REDIS_HOST = parsed.hostname;
+      config.host = parsed.hostname;
     }
     if (parsed.port) {
-      REDIS_PORT = parseInt(parsed.port, 10);
+      const parsedPort = Number.parseInt(parsed.port, 10);
+      if (Number.isFinite(parsedPort) && parsedPort > 0) {
+        config.port = parsedPort;
+      }
+    }
+    if (parsed.username) {
+      config.username = decodeURIComponent(parsed.username);
+    }
+    if (parsed.password) {
+      config.password = decodeURIComponent(parsed.password);
+    }
+    const dbMatch = /^\/(\d+)$/.exec(parsed.pathname);
+    if (dbMatch) {
+      config.db = Number.parseInt(dbMatch[1], 10);
+    }
+    if (parsed.protocol === "rediss:") {
+      config.tls = {};
     }
   } catch {
     // Ignore URL parse error and fallback to host/port
   }
+
+  return config;
 }
 
-const isExplicitMock = process.env.USE_REDIS_MOCK === "true";
-const isExplicitReal = process.env.USE_REDIS_MOCK === "false";
-const isDockerOrRemote =
-  (!!process.env.REDIS_HOST &&
-    process.env.REDIS_HOST !== "localhost" &&
-    process.env.REDIS_HOST !== "127.0.0.1") ||
-  Boolean(process.env.REDIS_URL);
+const redisConn = parseRedisConnectionOptions(process.env);
+const REDIS_HOST = redisConn.host;
+const REDIS_PORT = redisConn.port;
 
-// Use in-memory Redis mock unless an explicit remote/Docker Redis endpoint is configured
-// or USE_REDIS_MOCK is explicitly set to "false"
-export const USE_MOCK =
-  !isExplicitReal && (isExplicitMock || !isDockerOrRemote);
+function buildRealRedisClient(): Redis {
+  return new Redis({
+    host: redisConn.host,
+    port: redisConn.port,
+    ...(redisConn.username !== undefined
+      ? { username: redisConn.username }
+      : {}),
+    ...(redisConn.password !== undefined
+      ? { password: redisConn.password }
+      : {}),
+    ...(redisConn.db !== undefined ? { db: redisConn.db } : {}),
+    ...(redisConn.tls ? { tls: redisConn.tls } : {}),
+    lazyConnect: true,
+    maxRetriesPerRequest: null,
+    // Retry strategy to support temporary network failures
+    retryStrategy(times: number) {
+      if (times > 3) {
+        return null; // Stop retrying after 3 attempts
+      }
+      return Math.min(times * 50, 2000);
+    },
+  });
+}
+
+/**
+ * Decides whether to use the in-memory Redis mock: only without a configured
+ * remote/Docker endpoint, and never on its own in production (there the
+ * queues would never be consumed and limits would be per-process).
+ * USE_REDIS_MOCK=true|false forces either choice.
+ */
+export function shouldUseRedisMock(env: NodeJS.ProcessEnv): boolean {
+  if (env.USE_REDIS_MOCK === "false") return false;
+  if (env.USE_REDIS_MOCK === "true") return true;
+  const hasRemote =
+    (!!env.REDIS_HOST &&
+      env.REDIS_HOST !== "localhost" &&
+      env.REDIS_HOST !== "127.0.0.1") ||
+    Boolean(env.REDIS_URL);
+  return !hasRemote && env.NODE_ENV !== "production";
+}
+
+const isProductionRuntime = process.env.NODE_ENV === "production";
+export const USE_MOCK = shouldUseRedisMock(process.env);
+
+if (USE_MOCK && isProductionRuntime) {
+  logger.warn(
+    "USE_REDIS_MOCK=true in production: queues, rate limits and caches live only in this process",
+  );
+}
 
 export let isRedisAvailable = false;
 
@@ -61,32 +143,10 @@ if (USE_MOCK) {
       { err: error },
       "ioredis-mock could not be loaded; falling back to standard Redis client.",
     );
-    redisClient = new Redis({
-      host: REDIS_HOST,
-      port: REDIS_PORT,
-      lazyConnect: true,
-      maxRetriesPerRequest: null,
-      retryStrategy(times: number) {
-        if (times > 3) return null;
-        return Math.min(times * 50, 2000);
-      },
-    });
+    redisClient = buildRealRedisClient();
   }
 } else {
-  redisClient = new Redis({
-    host: REDIS_HOST,
-    port: REDIS_PORT,
-    lazyConnect: true,
-    maxRetriesPerRequest: null,
-    // Retry strategy to support temporary network failures
-    retryStrategy(times: number) {
-      if (times > 3) {
-        return null; // Stop retrying after 3 attempts
-      }
-      const delay = Math.min(times * 50, 2000);
-      return delay;
-    },
-  });
+  redisClient = buildRealRedisClient();
 }
 
 export const redis = redisClient;

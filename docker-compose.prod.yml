@@ -45,6 +45,15 @@ services:
       DATABASE_URL: "${DATABASE_URL:?ERROR: DATABASE_URL must be set for production}"
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      # The nginx frontend forwards X-Forwarded-Proto / X-Forwarded-For from
+      # inside the compose network. Trust only that private range so the
+      # backend sees the real scheme (no 308 loop) and client IP; direct
+      # clients on the published port keep their own IP and are not trusted.
+      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12}
+      # Keep true behind TLS. An HTTP-only deployment (no certificate on the
+      # frontend) must set ENFORCE_HTTPS=false, or every request redirects to
+      # an https:// URL that does not exist. Health probes are never redirected.
+      ENFORCE_HTTPS: ${ENFORCE_HTTPS:-true}
     volumes:
       # Data persistence for SQLite database
       - backend_data:/app/data
@@ -145,7 +154,7 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "process.exit(0)"]
+      test: ["CMD", "node", "--import", "tsx/esm", "src/worker-healthcheck.ts"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -171,10 +180,12 @@ services:
   # REDIS (Message Queue & Cache)
   # ============================================================================
   redis:
-    image: redis:7.2-alpine
+    image: redis:7.2-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335
     pull_policy: if_not_present
     container_name: atlas-redis-prod
     restart: always
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     # Do not expose unauthenticated Redis on host network in production
     # ports:
     #   - "6379:6379"
@@ -182,23 +193,16 @@ services:
       # Persistent RDB snapshots + AOF log
       - redis_data:/data
     command:
-      - redis-server
-      - "--appendonly"
-      - "yes"
-      - "--appendfsync"
-      - "everysec"
-      - "--save"
-      - "900 1"
-      - "--save"
-      - "300 10"
-      - "--save"
-      - "60 10000"
-      - "--maxmemory"
-      - "512mb"
-      - "--maxmemory-policy"
-      - "allkeys-lru"
+      - sh
+      - -c
+      - |
+        set -- redis-server --appendonly yes --appendfsync everysec --save "900 1" --save "300 10" --save "60 10000" --maxmemory 512mb --maxmemory-policy allkeys-lru
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          set -- "$$@" --requirepass "$$REDIS_PASSWORD"
+        fi
+        exec "$$@"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_PASSWORD\" ]; then REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping; else redis-cli ping; fi"]
       interval: 10s
       timeout: 5s
       retries: 5

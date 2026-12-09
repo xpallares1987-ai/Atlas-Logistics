@@ -237,18 +237,29 @@ export default function ErpIntegrationsModule() {
   const batchQueueMutation = useApiMutation<
     {
       processedCount?: number;
-      results?: unknown;
+      failedCount?: number;
+      results?: Array<{ id?: string; status?: string; error?: string }>;
     },
     { mutations: Array<Record<string, unknown>> }
   >("/erp-integrations/queue/batch", "POST", {
     onSuccess: async (res) => {
+      // Only the server's per-mutation verdict may move a queued item; an
+      // undelivered mutation stays queued (FAILED) for a later retry.
+      for (const r of res.results ?? []) {
+        if (r.id && (r.status === "COMPLETED" || r.status === "FAILED")) {
+          await erpQueueManager.updateStatus(r.id, r.status, r.error);
+        }
+      }
       await erpQueueManager.purgeCompleted();
       await refreshQueue();
       setActiveConsoleLog({
-        title: "Cola Local Dexie Drenada hacia el Servidor",
+        title: res.failedCount
+          ? `Cola ERP: ${res.failedCount} mutación(es) sin entregar (ERP no conectado)`
+          : "Cola Local Dexie Drenada hacia el Servidor",
         system: "HYBRID_DEXIE_LIB_SQL",
         protocol: "Batch Sync Pipeline",
         processedCount: res.processedCount,
+        failedCount: res.failedCount,
         data: res.results,
       });
     },

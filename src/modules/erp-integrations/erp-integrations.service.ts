@@ -15,6 +15,7 @@ import {
   LandedCostInputItem,
   LandedCostResult,
 } from "@atlas/shared";
+import { isSandboxIntegrationEnabled } from "../../lib/demo-data.js";
 
 export interface ErpAuditLogEntry {
   id: string;
@@ -79,6 +80,18 @@ export class ErpIntegrationService {
    * Retrieves live connectivity statuses and circuit breaker telemetry for all enterprise ERPs.
    */
   getConnectorStatuses(): ErpConnectorStatus[] {
+    // Only sandbox simulators exist: without them nothing is reachable.
+    if (!isSandboxIntegrationEnabled()) {
+      return this.sandboxConnectorStatuses().map((c) => ({
+        ...c,
+        status: "OFFLINE" as const,
+        circuitBreaker: "OPEN" as const,
+      }));
+    }
+    return this.sandboxConnectorStatuses();
+  }
+
+  private sandboxConnectorStatuses(): ErpConnectorStatus[] {
     return [
       {
         system: "SAP_S4HANA",
@@ -183,6 +196,9 @@ export class ErpIntegrationService {
 
     return {
       success: true,
+      // Sandbox only: no ERP transport is connected, so document numbers
+      // below are generated locally and never exist in the ERP.
+      simulated: true,
       data: result,
       csrfToken: `sap_csrf_${Date.now()}_valid`,
     };
@@ -226,6 +242,9 @@ export class ErpIntegrationService {
 
     return {
       success: true,
+      // Sandbox only: no ERP transport is connected, so document numbers
+      // below are generated locally and never exist in the ERP.
+      simulated: true,
       deliveryDocument: deliveryDocNumber,
       data: response,
     };
@@ -257,6 +276,9 @@ export class ErpIntegrationService {
 
     return {
       success: true,
+      // Sandbox only: no ERP transport is connected, so document numbers
+      // below are generated locally and never exist in the ERP.
+      simulated: true,
       serviceEntrySheet: sesNumber,
       poNumber: input.poNumber,
       totalAccruedAmount: input.freightAmount,
@@ -312,6 +334,9 @@ export class ErpIntegrationService {
 
     return {
       success: true,
+      // Sandbox only: no ERP transport is connected, so document numbers
+      // below are generated locally and never exist in the ERP.
+      simulated: true,
       data: result,
       tbaAuthHeader: generateMockNetSuiteTbaHeader({
         accountId: "NS_CORP_001",
@@ -357,6 +382,9 @@ export class ErpIntegrationService {
 
     return {
       success: true,
+      // Sandbox only: no ERP transport is connected, so document numbers
+      // below are generated locally and never exist in the ERP.
+      simulated: true,
       receiptId,
       orderNumber: input.orderNumber,
       bolNumber: input.bolNumber,
@@ -415,6 +443,9 @@ export class ErpIntegrationService {
 
     return {
       success: true,
+      // Sandbox only: no ERP transport is connected, so document numbers
+      // below are generated locally and never exist in the ERP.
+      simulated: true,
       journalBatchName: batchId,
       postedLinesCount: journalLines.length,
       totalAmountEur: totalDebit,
@@ -472,7 +503,12 @@ export class ErpIntegrationService {
   }
 
   /**
-   * Processes a batch of queued mutations from the client Dexie sync queue
+   * Processes a batch of queued mutations from the client Dexie sync queue.
+   *
+   * No ERP transport (SAP OData, NetSuite SuiteTalk, Dynamics BC) is wired to
+   * this server, so nothing can be delivered. Every mutation is reported as
+   * FAILED with ERP_NOT_CONNECTED so the client keeps it queued instead of
+   * believing it reached the ERP (audit 2026-12-08, A3).
    */
   async processBatchQueue(
     mutations: Array<{
@@ -482,20 +518,17 @@ export class ErpIntegrationService {
       payloadJson: string;
     }>,
   ) {
-    const results = [];
-    for (const m of mutations) {
-      // Process each transaction deterministically
-      results.push({
-        id: m.id,
-        status: "COMPLETED",
-        processedAt: Date.now(),
-        remoteTransactionId: `TX-REMOTE-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
-      });
-    }
+    const results = mutations.map((m) => ({
+      id: m.id,
+      status: "FAILED" as const,
+      error: "ERP_NOT_CONNECTED",
+      message: `No ${m.erpSystem} connector is configured; mutation ${m.operation} was not delivered.`,
+    }));
 
     return {
-      success: true,
-      processedCount: results.length,
+      success: false,
+      processedCount: 0,
+      failedCount: results.length,
       results,
     };
   }

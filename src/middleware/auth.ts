@@ -19,6 +19,10 @@ import {
   type Session,
 } from "../lib/auth.js";
 import jwt from "jsonwebtoken";
+import {
+  hasAccessTokenPrefix,
+  lookupAccessTokenOwner,
+} from "../lib/api-key-auth.js";
 
 export interface AuthUserContext {
   id: string;
@@ -52,6 +56,23 @@ export const authMiddleware = async (
     const authHeader = request.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.substring(7);
+      // B2B API keys from Settings act as their owner (current role and
+      // company); a revoked or unknown key is refused, never downgraded to a
+      // cookie session.
+      if (hasAccessTokenPrefix(token)) {
+        const principal = await lookupAccessTokenOwner(token);
+        if (!principal) {
+          return reply.code(401).send({ error: "Invalid or revoked API key" });
+        }
+        request.user = {
+          id: principal.userId,
+          email: principal.email,
+          role: principal.role,
+          companyId: principal.companyId,
+          accessTokenId: principal.tokenId,
+        };
+        return;
+      }
       try {
         const decoded = jwt.verify(token, getJWTConfig().secret, {
           algorithms: ["HS256"],

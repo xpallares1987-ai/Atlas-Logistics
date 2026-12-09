@@ -118,10 +118,12 @@ export function WarehouseTrafficControl() {
     newTraffic[nextVehicleIndex] = updatedVehicle;
 
     // Optimistic UI Update
+    const previousTraffic = traffic;
     setTraffic(newTraffic);
 
+    let res: Response;
     try {
-      const res = await fetch(
+      res = await fetch(
         `/api/operations/warehouse/traffic/${updatedVehicle.id}`,
         {
           method: "PUT",
@@ -133,29 +135,31 @@ export function WarehouseTrafficControl() {
           }),
         },
       );
-
-      if (!res.ok) {
-        console.warn("Backend update failed, attempting offline sync...");
-        // Fallback to local queue if offline
-        await db.warehouseTraffic.update(updatedVehicle.id, {
-          status: updatedVehicle.status,
-          assignedDock: updatedVehicle.assignedDock,
-          eta: updatedVehicle.eta,
-        });
-        await syncManager.addToQueue(
-          "warehouseTraffic",
-          "UPDATE",
-          updatedVehicle,
-        );
-      }
     } catch (err) {
-      console.error("Failed to persist backend update", err);
-      // Fallback
+      // Network failure only: keep the change locally and queue it.
+      console.error("Network error assigning dock, queuing offline", err);
+      await db.warehouseTraffic.update(updatedVehicle.id, {
+        status: updatedVehicle.status,
+        assignedDock: updatedVehicle.assignedDock,
+        eta: updatedVehicle.eta,
+      });
       await syncManager.addToQueue(
         "warehouseTraffic",
         "UPDATE",
         updatedVehicle,
       );
+      Toast.show(
+        "Asignación guardada localmente. Se sincronizará al recuperar la conexión.",
+        "info",
+      );
+      return;
+    }
+
+    if (!res.ok) {
+      // Server rejected the change: revert instead of queuing a retry that
+      // would fail the same way.
+      setTraffic(previousTraffic);
+      Toast.show(`No se pudo asignar el muelle (HTTP ${res.status}).`, "error");
     }
   };
 
