@@ -472,6 +472,13 @@ describe("Pre-v1.20.0 Remediation Suite (ATL-01..ATL-12)", () => {
       companyId: "c-1",
     });
 
+    // Uploads must name their shipment (no demo fallback).
+    const [targetShipment] = await db
+      .select({ id: shipments.id })
+      .from(shipments)
+      .limit(1);
+    expect(targetShipment).toBeDefined();
+
     const boundary = "----AtlasTestBoundary12345";
     const multipartBody = [
       `--${boundary}`,
@@ -483,6 +490,10 @@ describe("Pre-v1.20.0 Remediation Suite (ATL-01..ATL-12)", () => {
       'Content-Disposition: form-data; name="type"',
       "",
       "Customs Packing List",
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="shipmentId"',
+      "",
+      targetShipment.id,
       `--${boundary}--`,
       "",
     ].join("\r\n");

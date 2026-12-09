@@ -9,6 +9,7 @@ import { connectRedis, redis } from "./config/redis.js";
 import { startAiParserWorker } from "./pubsub-workers/ai-parser.worker.js";
 import { registerAllWorkers } from "./bpm/workers/index.js";
 import { startOcrWorker } from "./queues/ocr.queue.js";
+import { startAiTaskWorker } from "./bpm/workers/aiWorker.js";
 
 async function startWorkerNode() {
   logger.info("Initializing Worker Node...");
@@ -49,6 +50,12 @@ async function startWorkerNode() {
     {
       name: "OCR Worker",
       start: () => startOcrWorker(),
+    },
+    {
+      name: "AI Task Worker",
+      start: () => {
+        startAiTaskWorker();
+      },
     },
   ];
 
