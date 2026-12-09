@@ -1,5 +1,6 @@
 import { ensureElement } from "@atlas/shared";
 import { AppUi } from "../types";
+import { bpmnT } from "../i18n";
 
 export interface Toolbar {
   destroy: () => void;
@@ -19,58 +20,61 @@ export function createToolbar(
   handlers: Record<string, (ev: MouseEvent) => void> = {},
 ): Toolbar {
   const btns = {
-    btnNew: ensureElement(elements.btnNew as HTMLButtonElement, "botón Nuevo"),
+    btnNew: ensureElement(
+      elements.btnNew as HTMLButtonElement,
+      bpmnT("toolbar.new"),
+    ),
     btnOpen: ensureElement(
       elements.btnOpen as HTMLButtonElement,
-      "botón Abrir",
+      bpmnT("toolbar.open"),
     ),
     btnSave: ensureElement(
       elements.btnSave as HTMLButtonElement,
-      "botón Guardar",
+      bpmnT("toolbar.save"),
     ),
     btnExport: ensureElement(
       elements.btnExport as HTMLButtonElement,
-      "botón Exportar",
+      bpmnT("toolbar.export"),
     ),
     btnTheme: ensureElement(
       elements.btnTheme as HTMLButtonElement,
-      "botón Tema",
+      bpmnT("toolbar.theme"),
     ),
     btnShortcuts: ensureElement(
       elements.btnShortcuts as HTMLButtonElement,
-      "botón Atajos",
+      bpmnT("toolbar.shortcuts"),
     ),
     btnCloud: ensureElement(
       elements.btnCloud as HTMLButtonElement,
-      "botón Nube",
+      bpmnT("toolbar.cloud"),
     ),
     btnLogistics: ensureElement(
       elements.btnLogistics as HTMLButtonElement,
-      "botón Logística",
+      bpmnT("toolbar.logistics"),
     ),
     btnFit: ensureElement(
       elements.btnFit as HTMLButtonElement,
-      "botón Ajustar",
+      bpmnT("toolbar.fit"),
     ),
     btnZoomIn: ensureElement(
       elements.btnZoomIn as HTMLButtonElement,
-      "botón Zoom +",
+      bpmnT("toolbar.zoomIn"),
     ),
     btnZoomOut: ensureElement(
       elements.btnZoomOut as HTMLButtonElement,
-      "botón Zoom -",
+      bpmnT("toolbar.zoomOut"),
     ),
     btnToggleProperties: ensureElement(
       elements.btnToggleProperties as HTMLButtonElement,
-      "botón Propiedades",
+      bpmnT("toolbar.properties"),
     ),
     btnDiff: ensureElement(
       elements.btnDiff as HTMLButtonElement,
-      "botón Comparar",
+      bpmnT("toolbar.diff"),
     ),
     btnVersions: ensureElement(
       elements.btnVersions as HTMLButtonElement,
-      "botón Versiones",
+      bpmnT("toolbar.versions"),
     ),
   };
 
