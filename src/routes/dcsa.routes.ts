@@ -10,6 +10,7 @@ import { z } from "zod";
 import {
   DcsaHubService,
   DcsaEventType,
+  DcsaSignatureError,
 } from "../services/dcsa/dcsa-hub.service.js";
 import { DcsaEblService } from "../services/dcsa/dcsa-ebl.service.js";
 import { authMiddleware } from "../middleware/auth.js";
@@ -208,24 +209,32 @@ export const dcsaRoutes: FastifyPluginAsync = async (fastify) => {
         const sigHeader =
           (request.headers["x-dcsa-signature"] as string) ||
           (request.headers["dcsa-signature"] as string) ||
+          (request.headers["notification-signature"] as string) ||
           undefined;
 
         const carrierCode =
           (request.headers["x-carrier-code"] as string) || undefined;
-        const rawPayload = JSON.stringify(request.body);
+        // Verify the bytes the carrier signed, not a re-serialization of them.
+        const rawPayload =
+          typeof request.rawBody === "string"
+            ? request.rawBody
+            : JSON.stringify(request.body);
 
-        if (!sigHeader && !request.user) {
-          return reply.status(401).send({
-            success: false,
-            error: "Missing DCSA HMAC signature header (x-dcsa-signature)",
-          });
+        // Unsigned ingestion is for the operator's own staff (the public
+        // webhook path never has a user); tenant-bound users are refused.
+        const internalUnsigned = !sigHeader && Boolean(request.user);
+        if (
+          internalUnsigned &&
+          refuseTenantBoundCaller(reply, "Unsigned DCSA carrier events")
+        ) {
+          return reply;
         }
 
         const result = await DcsaHubService.processEvent(parsed.data, {
           rawPayload,
           signatureHeader: sigHeader,
           carrierCode,
-          skipSignatureCheck: !sigHeader && Boolean(request.user),
+          skipSignatureCheck: internalUnsigned,
         });
 
         return reply.status(201).send({
@@ -233,6 +242,16 @@ export const dcsaRoutes: FastifyPluginAsync = async (fastify) => {
           data: result,
         });
       } catch (err: unknown) {
+        if (err instanceof DcsaSignatureError) {
+          request.log.warn(
+            { reason: err.reason },
+            "Rejected unauthenticated DCSA carrier webhook",
+          );
+          return reply.status(401).send({
+            success: false,
+            error: err.message,
+          });
+        }
         const message =
           err instanceof Error ? err.message : "Failed to process DCSA event";
         return reply.status(500).send({

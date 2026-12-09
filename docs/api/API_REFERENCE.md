@@ -25,6 +25,7 @@
 ## Authentication
 
 ### Login
+
 **POST** `/api/auth/login`
 
 Register or authenticate a user.
@@ -39,6 +40,7 @@ curl -X POST http://localhost:3001/api/auth/login \
 ```
 
 **Response (200 OK):**
+
 ```json
 {
   "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
@@ -53,6 +55,7 @@ curl -X POST http://localhost:3001/api/auth/login \
 ```
 
 ### Register
+
 **POST** `/api/auth/register`
 
 Create a new user account.
@@ -66,16 +69,19 @@ Create a new user account.
 ```
 
 ### Verify Token
+
 **GET** `/api/auth/me`
 
 Verify current JWT token and get user info.
 
 **Headers:**
+
 ```
 Authorization: Bearer <JWT_TOKEN>
 ```
 
 **Response:**
+
 ```json
 {
   "id": "usr_abc123",
@@ -91,11 +97,13 @@ Authorization: Bearer <JWT_TOKEN>
 ## Core Endpoints
 
 ### Health Check
+
 **GET** `/api/health` or `/health`
 
 No authentication required.
 
 **Response:**
+
 ```json
 {
   "status": "ok",
@@ -108,6 +116,7 @@ No authentication required.
 ```
 
 ### Metrics (Prometheus)
+
 **GET** `/metrics`
 
 Prometheus-compatible metrics endpoint. No authentication required.
@@ -117,6 +126,7 @@ Prometheus-compatible metrics endpoint. No authentication required.
 ## Air Cargo Module
 
 ### Create AWB (Airway Bill)
+
 **POST** `/api/air-cargo/awb`
 
 Create a new air cargo shipment with IATA-compliant Airway Bill.
@@ -145,6 +155,7 @@ Create a new air cargo shipment with IATA-compliant Airway Bill.
 ```
 
 **Response (201 Created):**
+
 ```json
 {
   "id": "awb_xyz789",
@@ -162,11 +173,13 @@ Create a new air cargo shipment with IATA-compliant Airway Bill.
 ```
 
 ### Get AWB
+
 **GET** `/api/air-cargo/awb/:awbId`
 
 Retrieve AWB details.
 
 **Response:**
+
 ```json
 {
   "id": "awb_xyz789",
@@ -183,6 +196,7 @@ Retrieve AWB details.
 ## Ocean Shipping Module
 
 ### Create Ocean Booking
+
 **POST** `/api/ocean-booking/bookings`
 
 Create a new ocean freight booking.
@@ -215,6 +229,7 @@ Create a new ocean freight booking.
 ```
 
 **Response:**
+
 ```json
 {
   "id": "booking_abc123",
@@ -229,11 +244,13 @@ Create a new ocean freight booking.
 ```
 
 ### List Sailing Schedules
+
 **GET** `/api/schedules?origin=DEHAM&destination=USLA&limit=20&page=1`
 
 Search available sailing schedules.
 
 **Query Parameters:**
+
 - `origin` - Port code (LOCODE)
 - `destination` - Port code (LOCODE)
 - `limit` - Results per page (default: 20)
@@ -241,6 +258,7 @@ Search available sailing schedules.
 - `serviceType` - FCL/LCL/BREAK-BULK (optional)
 
 **Response:**
+
 ```json
 {
   "data": [
@@ -271,6 +289,7 @@ Search available sailing schedules.
 ```
 
 ### Create Bill of Lading (B/L)
+
 **POST** `/api/dcsa/v3/bill-of-ladings`
 
 Create official ocean transport document.
@@ -288,6 +307,7 @@ Create official ocean transport document.
 ```
 
 **Response:**
+
 ```json
 {
   "id": "bl_xyz789",
@@ -303,6 +323,7 @@ Create official ocean transport document.
 ## Road Freight Module
 
 ### Create Road Shipment
+
 **POST** `/api/road-freight/shipments`
 
 Create a road freight shipment (CMR).
@@ -332,6 +353,7 @@ Create a road freight shipment (CMR).
 ```
 
 **Response:**
+
 ```json
 {
   "id": "shipment_abc123",
@@ -357,6 +379,7 @@ Create a road freight shipment (CMR).
 ## Customs & Compliance Module
 
 ### Create DUA (Customs Declaration)
+
 **POST** `/api/customs/dua`
 
 Create a DUA/SAD customs declaration for import/export.
@@ -387,6 +410,7 @@ Create a DUA/SAD customs declaration for import/export.
 ```
 
 **Response:**
+
 ```json
 {
   "id": "dua_xyz789",
@@ -403,6 +427,7 @@ Create a DUA/SAD customs declaration for import/export.
 ```
 
 ### Validate TARIC Codes
+
 **POST** `/api/customs/taric-validate`
 
 Validate HS codes and calculate tariffs.
@@ -417,13 +442,14 @@ Validate HS codes and calculate tariffs.
 ```
 
 **Response:**
+
 ```json
 {
   "hsCode": "847130",
   "description": "Electronic components",
   "duty": 0.05,
   "vat": 0.21,
-  "antiDumping": 0.10,
+  "antiDumping": 0.1,
   "totalRate": 0.36,
   "estimatedCost": 18000
 }
@@ -434,6 +460,7 @@ Validate HS codes and calculate tariffs.
 ## Financial & Treasury Module
 
 ### 3-Way Match Reconciliation
+
 **POST** `/api/treasury/3-way-match`
 
 Reconcile invoice, booking, and transport document.
@@ -448,6 +475,7 @@ Reconcile invoice, booking, and transport document.
 ```
 
 **Response:**
+
 ```json
 {
   "status": "MATCHED",
@@ -460,17 +488,19 @@ Reconcile invoice, booking, and transport document.
 ```
 
 ### Get Exchange Rates
+
 **GET** `/api/treasury/rates?base=EUR&symbols=USD,GBP,CNY`
 
 Get current FX rates.
 
 **Response:**
+
 ```json
 {
   "base": "EUR",
   "date": "2024-01-15",
   "rates": {
-    "USD": 1.0850,
+    "USD": 1.085,
     "GBP": 0.8634,
     "CNY": 7.8264
   }
@@ -482,6 +512,7 @@ Get current FX rates.
 ## Operations & Warehouse Module
 
 ### Create Warehouse Task
+
 **POST** `/api/warehouse/tasks`
 
 Create a warehouse operation task.
@@ -498,6 +529,7 @@ Create a warehouse operation task.
 ```
 
 **Response:**
+
 ```json
 {
   "id": "task_abc123",
@@ -509,11 +541,13 @@ Create a warehouse operation task.
 ```
 
 ### Get Warehouse Dashboard
+
 **GET** `/api/dashboard/warehouse`
 
 Real-time warehouse metrics.
 
 **Response:**
+
 ```json
 {
   "occupancy": 0.75,
@@ -543,32 +577,33 @@ All errors follow standardized format:
 
 ### Error Codes
 
-| Code | Meaning | Cause |
-|------|---------|-------|
-| 400 | Bad Request | Invalid input data |
-| 401 | Unauthorized | Missing or invalid JWT |
-| 403 | Forbidden | Insufficient permissions |
-| 404 | Not Found | Resource does not exist |
-| 409 | Conflict | Duplicate or conflicting data |
-| 422 | Unprocessable | Validation error |
-| 429 | Too Many Requests | Rate limit exceeded |
-| 500 | Internal Server Error | Unexpected error |
+| Code | Meaning               | Cause                         |
+| ---- | --------------------- | ----------------------------- |
+| 400  | Bad Request           | Invalid input data            |
+| 401  | Unauthorized          | Missing or invalid JWT        |
+| 403  | Forbidden             | Insufficient permissions      |
+| 404  | Not Found             | Resource does not exist       |
+| 409  | Conflict              | Duplicate or conflicting data |
+| 422  | Unprocessable         | Validation error              |
+| 429  | Too Many Requests     | Rate limit exceeded           |
+| 500  | Internal Server Error | Unexpected error              |
 
 ---
 
 ## Webhooks & Events
 
 ### Subscribe to Events
+
 **WebSocket** `ws://localhost:3001/api/events`
 
 Subscribe to real-time events.
 
 ```javascript
-const ws = new WebSocket('ws://localhost:3001/api/events');
+const ws = new WebSocket("ws://localhost:3001/api/events");
 
-ws.addEventListener('message', (event) => {
+ws.addEventListener("message", (event) => {
   const eventData = JSON.parse(event.data);
-  console.log('Received event:', eventData);
+  console.log("Received event:", eventData);
 });
 ```
 
@@ -589,6 +624,7 @@ ws.addEventListener('message', (event) => {
 All endpoints are rate-limited to **5000 requests per 15 minutes**.
 
 **Response Headers:**
+
 ```
 X-RateLimit-Limit: 5000
 X-RateLimit-Remaining: 4999
@@ -596,6 +632,7 @@ X-RateLimit-Reset: 1705315200
 ```
 
 When limit exceeded (429):
+
 ```json
 {
   "statusCode": 429,
@@ -608,14 +645,14 @@ When limit exceeded (429):
 
 ## CORS Policy
 
-Default allowed origins:
+Default allowed origins (only when `CORS_ORIGIN` is not set):
+
 - `http://localhost:3000`
 - `http://localhost:5173`
 - `http://localhost:3100`
-- `https://atlas-logistics.web.app`
-- `https://atlas-logistics.firebaseapp.com`
+- `http://127.0.0.1:3100`
 
-Custom origins via `CORS_ORIGIN` environment variable (comma-separated).
+When `CORS_ORIGIN` is set (comma-separated), it is the complete list: no other origin is added, and wildcard entries are dropped. The same list feeds the CSRF origin guard.
 
 ---
 
@@ -628,6 +665,7 @@ GET /api/shipments?page=1&limit=20&sortBy=createdAt&sortOrder=desc
 ```
 
 **Response:**
+
 ```json
 {
   "data": [...],
@@ -649,6 +687,7 @@ GET /api/shipments?page=1&limit=20&sortBy=createdAt&sortOrder=desc
 ### JWT Token Structure
 
 All JWT tokens include:
+
 - `userId` - User ID
 - `tenantId` - Tenant/Organization ID
 - `role` - User role (USER, ADMIN, OPERATOR)
