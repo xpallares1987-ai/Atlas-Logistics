@@ -22,8 +22,7 @@ import {
   type CargoIqMilestoneCode,
   type EDgdValidationResult,
 } from "@atlas/shared";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import { loadPdfLibraries } from "../../../utils/lazyPdf";
 import { IataOneRecordTabKey } from "../../../types/iata-one-record.types";
 
 export function useIataOneRecord() {
@@ -140,7 +139,8 @@ export function useIataOneRecord() {
     }
   };
 
-  const handleDownloadEawbPDF = (wbl: OneRecordWaybill) => {
+  const handleDownloadEawbPDF = async (wbl: OneRecordWaybill) => {
+    const { jsPDF, autoTable } = await loadPdfLibraries();
     const doc = new jsPDF();
 
     doc.setFillColor(15, 23, 42);
@@ -233,10 +233,11 @@ export function useIataOneRecord() {
     doc.save(`e-AWB-${wbl.fullAwbNumber}.pdf`);
   };
 
-  const handleDownloadEdgdPDF = (
+  const handleDownloadEdgdPDF = async (
     item: DangerousGoodsItem,
     val: EDgdValidationResult,
   ) => {
+    const { jsPDF, autoTable } = await loadPdfLibraries();
     const doc = new jsPDF();
 
     doc.setFillColor(185, 28, 28);

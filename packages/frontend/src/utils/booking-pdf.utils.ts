@@ -3,8 +3,8 @@
  * @description PDF document generation routines for Ocean Booking, Shipping Instructions, and Equipment Release Gate Passes
  */
 
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import type { jsPDF as JsPdfInstance } from "jspdf";
+import { loadPdfLibraries } from "./lazyPdf";
 import { OceanBooking } from "@atlas/shared";
 import { DraftBLPayload } from "../types/booking-management.types";
 
@@ -12,13 +12,16 @@ interface DocWithAutoTable {
   lastAutoTable: { finalY: number };
 }
 
-const getFinalY = (doc: jsPDF): number =>
+const getFinalY = (doc: JsPdfInstance): number =>
   (doc as unknown as DocWithAutoTable).lastAutoTable.finalY;
 
 /**
  * Generates and downloads the Official Multimodal Draft Bill of Lading PDF from booking confirmation modal.
  */
-export function downloadDraftBLModalPdf(payload: DraftBLPayload): void {
+export async function downloadDraftBLModalPdf(
+  payload: DraftBLPayload,
+): Promise<void> {
+  const { jsPDF, autoTable } = await loadPdfLibraries();
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -175,9 +178,10 @@ export function downloadDraftBLModalPdf(payload: DraftBLPayload): void {
 /**
  * Generates and downloads the Shipping Instructions Draft Ocean Bill of Lading PDF.
  */
-export function downloadShippingInstructionsPdf(
+export async function downloadShippingInstructionsPdf(
   activeBooking: OceanBooking,
-): void {
+): Promise<void> {
+  const { jsPDF, autoTable } = await loadPdfLibraries();
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",
@@ -313,7 +317,10 @@ export function downloadShippingInstructionsPdf(
 /**
  * Generates and downloads the Empty Container Depot Equipment Release Gate Pass PDF.
  */
-export function downloadDepotGatePassPdf(activeBooking: OceanBooking): void {
+export async function downloadDepotGatePassPdf(
+  activeBooking: OceanBooking,
+): Promise<void> {
+  const { jsPDF, autoTable } = await loadPdfLibraries();
   const doc = new jsPDF({
     orientation: "portrait",
     unit: "mm",

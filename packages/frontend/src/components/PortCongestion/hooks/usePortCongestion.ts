@@ -19,8 +19,7 @@ import {
   type DrayageAppointment,
   type DDSuspensionCertificate,
 } from "@atlas/shared";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import { loadPdfLibraries } from "../../../utils/lazyPdf";
 import { getInitialUrlTab } from "../../../utils/engine-domain-links";
 import type {
   CertFormState,
@@ -176,7 +175,8 @@ export function usePortCongestion() {
     setTimeout(() => setCopiedHash(false), 2000);
   };
 
-  const handleDownloadPDF = (cert: DDSuspensionCertificate) => {
+  const handleDownloadPDF = async (cert: DDSuspensionCertificate) => {
+    const { jsPDF, autoTable } = await loadPdfLibraries();
     const doc = new jsPDF();
 
     doc.setFillColor(15, 23, 42);

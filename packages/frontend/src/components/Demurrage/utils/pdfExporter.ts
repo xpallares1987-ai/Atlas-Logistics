@@ -5,8 +5,7 @@
  * @see {@link docs/adr/0020-frontend-modular-decomposition.md}
  */
 
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import { loadPdfLibraries } from "../../../utils/lazyPdf";
 import type {
   CarrierInvoiceData,
   DemurrageAuditResult,
@@ -16,13 +15,14 @@ import type {
 /**
  * Generates and downloads an official A4 PDF dispute resolution dossier.
  */
-export function downloadDisputeDossierPdf(params: {
+export async function downloadDisputeDossierPdf(params: {
   auditResult: DemurrageAuditResult;
   currentInvoice: CarrierInvoiceData;
   disputePack: DisputePack;
   activeLetterBody: string;
-}): void {
+}): Promise<void> {
   const { auditResult, currentInvoice, disputePack, activeLetterBody } = params;
+  const { jsPDF, autoTable } = await loadPdfLibraries();
 
   const doc = new jsPDF({
     orientation: "portrait",

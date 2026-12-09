@@ -130,8 +130,8 @@ describe("Booking PDF Utils", () => {
     updatedAt: "2026-11-05T12:00:00Z",
   };
 
-  it("should generate and download Draft BL Modal PDF with SHA-256 watermark", () => {
-    downloadDraftBLModalPdf({
+  it("should generate and download Draft BL Modal PDF with SHA-256 watermark", async () => {
+    await downloadDraftBLModalPdf({
       blReference: "BL-TEST-123456",
       trackingNumber: "ATLS-2026-12345",
       bookingReference: "BK-2026-TEST",
@@ -156,15 +156,15 @@ describe("Booking PDF Utils", () => {
     expect(saveMock).toHaveBeenCalledWith("Draft_BL_BL-TEST-123456.pdf");
   });
 
-  it("should generate and download Shipping Instructions Draft BL PDF", () => {
-    downloadShippingInstructionsPdf(mockBooking);
+  it("should generate and download Shipping Instructions Draft BL PDF", async () => {
+    await downloadShippingInstructionsPdf(mockBooking);
 
     expect(saveMock).toHaveBeenCalledTimes(1);
     expect(saveMock).toHaveBeenCalledWith("Draft_BL_BK-2026-TEST.pdf");
   });
 
-  it("should generate and download Empty Equipment Release Gate Pass PDF", () => {
-    downloadDepotGatePassPdf(mockBooking);
+  it("should generate and download Empty Equipment Release Gate Pass PDF", async () => {
+    await downloadDepotGatePassPdf(mockBooking);
 
     expect(saveMock).toHaveBeenCalledTimes(1);
     expect(saveMock).toHaveBeenCalledWith("Depot_Gate_Pass_BK-2026-TEST.pdf");

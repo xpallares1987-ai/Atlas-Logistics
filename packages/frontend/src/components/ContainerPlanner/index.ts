@@ -9,7 +9,6 @@ export * from "./Header";
 export * from "./Banner/GeminiAudit";
 export * from "./Banner/EntitySelector";
 export * from "./Banner/EquipmentKpi";
-export * from "./Canvas/Scene3D";
 export * from "./Tab/AxleLoad";
 export * from "./Tab/ImdgSegregation";
 export * from "./Tab/Manifest";
