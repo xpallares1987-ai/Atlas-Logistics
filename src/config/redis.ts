@@ -96,18 +96,31 @@ function buildRealRedisClient(): Redis {
   });
 }
 
-const isExplicitMock = process.env.USE_REDIS_MOCK === "true";
-const isExplicitReal = process.env.USE_REDIS_MOCK === "false";
-const isDockerOrRemote =
-  (!!process.env.REDIS_HOST &&
-    process.env.REDIS_HOST !== "localhost" &&
-    process.env.REDIS_HOST !== "127.0.0.1") ||
-  Boolean(process.env.REDIS_URL);
+/**
+ * Decides whether to use the in-memory Redis mock: only without a configured
+ * remote/Docker endpoint, and never on its own in production (there the
+ * queues would never be consumed and limits would be per-process).
+ * USE_REDIS_MOCK=true|false forces either choice.
+ */
+export function shouldUseRedisMock(env: NodeJS.ProcessEnv): boolean {
+  if (env.USE_REDIS_MOCK === "false") return false;
+  if (env.USE_REDIS_MOCK === "true") return true;
+  const hasRemote =
+    (!!env.REDIS_HOST &&
+      env.REDIS_HOST !== "localhost" &&
+      env.REDIS_HOST !== "127.0.0.1") ||
+    Boolean(env.REDIS_URL);
+  return !hasRemote && env.NODE_ENV !== "production";
+}
 
-// Use in-memory Redis mock unless an explicit remote/Docker Redis endpoint is configured
-// or USE_REDIS_MOCK is explicitly set to "false"
-export const USE_MOCK =
-  !isExplicitReal && (isExplicitMock || !isDockerOrRemote);
+const isProductionRuntime = process.env.NODE_ENV === "production";
+export const USE_MOCK = shouldUseRedisMock(process.env);
+
+if (USE_MOCK && isProductionRuntime) {
+  logger.warn(
+    "USE_REDIS_MOCK=true in production: queues, rate limits and caches live only in this process",
+  );
+}
 
 export let isRedisAvailable = false;
 
