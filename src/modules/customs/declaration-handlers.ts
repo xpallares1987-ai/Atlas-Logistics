@@ -243,8 +243,8 @@ export async function handleDeclarationPdf(
     assertTenantAccess(shipment?.companyId);
     const pdfData: CustomsData = {
       declarationId: decl.id,
-      duaNumber:
-        decl.duaNumber || `26ES000811${decl.id.substring(0, 8).toUpperCase()}`,
+      // Until AEAT admits the declaration there is no DUA number to print.
+      duaNumber: decl.duaNumber ?? "",
       shipmentId: decl.shipmentId,
       type: decl.type || "Import",
       status: decl.status || "Pending",
@@ -313,8 +313,8 @@ export async function handleDeclarationXml(
     const total = decl.totalPayable ?? duty + vat;
 
     const xmlPayload: DuaXmlPayload = {
-      duaNumber:
-        decl.duaNumber || `26ES000811${decl.id.substring(0, 8).toUpperCase()}`,
+      // Empty until AEAT assigns the number on admission.
+      duaNumber: decl.duaNumber ?? "",
       declarationType: decl.type === "Export" ? "EX1" : "IM4",
       regime: "4000 - Despacho a libre practica y consumo",
       exporter: {

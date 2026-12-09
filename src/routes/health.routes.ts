@@ -162,6 +162,19 @@ export default async function healthRoutes(app: FastifyInstance) {
 
       // Return 200 for healthy/degraded, 503 for unhealthy
       const statusCode = status === "unhealthy" ? 503 : 200;
+
+      // /health is public. In production it answers only up/down: database
+      // size, memory, load, error text and environment stay in the logs.
+      if (process.env.NODE_ENV === "production") {
+        return reply.status(statusCode).send({
+          status,
+          timestamp: response.timestamp,
+          checks: {
+            database: { status: response.checks.database.status },
+            redis: { status: response.checks.redis.status },
+          },
+        });
+      }
       return reply.status(statusCode).send(response);
     },
   );
