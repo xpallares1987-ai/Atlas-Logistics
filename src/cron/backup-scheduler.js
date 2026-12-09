@@ -2,7 +2,7 @@
 // Runs the backup script on a daily schedule using node-cron.
 
 import cron from "node-cron";
-import { exec } from "node:child_process";
+import { execFile } from "node:child_process";
 import path from "node:path";
 import {
   backupSuccess,
@@ -23,7 +23,7 @@ if (process.env.NODE_ENV !== "test") {
       "src/scripts/backup-db.js",
     );
     const endTimer = backupDuration.startTimer();
-    exec(`node "${backupScript}"`, (error, stdout, stderr) => {
+    execFile(process.execPath, [backupScript], (error, stdout, stderr) => {
       if (error) {
         console.error("Backup script failed:", error);
         backupFailure.inc();

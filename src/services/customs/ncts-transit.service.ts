@@ -20,6 +20,7 @@ import {
   NctsDeclarationType,
 } from "../../scm/engines/ncts-p5.engine.js";
 import { customsSimulatorService } from "./customs-simulator.service.js";
+import { assertSandboxIntegrationEnabled } from "../../lib/demo-data.js";
 
 export interface CreateTransitOperationDto {
   tenantId?: string;
@@ -176,6 +177,10 @@ export class NctsTransitService {
       );
     }
 
+    // Only the customs gateway simulator exists: never file against it (and
+    // store its MRN/release) unless sandbox integrations are allowed.
+    assertSandboxIntegrationEnabled("NCTS Phase 5 customs gateway");
+
     // 1. Synthesize CC015C XML Envelope
     const cc015c = buildCc015cXml({
       lrn: op.lrn,
@@ -277,6 +282,9 @@ export class NctsTransitService {
     }
 
     if (!op.mrn) throw new Error("Transit operation lacks an assigned MRN.");
+
+    // The discharge (CC025A) below is synthesized locally, not received.
+    assertSandboxIntegrationEnabled("NCTS Phase 5 customs gateway");
 
     // 1. Synthesize CC007A XML
     const cc007a = buildCc007aXml({
