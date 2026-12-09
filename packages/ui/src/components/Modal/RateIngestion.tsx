@@ -12,6 +12,13 @@ import {
   Check,
 } from "lucide-react";
 import { motion } from "framer-motion";
+import {
+  type ParsedRateRow,
+  RATE_MAPPING_FIELDS,
+  UNLOCODE_PORT_OPTIONS,
+  parseRateCsvText,
+  detectRateColumnMapping,
+} from "../utils/rate-ingestion-csv";
 
 export interface RateIngestionModalProps {
   isOpen: boolean;
@@ -21,26 +28,7 @@ export interface RateIngestionModalProps {
   apiUrl?: string;
 }
 
-interface ParsedRow {
-  rowNumber: number;
-  originRaw: string;
-  destinationRaw: string;
-  originLocode?: string;
-  destinationLocode?: string;
-  carrier: string;
-  containerType: string;
-  baseOceanFreight: number;
-  baf: number;
-  pss: number;
-  thc: number;
-  currency: string;
-  serviceLine: string;
-  transitDays: number;
-  validFrom: string;
-  validTo: string;
-  status?: "NEW" | "UPDATE" | "SAME" | "INVALID";
-  validationError?: string;
-}
+type ParsedRow = ParsedRateRow;
 
 export function RateIngestionModal({
   isOpen,
@@ -92,52 +80,6 @@ export function RateIngestionModal({
 
   if (!isOpen) return null;
 
-  // Simple CSV / TSV text parser
-  const parseCSVText = (text: string) => {
-    const lines = text.split(/\r?\n/).filter((l) => l.trim().length > 0);
-    if (lines.length < 2)
-      throw new Error("El archivo no contiene suficientes filas de datos.");
-
-    // Detect delimiter (, or ; or \t)
-    const firstLine = lines[0];
-    const delimiter = firstLine.includes(";")
-      ? ";"
-      : firstLine.includes("\t")
-        ? "\t"
-        : ",";
-
-    const splitLine = (line: string) => {
-      const result: string[] = [];
-      let cur = "";
-      let inQuotes = false;
-      for (let i = 0; i < line.length; i++) {
-        const c = line[i];
-        if (c === '"') {
-          inQuotes = !inQuotes;
-        } else if (c === delimiter && !inQuotes) {
-          result.push(cur.trim().replace(/^"|"$/g, ""));
-          cur = "";
-        } else {
-          cur += c;
-        }
-      }
-      result.push(cur.trim().replace(/^"|"$/g, ""));
-      return result;
-    };
-
-    const headers = splitLine(lines[0]);
-    const rows = lines.slice(1).map((line) => {
-      const values = splitLine(line);
-      const rowObj: Record<string, string> = {};
-      headers.forEach((h, i) => {
-        rowObj[h] = values[i] || "";
-      });
-      return rowObj;
-    });
-
-    return { headers, rows };
-  };
-
   const handleFile = (file: File) => {
     setErrorMsg("");
     setFileName(file.name);
@@ -147,98 +89,11 @@ export function RateIngestionModal({
     reader.onload = (e) => {
       try {
         const content = e.target?.result as string;
-        const { headers, rows } = parseCSVText(content);
+        const { headers, rows } = parseRateCsvText(content);
 
         setRawHeaders(headers);
         setParsedRows(rows);
-
-        // Auto-detect columns
-        const mapping: Record<string, string> = { ...columnMapping };
-        headers.forEach((h) => {
-          const cleanH = h.toLowerCase().replace(/[\s\-_]+/g, "");
-          if (
-            ["pol", "origin", "puertoorigen", "origen", "loadingport"].some(
-              (s) => cleanH.includes(s),
-            ) &&
-            !mapping.origin
-          ) {
-            mapping.origin = h;
-          }
-          if (
-            [
-              "pod",
-              "destination",
-              "puertodestino",
-              "destino",
-              "dischargeport",
-            ].some((s) => cleanH.includes(s)) &&
-            !mapping.destination
-          ) {
-            mapping.destination = h;
-          }
-          if (
-            ["carrier", "naviera", "linea", "shippingline"].some((s) =>
-              cleanH.includes(s),
-            ) &&
-            !mapping.carrier
-          ) {
-            mapping.carrier = h;
-          }
-          if (
-            ["containertype", "equipo", "type", "size", "cntr"].some((s) =>
-              cleanH.includes(s),
-            ) &&
-            !mapping.containerType
-          ) {
-            mapping.containerType = h;
-          }
-          if (
-            ["oceanfreight", "baserate", "flete", "fletebase", "ocean"].some(
-              (s) => cleanH.includes(s),
-            ) &&
-            !mapping.oceanFreight
-          ) {
-            mapping.oceanFreight = h;
-          }
-          if (
-            ["baf", "fuel", "bunker"].some((s) => cleanH.includes(s)) &&
-            !mapping.baf
-          ) {
-            mapping.baf = h;
-          }
-          if (
-            ["pss", "peaksurcharge", "peakseason"].some((s) =>
-              cleanH.includes(s),
-            ) &&
-            !mapping.pss
-          ) {
-            mapping.pss = h;
-          }
-          if (
-            ["thc", "terminal", "handling"].some((s) => cleanH.includes(s)) &&
-            !mapping.thc
-          ) {
-            mapping.thc = h;
-          }
-          if (
-            ["transittime", "transitdays", "tt", "dias"].some((s) =>
-              cleanH.includes(s),
-            ) &&
-            !mapping.transitDays
-          ) {
-            mapping.transitDays = h;
-          }
-          if (
-            ["validuntil", "validto", "validity", "vigencia"].some((s) =>
-              cleanH.includes(s),
-            ) &&
-            !mapping.validTo
-          ) {
-            mapping.validTo = h;
-          }
-        });
-
-        setColumnMapping(mapping);
+        setColumnMapping(detectRateColumnMapping(headers, columnMapping));
         setStep("MAPPING");
       } catch (err: any) {
         setErrorMsg(
@@ -540,54 +395,7 @@ export function RateIngestionModal({
               </div>
 
               <div className="grid grid-cols-2 gap-3 max-h-72 overflow-y-auto p-1">
-                {[
-                  {
-                    key: "origin",
-                    label: "Puerto de Carga (POL / Origen) *",
-                    required: true,
-                  },
-                  {
-                    key: "destination",
-                    label: "Puerto de Descarga (POD / Destino) *",
-                    required: true,
-                  },
-                  {
-                    key: "oceanFreight",
-                    label: "Flete Básico Marítimo (Base Rate) *",
-                    required: true,
-                  },
-                  {
-                    key: "containerType",
-                    label: "Tipo de Contenedor (20GP, 40HC)",
-                    required: false,
-                  },
-                  {
-                    key: "carrier",
-                    label: "Carrier / Naviera",
-                    required: false,
-                  },
-                  {
-                    key: "baf",
-                    label: "BAF (Bunker Surcharge)",
-                    required: false,
-                  },
-                  { key: "pss", label: "PSS (Peak Season)", required: false },
-                  {
-                    key: "thc",
-                    label: "THC (Gastos Terminales)",
-                    required: false,
-                  },
-                  {
-                    key: "transitDays",
-                    label: "Transit Time (Días)",
-                    required: false,
-                  },
-                  {
-                    key: "validTo",
-                    label: "Fecha de Vigencia / Validez",
-                    required: false,
-                  },
-                ].map((field) => (
+                {RATE_MAPPING_FIELDS.map((field) => (
                   <div
                     key={field.key}
                     className="p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
@@ -670,31 +478,11 @@ export function RateIngestionModal({
                         className="text-xs p-2 border border-slate-300 rounded-lg bg-white font-medium"
                       >
                         <option value="">Seleccionar UN/LOCODE...</option>
-                        <option value="ESBCN">ESBCN - Barcelona, España</option>
-                        <option value="ESVLC">ESVLC - Valencia, España</option>
-                        <option value="ESALG">ESALG - Algeciras, España</option>
-                        <option value="CNSHA">CNSHA - Shanghai, China</option>
-                        <option value="CNNGB">CNNGB - Ningbo, China</option>
-                        <option value="CNSZX">
-                          CNSZX - Shenzhen (Yantian), China
-                        </option>
-                        <option value="NLRTM">
-                          NLRTM - Rotterdam, Países Bajos
-                        </option>
-                        <option value="BEANR">BEANR - Amberes, Bélgica</option>
-                        <option value="DEHAM">
-                          DEHAM - Hamburgo, Alemania
-                        </option>
-                        <option value="SGSIN">SGSIN - Singapur</option>
-                        <option value="USNYC">
-                          USNYC - Nueva York, EE.UU.
-                        </option>
-                        <option value="USLAX">
-                          USLAX - Los Ángeles, EE.UU.
-                        </option>
-                        <option value="AEDXB">
-                          AEDXB - Dubai / Jebel Ali, EAU
-                        </option>
+                        {UNLOCODE_PORT_OPTIONS.map((port) => (
+                          <option key={port.value} value={port.value}>
+                            {port.label}
+                          </option>
+                        ))}
                       </select>
                       {portAliasesToSave[item.original] && (
                         <span className="p-1.5 bg-emerald-100 text-emerald-700 rounded-lg">

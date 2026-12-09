@@ -7,3 +7,5 @@
 
 export { SegregationStowage } from "./Tab/SegregationStowage";
 export { default as MarinePollutantSpill } from "./Tab/MarinePollutantSpill";
+export { Declarations } from "./Tab/Declarations";
+export * from "./types";
