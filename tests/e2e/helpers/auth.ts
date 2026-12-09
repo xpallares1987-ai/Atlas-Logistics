@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 
 const JWT_SECRET =
   process.env.JWT_SECRET || "atlas-logistics-jwt-secret-key-super-secure";
+const API_URL = process.env.VITE_API_URL || "http://127.0.0.1:3001";
 
 /**
  * Signs the browser context in as the admin. The SPA keeps no token in
@@ -12,15 +13,12 @@ export async function loginAsAdmin(page: Page) {
   try {
     // page.request shares the browser context's cookie jar, so a successful
     // login leaves the httpOnly session cookie in place for the SPA.
-    const response = await page.request.post(
-      "http://127.0.0.1:3001/api/auth/login",
-      {
-        data: {
-          email: "admin@atlas.com",
-          password: "admin",
-        },
+    const response = await page.request.post(`${API_URL}/api/auth/login`, {
+      data: {
+        email: "admin@atlas.com",
+        password: "admin",
       },
-    );
+    });
 
     if (response.ok()) {
       const json = await response.json();

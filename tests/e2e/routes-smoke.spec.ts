@@ -5,6 +5,7 @@
  */
 
 import { test, expect, type Page } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { loginAsAdmin } from "./helpers/auth";
 
 const ROUTE_GROUPS: Array<{ name: string; routes: string[] }> = [
@@ -69,7 +70,15 @@ async function assertRouteRendersCleanly(
   route: string,
   pageErrors: string[],
   api5xxErrors: string[],
-): Promise<void> {
+): Promise<
+  Array<{
+    route: string;
+    id: string;
+    impact: string | null | undefined;
+    help: string;
+    nodes: string[];
+  }>
+> {
   await page.goto(route, { waitUntil: "domcontentloaded" });
 
   // Wait for Suspense fallback and protected route hydration to finish
@@ -114,12 +123,29 @@ async function assertRouteRendersCleanly(
     api5xxErrors,
     `HTTP 5xx API response while visiting ${route}: ${api5xxErrors.join("; ")}`,
   ).toEqual([]);
+
+  const axeResults = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
+    .analyze();
+  const blockingViolations = axeResults.violations.filter(
+    (v) => v.impact === "critical" || v.impact === "serious",
+  );
+  return blockingViolations.map((v) => ({
+    route,
+    id: v.id,
+    impact: v.impact,
+    help: v.help,
+    nodes: v.nodes
+      .slice(0, 3)
+      .map((n) => `${n.target.join(" ")} :: ${n.failureSummary ?? ""}`),
+  }));
 }
 
 test.describe("Frontend Routes Smoke Suite (P5 — Unvisited AppRoutes)", () => {
   for (const group of ROUTE_GROUPS) {
     test(`renders ${group.name} without errors`, async ({ page }) => {
-      test.setTimeout(120000);
+      test.setTimeout(180000);
+      await page.emulateMedia({ reducedMotion: "reduce" });
       await loginAsAdmin(page);
 
       const pageErrors: string[] = [];
@@ -134,11 +160,30 @@ test.describe("Frontend Routes Smoke Suite (P5 — Unvisited AppRoutes)", () => 
         }
       });
 
+      const axeFindings: Array<{
+        route: string;
+        id: string;
+        impact: string | null | undefined;
+        help: string;
+        nodes: string[];
+      }> = [];
+
       for (const route of group.routes) {
         pageErrors.length = 0;
         api5xxErrors.length = 0;
-        await assertRouteRendersCleanly(page, route, pageErrors, api5xxErrors);
+        const findings = await assertRouteRendersCleanly(
+          page,
+          route,
+          pageErrors,
+          api5xxErrors,
+        );
+        axeFindings.push(...findings);
       }
+
+      expect(
+        axeFindings,
+        `Expected zero critical/serious WCAG 2.1 AA violations in ${group.name}`,
+      ).toEqual([]);
     });
   }
 });

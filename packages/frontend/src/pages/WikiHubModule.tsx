@@ -206,105 +206,124 @@ export default function WikiHubModule() {
   // Render formatted markdown helper
   const renderMarkdownContent = (markdown: string) => {
     const lines = markdown.split("\n");
-    return (
-      <div className="space-y-4 text-slate-300 leading-relaxed font-sans">
-        {lines.map((line, idx) => {
-          const trimmed = line.trim();
+    const blocks: React.ReactNode[] = [];
 
-          // H1
-          if (trimmed.startsWith("# ")) {
-            return (
-              <h1
-                key={idx}
-                className="text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-100 to-indigo-200 mt-6 mb-3 border-b border-slate-800 pb-3"
-              >
-                {trimmed.replace("# ", "")}
-              </h1>
-            );
-          }
+    for (let idx = 0; idx < lines.length; idx++) {
+      const trimmed = lines[idx].trim();
 
-          // H2
-          if (trimmed.startsWith("## ")) {
-            return (
-              <h2
-                key={idx}
-                className="text-xl font-bold text-white mt-6 mb-2 flex items-center gap-2 border-l-4 border-indigo-500 pl-3"
-              >
-                {trimmed.replace("## ", "")}
-              </h2>
-            );
-          }
-
-          // H3
-          if (trimmed.startsWith("### ")) {
-            return (
-              <h3
-                key={idx}
-                className="text-base font-semibold text-indigo-300 mt-4 mb-1"
-              >
-                {trimmed.replace("### ", "")}
-              </h3>
-            );
-          }
-
-          // Warning / Alert Callout
-          if (trimmed.startsWith("> [!WARNING]")) {
-            return (
-              <div
-                key={idx}
-                className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm flex gap-3 my-3"
-              >
-                <div className="shrink-0 font-bold uppercase tracking-wider text-xs bg-amber-500/20 px-2 py-1 rounded">
-                  Aviso Crítico
-                </div>
-              </div>
-            );
-          }
-
-          // Horizontal rule
-          if (trimmed === "---") {
-            return <hr key={idx} className="border-slate-800 my-4" />;
-          }
-
-          // Unordered list item
-          if (trimmed.startsWith("- ")) {
-            const itemText = trimmed.replace("- ", "");
-            return (
-              <li
-                key={idx}
-                className="ml-5 list-disc text-sm text-slate-300 marker:text-indigo-400"
-              >
+      // Unordered list items grouped cleanly under a <ul>
+      if (trimmed.startsWith("- ")) {
+        const startIdx = idx;
+        const listItems: string[] = [];
+        while (idx < lines.length && lines[idx].trim().startsWith("- ")) {
+          listItems.push(lines[idx].trim().replace("- ", ""));
+          idx++;
+        }
+        idx--;
+        blocks.push(
+          <ul
+            key={`ul-${startIdx}`}
+            className="ml-5 list-disc space-y-1 text-sm text-slate-300 marker:text-indigo-400"
+          >
+            {listItems.map((itemText, itemOffset) => (
+              <li key={`li-${startIdx + itemOffset}`}>
                 <span>{renderInline(itemText)}</span>
               </li>
-            );
-          }
+            ))}
+          </ul>,
+        );
+        continue;
+      }
 
-          // Numbered list item
-          if (/^\d+\.\s/.test(trimmed)) {
-            const match = trimmed.match(/^(\d+\.)\s*(.*)$/);
-            if (match) {
-              return (
-                <div key={idx} className="flex gap-2 text-sm ml-2">
-                  <span className="font-bold text-indigo-400 shrink-0">
-                    {match[1]}
-                  </span>
-                  <span>{renderInline(match[2])}</span>
-                </div>
-              );
-            }
-          }
+      // H1
+      if (trimmed.startsWith("# ")) {
+        blocks.push(
+          <h1
+            key={idx}
+            className="text-2xl md:text-3xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-white via-slate-100 to-indigo-200 mt-6 mb-3 border-b border-slate-800 pb-3"
+          >
+            {trimmed.replace("# ", "")}
+          </h1>,
+        );
+        continue;
+      }
 
-          // Regular paragraph
-          if (trimmed.length > 0) {
-            return (
-              <p key={idx} className="text-sm text-slate-300">
-                {renderInline(trimmed)}
-              </p>
-            );
-          }
+      // H2
+      if (trimmed.startsWith("## ")) {
+        blocks.push(
+          <h2
+            key={idx}
+            className="text-xl font-bold text-white mt-6 mb-2 flex items-center gap-2 border-l-4 border-indigo-500 pl-3"
+          >
+            {trimmed.replace("## ", "")}
+          </h2>,
+        );
+        continue;
+      }
 
-          return null;
-        })}
+      // H3
+      if (trimmed.startsWith("### ")) {
+        blocks.push(
+          <h3
+            key={idx}
+            className="text-base font-semibold text-indigo-300 mt-4 mb-1"
+          >
+            {trimmed.replace("### ", "")}
+          </h3>,
+        );
+        continue;
+      }
+
+      // Warning / Alert Callout
+      if (trimmed.startsWith("> [!WARNING]")) {
+        blocks.push(
+          <div
+            key={idx}
+            className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-sm flex gap-3 my-3"
+          >
+            <div className="shrink-0 font-bold uppercase tracking-wider text-xs bg-amber-500/20 px-2 py-1 rounded">
+              Aviso Crítico
+            </div>
+          </div>,
+        );
+        continue;
+      }
+
+      // Horizontal rule
+      if (trimmed === "---") {
+        blocks.push(<hr key={idx} className="border-slate-800 my-4" />);
+        continue;
+      }
+
+      // Numbered list item
+      if (/^\d+\.\s/.test(trimmed)) {
+        const match = trimmed.match(/^(\d+\.)\s*(.*)$/);
+        if (match) {
+          blocks.push(
+            <div key={idx} className="flex gap-2 text-sm ml-2">
+              <span className="font-bold text-indigo-400 shrink-0">
+                {match[1]}
+              </span>
+              <span>{renderInline(match[2])}</span>
+            </div>,
+          );
+          continue;
+        }
+      }
+
+      // Regular paragraph
+      if (trimmed.length > 0) {
+        blocks.push(
+          <p key={idx} className="text-sm text-slate-300">
+            {renderInline(trimmed)}
+          </p>,
+        );
+      }
+    }
+
+    return (
+      <div className="space-y-4 text-slate-300 leading-relaxed font-sans">
+        {blocks}
       </div>
     );
   };

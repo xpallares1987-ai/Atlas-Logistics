@@ -105,9 +105,14 @@ export default function App() {
               <TopNavbar setMobileMenuOpen={setMobileMenuOpen} />
 
               {/* Page Content */}
-              <div className="flex-1 overflow-y-auto relative">
+              <section
+                aria-label="Workspace Content"
+                // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- WCAG 2.1 SC 2.1.1 keyboard scroll access for read-only views
+                tabIndex={0}
+                className="flex-1 overflow-y-auto relative focus:outline-none focus-visible:ring-1 focus-visible:ring-indigo-500"
+              >
                 <AppRoutes />
-              </div>
+              </section>
 
               {/* Footer */}
               <footer className="h-12 border-t border-slate-800 bg-slate-950 flex items-center justify-between px-8 text-xs text-slate-400 z-40 shrink-0">
