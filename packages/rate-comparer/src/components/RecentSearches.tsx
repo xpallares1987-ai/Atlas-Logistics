@@ -122,6 +122,7 @@ export default function RecentSearches({
   currentFilters,
   onSelectSearch,
 }: RecentSearchesProps) {
+  const [confirmingClear, setConfirmingClear] = useState(false);
   const [searches, setSearches] = useState<RecentSearchItem[]>(() => {
     try {
       const cached = localStorage.getItem("freight_recent_searches");
@@ -197,12 +198,21 @@ export default function RecentSearches({
     return () => clearTimeout(timer);
   }, [currentFilters]);
 
-  const handleClearAll = (e: React.MouseEvent) => {
+  const handleRequestClearAll = (e: React.MouseEvent) => {
     e.stopPropagation();
-    if (confirm("Clear all stored search configurations?")) {
-      setSearches([]);
-      localStorage.removeItem("freight_recent_searches");
-    }
+    setConfirmingClear(true);
+  };
+
+  const handleConfirmClearAll = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setSearches([]);
+    localStorage.removeItem("freight_recent_searches");
+    setConfirmingClear(false);
+  };
+
+  const handleCancelClearAll = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setConfirmingClear(false);
   };
 
   const handleDeleteItem = (e: React.MouseEvent, id: string) => {
@@ -253,12 +263,34 @@ export default function RecentSearches({
           <History className="h-3 w-3 text-indigo-400" />
           Recent Searches
         </span>
-        <button
-          onClick={handleClearAll}
-          className="text-[9px] text-slate-500 hover:text-red-400 font-bold uppercase tracking-wider transition cursor-pointer"
-        >
-          Clear
-        </button>
+        {confirmingClear ? (
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleConfirmClearAll}
+              aria-label="Confirm clear all stored search configurations"
+              className="text-[9px] text-red-400 hover:text-red-300 font-bold uppercase tracking-wider transition cursor-pointer"
+            >
+              Confirm
+            </button>
+            <button
+              type="button"
+              onClick={handleCancelClearAll}
+              aria-label="Cancel clear recent searches"
+              className="text-[9px] text-slate-400 hover:text-slate-200 font-bold uppercase tracking-wider transition cursor-pointer"
+            >
+              Cancel
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleRequestClearAll}
+            className="text-[9px] text-slate-500 hover:text-red-400 font-bold uppercase tracking-wider transition cursor-pointer"
+          >
+            Clear
+          </button>
+        )}
       </div>
 
       <div className="space-y-2 max-h-[220px] overflow-y-auto pr-0.5 custom-console-scrollbar">
