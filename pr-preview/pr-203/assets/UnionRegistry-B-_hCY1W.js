@@ -1,1 +1,0 @@
-export{t as UnionRegistry}from"./UnionRegistry-Cgyr-od2.js";
