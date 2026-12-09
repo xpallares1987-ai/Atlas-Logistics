@@ -1,1 +1,0 @@
-export{t as Database,t as default}from"./Database-CF5t0XD7.js";
