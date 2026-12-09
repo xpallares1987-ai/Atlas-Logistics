@@ -3,8 +3,6 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import { FreightRate } from "../types";
 
 /**
@@ -14,6 +12,10 @@ export async function generateExecutiveReport(
   rates: FreightRate[],
   insights: string,
 ) {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
   const doc = new jsPDF();
   const timestamp = new Date().toLocaleString();
 

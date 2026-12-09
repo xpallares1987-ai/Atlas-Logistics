@@ -11,8 +11,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Switch, Checkbox, Toast } from "@atlas/ui";
-import jsPDF from "jspdf";
-import "jspdf-autotable";
+import type jsPDF from "jspdf";
 import { useAppStore } from "../../store";
 
 interface RfqSurcharge {
@@ -39,7 +38,6 @@ interface RfqRate {
 }
 
 type JsPdfWithAutoTable = jsPDF & {
-  autoTable: (options: Record<string, unknown>) => void;
   lastAutoTable?: {
     finalY?: number;
   };
@@ -134,6 +132,10 @@ export default function RfqGeneratorModal({
   const generateQuote = async () => {
     setIsGenerating(true);
     try {
+      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
       const doc = new jsPDF();
       const finalTotal = calculateTotalWithMarkup();
       const markupAmount = calculateMarkupAmount();
@@ -183,7 +185,7 @@ export default function RfqGeneratorModal({
       doc.text("Routing Summary", 14, 90);
 
       const typedDoc = doc as unknown as JsPdfWithAutoTable;
-      typedDoc.autoTable({
+      autoTable(doc, {
         startY: 95,
         head: [
           [
@@ -196,15 +198,15 @@ export default function RfqGeneratorModal({
         ],
         body: [
           [
-            rate.pol,
-            rate.pod,
+            rate.pol || "-",
+            rate.pod || "-",
             hideCarrier
               ? "Premium Carrier"
               : rate.carrierName ||
                 (typeof rate.carrier === "string"
                   ? rate.carrier
                   : rate.carrier?.name || ""),
-            `${rate.transitTimeDays} days`,
+            `${rate.transitTimeDays ?? "-"} days`,
             rate.isDirect ? "Direct" : "Transshipment",
           ],
         ],
@@ -234,7 +236,7 @@ export default function RfqGeneratorModal({
         ],
       ];
 
-      typedDoc.autoTable({
+      autoTable(doc, {
         startY: finalY + 20,
         head: [["Description", "Amount"]],
         body: pricingBody,

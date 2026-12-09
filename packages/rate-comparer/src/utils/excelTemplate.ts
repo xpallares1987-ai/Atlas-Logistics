@@ -3,10 +3,10 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import ExcelJS from "exceljs";
 import { saveAs } from "file-saver";
 
 export async function downloadRateTemplate() {
+  const { default: ExcelJS } = await import("exceljs");
   const wsData = [
     [
       "Mode",
