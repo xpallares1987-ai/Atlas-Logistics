@@ -111,7 +111,7 @@ describe("B2B Interoperability Suite: DCSA 3.0 Event Hub & Ocean EDI (304, 310, 
         payload,
       });
 
-      expect(res.statusCode).toBe(500);
+      expect(res.statusCode).toBe(401);
       const body = JSON.parse(res.body);
       expect(body.success).toBe(false);
       expect(body.error).toContain("Cryptographic signature check failed");
