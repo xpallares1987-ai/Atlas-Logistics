@@ -145,7 +145,7 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "-e", "process.exit(0)"]
+      test: ["CMD", "node", "--import", "tsx/esm", "src/worker-healthcheck.ts"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -171,10 +171,12 @@ services:
   # REDIS (Message Queue & Cache)
   # ============================================================================
   redis:
-    image: redis:7.2-alpine
+    image: redis:7.2-alpine@sha256:2f66de68111e64c3927859f158f8e666066dae2b97d9f82770a6f37a5aa1c335
     pull_policy: if_not_present
     container_name: atlas-redis-prod
     restart: always
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     # Do not expose unauthenticated Redis on host network in production
     # ports:
     #   - "6379:6379"
@@ -182,23 +184,16 @@ services:
       # Persistent RDB snapshots + AOF log
       - redis_data:/data
     command:
-      - redis-server
-      - "--appendonly"
-      - "yes"
-      - "--appendfsync"
-      - "everysec"
-      - "--save"
-      - "900 1"
-      - "--save"
-      - "300 10"
-      - "--save"
-      - "60 10000"
-      - "--maxmemory"
-      - "512mb"
-      - "--maxmemory-policy"
-      - "allkeys-lru"
+      - sh
+      - -c
+      - |
+        set -- redis-server --appendonly yes --appendfsync everysec --save "900 1" --save "300 10" --save "60 10000" --maxmemory 512mb --maxmemory-policy allkeys-lru
+        if [ -n "$$REDIS_PASSWORD" ]; then
+          set -- "$$@" --requirepass "$$REDIS_PASSWORD"
+        fi
+        exec "$$@"
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_PASSWORD\" ]; then REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping; else redis-cli ping; fi"]
       interval: 10s
       timeout: 5s
       retries: 5

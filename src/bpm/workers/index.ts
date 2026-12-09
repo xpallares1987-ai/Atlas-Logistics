@@ -99,29 +99,47 @@ const workers: RegisterableWorker[] = [
   emailWorker,
 ];
 
+export interface WorkerRegistrationSummary {
+  registeredCount: number;
+  taskTypes: string[];
+}
+
 /**
  * Register all Zeebe workers with the cluster.
- * Call this once during application bootstrap.
+ * Throws if one or more worker registrations fail instead of silently succeeding.
  */
-export function registerAllWorkers(): void {
+export function registerAllWorkers(): WorkerRegistrationSummary {
   console.log(
     `[WorkerRegistry] Registering ${workers.length} Zeebe workers...`,
   );
 
+  const taskTypes: string[] = [];
+  const failed: Array<{ taskType: string; error: unknown }> = [];
+
   for (const worker of workers) {
     try {
       worker.register();
+      taskTypes.push(worker.taskType);
     } catch (error) {
       console.error(
         `[WorkerRegistry] Failed to register worker ${worker.taskType}:`,
         error,
       );
+      failed.push({ taskType: worker.taskType, error });
     }
   }
 
+  if (failed.length > 0) {
+    const failedTypes = failed.map((item) => item.taskType).join(", ");
+    throw new Error(
+      `Failed to register ${failed.length}/${workers.length} worker(s): ${failedTypes}`,
+    );
+  }
+
   console.log(
-    `[WorkerRegistry] ✓ All ${workers.length} workers registered successfully`,
+    `[WorkerRegistry] ✓ All ${taskTypes.length} workers registered successfully`,
   );
+  return { registeredCount: taskTypes.length, taskTypes };
 }
 
 export { workers };
