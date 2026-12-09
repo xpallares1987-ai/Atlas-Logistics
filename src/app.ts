@@ -58,6 +58,8 @@ declare module "fastify" {
   interface FastifyRequest {
     wasPayloadEncrypted?: boolean;
     otelSpan?: Span;
+    /** The JSON body exactly as received, for webhook HMAC verification. */
+    rawBody?: string;
   }
 }
 
@@ -181,7 +183,8 @@ app.addHook("onSend", async (request, reply, payload) => {
 app.addContentTypeParser(
   "application/json",
   { parseAs: "string" },
-  (_req, body: string, done) => {
+  (req, body: string, done) => {
+    req.rawBody = body;
     if (!body || body.trim() === "") {
       done(null, {});
       return;
@@ -264,13 +267,8 @@ function parseAndValidateCorsOrigins(): string[] {
     "http://localhost:3100",
     "http://127.0.0.1:3100",
   ];
-  const googleAllowed = [
-    "https://atlas-logistics.web.app",
-    "https://atlas-logistics.firebaseapp.com",
-  ];
-
   if (!process.env.CORS_ORIGIN) {
-    return [...defaultOrigins, ...googleAllowed];
+    return defaultOrigins;
   }
 
   const configured = process.env.CORS_ORIGIN.split(",")
@@ -290,6 +288,7 @@ function parseAndValidateCorsOrigins(): string[] {
 
   // Validate URL format (basic check)
   const validOrigins = configured.filter((origin) => {
+    if (dangerous.includes(origin)) return false;
     try {
       new URL(origin);
       return true;
@@ -302,7 +301,7 @@ function parseAndValidateCorsOrigins(): string[] {
     }
   });
 
-  return [...validOrigins, ...googleAllowed];
+  return validOrigins;
 }
 
 const corsAllowlist = parseAndValidateCorsOrigins();
