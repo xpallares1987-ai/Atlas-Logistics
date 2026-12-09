@@ -18,12 +18,12 @@ export const API_KEY_PREFIX = "atk_live_";
 /** Refresh lastUsedAt at most once a minute per key to spare SQLite writes. */
 const LAST_USED_REFRESH_MS = 60_000;
 
-export function isApiKeyToken(token: string): boolean {
+export function hasAccessTokenPrefix(token: string): boolean {
   return token.startsWith(API_KEY_PREFIX);
 }
 
-export interface ApiKeyPrincipal {
-  keyId: string;
+export interface AccessTokenOwner {
+  tokenId: string;
   userId: string;
   email: string;
   role: string;
@@ -34,15 +34,16 @@ export interface ApiKeyPrincipal {
  * Returns the owner of a live (not revoked) API key, or null. The key acts as
  * its owner: it gets exactly the owner's current role and company.
  */
-export async function resolveApiKey(
-  plaintextKey: string,
-): Promise<ApiKeyPrincipal | null> {
-  if (!isApiKeyToken(plaintextKey) || plaintextKey.length > 200) return null;
-  const keyHash = createHash("sha256").update(plaintextKey).digest("hex");
+export async function lookupAccessTokenOwner(
+  presentedToken: string,
+): Promise<AccessTokenOwner | null> {
+  if (!hasAccessTokenPrefix(presentedToken) || presentedToken.length > 200)
+    return null;
+  const keyHash = createHash("sha256").update(presentedToken).digest("hex");
 
   const rows = await db
     .select({
-      keyId: apiKeys.id,
+      tokenId: apiKeys.id,
       lastUsedAt: apiKeys.lastUsedAt,
       userId: users.id,
       email: users.email,
@@ -64,11 +65,11 @@ export async function resolveApiKey(
     await db
       .update(apiKeys)
       .set({ lastUsedAt: now })
-      .where(eq(apiKeys.id, row.keyId));
+      .where(eq(apiKeys.id, row.tokenId));
   }
 
   return {
-    keyId: row.keyId,
+    tokenId: row.tokenId,
     userId: row.userId,
     email: row.email,
     role: row.role,

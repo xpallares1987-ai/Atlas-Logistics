@@ -114,7 +114,7 @@ async function refuseApiKeyCaller(
   request: FastifyRequest,
   reply: FastifyReply,
 ): Promise<FastifyReply | void> {
-  if (request.user?.apiKeyId) {
+  if (request.user?.accessTokenId) {
     return reply.code(403).send({
       error: "API keys cannot manage API keys; sign in to do this",
     });
