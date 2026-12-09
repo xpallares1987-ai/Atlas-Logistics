@@ -12,6 +12,7 @@ import {
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
 } from "../openapi.schemas.js";
+import { SandboxIntegrationUnavailableError } from "../../lib/demo-data.js";
 
 export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
   // NCTS transit operations are lodged by the operator as customs principal
@@ -119,7 +120,7 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         tags: ["Customs & Compliance"],
         response: {
           201: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 500, 503]),
         },
       },
     },
@@ -153,7 +154,7 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         tags: ["Customs & Compliance"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 500, 503]),
         },
       },
     },
@@ -167,6 +168,14 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
           data: result,
         });
       } catch (err: unknown) {
+        if (err instanceof SandboxIntegrationUnavailableError) {
+          return reply.status(503).send({
+            statusCode: 503,
+            error: "Service Unavailable",
+            code: err.code,
+            message: err.message,
+          });
+        }
         request.log.error(err, "Failed to submit NCTS departure");
         return reply.status(400).send({
           statusCode: 400,
@@ -190,7 +199,7 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
         tags: ["Customs & Compliance"],
         response: {
           200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 500]),
+          ...buildErrorResponses([400, 401, 403, 500, 503]),
         },
       },
     },
@@ -206,6 +215,14 @@ export const nctsRoutes: FastifyPluginAsync = async (app: FastifyInstance) => {
           data: result,
         });
       } catch (err: unknown) {
+        if (err instanceof SandboxIntegrationUnavailableError) {
+          return reply.status(503).send({
+            statusCode: 503,
+            error: "Service Unavailable",
+            code: err.code,
+            message: err.message,
+          });
+        }
         request.log.error(err, "Failed to notify arrival");
         return reply.status(400).send({
           statusCode: 400,

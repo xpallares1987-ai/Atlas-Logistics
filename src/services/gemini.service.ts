@@ -232,7 +232,7 @@ function detectReplacementModelFromError(
   return null;
 }
 
-function resolveApiKey(): string | undefined {
+function lookupAccessTokenOwner(): string | undefined {
   // Never consume the user's real Free Tier quota during automated Vitest runs
   // unless an explicit runtime override was injected by a test.
   if (
@@ -327,7 +327,7 @@ export function getGeminiServiceStatus() {
     "gemini-2.5-flash-lite",
   ).snapshot;
   const embeddingQuota = pruneAndCheckModelQuota("text-embedding-004").snapshot;
-  const apiKey = resolveApiKey();
+  const apiKey = lookupAccessTokenOwner();
   const masked = apiKey ? `${apiKey.slice(0, 6)}...${apiKey.slice(-4)}` : null;
   const cacheInfo = {
     keys: responseCache.keys().length,
@@ -422,7 +422,7 @@ export async function executeGeminiOnDemand(
     }
   }
 
-  const apiKey = resolveApiKey();
+  const apiKey = lookupAccessTokenOwner();
   const quotaCheck = pruneAndCheckModelQuota(model);
 
   if (apiKey && quotaCheck.allowed) {
@@ -578,7 +578,7 @@ export async function executeGeminiStructuredOnDemand<T>(
     }
   }
 
-  const apiKey = resolveApiKey();
+  const apiKey = lookupAccessTokenOwner();
   const quotaCheck = pruneAndCheckModelQuota(model);
 
   if (apiKey && quotaCheck.allowed) {
@@ -743,7 +743,7 @@ export async function computeSemanticSimilarityOnDemand(
 }> {
   const startMs = Date.now();
   const model: GeminiFreeTierModel = "text-embedding-004";
-  const apiKey = resolveApiKey();
+  const apiKey = lookupAccessTokenOwner();
   const quotaCheck = pruneAndCheckModelQuota(model);
 
   if (apiKey && quotaCheck.allowed && candidates.length > 0) {

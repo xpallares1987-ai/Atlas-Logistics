@@ -209,9 +209,7 @@ const customsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             channel: decl.status,
             blNumber:
               decl.blNumber || `BL-${decl.id.substring(0, 8).toUpperCase()}`,
-            duaNumber:
-              decl.duaNumber ||
-              `26ES000811${decl.id.substring(0, 8).toUpperCase()}`,
+            duaNumber: decl.duaNumber ?? null,
             hsCode: hs?.code || "8504.40.90.90",
             hsDescription:
               hs?.description || "Static converters and power supply units",

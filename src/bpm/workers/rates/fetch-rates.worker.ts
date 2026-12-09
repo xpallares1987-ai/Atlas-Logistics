@@ -71,13 +71,12 @@ class FetchRatesWorker extends AtlasWorker<FetchRatesInput, FetchRatesOutput> {
         );
 
       if (!dbRates.length) {
-        // Fall back to mock data for development
-        const mockRates = this.getMockRates(origin, destination);
+        // No contracted rate for this lane: report it, never invent prices.
         return {
-          rates: mockRates,
-          rateCount: mockRates.length,
+          rates: [],
+          rateCount: 0,
           fetchedAt: new Date().toISOString(),
-          status: "MOCK_DATA",
+          status: "NO_RATES_FOUND",
         };
       }
 
@@ -117,87 +116,6 @@ class FetchRatesWorker extends AtlasWorker<FetchRatesInput, FetchRatesOutput> {
         `Failed to fetch rates: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-  }
-
-  /** Development fallback — returns realistic mock carrier rates */
-  private getMockRates(origin: string, destination: string): CarrierRate[] {
-    return [
-      {
-        id: `mock-maersk-${Date.now()}`,
-        carrier: "Maersk",
-        serviceLine: "AE7 - Asia Express",
-        origin,
-        destination,
-        transitTime: 28,
-        baseOceanFreight: 1050,
-        baf: 85,
-        pss: 60,
-        thc: 120,
-        totalCost: 1315,
-        validTo: "2026-12-31",
-        currency: "USD",
-      },
-      {
-        id: `mock-msc-${Date.now()}`,
-        carrier: "MSC",
-        serviceLine: "Silk Route",
-        origin,
-        destination,
-        transitTime: 30,
-        baseOceanFreight: 980,
-        baf: 75,
-        pss: 50,
-        thc: 110,
-        totalCost: 1215,
-        validTo: "2026-12-31",
-        currency: "USD",
-      },
-      {
-        id: `mock-hapag-${Date.now()}`,
-        carrier: "Hapag-Lloyd",
-        serviceLine: "Far East Loop 1",
-        origin,
-        destination,
-        transitTime: 26,
-        baseOceanFreight: 1120,
-        baf: 90,
-        pss: 70,
-        thc: 130,
-        totalCost: 1410,
-        validTo: "2026-12-31",
-        currency: "USD",
-      },
-      {
-        id: `mock-cosco-${Date.now()}`,
-        carrier: "COSCO",
-        serviceLine: "CEN - China Europe Network",
-        origin,
-        destination,
-        transitTime: 32,
-        baseOceanFreight: 920,
-        baf: 65,
-        pss: 45,
-        thc: 100,
-        totalCost: 1130,
-        validTo: "2026-12-31",
-        currency: "USD",
-      },
-      {
-        id: `mock-evergreen-${Date.now()}`,
-        carrier: "Evergreen",
-        serviceLine: "CEM - China Europe Mediterranean",
-        origin,
-        destination,
-        transitTime: 29,
-        baseOceanFreight: 1000,
-        baf: 80,
-        pss: 55,
-        thc: 115,
-        totalCost: 1250,
-        validTo: "2026-12-31",
-        currency: "USD",
-      },
-    ];
   }
 }
 

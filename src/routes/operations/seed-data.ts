@@ -17,8 +17,12 @@ import { companies, locations } from "../../db/schema/core.js";
 import { warehouseInventory } from "../../db/schema/support.js";
 import { eq } from "drizzle-orm";
 import { getOperatorCompanyId } from "../../lib/tenancy/tenancy-context.js";
+import { isRuntimeDemoDataEnabled } from "../../lib/demo-data.js";
 
 export async function ensureOperationsSeedData() {
+  // Demo rows are for development and tests only; production reads real data.
+  if (!isRuntimeDemoDataEnabled()) return;
+
   // 1. Companies - Unconditionally ensure all required companies exist
   await db
     .insert(companies)
