@@ -1,1 +1,0 @@
-export{t as Database,t as default}from"./Database-BFdp14I7.js";
