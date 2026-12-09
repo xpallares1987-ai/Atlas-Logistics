@@ -98,6 +98,10 @@ docker builder prune -f
 | `REDIS_URL` | `redis://localhost:6379` | Redis connection for queues and cache |
 | `ENABLE_OBSERVABILITY` | `false` | Enables Prometheus metrics collection |
 | `LOG_LEVEL` | `info` / `debug` | Pino structured logger level |
+| `TRUST_PROXY` | `172.16.0.0/12` (prod compose) | Proxies whose `X-Forwarded-*` headers are trusted (the nginx frontend on the compose network) |
+| `ENFORCE_HTTPS` | `true` | Redirects HTTP to HTTPS in production. Set `false` only for an HTTP-only deployment without a certificate. `/health`, `/healthz`, `/ready` and `/readyz` are never redirected |
+| `USE_REDIS_MOCK` | unset | `true` forces the in-memory Redis mock. Production never falls back to it on its own |
+| `ATLAS_DEMO_DATA` / `ATLAS_SANDBOX_INTEGRATIONS` | `false` in production | Demo rows and simulated NCTS/ERP answers (ADR 0080) |
 
 ---
 

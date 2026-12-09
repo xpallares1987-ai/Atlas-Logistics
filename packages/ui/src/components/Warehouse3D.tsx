@@ -116,33 +116,54 @@ const Rack = ({ position }: { position: [number, number, number] }) => {
   );
 };
 
+interface PalletBoxData {
+  pos: [number, number, number];
+  color: string;
+  sku: string;
+  weight: number;
+  destination: string;
+}
+
+interface WarehouseInventoryApiItem {
+  id: string;
+  zone?: string;
+  productCode?: string;
+  quantity?: number;
+  customer?: string;
+  metadata?: {
+    grossWeight?: number;
+  };
+}
+
 export const Warehouse3D = () => {
-  const [pallets, setPallets] = useState<any[]>([]);
+  const [pallets, setPallets] = useState<PalletBoxData[]>([]);
 
   useEffect(() => {
     fetch("/api/operations/warehouse/inventory")
       .then((res) => res.json())
-      .then((json) => {
-        if (!json.success || !json.data) return;
+      .then(
+        (json: { success?: boolean; data?: WarehouseInventoryApiItem[] }) => {
+          if (!json.success || !json.data) return;
 
-        // Map backend data to 3D pallets, generating random positions for racks
-        const mappedPallets = json.data.map((item: any, i: number) => {
-          // simple logic to place pallets across 3 racks (z: -4, 0, 4), and random heights
-          const rackZ = [-4, 0, 4][i % 3];
-          const rackX = -2 + (i % 3) * 2; // -2, 0, 2
-          const rackY = 0.5 + Math.floor(i / 3) * 2; // stacking up
+          // Map backend data to 3D pallets, generating random positions for racks
+          const mappedPallets: PalletBoxData[] = json.data.map((item, i) => {
+            // simple logic to place pallets across 3 racks (z: -4, 0, 4), and random heights
+            const rackZ = [-4, 0, 4][i % 3];
+            const rackX = -2 + (i % 3) * 2; // -2, 0, 2
+            const rackY = 0.5 + Math.floor(i / 3) * 2; // stacking up
 
-          return {
-            pos: [rackX, rackY, rackZ],
-            color: item.zone === "DRY" ? "#ef4444" : "#3b82f6",
-            sku: item.productCode || item.id,
-            weight: item.metadata?.grossWeight || item.quantity || 100,
-            destination: item.customer || "Unknown",
-          };
-        });
+            return {
+              pos: [rackX, rackY, rackZ],
+              color: item.zone === "DRY" ? "#ef4444" : "#3b82f6",
+              sku: item.productCode || item.id,
+              weight: item.metadata?.grossWeight || item.quantity || 100,
+              destination: item.customer || "Unknown",
+            };
+          });
 
-        setPallets(mappedPallets);
-      })
+          setPallets(mappedPallets);
+        },
+      )
       .catch(console.error);
   }, []);
 

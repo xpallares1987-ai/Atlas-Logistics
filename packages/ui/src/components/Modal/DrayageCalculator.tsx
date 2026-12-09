@@ -28,6 +28,27 @@ export interface DrayageAddressOption {
   lon?: number | null;
 }
 
+interface DrayageHaulierOption extends DrayageAddressOption {
+  primaryContact?: {
+    fullName?: string;
+    phone?: string;
+  } | null;
+}
+
+interface DispatchedDrayageOrder {
+  orderNumber?: string;
+  qrDigest?: string;
+  haulier?: {
+    companyName?: string;
+  };
+  quote?: {
+    costs?: {
+      totalGross?: number | string;
+    };
+  };
+  [key: string]: unknown;
+}
+
 export interface DrayageCalculatorModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -37,7 +58,7 @@ export interface DrayageCalculatorModalProps {
   containerNumber?: string;
   defaultContainerType?: DrayageContainerType;
   defaultCargoWeightKg?: number;
-  onOrderDispatched?: (order: any) => void;
+  onOrderDispatched?: (order: DispatchedDrayageOrder) => void;
 }
 
 export const DrayageCalculatorModal: React.FC<DrayageCalculatorModalProps> = ({
@@ -55,7 +76,7 @@ export const DrayageCalculatorModal: React.FC<DrayageCalculatorModalProps> = ({
   const [addressesList, setAddressesList] = useState<DrayageAddressOption[]>(
     [],
   );
-  const [hauliersList, setHauliersList] = useState<any[]>([]);
+  const [hauliersList, setHauliersList] = useState<DrayageHaulierOption[]>([]);
   const [originId, setOriginId] = useState<string>(preSelectedOriginId || "");
   const [destinationId, setDestinationId] = useState<string>(
     preSelectedDestinationId || "",
@@ -80,7 +101,8 @@ export const DrayageCalculatorModal: React.FC<DrayageCalculatorModalProps> = ({
   const [selectedHaulierId, setSelectedHaulierId] = useState<string>("");
   const [appointmentDate, setAppointmentDate] = useState<string>("");
   const [isDispatching, setIsDispatching] = useState<boolean>(false);
-  const [dispatchedOrder, setDispatchedOrder] = useState<any | null>(null);
+  const [dispatchedOrder, setDispatchedOrder] =
+    useState<DispatchedDrayageOrder | null>(null);
 
   // Load addresses and hauliers
   useEffect(() => {
@@ -167,8 +189,10 @@ export const DrayageCalculatorModal: React.FC<DrayageCalculatorModalProps> = ({
 
       const data: DrayageQuoteResult = await res.json();
       setQuoteResult(data);
-    } catch (err: any) {
-      setErrorMessage(err.message);
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Error calculating drayage quote.",
+      );
       setQuoteResult(null);
     } finally {
       setIsCalculating(false);
@@ -199,8 +223,12 @@ export const DrayageCalculatorModal: React.FC<DrayageCalculatorModalProps> = ({
           );
         }
       }
-    } catch (err: any) {
-      setErrorMessage(err.message);
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error
+          ? err.message
+          : "Error selecting nearest terminal.",
+      );
     } finally {
       setIsCalculating(false);
     }
@@ -239,11 +267,13 @@ export const DrayageCalculatorModal: React.FC<DrayageCalculatorModalProps> = ({
         throw new Error(err.error || "Error al emitir orden de transporte.");
       }
 
-      const order = await res.json();
+      const order = (await res.json()) as DispatchedDrayageOrder;
       setDispatchedOrder(order);
       if (onOrderDispatched) onOrderDispatched(order);
-    } catch (err: any) {
-      setErrorMessage(err.message);
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "Error dispatching haulier order.",
+      );
     } finally {
       setIsDispatching(false);
     }

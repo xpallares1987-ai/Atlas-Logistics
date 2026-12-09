@@ -1,8 +1,6 @@
-// @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import { SurchargeRule, LanguageCode } from "../types";
 import { Calculator, Plus, Trash2, CheckCircle2, Circle } from "lucide-react";
-import { LOCALES } from "../locale";
 
 interface Props {
   activeSurcharges: SurchargeRule[];
@@ -37,7 +35,6 @@ const DEFAULT_SURCHARGES: Omit<SurchargeRule, "id" | "active">[] = [
 export default function SurchargeSimulator({
   activeSurcharges,
   onChange,
-  lang,
 }: Props) {
   const [isOpen, setIsOpen] = useState(false);
 
@@ -66,8 +63,10 @@ export default function SurchargeSimulator({
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-slate-200 mb-6 overflow-hidden">
-      <div
-        className="px-6 py-4 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors"
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        className="w-full text-left px-6 py-4 flex items-center justify-between cursor-pointer hover:bg-slate-50 transition-colors"
         onClick={() => setIsOpen(!isOpen)}
       >
         <div className="flex items-center gap-3">
@@ -103,7 +102,7 @@ export default function SurchargeSimulator({
             />
           </svg>
         </div>
-      </div>
+      </button>
 
       {isOpen && (
         <div className="px-6 pb-6 border-t border-slate-100 pt-4 bg-slate-50">

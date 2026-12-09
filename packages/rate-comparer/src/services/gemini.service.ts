@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.5
@@ -7,9 +6,9 @@
 import { GoogleGenAI } from "@google/genai";
 import { FreightRate } from "../types";
 const analysisCache = {
-  get: async <T>(key: string) => null as T | null,
-  set: async (key: string, val: string) => {},
-  generateKey: (data: any) => JSON.stringify(data),
+  get: async <T>(_key: string) => null as T | null,
+  set: async (_key: string, _val: string) => {},
+  generateKey: (data: unknown) => JSON.stringify(data),
 };
 const AnalysisCache = analysisCache;
 
@@ -95,7 +94,7 @@ export async function getLogisticsInsights(
   const cacheKey = AnalysisCache.generateKey(summary);
   const cachedResult = await analysisCache.get<string>(cacheKey);
   if (cachedResult) {
-    console.log("[GeminiService] Returning cached insights.");
+    console.info("[GeminiService] Returning cached insights.");
     return cachedResult;
   }
 

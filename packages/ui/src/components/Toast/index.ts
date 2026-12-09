@@ -55,8 +55,10 @@ export const Toast = {
   },
 };
 
-const HTMLElementClass =
-  typeof HTMLElement !== "undefined" ? HTMLElement : (class {} as any);
+const HTMLElementClass: typeof HTMLElement =
+  typeof HTMLElement !== "undefined"
+    ? HTMLElement
+    : (class {} as typeof HTMLElement);
 
 class TorreToastElement extends HTMLElementClass {
   static get observedAttributes() {
@@ -74,6 +76,5 @@ class TorreToastElement extends HTMLElementClass {
 }
 
 if (typeof window !== "undefined" && !customElements.get("torre-toast")) {
-  // @ts-expect-error - Valid at runtime in browser
   customElements.define("torre-toast", TorreToastElement);
 }

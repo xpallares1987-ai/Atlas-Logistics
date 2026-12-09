@@ -115,3 +115,4 @@ data/backups/
 
 # Cloud Storage Sync Temp
 .tmp.drivedownload/
+.vitest-reports/

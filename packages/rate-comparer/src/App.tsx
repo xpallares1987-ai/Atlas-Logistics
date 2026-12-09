@@ -1,9 +1,8 @@
-// @ts-nocheck
 import React from "react";
 import { Ship, Anchor, LayoutDashboard, Settings } from "lucide-react";
 import { useSelector } from "react-redux";
 import type { RootState } from "./components";
-import { useTranslation } from "react-i18next";
+import { useTranslation } from "./i18n";
 import RatesContent from "./RatesContent";
 
 export default function App() {
@@ -28,7 +27,7 @@ export default function App() {
                 ATLAS<span className="text-indigo-400 font-light">RATES</span>
               </h1>
               <p className="text-[9px] text-slate-400 font-bold tracking-widest uppercase mt-0.5">
-                Freight Comparer
+                {t("freight_comparer")}
               </p>
             </div>
           </div>
@@ -36,28 +35,28 @@ export default function App() {
 
         <nav className="flex-1 px-4 py-6 space-y-2">
           <div className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
-            Main Menu
+            {t("main_menu")}
           </div>
-          <a
-            href="#"
-            className="flex items-center gap-3 px-3 py-2.5 bg-indigo-500/10 text-indigo-400 rounded-lg font-medium shadow-inner border border-indigo-500/20 transition-all"
+          <button
+            type="button"
+            className="w-full text-left flex items-center gap-3 px-3 py-2.5 bg-indigo-500/10 text-indigo-400 rounded-lg font-medium shadow-inner border border-indigo-500/20 transition-all"
           >
             <Anchor className="w-4 h-4" />
             {t("market_rates")}
-          </a>
-          <a
-            href="#"
-            className="flex items-center gap-3 px-3 py-2.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg font-medium transition-all"
+          </button>
+          <button
+            type="button"
+            className="w-full text-left flex items-center gap-3 px-3 py-2.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg font-medium transition-all"
           >
             <LayoutDashboard className="w-4 h-4" />
             {t("analytics")}
-          </a>
+          </button>
         </nav>
 
         <div className="p-6 border-t border-slate-800">
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="flex items-center gap-2 hover:text-slate-200 cursor-pointer transition-colors">
-              <Settings className="w-4 h-4" /> Settings
+              <Settings className="w-4 h-4" /> {t("settings")}
             </span>
             <span className="font-mono bg-slate-800 px-2 py-1 rounded-md text-[10px] font-bold">
               v2.0

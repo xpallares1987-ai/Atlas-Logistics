@@ -15,6 +15,7 @@ import {
 import KanbanBoard from "./components/KanbanBoard";
 import { motion, AnimatePresence } from "framer-motion";
 import { SpeedInsights } from "@vercel/speed-insights/react";
+import { useTranslation } from "./i18n";
 
 const API_URL = import.meta.env.VITE_API_URL || "";
 
@@ -27,12 +28,33 @@ const formatEta = (eta?: string) => {
   return eta;
 };
 
+interface WarehouseTrafficItem {
+  id: string;
+  deviceNumber?: string;
+  driverName?: string;
+  type?: string;
+  status?: string;
+  assignedDock?: string;
+  eta?: string;
+  cargoExpected?: string;
+  carrier?: string;
+}
+
+interface WarehouseInventoryItem {
+  id: string;
+  sku?: string;
+  zone?: string;
+  quantity?: number;
+  unit?: string;
+  description?: string;
+}
+
 // Custom Isometric Grid View
 const IsometricWarehouse = ({
   traffic,
   docks = 8,
 }: {
-  traffic: any[];
+  traffic: WarehouseTrafficItem[];
   docks?: number;
 }) => {
   return (
@@ -104,40 +126,43 @@ const IsometricWarehouse = ({
 };
 
 export default function WarehouseOpsModule() {
+  const { t: tr } = useTranslation();
   const [activeTab, setActiveTab] = useState<
     "traffic" | "inventory" | "map" | "fulfillment"
   >("traffic");
 
-  const { data: trafficRes, isLoading: loadingTraffic } = useQuery({
+  const { data: trafficRes, isLoading: loadingTraffic } = useQuery<{
+    data?: WarehouseTrafficItem[];
+  }>({
     queryKey: ["warehouse-traffic"],
     queryFn: async () => {
       const res = await fetch(`${API_URL}/api/warehouse/traffic`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to load traffic");
-      return res.json();
+      return res.json() as Promise<{ data?: WarehouseTrafficItem[] }>;
     },
   });
 
-  const { data: inventoryRes, isLoading: loadingInventory } = useQuery({
+  const { data: inventoryRes, isLoading: loadingInventory } = useQuery<{
+    data?: WarehouseInventoryItem[];
+  }>({
     queryKey: ["warehouse-inventory"],
     queryFn: async () => {
       const res = await fetch(`${API_URL}/api/warehouse/inventory`, {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to load inventory");
-      return res.json();
+      return res.json() as Promise<{ data?: WarehouseInventoryItem[] }>;
     },
   });
 
   const traffic = trafficRes?.data || [];
   const inventory = inventoryRes?.data || [];
 
-  const activeVehicles = traffic.filter(
-    (t: any) => t.status !== "Completed",
-  ).length;
+  const activeVehicles = traffic.filter((t) => t.status !== "Completed").length;
   const totalPallets = inventory.reduce(
-    (acc: number, curr: any) => acc + (curr.quantity || 0),
+    (acc: number, curr) => acc + (curr.quantity || 0),
     0,
   );
 
@@ -155,11 +180,10 @@ export default function WarehouseOpsModule() {
             <div className="mb-8">
               <h1 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-300 mb-2 tracking-tight flex items-center gap-3">
                 <Layers className="w-8 h-8 text-emerald-400" />
-                Warehouse & Terminal Ops
+                {tr("pageTitle")}
               </h1>
               <p className="text-slate-400 font-medium max-w-2xl">
-                Real-time Traffic Control, Cross-Docking Management, and Live
-                Inventory Tracking.
+                {tr("pageSubtitle")}
               </p>
             </div>
 
@@ -170,14 +194,14 @@ export default function WarehouseOpsModule() {
                 <div className="flex items-center gap-3 text-slate-400 mb-2 z-10">
                   <Truck className="w-5 h-5 text-indigo-400" />
                   <span className="font-bold text-xs uppercase tracking-wider text-slate-300">
-                    Active Vehicles
+                    {tr("activeVehicles")}
                   </span>
                 </div>
                 <span className="text-5xl font-black text-white z-10 tracking-tighter">
                   {activeVehicles}
                 </span>
                 <span className="text-emerald-400 text-xs font-bold z-10">
-                  +3 expected in 1h
+                  {tr("expected1h")}
                 </span>
               </div>
 
@@ -186,14 +210,14 @@ export default function WarehouseOpsModule() {
                 <div className="flex items-center gap-3 text-slate-400 mb-2 z-10">
                   <Box className="w-5 h-5 text-emerald-400" />
                   <span className="font-bold text-xs uppercase tracking-wider text-slate-300">
-                    Total Inventory
+                    {tr("totalInventory")}
                   </span>
                 </div>
                 <span className="text-5xl font-black text-white z-10 tracking-tighter">
                   {totalPallets}
                 </span>
                 <span className="text-teal-400 text-xs font-bold z-10">
-                  Pallets / SKUs
+                  {tr("palletsSkus")}
                 </span>
               </div>
 
@@ -202,7 +226,7 @@ export default function WarehouseOpsModule() {
                 <div className="flex items-center gap-3 text-slate-400 mb-2 z-10">
                   <Anchor className="w-5 h-5 text-amber-400" />
                   <span className="font-bold text-xs uppercase tracking-wider text-slate-300">
-                    Docks Available
+                    {tr("docksAvailable")}
                   </span>
                 </div>
                 <span className="text-5xl font-black text-white z-10 tracking-tighter">
@@ -210,7 +234,7 @@ export default function WarehouseOpsModule() {
                   <span className="text-2xl text-slate-500">/ 8</span>
                 </span>
                 <span className="text-amber-400 text-xs font-bold z-10">
-                  Moderate congestion
+                  {tr("moderateCongestion")}
                 </span>
               </div>
 
@@ -219,14 +243,14 @@ export default function WarehouseOpsModule() {
                 <div className="flex items-center gap-3 text-slate-400 mb-2 z-10">
                   <BarChart className="w-5 h-5 text-rose-400" />
                   <span className="font-bold text-xs uppercase tracking-wider text-slate-300">
-                    Load Efficiency
+                    {tr("loadEfficiency")}
                   </span>
                 </div>
                 <span className="text-5xl font-black text-white z-10 tracking-tighter">
                   94%
                 </span>
                 <span className="text-rose-400 text-xs font-bold z-10">
-                  Optimized via AI
+                  {tr("optimizedAi")}
                 </span>
               </div>
             </div>
@@ -241,7 +265,7 @@ export default function WarehouseOpsModule() {
                     : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <ArrowRightLeft className="w-4 h-4" /> Traffic Control
+                <ArrowRightLeft className="w-4 h-4" /> {tr("tabTraffic")}
               </button>
               <button
                 onClick={() => setActiveTab("inventory")}
@@ -251,7 +275,7 @@ export default function WarehouseOpsModule() {
                     : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <PackageCheck className="w-4 h-4" /> Live Inventory
+                <PackageCheck className="w-4 h-4" /> {tr("tabInventory")}
               </button>
               <button
                 onClick={() => setActiveTab("map")}
@@ -261,7 +285,7 @@ export default function WarehouseOpsModule() {
                     : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <MapIcon className="w-4 h-4" /> Terminal Map
+                <MapIcon className="w-4 h-4" /> {tr("tabMap")}
               </button>
               <button
                 onClick={() => setActiveTab("fulfillment")}
@@ -271,7 +295,7 @@ export default function WarehouseOpsModule() {
                     : "text-slate-400 hover:text-white hover:bg-white/5"
                 }`}
               >
-                <ClipboardList className="w-4 h-4" /> Fulfillment
+                <ClipboardList className="w-4 h-4" /> {tr("tabFulfillment")}
               </button>
             </div>
 
@@ -288,7 +312,7 @@ export default function WarehouseOpsModule() {
                   >
                     <div className="flex justify-between items-center mb-6">
                       <h2 className="text-xl font-bold text-white">
-                        Inbound & Outbound Traffic
+                        {tr("inboundOutbound")}
                       </h2>
                     </div>
 
@@ -302,27 +326,31 @@ export default function WarehouseOpsModule() {
                           <thead>
                             <tr className="border-b border-white/10 text-slate-400 text-xs uppercase tracking-wider">
                               <th className="p-4 font-semibold">
-                                Vehicle / Driver
-                              </th>
-                              <th className="p-4 font-semibold">Type</th>
-                              <th className="p-4 font-semibold">Status</th>
-                              <th className="p-4 font-semibold">
-                                ETA / Assigned Dock
+                                {tr("colVehicleDriver")}
                               </th>
                               <th className="p-4 font-semibold">
-                                Cargo Expected
+                                {tr("colType")}
+                              </th>
+                              <th className="p-4 font-semibold">
+                                {tr("colStatus")}
+                              </th>
+                              <th className="p-4 font-semibold">
+                                {tr("colEtaDock")}
+                              </th>
+                              <th className="p-4 font-semibold">
+                                {tr("colCargoExpected")}
                               </th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/5">
-                            {traffic.map((t: any) => (
+                            {traffic.map((t) => (
                               <tr
                                 key={t.id}
                                 className="hover:bg-white/5 transition-colors group"
                               >
                                 <td className="p-4">
                                   <div className="font-bold text-white">
-                                    {t.deviceNumber || "Unknown"}
+                                    {t.deviceNumber || tr("unknown")}
                                   </div>
                                   <div className="text-sm text-slate-400">
                                     {t.driverName}
@@ -357,7 +385,7 @@ export default function WarehouseOpsModule() {
                                 </td>
                                 <td className="p-4">
                                   <div className="font-mono text-sm text-amber-400 font-bold">
-                                    {t.assignedDock || "PENDING"}
+                                    {t.assignedDock || tr("pending")}
                                   </div>
                                   {t.eta && (
                                     <div className="text-xs text-slate-500">
@@ -367,7 +395,7 @@ export default function WarehouseOpsModule() {
                                 </td>
                                 <td className="p-4">
                                   <div className="text-sm text-white font-medium">
-                                    {t.expectedQuantity} Units
+                                    {t.expectedQuantity} {tr("units")}
                                   </div>
                                   <div className="text-xs text-slate-400 truncate max-w-[200px]">
                                     {t.cargoDescription}
@@ -381,7 +409,7 @@ export default function WarehouseOpsModule() {
                                   colSpan={5}
                                   className="p-8 text-center text-slate-500"
                                 >
-                                  No active traffic recorded.
+                                  {tr("noTraffic")}
                                 </td>
                               </tr>
                             )}
@@ -402,7 +430,7 @@ export default function WarehouseOpsModule() {
                   >
                     <div className="flex justify-between items-center mb-6">
                       <h2 className="text-xl font-bold text-white">
-                        Live Inventory
+                        {tr("tabInventory")}
                       </h2>
                     </div>
 
@@ -412,7 +440,7 @@ export default function WarehouseOpsModule() {
                       </div>
                     ) : (
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {inventory.map((inv: any) => (
+                        {inventory.map((inv) => (
                           <div
                             key={inv.id}
                             className="bg-slate-900/80 border border-white/10 rounded-2xl p-5 hover:border-emerald-500/50 transition-colors group"
@@ -432,12 +460,12 @@ export default function WarehouseOpsModule() {
                               SKU: {inv.sku}
                             </h3>
                             <p className="text-sm text-slate-400 mb-4">
-                              {inv.customer || "Unknown Customer"}
+                              {inv.customer || tr("unknownCustomer")}
                             </p>
                             <div className="pt-4 border-t border-white/5 flex justify-between items-center">
                               <div>
                                 <div className="text-xs text-slate-500 mb-0.5">
-                                  Quantity
+                                  {tr("quantity")}
                                 </div>
                                 <div className="font-bold text-emerald-400">
                                   {inv.quantity}{" "}
@@ -449,7 +477,7 @@ export default function WarehouseOpsModule() {
                               {inv.weight && (
                                 <div className="text-right">
                                   <div className="text-xs text-slate-500 mb-0.5">
-                                    Weight
+                                    {tr("weight")}
                                   </div>
                                   <div className="font-bold text-white">
                                     {inv.weight} kg
@@ -473,11 +501,10 @@ export default function WarehouseOpsModule() {
                   >
                     <div className="mb-4">
                       <h2 className="text-xl font-bold text-white">
-                        Terminal Isometric View
+                        {tr("terminalIsometricTitle")}
                       </h2>
                       <p className="text-sm text-slate-400">
-                        Live visualization of dock utilization and warehouse
-                        zoning.
+                        {tr("terminalIsometricSubtitle")}
                       </p>
                     </div>
                     <IsometricWarehouse traffic={traffic} docks={8} />

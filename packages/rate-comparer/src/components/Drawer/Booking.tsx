@@ -11,10 +11,35 @@ import {
 } from "lucide-react";
 import { drizzleRateService } from "../../services/drizzle-rate.service";
 
+interface BookingRateInput {
+  carrierName?: string;
+  transitTimeDays?: number;
+  pol?: string;
+  pod?: string;
+  drayageQuote?: {
+    destinationAddressId?: string;
+    totalGrossCost?: number;
+    totalGross?: number;
+    destinationName?: string;
+    distanceKm?: number;
+    estimatedTransitMinutes?: number;
+  } | null;
+  destinationAddressId?: string;
+  [key: string]: unknown;
+}
+
+interface HaulierOption {
+  id: string;
+  companyName?: string;
+  city?: string;
+}
+
 interface BookingDrawerProps {
-  rate: any;
+  rate: BookingRateInput;
   onClose: () => void;
-  onBook: (bookingData: any) => Promise<any>;
+  onBook: (
+    bookingData: Record<string, unknown>,
+  ) => Promise<{ referenceNumber?: string } | void>;
 }
 
 export default function BookingDrawer({
@@ -32,7 +57,7 @@ export default function BookingDrawer({
   const [isSuccess, setIsSuccess] = useState(false);
   const [bookingRef, setBookingRef] = useState("");
 
-  const [hauliers, setHauliers] = useState<any[]>([]);
+  const [hauliers, setHauliers] = useState<HaulierOption[]>([]);
   const [selectedHaulierId, setSelectedHaulierId] = useState<string>("");
 
   useEffect(() => {
@@ -71,12 +96,18 @@ export default function BookingDrawer({
       });
 
       const serverRef =
-        saved?.referenceNumber ||
-        `BKG-${new Date().toISOString().slice(0, 7).replace("-", "")}-${Math.floor(1000 + Math.random() * 9000)}`;
+        (saved && typeof saved === "object"
+          ? saved.referenceNumber
+          : undefined) ||
+        `BKG-${new Date().toISOString().slice(0, 7).replace("-", "")}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`;
       setBookingRef(serverRef);
       setIsSuccess(true);
-    } catch (err: any) {
-      setError(err.message || "An error occurred while saving the booking.");
+    } catch (err: unknown) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "An error occurred while saving the booking.",
+      );
       setIsSubmitting(false);
     }
   };
@@ -85,6 +116,7 @@ export default function BookingDrawer({
     <>
       {/* Backdrop */}
       <div
+        aria-hidden="true"
         className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-[100] transition-opacity"
         onClick={onClose}
       />

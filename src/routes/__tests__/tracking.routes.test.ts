@@ -89,7 +89,14 @@ describe("Public Tracking Routes", () => {
             };
           }
           // Second query: shipmentEventLogs without .limit()
-          return Promise.resolve([]);
+          return Promise.resolve([
+            {
+              id: "evt-recorded-1",
+              status: "LOADED_ON_BOARD",
+              location: "CNSHA",
+              recordedAt: new Date("2026-10-26T08:00:00Z"),
+            },
+          ]);
         }),
       })),
     }));
@@ -104,7 +111,14 @@ describe("Public Tracking Routes", () => {
     expect(response.body.status).toBe("IN_TRANSIT");
     expect(response.body.origin).toBe("CNSHA (Shanghai)");
     expect(response.body.destination).toBe("ESBCN (Barcelona)");
-    expect(response.body.events.length).toBeGreaterThan(0);
+    // Only recorded milestones are returned, never synthesized ones.
+    expect(response.body.events).toEqual([
+      {
+        id: "evt-recorded-1",
+        description: "LOADED_ON_BOARD - CNSHA",
+        milestoneDate: "2026-10-26T08:00:00.000Z",
+      },
+    ]);
   });
 
   it("GET /api/tracking/my-shipments returns real origin/destination ordered by createdAt desc up to 50 rows", async () => {
@@ -193,5 +207,29 @@ describe("Public Tracking Routes", () => {
       "/api/tracking/my-shipments",
     );
     expect(response.status).toBe(401);
+  });
+
+  it("GET /api/tracking/:ref masks internal errors with generic 500 and sets no-store Cache-Control", async () => {
+    (db.select as any).mockImplementationOnce(() => ({
+      from: vi.fn().mockImplementation(() => ({
+        where: vi.fn().mockImplementation(() => ({
+          limit: vi
+            .fn()
+            .mockRejectedValue(
+              new Error("SQLITE_ERROR: secret table schema detail"),
+            ),
+        })),
+      })),
+    }));
+
+    await app.ready();
+    const response = await request(app.server).get("/api/tracking/TRK-SECRET");
+
+    expect(response.status).toBe(500);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual({
+      error: "Failed to retrieve tracking info",
+    });
+    expect(JSON.stringify(response.body)).not.toContain("SQLITE_ERROR");
   });
 });

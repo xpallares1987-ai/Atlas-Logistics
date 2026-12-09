@@ -117,7 +117,8 @@ describe("2-Phase Booking-to-Shipment Conversion Lifecycle", () => {
 
     // 5. Customs Declaration Docket initialized
     expect(result.customsDeclaration).toBeDefined();
-    expect(result.customsDeclaration.duaNumber).toMatch(/^26ES000811\d{8}$/);
+    // No DUA number is invented: AEAT assigns it on admission.
+    expect(result.customsDeclaration.duaNumber).toBeNull();
     expect(result.customsDeclaration.status).toBe("Orange Channel");
     expect(result.customsDeclaration.shipmentId).toBe(result.shipment.id);
 

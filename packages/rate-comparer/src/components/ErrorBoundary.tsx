@@ -1,6 +1,6 @@
-// @ts-nocheck
-import React, { Component, ErrorInfo, ReactNode } from "react";
+import { Component, ErrorInfo, ReactNode } from "react";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { getRateFallbackTranslation } from "../i18n";
 
 interface Props {
   children: ReactNode;
@@ -47,21 +47,22 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           <h2 className="text-sm font-black text-slate-800 uppercase tracking-wider mb-2">
             {isAIError
-              ? "AI Analysis Interrupted"
-              : this.props.fallbackTitle || "Component Error"}
+              ? getRateFallbackTranslation("ai_error_title")
+              : this.props.fallbackTitle ||
+                getRateFallbackTranslation("component_error_title")}
           </h2>
           <p className="text-[10px] text-slate-500 font-medium mb-6 max-w-xs mx-auto leading-relaxed">
             {isAIError
-              ? "The AI engine encountered an issue while processing these rates. This is usually due to API limits or network instability."
+              ? getRateFallbackTranslation("ai_error_desc")
               : this.state.error?.message ||
-                "An unexpected error occurred in this section."}
+                getRateFallbackTranslation("generic_error_desc")}
           </p>
           <button
             onClick={this.handleRetry}
             className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 text-white rounded-xl hover:bg-indigo-700 transition-all font-bold text-[10px] shadow-md shadow-indigo-100 uppercase tracking-widest"
           >
             <RefreshCw className="w-3.5 h-3.5" />
-            Restart Section
+            {getRateFallbackTranslation("restart_section")}
           </button>
         </div>
       );

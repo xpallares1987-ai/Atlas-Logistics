@@ -48,11 +48,35 @@ export interface CorporateGroupOption {
   groupCode?: string | null;
 }
 
+export interface SmartAddressSuggestion {
+  id?: string;
+  subtitle?: string;
+  street1?: string;
+  title?: string;
+  zipCode?: string;
+  city?: string;
+  federalState?: string;
+  country?: string;
+  lat?: number | null;
+  lon?: number | null;
+  formattedAddress?: string;
+  provider?: string;
+}
+
+export interface UnlocodeSuggestion {
+  location: string;
+  name?: string;
+  country?: string;
+}
+
+export type AddressVerificationStatus =
+  "VERIFIED" | "MANUAL_UNVERIFIED" | "NOT_CHECKED";
+
 export interface AddressModalProps {
   isOpen: boolean;
   onClose: () => void;
   addressToEdit?: AddressFormData | null;
-  onSuccess?: (savedAddress: any) => void;
+  onSuccess?: (savedAddress: Record<string, unknown>) => void;
   companyId?: string;
   canManageCorporateGroups?: boolean;
   corporateGroups?: CorporateGroupOption[];

@@ -1,11 +1,30 @@
+interface BpmnPalette {
+  registerProvider: (provider: CustomPalette) => void;
+}
+
+interface BpmnCreateService {
+  start: (event: Event, shape: unknown) => void;
+}
+
+interface BpmnElementFactory {
+  createShape: (attrs: Record<string, unknown>) => unknown;
+}
+
+type TranslateFn = (template: string) => string;
+
 export default class CustomPalette {
   static $inject: string[];
-  _palette: any;
-  _create: any;
-  _elementFactory: any;
-  _translate: any;
+  _palette: BpmnPalette;
+  _create: BpmnCreateService;
+  _elementFactory: BpmnElementFactory;
+  _translate: TranslateFn;
 
-  constructor(palette: any, create: any, elementFactory: any, translate: any) {
+  constructor(
+    palette: BpmnPalette,
+    create: BpmnCreateService,
+    elementFactory: BpmnElementFactory,
+    translate: TranslateFn,
+  ) {
     this._palette = palette;
     this._create = create;
     this._elementFactory = elementFactory;
@@ -22,9 +41,9 @@ export default class CustomPalette {
       group: string,
       className: string,
       title: string,
-      options?: any,
+      options?: Record<string, unknown>,
     ) {
-      function createListener(event: any) {
+      function createListener(event: Event) {
         const shape = _elementFactory.createShape({ type, ...options });
         _create.start(event, shape);
       }

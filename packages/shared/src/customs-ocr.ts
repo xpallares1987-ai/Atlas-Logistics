@@ -224,7 +224,7 @@ export function extractPackingList(
   text: string,
 ): OcrExtractionResult<PackingListData> {
   const warnings: string[] = [];
-  let confidence = 0.92;
+  const confidence = 0.92;
 
   const plMatch =
     text.match(

@@ -36,9 +36,7 @@ export class CustomsPdfGenerator {
         doc.on("data", buffers.push.bind(buffers));
         doc.on("end", () => resolve(Buffer.concat(buffers)));
 
-        const duaNum =
-          data.duaNumber ||
-          `26ES000811${data.declarationId.substring(0, 8).toUpperCase()}`;
+        const duaNum = data.duaNumber || "PENDIENTE DE ADMISIÓN";
         const issueDate = new Date().toLocaleDateString("es-ES");
 
         // Header Title
