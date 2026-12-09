@@ -7,7 +7,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // ============================================================================
 // 1. CONFIGURATION & FORBIDDEN DOM SINKS
@@ -15,13 +15,16 @@ import { fileURLToPath } from "node:url";
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PACKAGES_DIR = path.join(ROOT_DIR, "packages");
 
-const IGNORED_DIRS = new Set([
+export const IGNORED_DIRS = new Set([
   "node_modules",
   "dist",
   "build",
   "coverage",
   ".turbo",
+  ".vite",
   "__tests__",
+  "storybook-static",
+  "playwright-report",
 ]);
 
 const TARGET_EXTENSIONS = new Set([".ts", ".tsx", ".js", ".jsx", ".mjs"]);
@@ -48,7 +51,7 @@ const FORBIDDEN_PATTERNS = [
 // ============================================================================
 // 2. DIRECTORY WALKER & STATIC SCANNER
 // ============================================================================
-function collectSourceFiles(dirPath, results = []) {
+export function collectSourceFiles(dirPath, results = []) {
   if (!fs.existsSync(dirPath)) {
     return results;
   }
@@ -75,7 +78,7 @@ function collectSourceFiles(dirPath, results = []) {
   return results;
 }
 
-function scanFile(filePath) {
+export function scanFile(filePath) {
   const content = fs.readFileSync(filePath, "utf8");
   const lines = content.split(/\r?\n/);
   const violations = [];
@@ -153,4 +156,10 @@ function main() {
   process.exit(0);
 }
 
-main();
+const isDirectExecution =
+  typeof process.argv[1] === "string" &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isDirectExecution) {
+  main();
+}
