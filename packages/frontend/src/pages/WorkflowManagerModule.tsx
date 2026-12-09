@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import BpmnModeler from "bpmn-js/lib/Modeler";
+import type BpmnModelerType from "bpmn-js/lib/Modeler";
 import "bpmn-js/dist/assets/diagram-js.css";
 import "bpmn-js/dist/assets/bpmn-font/css/bpmn.css";
 import {
@@ -21,7 +21,7 @@ import { MARITIME_TEMPLATES, MaritimeTemplate } from "./maritime-templates";
 
 export default function WorkflowManagerModule() {
   const containerRef = useRef<HTMLDivElement>(null);
-  const modelerRef = useRef<InstanceType<typeof BpmnModeler> | null>(null);
+  const modelerRef = useRef<InstanceType<typeof BpmnModelerType> | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [workflowName, setWorkflowName] = useState(
     "Exportación Marítima FCL - ESVLC",
@@ -35,31 +35,37 @@ export default function WorkflowManagerModule() {
 
   useEffect(() => {
     let isDisposed = false;
-    let modeler: InstanceType<typeof BpmnModeler> | null = null;
+    let modeler: InstanceType<typeof BpmnModelerType> | null = null;
 
     if (containerRef.current) {
-      containerRef.current.replaceChildren();
+      const container = containerRef.current;
+      container.replaceChildren();
 
-      modeler = new BpmnModeler({
-        container: containerRef.current,
-      });
-      modelerRef.current = modeler;
+      void import("bpmn-js/lib/Modeler")
+        .then(({ default: BpmnModeler }) => {
+          if (isDisposed || !containerRef.current) return;
+          modeler = new BpmnModeler({
+            container,
+          });
+          modelerRef.current = modeler;
 
-      modeler.on("import.done", () => {
-        if (isDisposed) return;
-        const canvas = modeler?.get("canvas") as
-          { zoom: (scale: string, opt?: string) => void } | undefined;
-        if (canvas) {
-          canvas.zoom("fit-viewport", "auto");
-        }
-      });
+          modeler.on("import.done", () => {
+            if (isDisposed) return;
+            const canvas = modeler?.get("canvas") as
+              { zoom: (scale: string, opt?: string) => void } | undefined;
+            if (canvas) {
+              canvas.zoom("fit-viewport", "auto");
+            }
+          });
 
-      // Load initial FCL template by default
-      modeler.importXML(MARITIME_TEMPLATES[0].xml).catch((err: unknown) => {
-        if (!isDisposed) {
-          console.error("Error al importar diagrama BPMN inicial:", err);
-        }
-      });
+          // Load initial FCL template by default
+          return modeler.importXML(MARITIME_TEMPLATES[0].xml);
+        })
+        .catch((err: unknown) => {
+          if (!isDisposed) {
+            console.error("Error al importar diagrama BPMN inicial:", err);
+          }
+        });
     }
 
     return () => {

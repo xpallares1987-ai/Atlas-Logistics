@@ -14,15 +14,18 @@ import {
   GeminiAudit,
   EntitySelector,
   EquipmentKpi,
-  Scene3D,
   AxleLoad,
   useContainerPlanner,
 } from "../components/ContainerPlanner";
 import type { StowagePlanSummary } from "../types/container-planner.types";
 
 // ============================================================================
-// 1. LAZY-LOADED SECONDARY WORKBENCH TABS
+// 1. LAZY-LOADED VIEWPORT & SECONDARY WORKBENCH TABS
 // ============================================================================
+
+const Scene3D = React.lazy(
+  () => import("../components/ContainerPlanner/Canvas/Scene3D"),
+);
 
 const ImdgSegregationTab = React.lazy(
   () => import("../components/ContainerPlanner/Tab/ImdgSegregation"),
@@ -88,23 +91,33 @@ export default function ContainerPlannerModule() {
 
       {/* 5. Main Split View: 3D WebGL Viewport (7 Cols) + Technical Workbench (5 Cols) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 min-h-[580px]">
-        <Scene3D
-          activeContainer={planner.activeContainer}
-          optResult={planner.optResult}
-          selectedId={planner.selectedId}
-          onSelectId={planner.setSelectedId}
-          transformMode={planner.transformMode}
-          onChangeTransformMode={planner.setTransformMode}
-          showWalls={planner.showWalls}
-          onToggleWalls={() => planner.setShowWalls(!planner.showWalls)}
-          showCogMarker={planner.showCogMarker}
-          onToggleCogMarker={() =>
-            planner.setShowCogMarker(!planner.showCogMarker)
+        <Suspense
+          fallback={
+            <div className="lg:col-span-7 min-h-[580px] rounded-3xl bg-slate-900/60 border border-slate-800 flex items-center justify-center text-slate-400 text-sm">
+              Loading 3D Stowage Viewport...
+            </div>
           }
-          autoRotate={planner.autoRotate}
-          onToggleAutoRotate={() => planner.setAutoRotate(!planner.autoRotate)}
-          conflictingItemIds={planner.conflictingItemIds}
-        />
+        >
+          <Scene3D
+            activeContainer={planner.activeContainer}
+            optResult={planner.optResult}
+            selectedId={planner.selectedId}
+            onSelectId={planner.setSelectedId}
+            transformMode={planner.transformMode}
+            onChangeTransformMode={planner.setTransformMode}
+            showWalls={planner.showWalls}
+            onToggleWalls={() => planner.setShowWalls(!planner.showWalls)}
+            showCogMarker={planner.showCogMarker}
+            onToggleCogMarker={() =>
+              planner.setShowCogMarker(!planner.showCogMarker)
+            }
+            autoRotate={planner.autoRotate}
+            onToggleAutoRotate={() =>
+              planner.setAutoRotate(!planner.autoRotate)
+            }
+            conflictingItemIds={planner.conflictingItemIds}
+          />
+        </Suspense>
 
         <div className="lg:col-span-5 bg-slate-900/90 border border-slate-800 rounded-3xl p-5 shadow-xl flex flex-col justify-between">
           <div>
