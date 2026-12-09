@@ -4,12 +4,10 @@
  * Used when this package is embedded inside a host app that already provides navigation
  * (e.g. @atlas/frontend AppLayout). App.tsx retains the full-page standalone version.
  */
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, Suspense, lazy } from "react";
 import { useAppStore } from "./store";
 import RateTable from "./components/RateTable";
 import LocationAutocomplete from "./components/LocationAutocomplete";
-import AdvancedFiltersDrawer from "./components/Drawer/AdvancedFilters";
-import RouteAnalyticsChart from "./components/RouteAnalyticsChart";
 import { drizzleRateService } from "./services/drizzle-rate.service";
 import {
   Search,
@@ -31,6 +29,13 @@ import {
 } from "lucide-react";
 import { useAuth } from "./components";
 import { RateIngestionModal } from "@atlas/ui";
+
+const RouteAnalyticsChart = lazy(
+  () => import("./components/RouteAnalyticsChart"),
+);
+const AdvancedFiltersDrawer = lazy(
+  () => import("./components/Drawer/AdvancedFilters"),
+);
 
 export default function RatesContent() {
   const { currency, setCurrency } = useAppStore();
@@ -613,15 +618,17 @@ export default function RatesContent() {
       {/* Content Area */}
       <div className="flex-1 overflow-y-auto px-4 md:px-8 pb-8 relative z-10 space-y-6 w-full">
         {quotes.length > 0 && (
-          <RouteAnalyticsChart
-            origin={origin?.name || origin?.locode || ""}
-            destination={destination?.name || destination?.locode || ""}
-            currentLowestRate={
-              filteredQuotes.length > 0
-                ? Math.min(...filteredQuotes.map((q) => q.rate))
-                : 0
-            }
-          />
+          <Suspense fallback={null}>
+            <RouteAnalyticsChart
+              origin={origin?.name || origin?.locode || ""}
+              destination={destination?.name || destination?.locode || ""}
+              currentLowestRate={
+                filteredQuotes.length > 0
+                  ? Math.min(...filteredQuotes.map((q) => q.rate))
+                  : 0
+              }
+            />
+          </Suspense>
         )}
 
         {/* Filters Bar */}
@@ -668,18 +675,22 @@ export default function RatesContent() {
         />
       </div>
       {/* Content Area */}
-      <AdvancedFiltersDrawer
-        isOpen={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-        availableCarriers={availableCarriers}
-        onApplyFilters={(filters) => {
-          setSelectedCarriers(filters.selectedCarriers);
-          setMaxTransitTime(filters.maxTransitTime);
-          setMaxCO2(filters.maxCO2);
-          setRequireDirect(filters.requireDirect);
-          setMaxPrice(filters.maxPrice);
-        }}
-      />
+      {isDrawerOpen && (
+        <Suspense fallback={null}>
+          <AdvancedFiltersDrawer
+            isOpen={isDrawerOpen}
+            onClose={() => setIsDrawerOpen(false)}
+            availableCarriers={availableCarriers}
+            onApplyFilters={(filters) => {
+              setSelectedCarriers(filters.selectedCarriers);
+              setMaxTransitTime(filters.maxTransitTime);
+              setMaxCO2(filters.maxCO2);
+              setRequireDirect(filters.requireDirect);
+              setMaxPrice(filters.maxPrice);
+            }}
+          />
+        </Suspense>
+      )}
 
       <RateIngestionModal
         isOpen={ingestionOpen}

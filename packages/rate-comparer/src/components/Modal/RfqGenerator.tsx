@@ -12,8 +12,6 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { Switch, Checkbox } from "@atlas/ui";
-import jsPDF from "jspdf";
-import "jspdf-autotable";
 import { useAppStore } from "../../store";
 
 interface RfqGeneratorModalProps {
@@ -99,6 +97,10 @@ export default function RfqGeneratorModal({
   const generateQuote = async () => {
     setIsGenerating(true);
     try {
+      const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
       const doc = new jsPDF();
       const finalTotal = calculateTotalWithMarkup();
       const markupAmount = calculateMarkupAmount();
@@ -143,7 +145,7 @@ export default function RfqGeneratorModal({
       doc.setFont("helvetica", "bold");
       doc.text("Routing Summary", 14, 90);
 
-      (doc as any).autoTable({
+      autoTable(doc, {
         startY: 95,
         head: [
           [
@@ -189,7 +191,7 @@ export default function RfqGeneratorModal({
         ],
       ];
 
-      (doc as any).autoTable({
+      autoTable(doc, {
         startY: finalY + 20,
         head: [["Description", "Amount"]],
         body: pricingBody,
