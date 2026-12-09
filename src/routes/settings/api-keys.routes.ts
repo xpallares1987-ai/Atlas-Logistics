@@ -7,7 +7,7 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
-import { FastifyPluginAsync } from "fastify";
+import { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "../../db/index.js";
@@ -106,6 +106,21 @@ async function resolveUserRecord(user: {
   return null;
 }
 
+/**
+ * An API key may not list, mint or revoke keys: a leaked key must not be able
+ * to create a replacement that survives its own revocation.
+ */
+async function refuseApiKeyCaller(
+  request: FastifyRequest,
+  reply: FastifyReply,
+): Promise<FastifyReply | void> {
+  if (request.user?.accessTokenId) {
+    return reply.code(403).send({
+      error: "API keys cannot manage API keys; sign in to do this",
+    });
+  }
+}
+
 // ============================================================================
 // 2. FASTIFY ROUTES: GET / POST / DELETE /api/settings/api-keys
 // ============================================================================
@@ -114,7 +129,7 @@ const apiKeysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/",
     {
-      preHandler: [authMiddleware],
+      preHandler: [authMiddleware, refuseApiKeyCaller],
       schema: {
         tags: [...SETTINGS_API_KEYS_TAG],
         summary: "List B2B API keys belonging to the authenticated user",
@@ -165,7 +180,7 @@ const apiKeysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post(
     "/",
     {
-      preHandler: [authMiddleware],
+      preHandler: [authMiddleware, refuseApiKeyCaller],
       schema: {
         tags: [...SETTINGS_API_KEYS_TAG],
         summary:
@@ -240,7 +255,7 @@ const apiKeysRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.delete<{ Params: { id: string } }>(
     "/:id",
     {
-      preHandler: [authMiddleware],
+      preHandler: [authMiddleware, refuseApiKeyCaller],
       schema: {
         tags: [...SETTINGS_API_KEYS_TAG],
         summary: "Revoke an existing B2B API key owned by the user",

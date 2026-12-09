@@ -358,63 +358,20 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             .from(shipmentEventLogs)
             .where(eq(shipmentEventLogs.shipmentId, shipment.id));
 
-          let events: Array<{
+          const events: Array<{
             id: string;
             description: string;
             milestoneDate: string;
-          }> = [];
-
-          if (logs.length > 0) {
-            events = logs.map((log) => ({
+          }> =
+            // Only recorded milestones are shown: a shipment with no event
+            // log has an empty timeline rather than invented dates.
+            logs.map((log) => ({
               id: log.id,
               description: `${log.status} - ${log.location}`,
               milestoneDate: log.recordedAt
                 ? new Date(log.recordedAt).toISOString()
                 : new Date().toISOString(),
             }));
-          } else {
-            const baseDate = shipment.createdAt
-              ? new Date(shipment.createdAt)
-              : new Date();
-            events = [
-              {
-                id: "evt-1",
-                description: "Booking Confirmed & Export Manifest Filed",
-                milestoneDate: new Date(
-                  baseDate.getTime() - 86400000 * 2,
-                ).toISOString(),
-              },
-              {
-                id: "evt-2",
-                description: `Gate-In at Origin Terminal (${shipment.origin || "Origin Port"})`,
-                milestoneDate: new Date(
-                  baseDate.getTime() - 86400000,
-                ).toISOString(),
-              },
-              {
-                id: "evt-3",
-                description: `Customs Export Release Approved - Loaded on Board (${shipment.vesselName || "Vessel Assigned"})`,
-                milestoneDate: baseDate.toISOString(),
-              },
-            ];
-
-            if (
-              shipment.status === "DELIVERED" ||
-              shipment.status === "COMPLETED"
-            ) {
-              events.push({
-                id: "evt-4",
-                description: `Vessel Discharged & Cargo Successfully Delivered (${shipment.destination || "Destination Terminal"})`,
-                milestoneDate: new Date().toISOString(),
-              });
-            } else if (shipment.status === "IN_TRANSIT") {
-              events.push({
-                id: "evt-4",
-                description: `Vessel Underway in Transit to ${shipment.destination || "Destination"}`,
-                milestoneDate: new Date().toISOString(),
-              });
-            }
-          }
 
           return reply.send({
             referenceNumber: shipment.trackingNumber || shipment.id,
