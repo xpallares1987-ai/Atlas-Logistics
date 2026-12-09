@@ -12,6 +12,7 @@ import {
 import { safeGetMetadata, validateProperty } from "../schemas/metadata";
 import type { AppState } from "../state";
 import { Toast } from "@atlas/ui";
+import { showConfirmDialog } from "./dialog";
 
 // ============================================================================
 // 1. TYPES
@@ -741,11 +742,15 @@ async function renderHistoryPanel(state: AppState, container: HTMLElement) {
       btnRestore.setAttribute("data-version-id", v.id);
 
       btnRestore.addEventListener("click", async () => {
-        if (
-          !confirm(
+        const confirmed = await showConfirmDialog({
+          title: "Restore Checkpoint",
+          message:
             "Are you sure you want to restore this checkpoint? Unsaved changes will be lost.",
-          )
-        ) {
+          confirmLabel: "Restore",
+          cancelLabel: "Cancel",
+          destructive: true,
+        });
+        if (!confirmed) {
           return;
         }
 

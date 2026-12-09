@@ -94,6 +94,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Audit high and critical dependency advisories
+        run: pnpm run audit:deps
+
       - name: Check for sensitive data leaks
         run: pnpm run audit:leaks
 
@@ -101,7 +104,7 @@ jobs:
         run: pnpm run check:file-sizes
 
       - name: Verify frontend-to-backend /api contracts
-        run: node scripts/check-api-contracts.mjs
+        run: pnpm run audit:contracts
 
       - name: Lint with ESLint
         run: pnpm run lint
@@ -201,6 +204,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Audit high and critical dependency advisories
+        run: pnpm run audit:deps
 
       - name: Check Bitwarden secret availability
         id: bws-check
@@ -445,6 +451,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Audit high and critical dependency advisories
+        run: pnpm run audit:deps
 
       - name: Cache Playwright browsers
         id: playwright-cache
