@@ -17,6 +17,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ClipboardList } from "lucide-react";
+import { useTranslation } from "../i18n";
 
 const API_URL = import.meta.env.VITE_API_URL || "";
 const COLUMNS = ["PICK", "PACK", "DISPATCH", "COMPLETED"];
@@ -30,7 +31,15 @@ interface WarehouseTask {
 }
 
 // Kanban Card Component
-function SortableTaskCard({ task }: { task: WarehouseTask }) {
+function SortableTaskCard({
+  task,
+  unknownCustomerLabel,
+  orderPrefix,
+}: {
+  task: WarehouseTask;
+  unknownCustomerLabel: string;
+  orderPrefix: string;
+}) {
   const {
     attributes,
     listeners,
@@ -68,10 +77,10 @@ function SortableTaskCard({ task }: { task: WarehouseTask }) {
         </span>
       </div>
       <h4 className="font-bold text-slate-200 text-sm mb-1">
-        {task.customerName || "Unknown Customer"}
+        {task.customerName || unknownCustomerLabel}
       </h4>
       <p className="text-xs text-slate-400">
-        Order: {task.orderId?.slice(0, 8)}
+        {orderPrefix} {task.orderId?.slice(0, 8)}
       </p>
     </div>
   );
@@ -81,9 +90,15 @@ function SortableTaskCard({ task }: { task: WarehouseTask }) {
 function KanbanColumn({
   title,
   tasks,
+  noTasksLabel,
+  unknownCustomerLabel,
+  orderPrefix,
 }: {
   title: string;
   tasks: WarehouseTask[];
+  noTasksLabel: string;
+  unknownCustomerLabel: string;
+  orderPrefix: string;
 }) {
   return (
     <div className="bg-slate-900/50 border border-white/5 rounded-2xl p-4 flex flex-col h-full min-h-[400px]">
@@ -111,11 +126,16 @@ function KanbanColumn({
       >
         <div className="flex-1 overflow-y-auto pr-1 -mr-1">
           {tasks.map((task) => (
-            <SortableTaskCard key={task.id} task={task} />
+            <SortableTaskCard
+              key={task.id}
+              task={task}
+              unknownCustomerLabel={unknownCustomerLabel}
+              orderPrefix={orderPrefix}
+            />
           ))}
           {tasks.length === 0 && (
             <div className="h-full flex items-center justify-center border-2 border-dashed border-slate-800 rounded-xl text-slate-500 text-sm">
-              No tasks
+              {noTasksLabel}
             </div>
           )}
         </div>
@@ -126,6 +146,7 @@ function KanbanColumn({
 
 // Main Kanban Board Component
 export default function KanbanBoard() {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
 
   React.useEffect(() => {
@@ -303,7 +324,7 @@ export default function KanbanBoard() {
       <div className="flex justify-between items-center mb-6">
         <h2 className="text-xl font-bold text-white flex items-center gap-2">
           <ClipboardList className="w-5 h-5 text-indigo-400" />
-          Order Fulfillment Workflow
+          {t("fulfillmentTitle")}
         </h2>
       </div>
 
@@ -318,6 +339,9 @@ export default function KanbanBoard() {
               <KanbanColumn
                 title={columnId}
                 tasks={tasksData.filter((t) => t.status === columnId)}
+                noTasksLabel={t("noTasks")}
+                unknownCustomerLabel={t("unknownCustomer")}
+                orderPrefix={t("orderPrefix")}
               />
             </div>
           ))}
