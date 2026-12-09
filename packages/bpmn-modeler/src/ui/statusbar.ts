@@ -1,4 +1,5 @@
 import { ensureElement } from "@atlas/shared";
+import { bpmnT } from "../i18n";
 
 export interface Statusbar {
   setStatus: (message: string, state?: string) => void;
@@ -16,8 +17,11 @@ export function createStatusbar({
   statusElement: HTMLElement;
   selectionElement: HTMLElement;
 }): Statusbar {
-  const statusEl = ensureElement(statusElement, "elemento de estado");
-  const selectionEl = ensureElement(selectionElement, "elemento de selección");
+  const statusEl = ensureElement(statusElement, bpmnT("statusbar.statusEl"));
+  const selectionEl = ensureElement(
+    selectionElement,
+    bpmnT("statusbar.selectionEl"),
+  );
 
   function setStatus(message: string, state: string = "") {
     statusEl.textContent = message;
@@ -32,7 +36,10 @@ export function createStatusbar({
     setError: (msg: string) => setStatus(msg, "error"),
     setSuccess: (msg: string) => setStatus(msg, "success"),
     setWarning: (msg: string) => setStatus(msg, "warning"),
-    reset: (status = "Listo", selection = "Sin selección") => {
+    reset: (
+      status = bpmnT("statusbar.ready"),
+      selection = bpmnT("statusbar.noSelection"),
+    ) => {
       setStatus(status);
       selectionEl.textContent = selection;
     },
