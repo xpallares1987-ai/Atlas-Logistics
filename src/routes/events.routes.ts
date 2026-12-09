@@ -9,6 +9,11 @@ import { FastifyPluginAsync, FastifyRequest } from "fastify";
 import { issueSseTicket, SSE_TICKET_TTL_SECONDS } from "../lib/sse-ticket.js";
 import EventEmitter from "events";
 import { logger } from "../config/logger.js";
+import {
+  applyOfflineSyncBatch,
+  MAX_SYNC_BATCH_JOBS,
+  type OfflineSyncJob,
+} from "../services/sync/offline-sync-batch.js";
 import crypto from "crypto";
 import { TENANT_RESOURCE_OWNERS } from "../lib/tenancy/tenant-guard.js";
 import {
@@ -50,9 +55,7 @@ interface WebSocketClient {
 }
 
 interface SyncBatchBody {
-  source?: string;
-  entities?: unknown[];
-  batchId?: string;
+  jobs?: OfflineSyncJob[];
 }
 
 // ============================================================================
@@ -327,7 +330,8 @@ const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     {
       schema: {
         tags: [...EVENTS_TAG],
-        summary: "Ingest a synchronized entity batch event payload",
+        summary:
+          "Apply queued offline mutations through their live endpoints and report one result per job",
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
           ...buildErrorResponses([400, 401, 403, 500]),
@@ -335,17 +339,41 @@ const eventsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
+      // No body (or {}) is an empty queue. A body that carries something
+      // other than a jobs array, such as the old { entities } shape, is
+      // refused so queued work is never dropped silently.
+      const body = request.body;
+      const isEmptyBody =
+        body == null ||
+        (typeof body === "object" && Object.keys(body).length === 0);
+      const jobs = isEmptyBody ? [] : body?.jobs;
+      if (!Array.isArray(jobs)) {
+        return reply
+          .code(400)
+          .send({ success: false, error: "Body must contain a jobs array" });
+      }
+      if (jobs.length > MAX_SYNC_BATCH_JOBS) {
+        return reply.code(400).send({
+          success: false,
+          error: `At most ${MAX_SYNC_BATCH_JOBS} jobs per batch`,
+        });
+      }
       try {
-        const { source, entities = [], batchId } = request.body || {};
-        logger.info(
-          `Received sync batch ${batchId} from ${source} with ${entities.length} entities.`,
-        );
-        return { success: true, processedCount: entities.length, batchId };
+        const results = await applyOfflineSyncBatch(fastify, request, jobs);
+        const completed = results.filter(
+          (r) => r.status === "COMPLETED",
+        ).length;
+        return {
+          success: completed === results.length,
+          processedCount: completed,
+          failedCount: results.length - completed,
+          results,
+        };
       } catch (error: unknown) {
         logger.error({ err: error }, "Sync batch error");
-        const message =
-          error instanceof Error ? error.message : "Internal Server Error";
-        return reply.code(500).send({ success: false, error: message });
+        return reply
+          .code(500)
+          .send({ success: false, error: "Failed to apply sync batch" });
       }
     },
   );

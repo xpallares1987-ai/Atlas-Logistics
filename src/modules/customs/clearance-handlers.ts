@@ -7,7 +7,7 @@
 
 import { FastifyReply, FastifyRequest } from "fastify";
 import { z } from "zod";
-import { createHash } from "node:crypto";
+import { createHash, createHmac, randomBytes } from "node:crypto";
 import { db } from "../../db/index.js";
 import {
   customsDeclarations,
@@ -42,10 +42,59 @@ import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   buildErrorResponses,
-  getErrorMessage,
   openApiObject,
 } from "../../routes/openapi.schemas.js";
 import { CreateDeclarationSchema, DispatchClearanceSchema } from "./schemas.js";
+
+/** Thrown when a declaration already holds a granted release (levante). */
+class ClearanceAlreadyGrantedError extends Error {
+  constructor(public readonly declarationId: string) {
+    super(`Customs release already granted for declaration ${declarationId}`);
+  }
+}
+
+/** Thrown when the integrity seal secret is missing in production. */
+class ClearanceSealNotConfiguredError extends Error {
+  constructor() {
+    super("CUSTOMS_SEAL_SECRET is not configured");
+  }
+}
+
+const DEV_SEAL_SECRET = "atlas-dev-customs-seal-secret";
+
+/**
+ * Secret for the local integrity seal on a customs release. Production must
+ * provide its own value: a constant in the source would let anyone forge it.
+ */
+function getCustomsSealSecret(): string {
+  const configured = process.env.CUSTOMS_SEAL_SECRET;
+  if (configured && configured.length >= 16) return configured;
+  if (process.env.NODE_ENV === "production") {
+    throw new ClearanceSealNotConfiguredError();
+  }
+  return DEV_SEAL_SECRET;
+}
+
+function parseDuaData(raw: string | null): Record<string, unknown> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
+}
+
+function isReleaseGranted(duaData: Record<string, unknown>): boolean {
+  const release = duaData.box54_customsRelease as
+    { status?: unknown } | undefined;
+  return release?.status === "LEVANTE_CONCEDIDO";
+}
+
+const uniqueSuffix = () =>
+  `${Date.now().toString(36)}_${randomBytes(4).toString("hex")}`;
 
 export async function handleDispatchClearance(
   request: FastifyRequest,
@@ -77,203 +126,216 @@ export async function handleDispatchClearance(
     const isGreenChannel =
       body.channel === "Green Channel" || body.channel === "Cleared";
 
+    // A granted release is final: dispatching again would book the duty
+    // disbursement (cost + revenue) a second time.
+    if (isReleaseGranted(parseDuaData(decl.duaData))) {
+      throw new ClearanceAlreadyGrantedError(decl.id);
+    }
+
     let efirmaStamp: Record<string, unknown> | null = null;
     let milestoneRecord: Record<string, unknown> | null = null;
     let disbursementInfo: Record<string, unknown> | null = null;
+    let totalDisbursement = 0;
 
     const now = new Date();
-    const csvRef =
-      body.releaseReference ||
-      `AEAT-CSV-${(decl.duaNumber || decl.id)
-        .replace(/[^a-zA-Z0-9]/g, "")
-        .slice(-8)
-        .toUpperCase()}`;
+    // The CSV (código seguro de verificación) comes from AEAT with the
+    // levante. Never invent one: without it the release has no AEAT reference.
+    const csvRef = body.releaseReference?.trim() || null;
+    const sealSecret = isGreenChannel ? getCustomsSealSecret() : "";
 
-    if (isGreenChannel) {
-      const cadenaOriginal = `||2.0|${decl.duaNumber || decl.id}|${decl.customsValue ?? 0}|${decl.totalPayable ?? 0}|${now.toISOString()}|ES000811|LEVANTE_VERDE||`;
-      const cadenaSha256 = createHash("sha256")
-        .update(cadenaOriginal)
-        .digest("hex");
-      const selloDigital = createHash("sha512")
-        .update(cadenaSha256 + "ATLAS_CUSTOMS_OEA_SECRET")
-        .digest("base64");
-      const tamperSealHash = createHash("sha256")
-        .update(selloDigital + decl.id)
-        .digest("hex");
-      const rfc3161TimestampToken = Buffer.from(
-        `RFC3161-TIMESTAMP-${now.getTime()}`,
-      ).toString("base64");
+    await db.transaction(async (tx) => {
+      // Re-check inside the transaction so two concurrent dispatches cannot
+      // both pass the guard above.
+      const [fresh] = await tx
+        .select({ duaData: customsDeclarations.duaData })
+        .from(customsDeclarations)
+        .where(eq(customsDeclarations.id, id))
+        .limit(1);
+      const existingDuaData = parseDuaData(fresh?.duaData ?? null);
+      if (isReleaseGranted(existingDuaData)) {
+        throw new ClearanceAlreadyGrantedError(decl.id);
+      }
 
-      const efirmaId = `ef_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-      const certSerial = body.certificateSerial || "30001000000504829103";
-      const rfcTitular = body.rfcTitular || decl.eoriNumber || "ESB88492019";
-      const razonSocial =
-        body.razonSocial || "Atlas Logistics Customs Brokerage SL (OEA-F)";
+      if (isGreenChannel) {
+        const cadenaOriginal = `||2.0|${decl.duaNumber || decl.id}|${decl.customsValue ?? 0}|${decl.totalPayable ?? 0}|${now.toISOString()}|ES000811|LEVANTE_VERDE||`;
+        const cadenaSha256 = createHash("sha256")
+          .update(cadenaOriginal)
+          .digest("hex");
+        const selloDigital = createHmac("sha512", sealSecret)
+          .update(cadenaSha256)
+          .digest("base64");
+        const tamperSealHash = createHash("sha256")
+          .update(selloDigital + decl.id)
+          .digest("hex");
+        const rfc3161TimestampToken = Buffer.from(
+          `RFC3161-TIMESTAMP-${now.getTime()}`,
+        ).toString("base64");
 
-      await db.insert(efirmaAuditStamps).values({
-        id: efirmaId,
-        shipmentId: decl.shipmentId,
-        documentType: "CUSTOMS_RELEASE",
-        certificateSerial: certSerial,
-        rfcTitular,
-        razonSocial,
-        cadenaOriginal,
-        cadenaOriginalSha256: cadenaSha256,
-        selloDigitalBase64: selloDigital,
-        rfc3161TimestampToken,
-        tamperSealHash,
-        status: "VALIDATED_AND_SEALED",
-        verifiedAt: now.toISOString(),
-        createdAt: now.getTime(),
-        updatedAt: now.getTime(),
-      });
+        const efirmaId = `ef_${uniqueSuffix()}`;
+        const certSerial = body.certificateSerial || "30001000000504829103";
+        const rfcTitular = body.rfcTitular || decl.eoriNumber || "ESB88492019";
+        const razonSocial =
+          body.razonSocial || "Atlas Logistics Customs Brokerage SL (OEA-F)";
 
-      efirmaStamp = {
-        id: efirmaId,
-        certificateSerial: certSerial,
-        rfcTitular,
-        razonSocial,
-        cadenaOriginalSha256: cadenaSha256,
-        tamperSealHash,
-        status: "VALIDATED_AND_SEALED",
-        csvCode: csvRef,
-        verifiedAt: now.toISOString(),
-      };
-
-      const dutyAmount = decl.dutiesAmount ?? 0;
-      const taxAmount = decl.taxesAmount ?? 0;
-      const totalDisbursement = decl.totalPayable ?? dutyAmount + taxAmount;
-
-      if (totalDisbursement > 0) {
-        const costId = `cost_disb_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-        const revId = `rev_disb_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-
-        await db.insert(costs).values({
-          id: costId,
+        await tx.insert(efirmaAuditStamps).values({
+          id: efirmaId,
           shipmentId: decl.shipmentId,
-          amount: totalDisbursement,
-          currency: "EUR",
-          description: `Disbursement (Suplidos) DUA ${decl.duaNumber} — Arancel (€${dutyAmount.toFixed(2)}) + IVA (€${taxAmount.toFixed(2)})`,
-          createdAt: now,
-          updatedAt: now,
+          documentType: "CUSTOMS_RELEASE",
+          certificateSerial: certSerial,
+          rfcTitular,
+          razonSocial,
+          cadenaOriginal,
+          cadenaOriginalSha256: cadenaSha256,
+          selloDigitalBase64: selloDigital,
+          rfc3161TimestampToken,
+          tamperSealHash,
+          status: "VALIDATED_AND_SEALED",
+          verifiedAt: now.toISOString(),
+          createdAt: now.getTime(),
+          updatedAt: now.getTime(),
         });
 
-        await db.insert(revenues).values({
-          id: revId,
-          shipmentId: decl.shipmentId,
-          amount: totalDisbursement,
-          currency: "EUR",
-          description: `Reimbursement (Suplidos) DUA ${decl.duaNumber} — Cobro suplidos al cliente (Zero-Markup)`,
-          createdAt: now,
-          updatedAt: now,
-        });
-
-        disbursementInfo = {
-          amount: totalDisbursement,
-          currency: "EUR",
-          costId,
-          revenueId: revId,
-          zeroMarkupVerified: true,
+        efirmaStamp = {
+          id: efirmaId,
+          certificateSerial: certSerial,
+          rfcTitular,
+          razonSocial,
+          cadenaOriginalSha256: cadenaSha256,
+          tamperSealHash,
+          status: "VALIDATED_AND_SEALED",
+          csvCode: csvRef,
+          verifiedAt: now.toISOString(),
         };
+
+        const dutyAmount = decl.dutiesAmount ?? 0;
+        const taxAmount = decl.taxesAmount ?? 0;
+        totalDisbursement = decl.totalPayable ?? dutyAmount + taxAmount;
+
+        if (totalDisbursement > 0) {
+          const costId = `cost_disb_${uniqueSuffix()}`;
+          const revId = `rev_disb_${uniqueSuffix()}`;
+          const duaLabel = decl.duaNumber || decl.id;
+
+          await tx.insert(costs).values({
+            id: costId,
+            shipmentId: decl.shipmentId,
+            amount: totalDisbursement,
+            currency: "EUR",
+            description: `Disbursement (Suplidos) DUA ${duaLabel} — Arancel (€${dutyAmount.toFixed(2)}) + IVA (€${taxAmount.toFixed(2)})`,
+            createdAt: now,
+            updatedAt: now,
+          });
+
+          await tx.insert(revenues).values({
+            id: revId,
+            shipmentId: decl.shipmentId,
+            amount: totalDisbursement,
+            currency: "EUR",
+            description: `Reimbursement (Suplidos) DUA ${duaLabel} — Cobro suplidos al cliente (Zero-Markup)`,
+            createdAt: now,
+            updatedAt: now,
+          });
+
+          disbursementInfo = {
+            amount: totalDisbursement,
+            currency: "EUR",
+            costId,
+            revenueId: revId,
+            zeroMarkupVerified: true,
+          };
+        }
+
+        const eventId = `evt_${uniqueSuffix()}`;
+        const eventLocation = `Aduana Marítima ES000811 (Barcelona) — Levante Otorgado (Canal Verde)${csvRef ? ` [CSV: ${csvRef}]` : ""}`;
+
+        await tx.insert(shipmentEventLogs).values({
+          id: eventId,
+          shipmentId: decl.shipmentId,
+          status: "CUSTOMS_CLEARED",
+          location: eventLocation,
+          recordedAt: now,
+        });
+
+        milestoneRecord = {
+          id: eventId,
+          shipmentId: decl.shipmentId,
+          status: "CUSTOMS_CLEARED",
+          location: eventLocation,
+          recordedAt: now,
+        };
+
+        if (shipment) {
+          await tx
+            .update(shipments)
+            .set({
+              status: "CUSTOMS_CLEARED",
+              updatedAt: now,
+            })
+            .where(eq(shipments.id, decl.shipmentId));
+        }
+
+        await tx.insert(scmOutboxMessages).values({
+          eventId: `evt_outbox_cr_${uniqueSuffix()}`,
+          eventType: "CARRIER_EDI_CUSTOMS_RELEASE",
+          schemaVersion: 1,
+          producerContext: "customs-clearance",
+          aggregateType: "SHIPMENT",
+          aggregateId: decl.shipmentId,
+          aggregateVersion: 1,
+          correlationId: decl.duaNumber || decl.id,
+          causationId: decl.id,
+          actorContextJson: JSON.stringify({
+            userId: request.user?.id ?? "customs_broker",
+            role: request.user?.role ?? "CUSTOMS_AGENT",
+            stationLocode: "ESBCN",
+          }),
+          payloadJson: JSON.stringify({
+            declarationId: decl.id,
+            duaNumber: decl.duaNumber,
+            shipmentId: decl.shipmentId,
+            status: "CUSTOMS_CLEARED",
+            channel: "Green Channel",
+            csvCode: csvRef,
+            clearedAt: now.toISOString(),
+            totalDisbursement,
+          }),
+          status: "PENDING",
+          occurredAt: now,
+        });
       }
 
-      const eventId = `evt_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-      const eventLocation = `Aduana Marítima ES000811 (Barcelona) — Levante Otorgado (Canal Verde) [CSV: ${csvRef}]`;
-
-      await db.insert(shipmentEventLogs).values({
-        id: eventId,
-        shipmentId: decl.shipmentId,
-        status: "CUSTOMS_CLEARED",
-        location: eventLocation,
-        recordedAt: now,
-      });
-
-      milestoneRecord = {
-        id: eventId,
-        shipmentId: decl.shipmentId,
-        status: "CUSTOMS_CLEARED",
-        location: eventLocation,
-        recordedAt: now,
+      existingDuaData.box54_customsRelease = {
+        channel: body.channel,
+        status: isGreenChannel ? "LEVANTE_CONCEDIDO" : "EN_TRAMITACION",
+        clearedAt: now.toISOString(),
+        csvCode: csvRef,
+        remarks:
+          body.remarks ||
+          (isGreenChannel
+            ? "Despacho autorizado por Aduana Marítima Barcelona"
+            : "Actualización de canal aduanero"),
       };
 
-      if (shipment) {
-        await db
-          .update(shipments)
-          .set({
-            status: "CUSTOMS_CLEARED",
-            updatedAt: now,
-          })
-          .where(eq(shipments.id, decl.shipmentId));
-      }
+      await tx
+        .update(customsDeclarations)
+        .set({
+          status: body.channel,
+          riskScore: isGreenChannel ? 0 : decl.riskScore,
+          updatedAt: now,
+          duaData: JSON.stringify(existingDuaData),
+        })
+        .where(eq(customsDeclarations.id, id));
+    });
 
+    // Publish only after the release is committed.
+    if (isGreenChannel) {
       await domainEventBus.publish("customs:cleared", decl.id, {
         declarationId: decl.id,
         channel: "GREEN",
         duaReference: decl.duaNumber || decl.id,
         totalDutyPayable: totalDisbursement,
       });
-
-      const outboxEventId = `evt_outbox_cr_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-      await db.insert(scmOutboxMessages).values({
-        eventId: outboxEventId,
-        eventType: "CARRIER_EDI_CUSTOMS_RELEASE",
-        schemaVersion: 1,
-        producerContext: "customs-clearance",
-        aggregateType: "SHIPMENT",
-        aggregateId: decl.shipmentId,
-        aggregateVersion: 1,
-        correlationId: decl.duaNumber || decl.id,
-        causationId: decl.id,
-        actorContextJson: JSON.stringify({
-          userId: "customs_broker",
-          role: "CUSTOMS_AGENT",
-          stationLocode: "ESBCN",
-        }),
-        payloadJson: JSON.stringify({
-          declarationId: decl.id,
-          duaNumber: decl.duaNumber,
-          shipmentId: decl.shipmentId,
-          status: "CUSTOMS_CLEARED",
-          channel: "Green Channel",
-          csvCode: csvRef,
-          clearedAt: now.toISOString(),
-          totalDisbursement,
-        }),
-        status: "PENDING",
-        occurredAt: now,
-      });
     }
-
-    let existingDuaData: Record<string, unknown> = {};
-    try {
-      if (decl.duaData) {
-        existingDuaData = JSON.parse(decl.duaData) as Record<string, unknown>;
-      }
-    } catch {
-      // Initialize clean object on parse failure
-    }
-
-    existingDuaData.box54_customsRelease = {
-      channel: body.channel,
-      status: isGreenChannel ? "LEVANTE_CONCEDIDO" : "EN_TRAMITACION",
-      clearedAt: now.toISOString(),
-      csvCode: csvRef,
-      remarks:
-        body.remarks ||
-        (isGreenChannel
-          ? "Despacho autorizado por Aduana Marítima Barcelona"
-          : "Actualización de canal aduanero"),
-    };
-
-    await db
-      .update(customsDeclarations)
-      .set({
-        status: body.channel,
-        riskScore: isGreenChannel ? 0 : decl.riskScore,
-        updatedAt: now,
-        duaData: JSON.stringify(existingDuaData),
-      })
-      .where(eq(customsDeclarations.id, id));
 
     return reply.send({
       success: true,
@@ -289,13 +351,27 @@ export async function handleDispatchClearance(
     if (error instanceof TenantAccessDeniedError) {
       return reply.code(403).send({ error: error.message });
     }
+    if (error instanceof ClearanceAlreadyGrantedError) {
+      return reply.code(409).send({
+        error: "Customs release already granted",
+        code: "CLEARANCE_ALREADY_GRANTED",
+      });
+    }
+    if (error instanceof ClearanceSealNotConfiguredError) {
+      request.log.error({ err: error }, "customs seal secret missing");
+      return reply.code(503).send({
+        error: "Customs clearance is not configured",
+        code: "CUSTOMS_SEAL_NOT_CONFIGURED",
+      });
+    }
     if (error instanceof z.ZodError) {
       return reply.code(400).send({
         error: "Validation error",
         details: { issues: error.issues },
       });
     }
-    return reply.code(500).send({ error: getErrorMessage(error) });
+    request.log.error({ err: error }, "customs clearance dispatch failed");
+    return reply.code(500).send({ error: "Failed to dispatch clearance" });
   }
 }
 
@@ -317,7 +393,9 @@ export async function handleCreateDeclaration(
     }
 
     const declId = `decl_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 6)}`;
-    const duaNumber = `26ES000811${Math.floor(10000000 + Math.random() * 90000000)}`;
+    // The DUA (MRN) number is assigned by AEAT when the declaration is
+    // admitted; it stays empty until then instead of being invented here.
+    const duaNumber: string | null = null;
 
     const tariff = await TariffService.calculateCustomsDuties({
       hsCode: body.hsCode,
@@ -391,7 +469,7 @@ export async function handleCreateDeclaration(
         channel: audit.channel.toUpperCase().includes("GREEN")
           ? "GREEN"
           : "ORANGE",
-        duaReference: duaNumber,
+        duaReference: duaNumber ?? declId,
         totalDutyPayable: tariff.totalCustomsPayable,
       });
     }
@@ -414,6 +492,7 @@ export async function handleCreateDeclaration(
         details: { issues: error.issues },
       });
     }
-    return reply.code(500).send({ error: getErrorMessage(error) });
+    request.log.error({ err: error }, "customs declaration create failed");
+    return reply.code(500).send({ error: "Failed to create declaration" });
   }
 }
