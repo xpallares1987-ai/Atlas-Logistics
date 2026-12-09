@@ -1,0 +1,1 @@
+export{t as UsmcaImmex}from"./UsmcaImmex-DEn2QL02.js";
