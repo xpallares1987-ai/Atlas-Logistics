@@ -18,6 +18,14 @@ export const Toast = {
 
     const toast = document.createElement("div");
     toast.className = `toast toast--${type}`;
+    toast.setAttribute(
+      "role",
+      type === "error" || type === "warning" ? "alert" : "status",
+    );
+    toast.setAttribute(
+      "aria-live",
+      type === "error" || type === "warning" ? "assertive" : "polite",
+    );
     toast.textContent = message;
 
     container.appendChild(toast);

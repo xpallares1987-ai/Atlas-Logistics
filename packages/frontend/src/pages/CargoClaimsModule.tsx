@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { motion, AnimatePresence, Variants } from "framer-motion";
+import { motion, Variants } from "framer-motion";
 import {
   ShieldAlert,
   Scale,
@@ -17,6 +17,10 @@ import {
 } from "lucide-react";
 import { useApiQuery } from "../hooks/useApiQuery";
 import { Input } from "@atlas/ui";
+import {
+  LiabilityCalculatorModal,
+  type LiabilitySimResult as ClaimSimResult,
+} from "../components/CargoClaims";
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -70,17 +74,6 @@ interface CargoClaimRecord {
   insuranceClaimRef?: string;
   insurerName?: string;
   salvageValueEur?: number;
-  [key: string]: unknown;
-}
-
-interface ClaimSimResult {
-  statutorySdrRatePerKg: number;
-  totalStatutoryLimitSdr: number;
-  totalStatutoryLimitEur: number;
-  prescriptionDate?: string;
-  isPrescribed?: boolean;
-  timeBarDays?: number;
-  legalRecommendation?: string;
   [key: string]: unknown;
 }
 
@@ -676,205 +669,27 @@ export default function CargoClaimsModule() {
       </div>
 
       {/* Calculator Modal */}
-      <AnimatePresence>
-        {showSimulatorModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-slate-900 border border-white/10 rounded-3xl p-6 shadow-2xl max-w-2xl w-full space-y-5 max-h-[90vh] overflow-y-auto"
-            >
-              <div className="flex justify-between items-center border-b border-white/10 pb-4">
-                <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30">
-                    <Calculator className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-black text-white">
-                      Calculadora de Responsabilidad Estatutaria (DEG)
-                    </h3>
-                    <p className="text-xs text-slate-400">
-                      Límites según convenios internacionales y cómputo de
-                      plazos de prescripción
-                    </p>
-                  </div>
-                </div>
-                <button
-                  onClick={() => setShowSimulatorModal(false)}
-                  className="text-slate-400 hover:text-white text-sm font-bold px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10"
-                >
-                  ✕
-                </button>
-              </div>
-
-              {/* Form */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">
-                    Convenio Internacional
-                  </label>
-                  <select
-                    value={simConvention}
-                    onChange={(e) => {
-                      setSimConvention(e.target.value);
-                      if (e.target.value === "MONTREAL_1999") setSimMode("AIR");
-                      if (e.target.value === "CMR") setSimMode("ROAD");
-                      if (
-                        e.target.value === "HAGUE_VISBY" ||
-                        e.target.value === "HAMBURG"
-                      )
-                        setSimMode("OCEAN");
-                    }}
-                    className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500"
-                  >
-                    <option value="HAGUE_VISBY">
-                      Hague-Visby Rules (Marítimo 2 DEG/kg)
-                    </option>
-                    <option value="HAMBURG">
-                      Hamburg Rules (Marítimo 2.5 DEG/kg)
-                    </option>
-                    <option value="MONTREAL_1999">
-                      Montreal 1999 (Aéreo 22 DEG/kg)
-                    </option>
-                    <option value="CMR">
-                      CMR Convention (Carretera 8.33 DEG/kg)
-                    </option>
-                    <option value="CIM_COTIF">
-                      CIM / COTIF (Ferrocarril 17 DEG/kg)
-                    </option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">
-                    Modo de Transporte
-                  </label>
-                  <select
-                    value={simMode}
-                    onChange={(e) => setSimMode(e.target.value)}
-                    className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500"
-                  >
-                    <option value="OCEAN">Marítimo (OCEAN)</option>
-                    <option value="AIR">Aéreo (AIR)</option>
-                    <option value="ROAD">Carretera (ROAD)</option>
-                    <option value="RAIL">Ferrocarril (RAIL)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">
-                    Peso Dañado (kg)
-                  </label>
-                  <Input
-                    type="number"
-                    value={simWeightKg}
-                    onChange={(e) => setSimWeightKg(Number(e.target.value))}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">
-                    Bultos / Pallets
-                  </label>
-                  <Input
-                    type="number"
-                    value={simPackages}
-                    onChange={(e) => setSimPackages(Number(e.target.value))}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">
-                    Daño Reclamado (€)
-                  </label>
-                  <Input
-                    type="number"
-                    value={simClaimedAmount}
-                    onChange={(e) =>
-                      setSimClaimedAmount(Number(e.target.value))
-                    }
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">
-                    Fecha del Siniestro
-                  </label>
-                  <Input
-                    type="date"
-                    value={simIncidentDate}
-                    onChange={(e) => setSimIncidentDate(e.target.value)}
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 block mb-1">
-                    Fecha de Entrega
-                  </label>
-                  <Input
-                    type="date"
-                    value={simDeliveryDate}
-                    onChange={(e) => setSimDeliveryDate(e.target.value)}
-                  />
-                </div>
-              </div>
-
-              <button
-                onClick={calculateLiability}
-                disabled={isCalculating}
-                className="w-full py-3 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white font-bold rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2"
-              >
-                {isCalculating ? (
-                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                ) : (
-                  <>
-                    <Scale size={16} />
-                    Calcular Límite DEG y Plazo de Prescripción
-                  </>
-                )}
-              </button>
-
-              {/* Result Details */}
-              {simResult && (
-                <div className="bg-slate-950 p-4 rounded-2xl border border-white/10 space-y-3 text-xs">
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pb-2 border-b border-white/10">
-                    <div>
-                      <span className="text-slate-400">Tasa Aplicable:</span>
-                      <p className="text-sm font-bold text-white">
-                        {simResult.statutorySdrRatePerKg} DEG/kg
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">Límite Legal DEG:</span>
-                      <p className="text-sm font-bold text-sky-400">
-                        {simResult.totalStatutoryLimitSdr.toFixed(2)} DEG
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">Tope Máximo EUR:</span>
-                      <p className="text-sm font-bold text-emerald-400">
-                        {simResult.totalStatutoryLimitEur.toFixed(2)} €
-                      </p>
-                    </div>
-                    <div>
-                      <span className="text-slate-400">Plazo Caducidad:</span>
-                      <p className="text-sm font-bold text-amber-400">
-                        {simResult.timeBarDays} días
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-[11px] text-slate-300 leading-relaxed">
-                    {simResult.legalRecommendation}
-                  </p>
-                </div>
-              )}
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+      <LiabilityCalculatorModal
+        open={showSimulatorModal}
+        convention={simConvention}
+        onConventionChange={setSimConvention}
+        mode={simMode}
+        onModeChange={setSimMode}
+        weightKg={simWeightKg}
+        onWeightKgChange={setSimWeightKg}
+        packages={simPackages}
+        onPackagesChange={setSimPackages}
+        claimedAmount={simClaimedAmount}
+        onClaimedAmountChange={setSimClaimedAmount}
+        incidentDate={simIncidentDate}
+        onIncidentDateChange={setSimIncidentDate}
+        deliveryDate={simDeliveryDate}
+        onDeliveryDateChange={setSimDeliveryDate}
+        calculating={isCalculating}
+        result={simResult}
+        onCalculate={calculateLiability}
+        onClose={() => setShowSimulatorModal(false)}
+      />
     </div>
   );
 }

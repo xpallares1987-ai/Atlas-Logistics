@@ -367,7 +367,15 @@ export const EdiStudioTab: React.FC<EdiStudioTabProps> = ({
               {parseResult.segments?.map((seg, idx: number) => (
                 <div
                   key={idx}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onSelectSegment(seg)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelectSegment(seg);
+                    }
+                  }}
                   className={`p-3 rounded-2xl border transition-all cursor-pointer ${
                     selectedSegment === seg
                       ? "bg-indigo-950/60 border-indigo-500/70 shadow-md shadow-indigo-500/10"

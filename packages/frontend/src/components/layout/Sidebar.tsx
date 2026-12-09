@@ -75,6 +75,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile Sidebar Overlay */}
       {isMobileMenuOpen && (
         <div
+          role="presentation"
           className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-40 md:hidden"
           onClick={closeMobile}
         />

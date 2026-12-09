@@ -16,3 +16,4 @@ export {
   DcsaSubscriptionModal,
   DcsaSubscriptionModal as DcsaSubscription,
 } from "./Modal/DcsaSubscription.js";
+export { useEdiIntegration } from "./hooks/useEdiIntegration.js";

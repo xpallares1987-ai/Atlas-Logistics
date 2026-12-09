@@ -36,9 +36,18 @@ export const SnapshotsPanel = ({
   >
     {/* Card 1: Factura Comercial */}
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => {
         onOcrDocTypeChange("INVOICE");
         onLoadPreset("INVOICE");
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOcrDocTypeChange("INVOICE");
+          onLoadPreset("INVOICE");
+        }
       }}
       className={`p-4 rounded-2xl border transition-all cursor-pointer ${
         ocrDocType === "INVOICE"
@@ -89,9 +98,18 @@ export const SnapshotsPanel = ({
 
     {/* Card 2: Packing List */}
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => {
         onOcrDocTypeChange("PACKING_LIST");
         onLoadPreset("PACKING_LIST");
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOcrDocTypeChange("PACKING_LIST");
+          onLoadPreset("PACKING_LIST");
+        }
       }}
       className={`p-4 rounded-2xl border transition-all cursor-pointer ${
         ocrDocType === "PACKING_LIST"
@@ -140,9 +158,18 @@ export const SnapshotsPanel = ({
 
     {/* Card 3: Documento de Transporte */}
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => {
         onOcrDocTypeChange("TRANSPORT");
         onLoadPreset("TRANSPORT");
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOcrDocTypeChange("TRANSPORT");
+          onLoadPreset("TRANSPORT");
+        }
       }}
       className={`p-4 rounded-2xl border transition-all cursor-pointer ${
         ocrDocType === "TRANSPORT"
@@ -192,9 +219,18 @@ export const SnapshotsPanel = ({
 
     {/* Card 4: Pedimento / DUA */}
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => {
         onOcrDocTypeChange("DECLARATION");
         onLoadPreset("DECLARATION");
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onOcrDocTypeChange("DECLARATION");
+          onLoadPreset("DECLARATION");
+        }
       }}
       className={`p-4 rounded-2xl border transition-all cursor-pointer ${
         ocrDocType === "DECLARATION"

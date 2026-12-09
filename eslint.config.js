@@ -2,6 +2,7 @@ import storybook from "eslint-plugin-storybook";
 import tseslint from "typescript-eslint";
 import reactPlugin from "eslint-plugin-react";
 import workspacesPlugin from "eslint-plugin-workspaces";
+import jsxA11y from "eslint-plugin-jsx-a11y";
 
 export default tseslint.config(
   {
@@ -204,7 +205,10 @@ export default tseslint.config(
       "packages/frontend/src/**/__tests__/**",
       "packages/frontend/src/**/*.test.{ts,tsx}",
     ],
+    extends: [jsxA11y.flatConfigs.recommended],
     rules: {
+      // Disabled because repo pnpm override forces minimatch >=11 (ESM named export), breaking jsx-a11y/label-has-associated-control CJS default import
+      "jsx-a11y/label-has-associated-control": "off",
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unused-vars": [
         "error",

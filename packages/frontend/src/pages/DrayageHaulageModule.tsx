@@ -10,14 +10,15 @@ import {
   ShieldAlert,
   Zap,
   Leaf,
-  QrCode,
   CheckCircle2,
-  RefreshCw,
 } from "lucide-react";
 import { Button } from "@atlas/ui";
 import {
   DrayageRouteMap,
   DigitalGatePassModal,
+  DispatchBoardTab,
+  HauliersTab,
+  type HaulierDirectoryEntry as DrayageHaulierOption,
   type RoutePoint,
   type DrayageOrderDetails,
 } from "../components/drayage";
@@ -32,21 +33,6 @@ interface DrayageAddressOption {
   unLocode?: string;
   lat?: number;
   lon?: number;
-  [key: string]: unknown;
-}
-
-interface DrayageHaulierOption {
-  id: string;
-  companyName: string;
-  city: string;
-  taxId?: string;
-  carrierScac?: string;
-  primaryContact?: {
-    fullName?: string;
-    email?: string;
-    phone?: string;
-    [key: string]: unknown;
-  };
   [key: string]: unknown;
 }
 
@@ -619,216 +605,21 @@ export default function DrayageHaulageModule() {
 
       {/* TAB 2: ACTIVE DISPATCH BOARD */}
       {activeTab === "BOARD" && (
-        <div className="space-y-5">
-          {/* Status Filter Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-4 rounded-2xl">
-            <div className="flex flex-wrap items-center gap-2">
-              {[
-                "ALL",
-                "DISPATCHED",
-                "ACCEPTED",
-                "GATE_IN",
-                "IN_TRANSIT",
-                "DELIVERED",
-              ].map((status) => (
-                <button
-                  key={status}
-                  onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                    statusFilter === status
-                      ? "bg-indigo-600 text-white shadow-md shadow-indigo-600/30"
-                      : "bg-slate-950 text-slate-400 hover:text-white border border-slate-800"
-                  }`}
-                >
-                  {status}
-                </button>
-              ))}
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={loadOrders}
-              className="text-slate-300 border-slate-700 hover:bg-slate-800 flex items-center gap-1.5"
-            >
-              <RefreshCw size={14} />
-              <span>Refresh Board</span>
-            </Button>
-          </div>
-
-          {/* Orders Grid / Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-            {filteredOrders.map((order) => (
-              <div
-                key={order.id}
-                className="bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl hover:border-indigo-500/50 transition-all flex flex-col justify-between space-y-4"
-              >
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-mono font-bold text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-lg border border-indigo-500/20">
-                      {order.orderNumber}
-                    </span>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-slate-800 text-slate-200 border border-slate-700">
-                      {order.status}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs text-white font-bold mb-3">
-                    <div className="font-mono text-emerald-400">
-                      {order.containerNumber || "UNASSIGNED"}
-                    </div>
-                    <div className="text-slate-400 font-medium">
-                      {order.containerType} •{" "}
-                      {order.cargoWeightKg.toLocaleString()} kg
-                    </div>
-                  </div>
-
-                  {/* Route Summary */}
-                  <div className="space-y-1.5 text-xs text-slate-300 border-t border-slate-800/80 pt-3">
-                    <div className="flex items-center gap-1.5 text-slate-400">
-                      <Anchor size={14} className="text-indigo-400 shrink-0" />
-                      <span className="truncate">
-                        {order.origin?.companyName}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-slate-400">
-                      <Building
-                        size={14}
-                        className="text-emerald-400 shrink-0"
-                      />
-                      <span className="truncate">
-                        {order.destination?.companyName}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between text-xs text-slate-400 pt-2 border-t border-slate-800/60">
-                    <div>
-                      Haulier:{" "}
-                      <span className="text-slate-200 font-semibold">
-                        {order.haulier?.companyName}
-                      </span>
-                    </div>
-                    <div className="font-bold text-emerald-400">
-                      {order.totalGrossCost.toFixed(2)} {order.currency}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 pt-2 border-t border-slate-800">
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => {
-                      setSelectedOrderForPass(order);
-                      setIsPassModalOpen(true);
-                    }}
-                    className="flex-1 text-slate-300 border-slate-700 hover:bg-slate-800 flex items-center justify-center gap-1.5"
-                  >
-                    <QrCode size={14} />
-                    <span>Gate Voucher</span>
-                  </Button>
-
-                  {order.status === "DISPATCHED" && (
-                    <Button
-                      size="sm"
-                      onClick={() => handleStatusUpdate(order.id, "ACCEPTED")}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white"
-                    >
-                      Accept
-                    </Button>
-                  )}
-                  {order.status === "ACCEPTED" && (
-                    <Button
-                      size="sm"
-                      onClick={() => handleStatusUpdate(order.id, "GATE_IN")}
-                      className="bg-cyan-600 hover:bg-cyan-700 text-white"
-                    >
-                      Gate In
-                    </Button>
-                  )}
-                  {order.status === "GATE_IN" && (
-                    <Button
-                      size="sm"
-                      onClick={() => handleStatusUpdate(order.id, "IN_TRANSIT")}
-                      className="bg-amber-600 hover:bg-amber-700 text-white"
-                    >
-                      Transit
-                    </Button>
-                  )}
-                  {order.status === "IN_TRANSIT" && (
-                    <Button
-                      size="sm"
-                      onClick={() => handleStatusUpdate(order.id, "DELIVERED")}
-                      className="bg-emerald-600 hover:bg-emerald-700 text-white"
-                    >
-                      Delivered
-                    </Button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <DispatchBoardTab
+          orders={filteredOrders}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          onRefresh={loadOrders}
+          onOpenGatePass={(order) => {
+            setSelectedOrderForPass(order);
+            setIsPassModalOpen(true);
+          }}
+          onStatusUpdate={handleStatusUpdate}
+        />
       )}
 
       {/* TAB 3: HAULIER DIRECTORY & FLEET CAPABILITIES */}
-      {activeTab === "HAULIERS" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {hauliers.map((h) => (
-            <div
-              key={h.id}
-              className="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-xl space-y-4"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center font-black text-lg">
-                  {h.companyName.substring(0, 2).toUpperCase()}
-                </div>
-                <div>
-                  <h4 className="text-sm font-bold text-white">
-                    {h.companyName}
-                  </h4>
-                  <p className="text-xs text-slate-400">
-                    Tax ID: {h.taxId || "ES-B99214401"} • {h.city || "Depot"}
-                  </p>
-                </div>
-              </div>
-
-              {/* Fleet Badges */}
-              <div className="flex flex-wrap gap-1.5">
-                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20 flex items-center gap-1">
-                  <ShieldAlert size={12} /> ADR Hazmat
-                </span>
-                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 flex items-center gap-1">
-                  <Zap size={12} /> Reefer Genset
-                </span>
-                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 flex items-center gap-1">
-                  <Truck size={12} /> Side-Loader
-                </span>
-                <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 flex items-center gap-1">
-                  <Leaf size={12} /> GLEC Partner
-                </span>
-              </div>
-
-              {/* Contact Card */}
-              <div className="bg-slate-950/60 border border-slate-800/80 rounded-2xl p-3.5 space-y-1 text-xs">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 block">
-                  Primary Dispatch Contact
-                </span>
-                <div className="text-slate-200 font-semibold">
-                  {h.primaryContact?.fullName || "Central Dispatch Operator"}
-                </div>
-                <div className="text-slate-400 font-mono text-[11px]">
-                  {h.primaryContact?.email || "dispatch@haulier-logistics.es"}
-                </div>
-                <div className="text-slate-400 text-[11px]">
-                  Tel: {h.primaryContact?.phone || "+34 963 88 12 00"}
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+      {activeTab === "HAULIERS" && <HauliersTab hauliers={hauliers} />}
 
       {/* Digital Gate Pass Modal */}
       <DigitalGatePassModal

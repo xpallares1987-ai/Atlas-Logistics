@@ -324,7 +324,15 @@ export function EblTitleTransfer() {
                   return (
                     <div
                       key={item.id}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setSelectedEblId(item.id)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setSelectedEblId(item.id);
+                        }
+                      }}
                       className={`p-3 rounded-lg border cursor-pointer transition ${
                         isSelected
                           ? "bg-slate-800/90 border-blue-500 shadow-md shadow-blue-500/10"

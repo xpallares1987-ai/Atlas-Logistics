@@ -7,6 +7,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { resolveApiUrl } from "./useApiQuery";
+import { notify } from "../store/useUiFeedbackStore";
 import {
   extractCommercialInvoice,
   extractPackingList,
@@ -220,11 +221,15 @@ export function useDocumentVault() {
         await fetchDocuments();
         openViewerModal(data.data);
       } else {
-        alert(`Error al generar documento: ${data.error}`);
+        notify.error(
+          `Error al generar documento: ${data.error}`,
+          "Bóveda Documental",
+        );
       }
     } catch (err: unknown) {
-      alert(
+      notify.error(
         `Error de red: ${err instanceof Error ? err.message : String(err)}`,
+        "Bóveda Documental",
       );
     } finally {
       setIsGenerating(false);
@@ -260,13 +265,17 @@ export function useDocumentVault() {
               }
             : null,
         );
-        alert("¡Documento firmado y sellado criptográficamente con éxito!");
+        notify.success(
+          "¡Documento firmado y sellado criptográficamente con éxito!",
+          "Firma PKI",
+        );
       } else {
-        alert(`Error al firmar: ${data.error}`);
+        notify.error(`Error al firmar: ${data.error}`, "Firma PKI");
       }
     } catch (err: unknown) {
-      alert(
+      notify.error(
         `Error al firmar: ${err instanceof Error ? err.message : String(err)}`,
+        "Firma PKI",
       );
     } finally {
       setIsSigning(false);
@@ -286,8 +295,9 @@ export function useDocumentVault() {
         setActiveTab("VERIFY");
       }
     } catch (err: unknown) {
-      alert(
+      notify.error(
         `Error al verificar: ${err instanceof Error ? err.message : String(err)}`,
+        "Verificación",
       );
     } finally {
       setIsVerifying(false);
@@ -321,9 +331,15 @@ export function useDocumentVault() {
       }
 
       await fetchDocuments();
-      alert("Archivo subido y registrado en la bóveda.");
+      notify.success(
+        "Archivo subido y registrado en la bóveda.",
+        "Bóveda Documental",
+      );
     } catch (err: unknown) {
-      alert(err instanceof Error ? err.message : "Error al subir documento");
+      notify.error(
+        err instanceof Error ? err.message : "Error al subir documento",
+        "Bóveda Documental",
+      );
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -332,7 +348,7 @@ export function useDocumentVault() {
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    alert("Copiado al portapapeles");
+    notify.success("Copiado al portapapeles");
   };
 
   const handleLoadPreset = (
@@ -529,8 +545,9 @@ export function useDocumentVault() {
       );
       setTimeout(() => setOcrNotification(null), 4000);
     } catch (err: unknown) {
-      alert(
+      notify.error(
         `Error en extracción Gemini Multimodal: ${err instanceof Error ? err.message : String(err)}`,
+        "OCR Multimodal",
       );
     } finally {
       setIsProcessingOcr(false);
@@ -558,8 +575,9 @@ export function useDocumentVault() {
       setOcrNotification(`Extracción OCR completada para ${ocrDocType}`);
       setTimeout(() => setOcrNotification(null), 3000);
     } catch (err: unknown) {
-      alert(
+      notify.error(
         `Error en extracción OCR: ${err instanceof Error ? err.message : String(err)}`,
+        "OCR",
       );
     } finally {
       setIsProcessingOcr(false);
@@ -616,8 +634,9 @@ export function useDocumentVault() {
 
   const handleRunCrossCheck = () => {
     if (!extractedInvoice || !extractedPackingList || !extractedDeclaration) {
-      alert(
+      notify.warning(
         "Para ejecutar la validación tripartita se requiere extraer al menos Factura, Packing List y Pedimento/DUA.",
+        "Validación Tripartita",
       );
       return;
     }

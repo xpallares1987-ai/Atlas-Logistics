@@ -49,7 +49,15 @@ export function Fixtures({
           {fixtures.map((f) => (
             <div
               key={f.id}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectFixture(f)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectFixture(f);
+                }
+              }}
               className={`p-4 rounded-xl border cursor-pointer transition-all ${
                 selectedFixture.id === f.id
                   ? "bg-sky-500/10 border-sky-500/40 shadow-lg shadow-sky-500/5"

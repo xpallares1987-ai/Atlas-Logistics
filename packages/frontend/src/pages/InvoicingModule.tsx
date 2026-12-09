@@ -1,4 +1,5 @@
 import { useState, useMemo } from "react";
+import { notify } from "../store/useUiFeedbackStore";
 import {
   useApiQuery,
   useQueryClient,
@@ -187,7 +188,7 @@ export default function InvoicingModule() {
       window.open(`/api/invoices/${invoice.id}/pdf`, "_blank");
     } catch (err) {
       console.error("Error generating PDF:", err);
-      alert("Error generating PDF. Please try again.");
+      notify.error("Error generating PDF. Please try again.", "Invoicing");
     }
   };
 

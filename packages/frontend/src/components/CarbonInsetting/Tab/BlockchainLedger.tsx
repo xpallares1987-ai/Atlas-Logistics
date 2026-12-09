@@ -133,7 +133,15 @@ export function BlockchainLedger({
             return (
               <div
                 key={alloc.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => setSelectedAllocation(alloc)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setSelectedAllocation(alloc);
+                  }
+                }}
                 className={`p-4 rounded-xl border transition-all cursor-pointer ${
                   isSelected
                     ? "bg-slate-800/90 border-emerald-500/50 shadow-lg shadow-emerald-950/20"

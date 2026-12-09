@@ -14,6 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { CheckCircle2, RefreshCw } from "lucide-react";
 import { authFetch } from "../lib/api";
 import { useOrganizationStore } from "../store/useOrganizationStore";
+import { notify } from "../store/useUiFeedbackStore";
 import type {
   CockpitSummaryMetrics,
   CockpitWorkItem,
@@ -253,14 +254,18 @@ export default function OperationsCockpitModule() {
         // Rollback optimistic update on error
         setItems(previousItems);
         const errJson = await res.json().catch(() => ({}));
-        alert(
+        notify.error(
           `Error executing work item: ${errJson.message || res.statusText}`,
+          "Operations Cockpit",
         );
       }
     } catch (err) {
       setItems(previousItems);
       console.error("Failed to execute in-situ action:", err);
-      alert("Network error executing work item in-situ.");
+      notify.error(
+        "Network error executing work item in-situ.",
+        "Operations Cockpit",
+      );
     } finally {
       setSubmitting(false);
     }
