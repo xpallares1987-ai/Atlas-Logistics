@@ -73,7 +73,7 @@ jobs:
         if: ${{ github.event.action != 'closed' && steps.filter.outputs.build == 'true' }}
         env:
           VITE_BASE_PATH: "/Atlas-Logistics/pr-preview/pr-${{ github.event.number }}/"
-          VITE_API_URL: "${{ secrets.VITE_API_URL || 'https://atlas-backend-100198375762.europe-west1.run.app/api' }}"
+          VITE_API_URL: "${{ secrets.VITE_API_URL || '' }}"
         run: pnpm run build
 
       - name: Deploy PR Preview to gh-pages

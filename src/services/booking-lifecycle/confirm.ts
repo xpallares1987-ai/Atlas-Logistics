@@ -574,8 +574,8 @@ export async function confirmBookingToShipment(
           hsCodeRows[0] || (await tx.select().from(hsCodes).limit(1))[0];
 
         const declId = `dec_${uuidv4().substring(0, 8)}`;
-        const randDua = crypto.randomInt(10000000, 99999999);
-        const duaNumber = `26ES000811${randDua}`;
+        // AEAT assigns the DUA number on admission; none exists yet.
+        const duaNumber: string | null = null;
         const customsVal = details.rateAmount ? details.rateAmount * 8 : 25000;
         const dutyRate = resolvedHs?.adValoremDuty ?? 0.033;
         const vatRateVal = resolvedHs?.vatRate ?? 0.21;
@@ -634,7 +634,7 @@ export async function confirmBookingToShipment(
           id: `evt_${uuidv4().substring(0, 8)}`,
           shipmentId,
           status: "CUSTOMS_DECLARATION_LODGED",
-          location: `Customs Port Entry (${destUnlocode}) — DUA ${duaNumber} (Canal Naranja)`,
+          location: `Customs Port Entry (${destUnlocode}) — DUA ${duaNumber ?? declId} (Canal Naranja)`,
           recordedAt: new Date(now.getTime() + 4000),
         };
         await tx.insert(shipmentEventLogs).values(customsEvt);

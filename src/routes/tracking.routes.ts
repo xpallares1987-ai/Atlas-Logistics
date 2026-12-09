@@ -180,6 +180,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       try {
         const user = request.user;
         if (!user || !user.id) {
@@ -258,6 +259,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       try {
         const user = request.user;
         if (!user || !user.id || !user.companyId) {
@@ -281,9 +283,11 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
 
         return reply.send({ success: true, shipmentId });
       } catch (error: unknown) {
-        const message =
-          error instanceof Error ? error.message : "Failed to create shipment";
-        return reply.code(500).send({ error: message });
+        logger.error(
+          { err: error },
+          "Error creating customer portal shipment:",
+        );
+        return reply.code(500).send({ error: "Failed to create shipment" });
       }
     },
   );
@@ -293,6 +297,12 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
   }>(
     "/:ref",
     {
+      config: {
+        rateLimit: {
+          max: 60,
+          timeWindow: "1 minute",
+        },
+      },
       schema: {
         tags: [...TRACKING_TAG],
         summary: "Track a shipment, container, or booking by reference number",
@@ -307,6 +317,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       try {
         const { ref } = request.params;
         if (!ref) {
@@ -358,63 +369,20 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             .from(shipmentEventLogs)
             .where(eq(shipmentEventLogs.shipmentId, shipment.id));
 
-          let events: Array<{
+          const events: Array<{
             id: string;
             description: string;
             milestoneDate: string;
-          }> = [];
-
-          if (logs.length > 0) {
-            events = logs.map((log) => ({
+          }> =
+            // Only recorded milestones are shown: a shipment with no event
+            // log has an empty timeline rather than invented dates.
+            logs.map((log) => ({
               id: log.id,
               description: `${log.status} - ${log.location}`,
               milestoneDate: log.recordedAt
                 ? new Date(log.recordedAt).toISOString()
                 : new Date().toISOString(),
             }));
-          } else {
-            const baseDate = shipment.createdAt
-              ? new Date(shipment.createdAt)
-              : new Date();
-            events = [
-              {
-                id: "evt-1",
-                description: "Booking Confirmed & Export Manifest Filed",
-                milestoneDate: new Date(
-                  baseDate.getTime() - 86400000 * 2,
-                ).toISOString(),
-              },
-              {
-                id: "evt-2",
-                description: `Gate-In at Origin Terminal (${shipment.origin || "Origin Port"})`,
-                milestoneDate: new Date(
-                  baseDate.getTime() - 86400000,
-                ).toISOString(),
-              },
-              {
-                id: "evt-3",
-                description: `Customs Export Release Approved - Loaded on Board (${shipment.vesselName || "Vessel Assigned"})`,
-                milestoneDate: baseDate.toISOString(),
-              },
-            ];
-
-            if (
-              shipment.status === "DELIVERED" ||
-              shipment.status === "COMPLETED"
-            ) {
-              events.push({
-                id: "evt-4",
-                description: `Vessel Discharged & Cargo Successfully Delivered (${shipment.destination || "Destination Terminal"})`,
-                milestoneDate: new Date().toISOString(),
-              });
-            } else if (shipment.status === "IN_TRANSIT") {
-              events.push({
-                id: "evt-4",
-                description: `Vessel Underway in Transit to ${shipment.destination || "Destination"}`,
-                milestoneDate: new Date().toISOString(),
-              });
-            }
-          }
 
           return reply.send({
             referenceNumber: shipment.trackingNumber || shipment.id,
@@ -474,11 +442,9 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         });
       } catch (error: unknown) {
         logger.error({ err: error }, "Error in public tracking endpoint:");
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Failed to retrieve tracking info";
-        return reply.code(500).send({ error: message });
+        return reply
+          .code(500)
+          .send({ error: "Failed to retrieve tracking info" });
       }
     },
   );

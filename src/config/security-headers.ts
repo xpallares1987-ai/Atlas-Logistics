@@ -83,6 +83,18 @@ export function registerSecurityHeaders<
   logger.info("Security headers middleware registered");
 }
 
+const HEALTH_PROBE_PATHS = new Set([
+  "/health",
+  "/healthz",
+  "/ready",
+  "/readyz",
+]);
+
+/** True for the liveness/readiness endpoints, which never carry user data. */
+export function isHealthProbePath(url: string): boolean {
+  return HEALTH_PROBE_PATHS.has(url.split("?")[0]);
+}
+
 /**
  * HTTP to HTTPS redirect middleware (production only)
  */
@@ -108,6 +120,9 @@ export function enforceHTTPS<
   }
 
   app.addHook("onRequest", async (request, reply) => {
+    // Container and orchestrator probes call the app directly over plain
+    // HTTP; redirecting them would mark a healthy backend as down.
+    if (isHealthProbePath(request.url)) return;
     // Check if connection is insecure
     if (request.protocol !== "https") {
       // Get the original hostname

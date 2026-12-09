@@ -255,8 +255,56 @@ jobs:
       # Same flags as the old `pnpm test -- --coverage` step: that `--` made
       # vitest treat --coverage as a file filter, so coverage was never
       # collected or enforced there.
+      #
+      # Each shard collects V8 coverage into a blob report; the `coverage` job
+      # merges the four blobs and enforces the thresholds in vitest.config.ts.
       - name: Run Vitest shard
-        run: pnpm exec vitest run --fileParallelism=false --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          VITEST_SHARD_COVERAGE: "1"
+        run: pnpm exec vitest run --fileParallelism=false --shard=${{ matrix.shard }}/${{ strategy.job-total }} --coverage --reporter=default --reporter=blob --outputFile.blob=.vitest-reports/blob-${{ matrix.shard }}.json
+
+      - name: Upload shard coverage blob
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-blob-${{ matrix.shard }}
+          path: .vitest-reports/blob-${{ matrix.shard }}.json
+          include-hidden-files: true
+          retention-days: 3
+          if-no-files-found: error
+
+  # Merges the shard blobs and fails when coverage drops below the
+  # thresholds in vitest.config.ts (audit 2026-12-08, L1: they were never
+  # enforced because coverage was never collected in CI).
+  coverage:
+    name: Coverage thresholds
+    needs: [changes, unit-tests]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' && needs.unit-tests.result == 'success' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Download shard coverage blobs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: vitest-blob-*
+          path: .vitest-reports
+          merge-multiple: true
+
+      - name: Merge coverage and enforce thresholds
+        run: pnpm exec vitest run --merge-reports=.vitest-reports --coverage --reporter=default
 
   # Required status check. Keeps its historical name so the ruleset is
   # unchanged; it passes only if the static checks AND every test shard
@@ -264,17 +312,18 @@ jobs:
   # GitHub treats as passing.
   lint-and-build:
     name: Lint, Type Check, Build & Test
-    needs: [changes, static-checks, unit-tests]
+    needs: [changes, static-checks, unit-tests, coverage]
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-24.04
     steps:
-      - name: Require static checks and all test shards to have passed
+      - name: Require static checks, all test shards and coverage to have passed
         env:
           STATIC: ${{ needs.static-checks.result }}
           TESTS: ${{ needs.unit-tests.result }}
+          COVERAGE: ${{ needs.coverage.result }}
         run: |
-          echo "static-checks=$STATIC unit-tests=$TESTS"
-          [ "$STATIC" = "success" ] && [ "$TESTS" = "success" ]
+          echo "static-checks=$STATIC unit-tests=$TESTS coverage=$COVERAGE"
+          [ "$STATIC" = "success" ] && [ "$TESTS" = "success" ] && [ "$COVERAGE" = "success" ]
 
   build-images:
     name: Build & Publish ${{ matrix.component }} Image
