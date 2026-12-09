@@ -1,0 +1,1 @@
+export{t as UnionRegistry}from"./UnionRegistry-Bo_silex.js";
