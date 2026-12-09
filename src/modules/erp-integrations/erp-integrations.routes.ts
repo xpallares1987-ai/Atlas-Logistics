@@ -5,6 +5,7 @@
  */
 
 import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
+import { isSandboxIntegrationEnabled } from "../../lib/demo-data.js";
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
 import { createHash } from "node:crypto";
@@ -128,8 +129,21 @@ export const erpIntegrationsRoutes: FastifyPluginAsync = async (fastify) => {
   // SAP and NetSuite connectors post into the operator's own ERP, so the
   // purchase order mirror and sync log are operator-only: tenant-bound
   // callers are refused.
-  fastify.addHook("preHandler", async (_request, reply) => {
+  fastify.addHook("preHandler", async (request, reply) => {
     if (refuseTenantBoundCaller(reply, "ERP integrations")) return reply;
+    // Every write here except the offline queue answers from a local SAP /
+    // NetSuite / Dynamics simulator and records it as a successful sync.
+    // Outside the sandbox that would be invented ERP data, so refuse it.
+    if (
+      request.method === "POST" &&
+      !request.url.split("?")[0].endsWith("/queue/batch") &&
+      !isSandboxIntegrationEnabled()
+    ) {
+      return reply.status(503).send({
+        error: "ERP integration not connected",
+        code: "INTEGRATION_NOT_CONNECTED",
+      });
+    }
   });
 
   // 1. Telemetry and Connector Health Status

@@ -262,6 +262,10 @@ export const Api: React.FC = () => {
           <div className="font-mono text-xs bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-slate-200 select-all break-all">
             {generatedKey}
           </div>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Send it as <code>Authorization: Bearer &lt;token&gt;</code>. It acts
+            with your own role and company until you revoke it.
+          </p>
         </div>
       )}
 

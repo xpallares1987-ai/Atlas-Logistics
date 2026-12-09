@@ -110,7 +110,7 @@ export interface MaterializedDrayageOrderSummary {
 export interface MaterializedCustomsDeclarationSummary {
   id: string;
   shipmentId: string;
-  duaNumber: string;
+  duaNumber: string | null;
   blNumber: string;
   status: string;
   customsValue: number;
