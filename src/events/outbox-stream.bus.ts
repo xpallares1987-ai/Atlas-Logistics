@@ -658,6 +658,7 @@ export class OutboxStreamBus extends EventEmitter {
         this.emit("error", err);
       }
     }, interval);
+    this.pollingTimer.unref?.();
 
     this.emit("polling:started", { intervalMs: interval });
   }

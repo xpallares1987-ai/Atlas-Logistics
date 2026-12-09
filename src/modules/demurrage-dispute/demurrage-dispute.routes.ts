@@ -10,7 +10,7 @@ import { DemurrageAuditResult } from "@atlas/shared";
 import { demurrageDisputeService } from "./demurrage-dispute.service.js";
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 
@@ -189,12 +189,17 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       try {
-        const { shipmentId, containerNumber } = request.query as {
-          shipmentId?: string;
-          containerNumber?: string;
-        };
+        const { shipmentId, containerNumber, limit, offset } =
+          request.query as {
+            shipmentId?: string;
+            containerNumber?: string;
+            limit?: string;
+            offset?: string;
+          };
 
-        const query = db.select().from(schema.demurrageInvoices);
+        const safeLimit = Math.min(Math.max(Number(limit) || 200, 1), 500);
+        const safeOffset = Math.max(Number(offset) || 0, 0);
+
         const conditions = [
           scopeToTenantShipments(schema.demurrageInvoices.shipmentId),
         ];
@@ -207,30 +212,57 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
           );
         }
 
-        const invoices = await query.where(and(...conditions));
+        const invoices = await db
+          .select()
+          .from(schema.demurrageInvoices)
+          .where(and(...conditions))
+          .limit(safeLimit)
+          .offset(safeOffset);
 
-        const enrichedInvoices = await Promise.all(
-          invoices.map(async (inv) => {
-            const suspensions = await db
+        const invoiceIds = invoices.map((inv) => inv.id);
+        const suspensionsByInvoice = new Map<
+          string,
+          Array<typeof schema.demurrageSuspensions.$inferSelect>
+        >();
+        const disputesByInvoice = new Map<
+          string,
+          Array<typeof schema.demurrageDisputes.$inferSelect>
+        >();
+
+        if (invoiceIds.length > 0) {
+          const [allSuspensions, allDisputes] = await Promise.all([
+            db
               .select()
               .from(schema.demurrageSuspensions)
-              .where(eq(schema.demurrageSuspensions.invoiceId, inv.id));
-
-            const disputes = await db
+              .where(
+                inArray(schema.demurrageSuspensions.invoiceId, invoiceIds),
+              ),
+            db
               .select()
               .from(schema.demurrageDisputes)
-              .where(eq(schema.demurrageDisputes.invoiceId, inv.id));
+              .where(inArray(schema.demurrageDisputes.invoiceId, invoiceIds)),
+          ]);
 
-            return {
-              ...inv,
-              tariffTiers: inv.tariffTiersJson
-                ? (JSON.parse(inv.tariffTiersJson) as unknown[])
-                : [],
-              suspensions,
-              disputes,
-            };
-          }),
-        );
+          for (const s of allSuspensions) {
+            const arr = suspensionsByInvoice.get(s.invoiceId) ?? [];
+            arr.push(s);
+            suspensionsByInvoice.set(s.invoiceId, arr);
+          }
+          for (const d of allDisputes) {
+            const arr = disputesByInvoice.get(d.invoiceId) ?? [];
+            arr.push(d);
+            disputesByInvoice.set(d.invoiceId, arr);
+          }
+        }
+
+        const enrichedInvoices = invoices.map((inv) => ({
+          ...inv,
+          tariffTiers: inv.tariffTiersJson
+            ? (JSON.parse(inv.tariffTiersJson) as unknown[])
+            : [],
+          suspensions: suspensionsByInvoice.get(inv.id) ?? [],
+          disputes: disputesByInvoice.get(inv.id) ?? [],
+        }));
 
         return reply.status(200).send(enrichedInvoices);
       } catch (err: unknown) {

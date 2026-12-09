@@ -12,6 +12,7 @@ import {
   createConfiguredSqliteClient,
   ensureSqlitePragmas,
   SQLITE_BUSY_TIMEOUT_MS,
+  SQLITE_WAL_AUTOCHECKPOINT_PAGES,
 } from "../index.js";
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "atlas-pragmas-"));
@@ -19,12 +20,28 @@ const client = createConfiguredSqliteClient(`file:${path.join(dir, "p.db")}`);
 
 afterAll(() => {
   client.close();
-  fs.rmSync(dir, { recursive: true, force: true });
+  try {
+    fs.rmSync(dir, {
+      recursive: true,
+      force: true,
+      maxRetries: 5,
+      retryDelay: 50,
+    });
+  } catch {
+    // Ignore transient Windows SQLite WAL handle release delay in OS temp dir
+  }
 });
 
 describe("pooled connection PRAGMAs", () => {
-  it("keeps busy_timeout and foreign_keys on a second connection", async () => {
+  it("keeps busy_timeout, foreign_keys, and performance pragmas across connections", async () => {
     await ensureSqlitePragmas(client);
+    const tempStore = await client.execute("PRAGMA temp_store");
+    const walCkpt = await client.execute("PRAGMA wal_autocheckpoint");
+    expect(Object.values(tempStore.rows[0])[0]).toBe(2);
+    expect(Object.values(walCkpt.rows[0])[0]).toBe(
+      SQLITE_WAL_AUTOCHECKPOINT_PAGES,
+    );
+
     const tx = await client.transaction("write");
     try {
       // The transaction holds the first connection, so this runs on another.
