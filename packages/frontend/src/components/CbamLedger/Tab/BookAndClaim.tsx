@@ -137,7 +137,15 @@ export const BookAndClaim: React.FC<BookAndClaimProps> = ({
           {tokens.map((t) => (
             <div
               key={t.id}
+              role="button"
+              tabIndex={0}
               onClick={() => setSelectedTokenId(t.id)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setSelectedTokenId(t.id);
+                }
+              }}
               className={`p-4 rounded-xl border transition-all cursor-pointer ${
                 selectedTokenId === t.id
                   ? "bg-indigo-950/40 border-indigo-500"

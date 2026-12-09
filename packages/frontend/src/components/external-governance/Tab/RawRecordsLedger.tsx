@@ -194,6 +194,7 @@ export const RawRecordsLedgerTab: React.FC<RawRecordsLedgerTabProps> = ({
                     </td>
                     <td className="py-3 px-4 text-right">
                       <div
+                        role="presentation"
                         className="flex items-center justify-end gap-2"
                         onClick={(e) => e.stopPropagation()}
                       >

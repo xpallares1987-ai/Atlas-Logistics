@@ -331,7 +331,15 @@ export function GeospatialMap({
           {activeVessels.map((v) => (
             <div
               key={v.imo}
+              role="button"
+              tabIndex={0}
               onClick={() => onSelectVessel(v)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectVessel(v);
+                }
+              }}
               className={`p-2.5 rounded-xl border text-xs cursor-pointer transition-all flex items-center justify-between ${
                 selectedVessel?.imo === v.imo
                   ? "bg-slate-800 border-cyan-500 text-white"

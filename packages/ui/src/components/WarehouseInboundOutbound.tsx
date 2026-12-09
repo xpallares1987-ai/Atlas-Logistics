@@ -9,6 +9,7 @@ import {
   Save,
 } from "lucide-react";
 import { WarehouseInventoryItem, db, syncManager } from "@atlas/shared";
+import { Toast } from "./Toast";
 
 interface Props {
   mode: "inbound" | "outbound";
@@ -124,21 +125,25 @@ export function WarehouseInboundOutbound({ mode }: Props) {
         throw new Error("Backend save failed");
       }
 
-      alert(`✅ Recibo guardado exitosamente.`);
+      Toast.show("Recibo guardado exitosamente.", "success");
     } catch (err) {
       console.error("Error saving online, queuing offline:", err);
       // Queue for Backend Sync
       await db.warehouseInventory.add(newItem);
       await syncManager.addToQueue("warehouseInventory", "CREATE", newItem);
-      alert(`✅ Guardado localmente. Se sincronizará en cuanto haya conexión.`);
+      Toast.show(
+        "Guardado localmente. Se sincronizará en cuanto haya conexión.",
+        "info",
+      );
     }
   };
 
   const runAiOptimization = () => {
-    alert(
+    Toast.show(
       mode === "inbound"
         ? "IA: Asignando ubicaciones según ZONAS PREDEFINIDAS estáticas."
         : "IA: Calculando secuencia de carga LIFO para maximizar cubicaje.",
+      "info",
     );
   };
 

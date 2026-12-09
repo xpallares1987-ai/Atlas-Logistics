@@ -22,6 +22,7 @@ export const SecurityStatusBadge: React.FC = () => {
 
       {showDetails && (
         <div
+          role="presentation"
           className="absolute top-full right-0 mt-2 w-80 bg-slate-900/95 backdrop-blur-md rounded-xl shadow-2xl border border-slate-700/80 p-4 z-50 text-slate-200"
           onClick={(e) => e.stopPropagation()}
         >

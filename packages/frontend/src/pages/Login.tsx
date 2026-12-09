@@ -161,7 +161,6 @@ export default function Login() {
                   <input
                     type="text"
                     required
-                    autoFocus
                     maxLength={16}
                     value={mfaCode}
                     onChange={(e) => setMfaCode(e.target.value)}

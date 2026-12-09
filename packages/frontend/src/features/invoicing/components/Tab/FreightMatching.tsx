@@ -572,7 +572,15 @@ export function FreightMatching() {
                 return (
                   <div
                     key={ext.id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => fetchExtractionDetails(ext.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        fetchExtractionDetails(ext.id);
+                      }
+                    }}
                     className={`p-3.5 rounded-xl border cursor-pointer transition ${
                       isSelected
                         ? "bg-indigo-600/10 border-indigo-500/40 shadow-sm"

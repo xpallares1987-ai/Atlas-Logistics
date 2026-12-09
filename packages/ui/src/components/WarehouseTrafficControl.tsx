@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Truck, ShieldCheck, Box, Anchor } from "lucide-react";
 import { WarehouseTraffic, DeviceType, db, syncManager } from "@atlas/shared";
+import { Toast } from "./Toast";
 
 // Mock Shipment Data representing an incoming operation
 const mockIncomingShipment = {
@@ -95,10 +96,16 @@ export function WarehouseTrafficControl() {
     const freeDocks = docks.filter(
       (d) => !traffic.some((t) => t.assignedDock === d),
     );
-    if (freeDocks.length === 0) return alert("No hay muelles disponibles.");
+    if (freeDocks.length === 0) {
+      Toast.show("No hay muelles disponibles.", "warning");
+      return;
+    }
 
     const nextVehicleIndex = traffic.findIndex((t) => t.status === "WAITING");
-    if (nextVehicleIndex === -1) return alert("No hay vehículos en espera.");
+    if (nextVehicleIndex === -1) {
+      Toast.show("No hay vehículos en espera.", "info");
+      return;
+    }
 
     const updatedVehicle = {
       ...traffic[nextVehicleIndex],

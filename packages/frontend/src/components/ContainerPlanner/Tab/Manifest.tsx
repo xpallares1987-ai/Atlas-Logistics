@@ -80,7 +80,15 @@ export const Manifest: React.FC<ManifestProps> = ({
         {cargoList.map((item) => (
           <div
             key={item.id}
+            role="button"
+            tabIndex={0}
             onClick={() => onSelectId(item.id)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                onSelectId(item.id);
+              }
+            }}
             className={`p-2.5 rounded-2xl border flex items-center justify-between transition-all cursor-pointer ${
               selectedId === item.id
                 ? "bg-indigo-600/20 border-indigo-500 text-white"

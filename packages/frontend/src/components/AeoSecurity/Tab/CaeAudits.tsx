@@ -62,7 +62,15 @@ export function CaeAudits({
             filteredAudits.map((audit) => (
               <div
                 key={audit.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => onSelectAudit(audit)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    onSelectAudit(audit);
+                  }
+                }}
                 className={`p-5 rounded-2xl border transition-all cursor-pointer ${
                   selectedAudit?.id === audit.id
                     ? "bg-sky-50/50 dark:bg-sky-950/20 border-sky-500 dark:border-sky-500/50 shadow-md"

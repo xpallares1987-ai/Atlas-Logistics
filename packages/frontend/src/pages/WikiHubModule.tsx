@@ -521,7 +521,15 @@ export default function WikiHubModule() {
                     return (
                       <div
                         key={article.id}
+                        role="button"
+                        tabIndex={0}
                         onClick={() => setActiveArticleSlug(article.slug)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault();
+                            setActiveArticleSlug(article.slug);
+                          }
+                        }}
                         className={`p-3.5 rounded-xl border text-left cursor-pointer transition-all ${
                           isActive
                             ? "bg-indigo-950/40 border-indigo-500 shadow-md shadow-indigo-500/10"
@@ -620,13 +628,14 @@ export default function WikiHubModule() {
                 <div className="flex flex-wrap items-center gap-1.5">
                   <Tag size={13} className="text-slate-500 mr-1" />
                   {currentArticle.tags.map((tag) => (
-                    <span
+                    <button
                       key={tag}
+                      type="button"
                       onClick={() => setSearchQuery(tag)}
                       className="px-2 py-0.5 rounded bg-slate-800/70 border border-slate-700 text-slate-300 text-xs font-mono hover:border-indigo-500 cursor-pointer transition-colors"
                     >
                       #{tag}
-                    </span>
+                    </button>
                   ))}
                 </div>
 
@@ -654,7 +663,15 @@ export default function WikiHubModule() {
                       {relatedArticles.map((rel) => (
                         <div
                           key={rel.id}
+                          role="button"
+                          tabIndex={0}
                           onClick={() => setActiveArticleSlug(rel.slug)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setActiveArticleSlug(rel.slug);
+                            }
+                          }}
                           className="p-3 rounded-xl bg-slate-900/40 border border-slate-800/80 hover:border-indigo-500 hover:bg-slate-800/40 cursor-pointer transition-all"
                         >
                           <span className="text-[10px] font-semibold text-indigo-400 uppercase">

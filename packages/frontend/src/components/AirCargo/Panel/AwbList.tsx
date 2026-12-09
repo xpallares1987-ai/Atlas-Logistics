@@ -104,7 +104,15 @@ export function AwbList({
                   className="space-y-1"
                 >
                   <div
+                    role="button"
+                    tabIndex={0}
                     onClick={() => onSelectAwb(awb)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectAwb(awb);
+                      }
+                    }}
                     className={`w-full text-left p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer ${
                       isSelected
                         ? "bg-white/10 border-white/20 shadow-lg"
@@ -198,7 +206,15 @@ export function AwbList({
                         {awb.consolidatedHawbs?.map((hawb) => (
                           <div
                             key={hawb.id}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => onSelectAwb(hawb)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" || e.key === " ") {
+                                e.preventDefault();
+                                onSelectAwb(hawb);
+                              }
+                            }}
                             className={`p-2.5 rounded-xl border transition-colors cursor-pointer text-xs ${
                               selectedAwb?.id === hawb.id
                                 ? "bg-sky-500/20 border-sky-500/40 text-white"
