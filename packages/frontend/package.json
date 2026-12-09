@@ -7,7 +7,8 @@
     "preview": "vite preview",
     "build": "tsc && vite build",
     "dev": "vite",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "test": "vitest run src"
   },
   "dependencies": {
     "@atlas/rate-comparer": "workspace:*",
