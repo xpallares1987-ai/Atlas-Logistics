@@ -21,6 +21,7 @@ import { connectRedis, redis, USE_MOCK } from "./config/redis.js";
 import { startAiParserWorker } from "./pubsub-workers/ai-parser.worker.js";
 import { registerAllWorkers } from "./bpm/workers/index.js";
 import { startOcrWorker } from "./queues/ocr.queue.js";
+import { startAiTaskWorker } from "./bpm/workers/aiWorker.js";
 
 // ============================================================================
 // 1. HEALTH HEARTBEAT CONTRACT
@@ -311,6 +312,12 @@ export async function startWorkerNode(): Promise<void> {
       {
         name: "OCR Worker",
         start: () => startOcrWorker(),
+      },
+      {
+        name: "AI Task Worker",
+        start: () => {
+          startAiTaskWorker();
+        },
       },
     ],
   });
