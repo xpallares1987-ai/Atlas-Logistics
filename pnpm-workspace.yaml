@@ -46,6 +46,7 @@ overrides:
   joi: ">=18.3.1"
   glob: ">=14.0.2"
   minimatch: ">=11.0.1"
+  unzipper: ">=0.12.4"
 
 auditConfig:
   # Owner: @atlas/security-team — Low-severity dev-only transitive advisories with no untrusted runtime input reachability
