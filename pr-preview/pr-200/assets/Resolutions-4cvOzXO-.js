@@ -1,1 +1,0 @@
-export{t as Resolutions,t as default}from"./Resolutions-COrCv0Br.js";
