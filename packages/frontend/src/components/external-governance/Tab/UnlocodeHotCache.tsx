@@ -95,7 +95,7 @@ export const UnlocodeHotCacheTab: React.FC<UnlocodeHotCacheTabProps> = ({
           <div className="text-xl font-bold font-mono text-sky-300">
             {stats?.trie?.unique3CharPrefixes ?? "Activo"}
           </div>
-          <span className="text-[10px] text-slate-500 block mt-1">
+          <span className="text-[10px] text-slate-400 block mt-1">
             Indexación alfabética O(k)
           </span>
         </div>
@@ -108,7 +108,7 @@ export const UnlocodeHotCacheTab: React.FC<UnlocodeHotCacheTabProps> = ({
           <div className="text-xl font-bold font-mono text-indigo-300">
             {stats?.cache?.size ?? 0} / {stats?.cache?.capacity ?? 250}
           </div>
-          <span className="text-[10px] text-slate-500 block mt-1">
+          <span className="text-[10px] text-slate-400 block mt-1">
             Invalidación atómica en mutación
           </span>
         </div>
@@ -172,13 +172,13 @@ export const UnlocodeHotCacheTab: React.FC<UnlocodeHotCacheTabProps> = ({
             <tbody className="divide-y divide-slate-800/60 text-slate-300">
               {isLoading && entries.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500">
+                  <td colSpan={6} className="py-8 text-center text-slate-400">
                     Buscando en memoria viva...
                   </td>
                 </tr>
               ) : entries.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-8 text-center text-slate-500">
+                  <td colSpan={6} className="py-8 text-center text-slate-400">
                     No se encontraron puertos con el término &ldquo;
                     {searchInput}&rdquo;.
                   </td>

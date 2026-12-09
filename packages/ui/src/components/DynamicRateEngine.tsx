@@ -533,7 +533,7 @@ export function DynamicRateEngine() {
                             { maximumFractionDigits: 0 },
                           )}
                         </div>
-                        <div className="text-[10px] text-slate-500 mt-1.5 uppercase tracking-widest flex justify-end gap-2 font-semibold">
+                        <div className="text-[10px] text-slate-300 mt-1.5 uppercase tracking-widest flex justify-end gap-2 font-semibold">
                           <span
                             title={`BAF: ${rate.baf}`}
                             className="bg-slate-800 px-1.5 rounded"
@@ -563,7 +563,7 @@ export function DynamicRateEngine() {
                             maximumFractionDigits: 2,
                           })}
                         </div>
-                        <div className="text-[10px] text-indigo-400/60 mt-1 uppercase tracking-widest font-semibold">
+                        <div className="text-[10px] text-indigo-300 mt-1 uppercase tracking-widest font-semibold">
                           {marginType === "percentage"
                             ? `${marginValue}% markup`
                             : "Flat margin"}

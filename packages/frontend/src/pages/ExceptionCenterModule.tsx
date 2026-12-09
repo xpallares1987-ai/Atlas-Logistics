@@ -436,11 +436,11 @@ export default function ExceptionCenterModule() {
         {/* Exceptions Feed / Table */}
         <div className="space-y-3">
           {loading ? (
-            <div className="p-16 text-center text-xs text-slate-500">
+            <div className="p-16 text-center text-xs text-slate-400">
               Loading portfolio exceptions...
             </div>
           ) : filteredExceptions.length === 0 ? (
-            <div className="p-16 text-center text-xs text-slate-500 bg-slate-900/30 rounded-2xl border border-slate-800">
+            <div className="p-16 text-center text-xs text-slate-400 bg-slate-900/30 rounded-2xl border border-slate-800">
               No operational exceptions found matching the current filters.
             </div>
           ) : (
@@ -488,7 +488,7 @@ export default function ExceptionCenterModule() {
                         {ex.category}
                       </span>
 
-                      <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-500 font-mono">
+                      <span className="text-[10px] px-2 py-0.5 rounded bg-slate-800/80 text-slate-300 font-mono">
                         ID: {ex.exceptionId.slice(0, 10)}
                       </span>
                     </div>

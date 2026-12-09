@@ -84,9 +84,9 @@ export const ProfitabilityDashboard: React.FC<ProfitabilityDashboardProps> = ({
         <div className="p-4 bg-slate-50 rounded-lg border border-slate-100 flex flex-col justify-center">
           <div className="flex items-center gap-2 mb-2">
             <AlertTriangle
-              className={`h-4 w-4 ${alerts.length > 0 ? "text-amber-500" : "text-slate-400"}`}
+              className={`h-4 w-4 ${alerts.length > 0 ? "text-amber-500" : "text-slate-500"}`}
             />
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+            <p className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
               Accrual Alerts
             </p>
           </div>
@@ -99,7 +99,7 @@ export const ProfitabilityDashboard: React.FC<ProfitabilityDashboardProps> = ({
               ))}
             </ul>
           ) : (
-            <p className="text-xs text-slate-400 italic mt-1 font-medium">
+            <p className="text-xs text-slate-600 italic mt-1 font-medium">
               No missing accruals detected.
             </p>
           )}

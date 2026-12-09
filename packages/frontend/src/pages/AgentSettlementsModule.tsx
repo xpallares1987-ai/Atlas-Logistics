@@ -295,7 +295,7 @@ export default function AgentSettlementsModule() {
                       <h4 className="text-lg font-bold text-white mb-1 truncate">
                         {settlement.agentName || "Unknown Agent"}
                       </h4>
-                      <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
                         <Calendar className="w-3.5 h-3.5" />
                         {new Date(settlement.periodStart).toLocaleDateString(
                           undefined,
@@ -311,7 +311,7 @@ export default function AgentSettlementsModule() {
 
                     <div className="mt-4 pt-4 border-t border-white/10 flex items-end justify-between">
                       <div>
-                        <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">
+                        <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">
                           Net Balance
                         </p>
                         <p className="text-xl font-black text-white">
@@ -324,6 +324,7 @@ export default function AgentSettlementsModule() {
                       </div>
                       <Button
                         variant="ghost"
+                        aria-label={`Download PDF statement ${settlement.statementNumber}`}
                         className="w-8 h-8 rounded-full bg-white/5 hover:bg-indigo-500/20 text-slate-400 hover:text-indigo-400 border border-transparent hover:border-indigo-500/30 p-0"
                         onClick={(e) => {
                           e.stopPropagation();

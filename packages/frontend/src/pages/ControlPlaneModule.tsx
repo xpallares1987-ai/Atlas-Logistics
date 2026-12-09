@@ -352,7 +352,7 @@ export default function ControlPlaneModule() {
               <div className="text-2xl font-black text-amber-400 mt-1">
                 {health?.outboxMetrics.pendingCount ?? 0}
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 block">
+              <span className="text-[10px] text-slate-400 mt-1 block">
                 Awaiting worker pickup
               </span>
             </div>
@@ -364,7 +364,7 @@ export default function ControlPlaneModule() {
               <div className="text-2xl font-black text-indigo-400 mt-1">
                 {health?.outboxMetrics.processingCount ?? 0}
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 block">
+              <span className="text-[10px] text-slate-400 mt-1 block">
                 Currently executing
               </span>
             </div>
@@ -376,7 +376,7 @@ export default function ControlPlaneModule() {
               <div className="text-2xl font-black text-emerald-400 mt-1">
                 {health?.outboxMetrics.processedCount ?? 0}
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 block">
+              <span className="text-[10px] text-slate-400 mt-1 block">
                 Idempotently applied
               </span>
             </div>
@@ -394,7 +394,7 @@ export default function ControlPlaneModule() {
               >
                 {health?.outboxMetrics.failedCount ?? 0}
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 block">
+              <span className="text-[10px] text-slate-400 mt-1 block">
                 Subject to backoff retry
               </span>
             </div>
@@ -416,7 +416,7 @@ export default function ControlPlaneModule() {
               <div className="text-2xl font-black text-white">
                 {health?.projectionMetrics.shipment360Count ?? 0}
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-400">
                 Authoritative multi-context aggregate summaries
               </p>
             </div>
@@ -428,7 +428,7 @@ export default function ControlPlaneModule() {
               <div className="text-2xl font-black text-white">
                 {health?.projectionMetrics.cockpitItemsCount ?? 0}
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-400">
                 Prioritized action items mapped to operators
               </p>
             </div>
@@ -440,7 +440,7 @@ export default function ControlPlaneModule() {
               <div className="text-2xl font-black text-white">
                 {health?.projectionMetrics.exceptionsCount ?? 0}
               </div>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-400">
                 Signals degrading health or halting workflows
               </p>
             </div>
@@ -466,7 +466,7 @@ export default function ControlPlaneModule() {
           </div>
 
           {dlqMessages.length === 0 ? (
-            <div className="p-12 text-center text-xs text-slate-500 bg-slate-900/40 rounded-2xl border border-slate-800 flex flex-col items-center gap-2">
+            <div className="p-12 text-center text-xs text-slate-400 bg-slate-900/40 rounded-2xl border border-slate-800 flex flex-col items-center gap-2">
               <CheckCircle2 className="w-6 h-6 text-emerald-500" />
               <span>
                 Dead letter queue is empty. Zero quarantined messages.
@@ -484,13 +484,13 @@ export default function ControlPlaneModule() {
                       <span className="font-bold text-rose-400">
                         {msg.eventType}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
                         Retries: {msg.retryCount}
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-500">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
                         Event: {msg.eventId.slice(0, 16)}...
                       </span>
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-500">
+                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
                         Target: {msg.aggregateId}
                       </span>
                     </div>
@@ -501,7 +501,7 @@ export default function ControlPlaneModule() {
                       </p>
                     )}
 
-                    <details className="text-[11px] text-slate-500">
+                    <details className="text-[11px] text-slate-400">
                       <summary className="cursor-pointer hover:text-slate-300 font-sans">
                         Inspect Poison Payload
                       </summary>
