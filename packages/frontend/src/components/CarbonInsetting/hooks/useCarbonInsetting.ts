@@ -17,8 +17,7 @@ import {
   type InsettingToken,
   type FuelEuPoolResult,
 } from "@atlas/shared";
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
+import { loadPdfLibraries } from "../../../utils/lazyPdf";
 import {
   useApiQuery,
   useApiMutation,
@@ -200,6 +199,7 @@ export function useCarbonInsetting() {
   const handleDownloadAllocationPDF = async (
     alloc: InsettingAllocationRecord,
   ) => {
+    const { jsPDF, autoTable } = await loadPdfLibraries();
     const doc = new jsPDF();
 
     // Top Brand Bar
@@ -296,7 +296,8 @@ export function useCarbonInsetting() {
     doc.save(`Certificado_Insetting_${alloc.certificateCode}.pdf`);
   };
 
-  const handleDownloadPDF = (token: InsettingToken) => {
+  const handleDownloadPDF = async (token: InsettingToken) => {
+    const { jsPDF, autoTable } = await loadPdfLibraries();
     const doc = new jsPDF();
 
     // Top Brand Bar

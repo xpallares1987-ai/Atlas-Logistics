@@ -28,7 +28,7 @@ import {
   type WikiArticle,
   type WikiCategory,
 } from "@atlas/shared";
-import { jsPDF } from "jspdf";
+import { loadPdfLibraries } from "../utils/lazyPdf";
 
 // Icon mapper for categories
 const CATEGORY_ICONS: Record<
@@ -99,7 +99,8 @@ export default function WikiHubModule() {
   }, [searchQuery]);
 
   // PDF Export
-  const handleExportPdf = (article: WikiArticle) => {
+  const handleExportPdf = async (article: WikiArticle) => {
+    const { jsPDF } = await loadPdfLibraries();
     const doc = new jsPDF({
       orientation: "portrait",
       unit: "mm",

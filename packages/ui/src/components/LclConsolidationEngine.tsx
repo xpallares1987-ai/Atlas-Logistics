@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { lazy, Suspense, useState, useMemo } from "react";
 import {
   Box,
   AlertTriangle,
@@ -12,7 +12,10 @@ import {
   Sparkles,
   FileText,
 } from "lucide-react";
-import { Lcl3DVisualizer } from "./Lcl3DVisualizer";
+
+const Lcl3DVisualizer = lazy(() =>
+  import("./Lcl3DVisualizer").then((m) => ({ default: m.Lcl3DVisualizer })),
+);
 import {
   type PackedItem,
   type ContainerSpec,
@@ -491,10 +494,18 @@ export function LclConsolidationEngine({
                 }}
               >
                 {viewMode === "3d" ? (
-                  <Lcl3DVisualizer
-                    containerSpec={activeSpec}
-                    packedItems={packingResult.items}
-                  />
+                  <Suspense
+                    fallback={
+                      <div className="flex items-center justify-center h-full text-slate-400 text-sm">
+                        Loading 3D LCL Visualizer...
+                      </div>
+                    }
+                  >
+                    <Lcl3DVisualizer
+                      containerSpec={activeSpec}
+                      packedItems={packingResult.items}
+                    />
+                  </Suspense>
                 ) : (
                   <div className="flex items-center justify-center h-full text-slate-500 font-bold uppercase tracking-widest">
                     Top-Down View Not Implemented
