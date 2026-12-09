@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -72,8 +71,8 @@ function MultiSelectChecklist({
       {placeholder && (
         <div className="relative mb-1">
           <input
-            id={`filter-search-${title.toLowerCase().replace(/\s+/g, "-")}`}
-            name={`filterSearch_${title.toLowerCase().replace(/\s+/g, "_")}`}
+            id={`filter-search-${label.toLowerCase().replace(/\s+/g, "-")}`}
+            name={`filterSearch_${label.toLowerCase().replace(/\s+/g, "_")}`}
             aria-label={placeholder}
             type="text"
             placeholder={placeholder}
@@ -88,9 +87,9 @@ function MultiSelectChecklist({
         {/* Option 'Show All' */}
         <label className="flex items-center gap-2 px-1.5 py-0.5 hover:bg-slate-700/40 rounded cursor-pointer text-xs select-none text-left">
           <input
-            id={`filter-all-${title.toLowerCase().replace(/\s+/g, "-")}`}
-            name={`filterAll_${title.toLowerCase().replace(/\s+/g, "_")}`}
-            aria-label={`Select all ${title}`}
+            id={`filter-all-${label.toLowerCase().replace(/\s+/g, "-")}`}
+            name={`filterAll_${label.toLowerCase().replace(/\s+/g, "_")}`}
+            aria-label={`Select all ${label}`}
             type="checkbox"
             checked={isAllSelected}
             onChange={() => onToggle("all")}
@@ -111,8 +110,8 @@ function MultiSelectChecklist({
               className="flex items-center gap-2 px-1.5 py-0.5 hover:bg-slate-700/40 rounded cursor-pointer text-xs select-none text-left"
             >
               <input
-                id={`filter-opt-${title.toLowerCase().replace(/\s+/g, "-")}-${opt.toLowerCase().replace(/\s+/g, "-")}`}
-                name={`filterOpt_${title.toLowerCase().replace(/\s+/g, "_")}`}
+                id={`filter-opt-${label.toLowerCase().replace(/\s+/g, "-")}-${opt.toLowerCase().replace(/\s+/g, "-")}`}
+                name={`filterOpt_${label.toLowerCase().replace(/\s+/g, "_")}`}
                 aria-label={opt}
                 type="checkbox"
                 checked={isChecked}

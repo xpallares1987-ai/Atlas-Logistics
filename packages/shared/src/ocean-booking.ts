@@ -279,12 +279,42 @@ export function validateCutOffDeadlines(
   };
 }
 
+export interface DCSABookingPayload {
+  receiptTypeAtOrigin: string;
+  deliveryTypeAtDestination: string;
+  cargoMovementTypeAtOrigin: string;
+  cargoMovementTypeAtDestination: string;
+  serviceContractReference: string;
+  transportDocumentTypeCode: string;
+  isPartialLoadAllowed: boolean;
+  isExportDeclarationRequired: boolean;
+  carrierBookingRequestReference: string;
+  carrierScac: string;
+  vesselName: string;
+  voyageNumber: string;
+  polPortCode: string;
+  podPortCode: string;
+  commodities: Array<{
+    commodityType: string;
+    cargoGrossWeight: number;
+    cargoGrossWeightUnit: string;
+  }>;
+  requestedEquipments: Array<{
+    ISOEquipmentCode: string;
+    units: number;
+    isShipperOwned: boolean;
+  }>;
+  invoicePayableAt: {
+    UNLocationCode: string;
+  };
+}
+
 /**
  * Generates standard DCSA Booking API v2.0 JSON payload.
  */
 export function generateDCSABookingPayload(
   booking: OceanBooking,
-): Record<string, any> {
+): DCSABookingPayload {
   return {
     receiptTypeAtOrigin: "CY",
     deliveryTypeAtDestination: "CY",

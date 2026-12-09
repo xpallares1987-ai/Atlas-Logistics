@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { promises as fs } from "fs";
 import os from "os";
 import path from "path";
@@ -16,35 +17,85 @@ import {
 const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(SCRIPT_DIR, "../..");
 
+async function rmWithRetry(
+  targetPath: string,
+  options: { recursive?: boolean; force?: boolean } = {},
+): Promise<void> {
+  for (let attempt = 0; attempt < 15; attempt++) {
+    try {
+      await fs.rm(targetPath, options);
+      return;
+    } catch (err) {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String((err as { code?: unknown }).code)
+          : "";
+      if (
+        (code === "EBUSY" || code === "EPERM" || code === "ENOTEMPTY") &&
+        attempt < 14
+      ) {
+        await new Promise((resolve) => setTimeout(resolve, 35));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
 describe("Database Backup & Pruning Utility", () => {
   let originalCwd: string;
+  let originalEnv: Record<string, string | undefined>;
   let testBackupDir: string;
   let testDbPath: string;
 
   beforeEach(async () => {
     originalCwd = process.cwd();
-    process.env.BACKUP_DIR = "backups-test";
-    process.env.LOCAL_DB_PATH = "atlas-erp-test.db";
+    originalEnv = {
+      ATLAS_BACKUP_DIR: process.env.ATLAS_BACKUP_DIR,
+      BACKUP_DIR: process.env.BACKUP_DIR,
+      LOCAL_DB_PATH: process.env.LOCAL_DB_PATH,
+      MAX_LOCAL_BACKUPS: process.env.MAX_LOCAL_BACKUPS,
+    };
+    const runId = crypto.randomUUID().slice(0, 8);
+    delete process.env.ATLAS_BACKUP_DIR;
+    process.env.BACKUP_DIR = `backups-test-${runId}`;
+    process.env.LOCAL_DB_PATH = `atlas-erp-test-${runId}.db`;
     process.env.MAX_LOCAL_BACKUPS = "3";
     testBackupDir = getSafeBackupDir();
     testDbPath = getSafeDbPath();
 
+    for (const suffix of ["", "-wal", "-shm"]) {
+      await rmWithRetry(`${testDbPath}${suffix}`, { force: true });
+    }
+
     const seedClient = createClient({ url: `file:${testDbPath}` });
-    await seedClient.execute(
-      "CREATE TABLE IF NOT EXISTS backup_probe (id INTEGER PRIMARY KEY, v TEXT)",
-    );
-    await seedClient.execute("INSERT INTO backup_probe (v) VALUES ('ok')");
-    seedClient.close();
+    try {
+      await seedClient.execute(
+        "CREATE TABLE IF NOT EXISTS backup_probe (id INTEGER PRIMARY KEY, v TEXT)",
+      );
+      await seedClient.execute("INSERT INTO backup_probe (v) VALUES ('ok')");
+    } finally {
+      await seedClient.close();
+    }
     await fs.mkdir(testBackupDir, { recursive: true });
   });
 
   afterEach(async () => {
     process.chdir(originalCwd);
-    try {
-      for (const suffix of ["", "-wal", "-shm"]) {
-        await fs.rm(`${testDbPath}${suffix}`, { force: true });
+    for (const [key, val] of Object.entries(originalEnv)) {
+      if (val === undefined) {
+        delete process.env[key];
+      } else {
+        process.env[key] = val;
       }
-      await fs.rm(testBackupDir, { recursive: true, force: true });
+    }
+    for (const suffix of ["", "-wal", "-shm"]) {
+      try {
+        await rmWithRetry(`${testDbPath}${suffix}`, { force: true });
+      } catch {}
+    }
+    try {
+      await rmWithRetry(testBackupDir, { recursive: true, force: true });
     } catch {}
   });
 
@@ -72,7 +123,7 @@ describe("Database Backup & Pruning Utility", () => {
     try {
       process.chdir(callerDir);
 
-      expect(getSafeBackupDir()).toBe(path.resolve(REPO_ROOT, "backups-test"));
+      expect(getSafeBackupDir()).toBe(testBackupDir);
     } finally {
       process.chdir(originalCwd);
       await fs.rm(callerDir, { recursive: true, force: true });
@@ -80,13 +131,19 @@ describe("Database Backup & Pruning Utility", () => {
   });
 
   it("backup fails instead of writing a placeholder when the database is missing", async () => {
-    await fs.rm(testDbPath, { force: true });
+    process.env.LOCAL_DB_PATH = `atlas-erp-missing-${crypto.randomUUID().slice(0, 8)}.db`;
     await expect(backup()).rejects.toThrow("Database not found");
   });
 
   it("backup refuses a file that is not a SQLite database", async () => {
-    await fs.writeFile(testDbPath, "not a sqlite database");
-    await expect(backup()).rejects.toThrow();
+    process.env.LOCAL_DB_PATH = `atlas-erp-corrupt-${crypto.randomUUID().slice(0, 8)}.db`;
+    const corruptPath = getSafeDbPath();
+    await fs.writeFile(corruptPath, "not a sqlite database");
+    try {
+      await expect(backup()).rejects.toThrow();
+    } finally {
+      await rmWithRetry(corruptPath, { force: true });
+    }
   });
 
   it("backup should create a copy of the database", async () => {

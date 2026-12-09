@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../auth";
 import TenantSwitcher from "./TenantSwitcher";
-// @ts-ignore
+// @ts-expect-error RBAC helper is resolved from consuming app runtime
 import { hasPermission } from "../../core/auth/rbac";
 
 interface Tab {

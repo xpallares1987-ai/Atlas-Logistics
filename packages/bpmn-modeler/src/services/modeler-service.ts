@@ -101,7 +101,7 @@ export async function createModeler({
     });
 
     return modeler;
-  } catch (error) {
+  } catch {
     throw new Error(
       "No se pudo iniciar el modelador. Verifique su conexión a internet.",
     );

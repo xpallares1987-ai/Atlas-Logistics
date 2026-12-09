@@ -1,14 +1,38 @@
 export interface Rate {
   id: string;
   carrier: string | null;
+  carrierName?: string;
+  originLocode?: string;
+  destinationLocode?: string;
   containerType: string;
   baseOceanFreight: number;
+  baseFreightCost?: number;
+  totalCost?: number;
   baf: number;
   pss: number;
   thc: number;
   serviceLine: string;
   transitTime: number;
   validTo: string;
+}
+
+export interface RouteAnalyticsResponse {
+  months: string[];
+  marketRates: (number | null)[];
+  atlasRates: (number | null)[];
+}
+
+export interface RateBookingPayload {
+  customerName?: string;
+  carrier?: string | { name?: string };
+  carrierName?: string;
+  pol?: string;
+  origin?: string;
+  pod?: string;
+  destination?: string;
+  serviceType?: string;
+  drayageQuote?: { destinationAddressId?: string } | null;
+  [key: string]: unknown;
 }
 
 export const drizzleRateService = {
@@ -34,7 +58,10 @@ export const drizzleRateService = {
     }
   },
 
-  async fetchAnalytics(origin: string, destination: string): Promise<any> {
+  async fetchAnalytics(
+    origin: string,
+    destination: string,
+  ): Promise<RouteAnalyticsResponse> {
     try {
       const params = new URLSearchParams();
       if (origin) params.append("origin", origin);
@@ -52,9 +79,9 @@ export const drizzleRateService = {
   },
 
   async saveQuote(
-    rateData: any,
+    rateData: { containerType?: string; rate?: number },
     customerId: string = "00000000-0000-0000-0000-000000000000",
-  ): Promise<any> {
+  ): Promise<Record<string, unknown>> {
     try {
       // Create payload matching CreateQuoteSchema
       const payload = {
@@ -93,7 +120,7 @@ export const drizzleRateService = {
     cargoWeightKg?: number;
     isDangerousGoods?: boolean;
     requiresGenset?: boolean;
-  }): Promise<any> {
+  }): Promise<Record<string, unknown>> {
     try {
       const response = await fetch("/api/drayage/quote", {
         method: "POST",
@@ -110,7 +137,9 @@ export const drizzleRateService = {
     }
   },
 
-  async fetchAddresses(type?: string): Promise<any[]> {
+  async fetchAddresses(
+    type?: string,
+  ): Promise<Array<Record<string, unknown> & { id: string }>> {
     try {
       const url = type ? `/api/addresses?type=${type}` : "/api/addresses";
       const response = await fetch(url);
@@ -124,7 +153,9 @@ export const drizzleRateService = {
     }
   },
 
-  async fetchHauliers(): Promise<any[]> {
+  async fetchHauliers(): Promise<
+    Array<Record<string, unknown> & { id: string }>
+  > {
     try {
       const response = await fetch("/api/drayage/hauliers");
       if (!response.ok) {
@@ -137,9 +168,9 @@ export const drizzleRateService = {
   },
 
   async saveBooking(
-    bookingData: any,
+    bookingData: RateBookingPayload,
     customerId: string = "00000000-0000-0000-0000-000000000000",
-  ): Promise<any> {
+  ): Promise<{ referenceNumber?: string; [key: string]: unknown }> {
     try {
       const payload = {
         customerId,

@@ -1,9 +1,3 @@
-// @ts-nocheck
-/**
- * @license
- * SPDX-License-Identifier: Apache-2.0
- */
-
 import React, { useState, useEffect } from "react";
 import {
   History,
@@ -305,67 +299,73 @@ export default function RecentSearches({
           return (
             <div
               key={item.id}
-              onClick={() => onSelectSearch(item.filters)}
-              className={`w-full group text-left p-2.5 rounded-lg border text-white transition-all duration-200 cursor-pointer flex flex-col justify-between gap-2 relative ${
+              className={`w-full group text-left p-2.5 rounded-lg border text-white transition-all duration-200 relative ${
                 isCurrentActive
                   ? "bg-indigo-950/40 border-indigo-500/40 shadow-xs"
                   : "bg-slate-950/20 border-slate-800/80 hover:bg-slate-800/35 hover:border-slate-700/60"
               }`}
             >
-              {/* Card Meta details */}
-              <div className="flex items-center justify-between text-[8px] font-mono select-none">
-                <span
-                  className={`font-bold uppercase tracking-wider ${isCurrentActive ? "text-indigo-400" : "text-slate-500"}`}
-                >
-                  {isCurrentActive ? "Active State" : "Previous Search"}
-                </span>
-                <span className="text-slate-500 group-hover:block hidden duration-150">
-                  {item.timestamp}
-                </span>
-              </div>
+              <button
+                type="button"
+                onClick={() => onSelectSearch(item.filters)}
+                className="w-full text-left flex flex-col justify-between gap-2 cursor-pointer"
+              >
+                {/* Card Meta details */}
+                <div className="flex items-center justify-between text-[8px] font-mono select-none">
+                  <span
+                    className={`font-bold uppercase tracking-wider ${isCurrentActive ? "text-indigo-400" : "text-slate-500"}`}
+                  >
+                    {isCurrentActive ? "Active State" : "Previous Search"}
+                  </span>
+                  <span className="text-slate-500 group-hover:block hidden duration-150">
+                    {item.timestamp}
+                  </span>
+                </div>
 
-              {/* Badges Flow Grid */}
-              <div className="flex flex-wrap gap-1">
-                {polText && (
-                  <span className="bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
-                    <Anchor className="h-2.5 w-2.5 shrink-0" />
-                    <span>POL: {polText}</span>
-                  </span>
-                )}
-                {podText && (
-                  <span className="bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
-                    <MapPin className="h-2.5 w-2.5 shrink-0" />
-                    <span>POD: {podText}</span>
-                  </span>
-                )}
-                {carrierText && (
-                  <span className="bg-indigo-500/10 text-indigo-300 border border-indigo-500/10 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
-                    <Ship className="h-2.5 w-2.5 shrink-0" />
-                    <span>Line: {carrierText}</span>
-                  </span>
-                )}
-                {item.filters.mes !== "all" && (
-                  <span className="bg-blue-500/10 text-blue-300 border border-blue-500/25 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
-                    <Calendar className="h-2.5 w-2.5 shrink-0" />
-                    <span>Month: {item.filters.mes}</span>
-                  </span>
-                )}
-                {item.filters.sheetSource !== "all" && (
-                  <span className="bg-purple-500/10 text-purple-300 border border-purple-500/25 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
-                    <Layers className="h-2.5 w-2.5 shrink-0" />
-                    <span>Src: {item.filters.sheetSource}</span>
-                  </span>
-                )}
-                {hasDate && (
-                  <span className="bg-slate-500/10 text-slate-300 border border-slate-500/25 text-[8px] px-1 py-0.5 rounded flex items-center gap-1 font-mono font-bold">
-                    <span>📅 Period</span>
-                  </span>
-                )}
-              </div>
+                {/* Badges Flow Grid */}
+                <div className="flex flex-wrap gap-1">
+                  {polText && (
+                    <span className="bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
+                      <Anchor className="h-2.5 w-2.5 shrink-0" />
+                      <span>POL: {polText}</span>
+                    </span>
+                  )}
+                  {podText && (
+                    <span className="bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
+                      <MapPin className="h-2.5 w-2.5 shrink-0" />
+                      <span>POD: {podText}</span>
+                    </span>
+                  )}
+                  {carrierText && (
+                    <span className="bg-indigo-500/10 text-indigo-300 border border-indigo-500/10 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
+                      <Ship className="h-2.5 w-2.5 shrink-0" />
+                      <span>Line: {carrierText}</span>
+                    </span>
+                  )}
+                  {item.filters.mes !== "all" && (
+                    <span className="bg-blue-500/10 text-blue-300 border border-blue-500/25 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
+                      <Calendar className="h-2.5 w-2.5 shrink-0" />
+                      <span>Month: {item.filters.mes}</span>
+                    </span>
+                  )}
+                  {item.filters.sheetSource !== "all" && (
+                    <span className="bg-purple-500/10 text-purple-300 border border-purple-500/25 text-[8.5px] px-1 py-0.5 rounded flex items-center gap-1 font-sans font-semibold">
+                      <Layers className="h-2.5 w-2.5 shrink-0" />
+                      <span>Src: {item.filters.sheetSource}</span>
+                    </span>
+                  )}
+                  {hasDate && (
+                    <span className="bg-slate-500/10 text-slate-300 border border-slate-500/25 text-[8px] px-1 py-0.5 rounded flex items-center gap-1 font-mono font-bold">
+                      <span>📅 Period</span>
+                    </span>
+                  )}
+                </div>
+              </button>
 
               {/* Action Overlay elements */}
               <div className="absolute top-2 right-2 flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button
+                  type="button"
                   onClick={(e) => handleDeleteItem(e, item.id)}
                   className="p-1 text-slate-500 hover:text-red-400 bg-slate-900 rounded border border-slate-800"
                   title="Remove this search from history"
@@ -373,6 +373,8 @@ export default function RecentSearches({
                   <Trash2 className="h-2.5 w-2.5" />
                 </button>
                 <button
+                  type="button"
+                  onClick={() => onSelectSearch(item.filters)}
                   className="p-1 text-indigo-400 hover:text-white bg-indigo-950/60 rounded border border-indigo-500/20"
                   title="Apply search criteria"
                 >

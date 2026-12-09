@@ -1,11 +1,14 @@
-// @ts-nocheck
-import React, { useRef, useMemo, useEffect } from "react";
+import { useRef, useMemo } from "react";
 import { Canvas, useFrame } from "@react-three/fiber";
 import { OrbitControls, Sphere, Html } from "@react-three/drei";
 import * as THREE from "three";
 
+export interface GlobeShipment {
+  shipment_ref?: string;
+}
+
 interface GlobeProps {
-  shipments: any[];
+  shipments?: GlobeShipment[];
 }
 
 function Earth() {
@@ -31,7 +34,7 @@ function Earth() {
   );
 }
 
-function Markers({ shipments }: { shipments: any[] }) {
+function Markers({ shipments }: { shipments: GlobeShipment[] }) {
   // Convert lat/long to 3D spherical coordinates
   // For this mock, we'll place some random dots
   const points = useMemo(() => {

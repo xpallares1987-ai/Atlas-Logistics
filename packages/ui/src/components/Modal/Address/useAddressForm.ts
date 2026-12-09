@@ -7,6 +7,28 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { ContactFormItem, AddressModalProps } from "./types";
+import type { DuplicateWarningModalProps } from "../DuplicateWarning";
+
+interface SmartAddressSuggestion {
+  id?: string;
+  subtitle?: string;
+  street1?: string;
+  title?: string;
+  zipCode?: string;
+  city?: string;
+  federalState?: string;
+  country?: string;
+  lat?: number | null;
+  lon?: number | null;
+  formattedAddress?: string;
+  provider?: string;
+}
+
+interface UnlocodeSuggestion {
+  location: string;
+  name?: string;
+  country?: string;
+}
 
 /**
  * Owns every piece of AddressModal state and its handlers so the modal component
@@ -61,12 +83,16 @@ export function useAddressForm({
 
   // Smart Search Autocomplete State
   const [smartSearchQuery, setSmartSearchQuery] = useState("");
-  const [smartSuggestions, setSmartSuggestions] = useState<any[]>([]);
+  const [smartSuggestions, setSmartSuggestions] = useState<
+    SmartAddressSuggestion[]
+  >([]);
   const [isSearchingSmart, setIsSearchingSmart] = useState(false);
   const [showSmartDropdown, setShowSmartDropdown] = useState(false);
   const [isValidatingManual, setIsValidatingManual] = useState(false);
   const smartSearchRef = useRef<HTMLDivElement>(null);
-  const smartSearchTimerRef = useRef<any>(null);
+  const smartSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
 
   // Contacts (1:N)
   const [contacts, setContacts] = useState<ContactFormItem[]>([
@@ -81,13 +107,16 @@ export function useAddressForm({
   ]);
 
   // UN/LOCODE search autocomplete
-  const [unlocodeResults, setUnlocodeResults] = useState<any[]>([]);
+  const [unlocodeResults, setUnlocodeResults] = useState<UnlocodeSuggestion[]>(
+    [],
+  );
   const [isSearchingUnlocode, setIsSearchingUnlocode] = useState(false);
   const [showUnlocodeDropdown, setShowUnlocodeDropdown] = useState(false);
   const unlocodeRef = useRef<HTMLDivElement>(null);
 
   // Duplicate Warning Modal state
-  const [duplicateWarning, setDuplicateWarning] = useState<any | null>(null);
+  const [duplicateWarning, setDuplicateWarning] =
+    useState<DuplicateWarningModalProps["duplicateInfo"]>(null);
   const [isDuplicateModalOpen, setIsDuplicateModalOpen] = useState(false);
 
   // Active view tab in modal (Form vs B/L Preview)
@@ -118,7 +147,8 @@ export function useAddressForm({
       setLon(addressToEdit.lon ?? null);
       setFormattedAddress(addressToEdit.formattedAddress || "");
       setVerificationStatus(
-        (addressToEdit.verificationStatus as any) ||
+        (addressToEdit.verificationStatus as
+          "VERIFIED" | "MANUAL_UNVERIFIED" | "NOT_CHECKED") ||
           (addressToEdit.lat ? "VERIFIED" : "NOT_CHECKED"),
       );
       setVerificationProvider(addressToEdit.verificationProvider || null);
@@ -244,7 +274,7 @@ export function useAddressForm({
   };
 
   // Select Smart Suggestion and auto-distribute fields
-  const handleSelectSmartSuggestion = (item: any) => {
+  const handleSelectSmartSuggestion = (item: SmartAddressSuggestion) => {
     if (item.street1) setStreet1(item.street1);
     else if (item.title) setStreet1(item.title);
 
@@ -332,7 +362,7 @@ export function useAddressForm({
   };
 
   // Select UN/LOCODE auto-fill
-  const handleSelectUnlocode = (item: any) => {
+  const handleSelectUnlocode = (item: UnlocodeSuggestion) => {
     setUnLocode(item.location);
     if (item.name) setCity(item.name);
     if (item.country) setCountry(item.country);
@@ -358,10 +388,10 @@ export function useAddressForm({
     setContacts((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const handleUpdateContact = (
+  const handleUpdateContact = <K extends keyof ContactFormItem>(
     index: number,
-    field: keyof ContactFormItem,
-    value: any,
+    field: K,
+    value: ContactFormItem[K],
   ) => {
     setContacts((prev) => {
       const updated = [...prev];
@@ -467,9 +497,11 @@ export function useAddressForm({
       // Success
       if (onSuccess) onSuccess(data);
       onClose();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setErrorMessage(
-        err.message || "Error inesperado al guardar la dirección.",
+        err instanceof Error
+          ? err.message
+          : "Error inesperado al guardar la dirección.",
       );
     } finally {
       setIsSubmitting(false);

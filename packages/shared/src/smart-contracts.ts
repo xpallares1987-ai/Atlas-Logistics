@@ -123,7 +123,7 @@ export interface BlockchainBlockPayload {
   containerNo?: string;
   sender: string;
   details: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
   iotTelemetry?: {
     temperatureCelsius?: number;
     humidityPercent?: number;
@@ -768,7 +768,7 @@ export const PRESET_MLETR_BANK_ENDORSEMENT: DemoScenarioState = (() => {
     details: "Buque zarpó de Qingdao Port con destino Barcelona.",
   });
 
-  let currentEscrow = evaluateSmartEscrowMilestone(
+  const currentEscrow = evaluateSmartEscrowMilestone(
     escrow,
     "VESSEL_DEPARTED",
     "Qingdao AIS",

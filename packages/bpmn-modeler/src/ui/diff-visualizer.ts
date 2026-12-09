@@ -132,7 +132,7 @@ export class DiffVisualizer {
       Object.keys(diff.changed).forEach((id) =>
         canvas.addMarker(id, "diff-changed"),
       );
-      Object.keys(diff.removed).forEach((id) => console.log("Removed:", id));
+      Object.keys(diff.removed).forEach((id) => console.info("Removed:", id));
 
       fitViewport(differModeler);
     } catch {
