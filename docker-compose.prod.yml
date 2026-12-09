@@ -45,6 +45,15 @@ services:
       DATABASE_URL: "${DATABASE_URL:?ERROR: DATABASE_URL must be set for production}"
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
+      # The nginx frontend forwards X-Forwarded-Proto / X-Forwarded-For from
+      # inside the compose network. Trust only that private range so the
+      # backend sees the real scheme (no 308 loop) and client IP; direct
+      # clients on the published port keep their own IP and are not trusted.
+      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12}
+      # Keep true behind TLS. An HTTP-only deployment (no certificate on the
+      # frontend) must set ENFORCE_HTTPS=false, or every request redirects to
+      # an https:// URL that does not exist. Health probes are never redirected.
+      ENFORCE_HTTPS: ${ENFORCE_HTTPS:-true}
     volumes:
       # Data persistence for SQLite database
       - backend_data:/app/data
