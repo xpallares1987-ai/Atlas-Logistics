@@ -163,7 +163,7 @@ describe("ERP Integrations Module: Fastify API Routes", () => {
     expect(body.glPostingStatus).toBe("POSTED");
   });
 
-  it("POST /api/erp-integrations/queue/batch - should process batch offline queued mutations", async () => {
+  it("POST /api/erp-integrations/queue/batch - should refuse to fake delivery of queued mutations", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/erp-integrations/queue/batch",
@@ -187,8 +187,16 @@ describe("ERP Integrations Module: Fastify API Routes", () => {
 
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
-    expect(body.success).toBe(true);
-    expect(body.processedCount).toBe(2);
+    // No ERP transport is connected: nothing may be reported as delivered.
+    expect(body.success).toBe(false);
+    expect(body.processedCount).toBe(0);
+    expect(body.failedCount).toBe(2);
+    expect(
+      body.results.every(
+        (r: { status: string; error: string }) =>
+          r.status === "FAILED" && r.error === "ERP_NOT_CONNECTED",
+      ),
+    ).toBe(true);
   });
 
   it("GET /api/erp-integrations/audit-logs - should return audit trail with cryptographic hashes", async () => {

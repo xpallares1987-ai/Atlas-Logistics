@@ -77,13 +77,20 @@ export class SyncManager {
         throw new Error(`Batch Sync HTTP ${response.status}: ${errBody}`);
       }
 
-      const result = await response.json();
+      const result = (await response.json()) as {
+        results?: Array<{ id?: number | string; status?: string }>;
+      };
 
-      // Update local jobs based on server response
-      // Expecting result.results to be an array of { id, status: 'COMPLETED' | 'FAILED', error? }
-      for (const res of result.results) {
-        if (res.id) {
-          await this.db.syncQueue.update(res.id, { status: res.status });
+      // One result per job: COMPLETED jobs leave the queue, FAILED ones were
+      // refused by the server (validation, permissions) and are not retried.
+      for (const res of result.results ?? []) {
+        const id = typeof res.id === "string" ? Number(res.id) : res.id;
+        if (
+          typeof id === "number" &&
+          Number.isFinite(id) &&
+          (res.status === "COMPLETED" || res.status === "FAILED")
+        ) {
+          await this.db.syncQueue.update(id, { status: res.status });
         }
       }
     } catch (error) {
