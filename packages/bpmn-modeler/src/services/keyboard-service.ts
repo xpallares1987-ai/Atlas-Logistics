@@ -1,12 +1,36 @@
 import Modeler from "bpmn-js/lib/Modeler";
 
+interface BpmnKeyboardService {
+  isShared: (event: KeyboardEvent) => boolean;
+  addListener: (
+    priority: number,
+    listener: (context: { keyEvent: KeyboardEvent }) => boolean | void,
+  ) => void;
+}
+
+interface BpmnEditorActionsService {
+  _actions: Record<string, unknown>;
+  register: (actions: Record<string, () => void>) => void;
+  trigger: (action: string, payload?: Record<string, unknown>) => void;
+}
+
+interface BpmnSelectionService {
+  get: () => unknown[];
+}
+
+interface BpmnReplaceService {
+  replaceElement: (element: unknown, attrs: Record<string, unknown>) => void;
+}
+
 export function initCustomKeyboard(modeler: Modeler) {
   if (!modeler) return;
 
-  const keyboard = modeler.get("keyboard") as any;
-  const editorActions = modeler.get("editorActions") as any;
-  const selection = modeler.get("selection") as any;
-  const bpmnReplace = modeler.get("bpmnReplace") as any;
+  const keyboard = modeler.get("keyboard") as BpmnKeyboardService;
+  const editorActions = modeler.get(
+    "editorActions",
+  ) as BpmnEditorActionsService;
+  const selection = modeler.get("selection") as BpmnSelectionService;
+  const bpmnReplace = modeler.get("bpmnReplace") as BpmnReplaceService;
 
   if (!editorActions._actions["append-task"]) {
     editorActions.register({
@@ -47,7 +71,7 @@ export function initCustomKeyboard(modeler: Modeler) {
     });
   }
 
-  keyboard.addListener(1000, (context: any) => {
+  keyboard.addListener(1000, (context: { keyEvent: KeyboardEvent }) => {
     const event = context.keyEvent;
 
     if (keyboard.isShared(event)) return;

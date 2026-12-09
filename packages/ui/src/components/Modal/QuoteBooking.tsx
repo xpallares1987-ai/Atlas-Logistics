@@ -19,6 +19,62 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 
+export interface QuoteDrayageInfo {
+  distanceKm?: number;
+  co2WtwKg?: number;
+  conventionalDieselKgCO2e?: number;
+  totalGrossCost?: number;
+  totalGross?: number;
+  [key: string]: unknown;
+}
+
+export interface QuoteBookingDrayageOrder {
+  orderNumber?: string;
+  status?: string;
+  haulier?: string;
+  distanceKm?: number;
+  co2WtwKg?: number;
+}
+
+export interface QuoteBookingResult {
+  quote?: {
+    id?: string;
+    quoteNumber?: string;
+  };
+  booking?: {
+    carrier?: string;
+    carrierBookingNumber?: string;
+    referenceNumber?: string;
+    vessel?: string;
+    voyage?: string;
+    containerNumber?: string;
+    sealNumber?: string;
+    cutOffDate?: string;
+    drayageOrder?: QuoteBookingDrayageOrder;
+  };
+  payment?: {
+    mode?: string;
+    amount?: number;
+    currency?: string;
+    proformaInvoiceNumber?: string;
+    escrowBlock?: {
+      blockNumber?: number;
+      txHash?: string;
+    };
+  };
+  edi?: {
+    dcsaEvent?: {
+      eventTypeCode?: string;
+    };
+  };
+  drayageOrder?: QuoteBookingDrayageOrder;
+  links?: {
+    shipment360Url?: string;
+    ediHubUrl?: string;
+    smartContractsUrl?: string;
+  };
+}
+
 export interface QuoteBookingModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -36,11 +92,11 @@ export interface QuoteBookingModalProps {
     transitDays?: number;
     validTo?: string;
     serviceLine?: string;
-    drayageQuote?: any;
+    drayageQuote?: QuoteDrayageInfo | null;
     haulierAddressId?: string;
     drayageDestinationAddressId?: string;
   };
-  onSuccess?: (bookingResult: any) => void;
+  onSuccess?: (bookingResult: QuoteBookingResult) => void;
 }
 
 export function QuoteBookingModal({
@@ -70,7 +126,7 @@ export function QuoteBookingModal({
   >("ESCROW_SMART_CONTRACT");
 
   // Success Result
-  const [resultData, setResultData] = useState<any | null>(null);
+  const [resultData, setResultData] = useState<QuoteBookingResult | null>(null);
 
   if (!isOpen) return null;
 
@@ -127,14 +183,16 @@ export function QuoteBookingModal({
         );
       }
 
-      const data = await response.json();
+      const data = (await response.json()) as QuoteBookingResult;
       setResultData(data);
       setStep(3);
       if (onSuccess) {
         onSuccess(data);
       }
-    } catch (err: any) {
-      setErrorMessage(err.message || "No se pudo procesar la reserva.");
+    } catch (err: unknown) {
+      setErrorMessage(
+        err instanceof Error ? err.message : "No se pudo procesar la reserva.",
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -539,9 +597,10 @@ export function QuoteBookingModal({
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Option A: Escrow Smart Contract */}
-                <div
+                <button
+                  type="button"
                   onClick={() => setPaymentMode("ESCROW_SMART_CONTRACT")}
-                  className={`cursor-pointer p-5 rounded-2xl border-2 transition-all relative ${
+                  className={`w-full text-left cursor-pointer p-5 rounded-2xl border-2 transition-all relative ${
                     paymentMode === "ESCROW_SMART_CONTRACT"
                       ? "border-emerald-500 bg-emerald-950/20 shadow-[0_0_20px_rgba(16,185,129,0.2)]"
                       : "border-slate-800 bg-slate-850 hover:border-slate-700"
@@ -575,12 +634,13 @@ export function QuoteBookingModal({
                       {quote.sellRateTotal.toFixed(2)}
                     </span>
                   </div>
-                </div>
+                </button>
 
                 {/* Option B: Net-30 Credit */}
-                <div
+                <button
+                  type="button"
                   onClick={() => setPaymentMode("NET_30_CREDIT")}
-                  className={`cursor-pointer p-5 rounded-2xl border-2 transition-all relative ${
+                  className={`w-full text-left cursor-pointer p-5 rounded-2xl border-2 transition-all relative ${
                     paymentMode === "NET_30_CREDIT"
                       ? "border-indigo-500 bg-indigo-950/20 shadow-[0_0_20px_rgba(99,102,241,0.2)]"
                       : "border-slate-800 bg-slate-850 hover:border-slate-700"
@@ -613,7 +673,7 @@ export function QuoteBookingModal({
                       30 Días Vista B/L
                     </span>
                   </div>
-                </div>
+                </button>
               </div>
 
               <div className="flex justify-between items-center pt-4 border-t border-slate-800">
@@ -740,65 +800,46 @@ export function QuoteBookingModal({
               </div>
 
               {/* Drayage Dispatched Card if present */}
-              {(resultData.drayageOrder ||
-                resultData.booking?.drayageOrder) && (
-                <div className="p-4 rounded-xl bg-indigo-950/40 border border-indigo-500/40 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-400">
-                      <Truck className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <div className="text-xs font-bold text-white flex items-center gap-2">
-                        <span>
-                          Orden Port Drayage Generada:{" "}
-                          {
-                            (
-                              resultData.drayageOrder ||
-                              resultData.booking?.drayageOrder
-                            ).orderNumber
-                          }
-                        </span>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400">
-                          {(
-                            resultData.drayageOrder ||
-                            resultData.booking?.drayageOrder
-                          ).status || "DISPATCHED"}
-                        </span>
+              {(() => {
+                const activeDrayage =
+                  resultData.drayageOrder || resultData.booking?.drayageOrder;
+                if (!activeDrayage) return null;
+                return (
+                  <div className="p-4 rounded-xl bg-indigo-950/40 border border-indigo-500/40 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="p-2.5 rounded-xl bg-indigo-500/20 text-indigo-400">
+                        <Truck className="w-5 h-5" />
                       </div>
-                      <div className="text-[11px] text-slate-400 mt-0.5">
-                        Transportista:{" "}
-                        {(
-                          resultData.drayageOrder ||
-                          resultData.booking?.drayageOrder
-                        ).haulier || "Trans-Marítim"}{" "}
-                        ·{" "}
-                        {
-                          (
-                            resultData.drayageOrder ||
-                            resultData.booking?.drayageOrder
-                          ).distanceKm
-                        }{" "}
-                        km ·{" "}
-                        {
-                          (
-                            resultData.drayageOrder ||
-                            resultData.booking?.drayageOrder
-                          ).co2WtwKg
-                        }{" "}
-                        kg CO₂
+                      <div>
+                        <div className="text-xs font-bold text-white flex items-center gap-2">
+                          <span>
+                            Orden Port Drayage Generada:{" "}
+                            {activeDrayage.orderNumber}
+                          </span>
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-400">
+                            {activeDrayage.status || "DISPATCHED"}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-400 mt-0.5">
+                          Transportista:{" "}
+                          {activeDrayage.haulier || "Trans-Marítim"} ·{" "}
+                          {activeDrayage.distanceKm} km ·{" "}
+                          {activeDrayage.co2WtwKg} kg CO₂
+                        </div>
                       </div>
                     </div>
+                    <button
+                      type="button"
+                      onClick={() => navigateTo("/drayage")}
+                      className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md flex items-center gap-2 shrink-0"
+                    >
+                      <Truck className="w-4 h-4" />
+                      Ver en Port Drayage Hub
+                      <ExternalLink className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <button
-                    onClick={() => navigateTo("/drayage")}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md flex items-center gap-2 shrink-0"
-                  >
-                    <Truck className="w-4 h-4" />
-                    Ver en Port Drayage Hub
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              )}
+                );
+              })()}
 
               {/* 4 One-Click Deep Links */}
               <div className="pt-2">

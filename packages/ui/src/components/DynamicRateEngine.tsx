@@ -17,10 +17,15 @@ import {
 } from "lucide-react";
 import { useOpenExchangeRates } from "./hooks/useOpenExchangeRates";
 import { motion, AnimatePresence } from "framer-motion";
-import { RateIngestionModal, QuoteBookingModal } from "./Modal";
+import {
+  RateIngestionModal,
+  QuoteBookingModal,
+  type QuoteBookingModalProps,
+} from "./Modal";
 
 export interface DynamicRateItem {
   id: string;
+  quoteNumber?: string;
   carrier: string;
   serviceLine: string;
   transitTime: number; // days
@@ -31,8 +36,15 @@ export interface DynamicRateItem {
   thc: number; // Terminal Handling Charge Origin + Dest
 }
 
-// @ts-ignore
-const API_URL = import.meta.env.VITE_API_URL || "/api";
+interface ComputedDynamicRate extends DynamicRateItem {
+  buyRateTotal: number;
+  sellMargin: number;
+  sellRateTotal: number;
+}
+
+const API_URL =
+  (import.meta as ImportMeta & { env?: Record<string, string | undefined> }).env
+    ?.VITE_API_URL || "/api";
 
 export function DynamicRateEngine() {
   const [ratesData, setRatesData] = useState<DynamicRateItem[]>([]);
@@ -49,7 +61,9 @@ export function DynamicRateEngine() {
     currency: string;
   } | null>(null);
   const [isGeneratingQuote, setIsGeneratingQuote] = useState(false);
-  const [bookingModalQuote, setBookingModalQuote] = useState<any | null>(null);
+  const [bookingModalQuote, setBookingModalQuote] = useState<
+    QuoteBookingModalProps["quote"] | null
+  >(null);
 
   const [origin, setOrigin] = useState("CNSHA (Shanghai)");
   const [destination, setDestination] = useState("NLRTM (Rotterdam)");
@@ -114,10 +128,12 @@ export function DynamicRateEngine() {
       .sort((a, b) => a.sellRateTotal - b.sellRateTotal); // Sort cheapest first
   }, [ratesData, marginType, marginValue, currency, rates]);
 
-  const generateQuote = async (rate: any) => {
+  const generateQuote = async (rate: ComputedDynamicRate) => {
     try {
       setIsGeneratingQuote(true);
-      const quoteNumber = `QT-2026-${Math.floor(10000 + Math.random() * 90000)}`;
+      const quoteNumber =
+        rate.quoteNumber ||
+        `QT-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
       const quoteData = {
         quoteNumber,
         customer: "Client From Portal",
@@ -575,7 +591,9 @@ export function DynamicRateEngine() {
                             onClick={() => {
                               setBookingModalQuote({
                                 id: rate.id,
-                                quoteNumber: `QT-2026-${Math.floor(10000 + Math.random() * 90000)}`,
+                                quoteNumber:
+                                  rate.quoteNumber ||
+                                  `QT-${new Date().getFullYear()}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`,
                                 origin,
                                 destination,
                                 carrier: rate.carrier,
@@ -675,7 +693,8 @@ export function DynamicRateEngine() {
             setBookingFeedback({
               referenceNumber:
                 result.booking?.carrierBookingNumber ||
-                result.booking?.referenceNumber,
+                result.booking?.referenceNumber ||
+                "",
               carrier: result.booking?.carrier || bookingModalQuote.carrier,
             });
           }}

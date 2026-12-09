@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * @license
  * SPDX-License-Identifier: Apache-2.0
@@ -314,7 +313,7 @@ export function parseMappedSheetRows(
  * Parses raw datos.js JSON items into proper FreightRate entities, computing standard flat values
  */
 export function parseDatosJsRows(
-  rawRecords: Record<string, any>[],
+  rawRecords: Record<string, unknown>[],
 ): FreightRate[] {
   const EUR_USD_RATE = 1.08;
   const META_KEYS = [
@@ -341,10 +340,14 @@ export function parseDatosJsRows(
     const carrier = (item.carrier as string) || "";
     const contrato = (item.contrato as string) || "";
     const nac = (item.nac as string) || "—";
-    const diasLibresOrigen =
-      item.diasLibresOrigen !== undefined ? item.diasLibresOrigen : "—";
-    const diasLibresDestino =
-      item.diasLibresDestino !== undefined ? item.diasLibresDestino : "—";
+    const diasLibresOrigen: string | number =
+      item.diasLibresOrigen !== undefined
+        ? (item.diasLibresOrigen as string | number)
+        : "—";
+    const diasLibresDestino: string | number =
+      item.diasLibresDestino !== undefined
+        ? (item.diasLibresDestino as string | number)
+        : "—";
     const validUntil = (item.validUntil as string) || "";
     const conceptos =
       (item.conceptos as Record<

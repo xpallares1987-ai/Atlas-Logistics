@@ -1,5 +1,4 @@
-// @ts-nocheck
-import React, { useState } from "react";
+import { useState } from "react";
 import {
   X,
   FileText,
@@ -16,8 +15,38 @@ import jsPDF from "jspdf";
 import "jspdf-autotable";
 import { useAppStore } from "../../store";
 
+interface RfqSurcharge {
+  name: string;
+  amount: number;
+}
+
+interface RfqRate {
+  id?: string;
+  pol?: string;
+  pod?: string;
+  carrier?: string | { name?: string };
+  carrierName?: string;
+  containerType?: string;
+  currency?: string;
+  total?: number;
+  totalCost?: number;
+  baseRate?: number;
+  baseFreightCost?: number;
+  transitTimeDays?: number;
+  isDirect?: boolean;
+  baseOceanFreight: number;
+  surcharges?: RfqSurcharge[];
+}
+
+type JsPdfWithAutoTable = jsPDF & {
+  autoTable: (options: Record<string, unknown>) => void;
+  lastAutoTable?: {
+    finalY?: number;
+  };
+};
+
 interface RfqGeneratorModalProps {
-  rate: any | null;
+  rate: RfqRate | null;
   onClose: () => void;
 }
 
@@ -25,7 +54,7 @@ export default function RfqGeneratorModal({
   rate,
   onClose,
 }: RfqGeneratorModalProps) {
-  const activeCurrency = useAppStore((state) => state.currency);
+  const { currency: activeCurrency } = useAppStore();
   const exchangeRates = { EUR: 0.92, USD: 1.0 };
 
   const [clientName, setClientName] = useState("");
@@ -59,20 +88,26 @@ export default function RfqGeneratorModal({
   };
 
   const getBaseTotal = () => {
-    return convertAmount(rate.totalCost || rate.total, rate.currency);
+    return convertAmount(
+      rate.totalCost || rate.total || 0,
+      rate.currency || "USD",
+    );
   };
 
   const getBaseFreight = () => {
     return convertAmount(
       rate.baseFreightCost || rate.baseRate || 0,
-      rate.currency,
+      rate.currency || "USD",
     );
   };
 
   const getExcludedSurchargesTotal = () => {
     return (rate.surcharges || [])
       .filter((s) => !includedSurcharges[s.name])
-      .reduce((sum, s) => sum + convertAmount(s.amount, rate.currency), 0);
+      .reduce(
+        (sum, s) => sum + convertAmount(s.amount, rate.currency || "USD"),
+        0,
+      );
   };
 
   const displayedBaseFreight = getBaseFreight() + getExcludedSurchargesTotal();
@@ -134,7 +169,11 @@ export default function RfqGeneratorModal({
       doc.text("Quote Details:", 130, 55);
       doc.setFont("helvetica", "normal");
       doc.setFontSize(10);
-      doc.text(`Reference: RFQ-${rate.id.substring(0, 6)}`, 130, 62);
+      doc.text(
+        `Reference: RFQ-${(rate.id || "DRAFT").substring(0, 6)}`,
+        130,
+        62,
+      );
       doc.text(`Date: ${new Date().toLocaleDateString()}`, 130, 68);
       doc.text(`Valid Until: ${validUntilDate.toLocaleDateString()}`, 130, 74);
 
@@ -143,7 +182,8 @@ export default function RfqGeneratorModal({
       doc.setFont("helvetica", "bold");
       doc.text("Routing Summary", 14, 90);
 
-      (doc as any).autoTable({
+      const typedDoc = doc as unknown as JsPdfWithAutoTable;
+      typedDoc.autoTable({
         startY: 95,
         head: [
           [
@@ -158,7 +198,12 @@ export default function RfqGeneratorModal({
           [
             rate.pol,
             rate.pod,
-            hideCarrier ? "Premium Carrier" : rate.carrierName || rate.carrier,
+            hideCarrier
+              ? "Premium Carrier"
+              : rate.carrierName ||
+                (typeof rate.carrier === "string"
+                  ? rate.carrier
+                  : rate.carrier?.name || ""),
             `${rate.transitTimeDays} days`,
             rate.isDirect ? "Direct" : "Transshipment",
           ],
@@ -169,7 +214,7 @@ export default function RfqGeneratorModal({
       });
 
       // Pricing
-      const finalY = (doc as any).lastAutoTable.finalY || 95;
+      const finalY = typedDoc.lastAutoTable?.finalY || 95;
       doc.setFontSize(14);
       doc.setFont("helvetica", "bold");
       doc.text("Pricing Breakdown", 14, finalY + 15);
@@ -181,7 +226,7 @@ export default function RfqGeneratorModal({
         ],
         ...displayedSurcharges.map((s) => [
           s.name,
-          `+ ${activeCurrency} ${convertAmount(s.amount, rate.currency).toLocaleString()}`,
+          `+ ${activeCurrency} ${convertAmount(s.amount, rate.currency || "USD").toLocaleString()}`,
         ]),
         [
           "Logistics Management & Handling",
@@ -189,7 +234,7 @@ export default function RfqGeneratorModal({
         ],
       ];
 
-      (doc as any).autoTable({
+      typedDoc.autoTable({
         startY: finalY + 20,
         head: [["Description", "Amount"]],
         body: pricingBody,
@@ -208,7 +253,7 @@ export default function RfqGeneratorModal({
       });
 
       // Terms
-      const termsY = (doc as any).lastAutoTable.finalY + 20;
+      const termsY = (typedDoc.lastAutoTable?.finalY ?? 95) + 20;
       doc.setFontSize(10);
       doc.setTextColor(100, 116, 139);
       doc.text("Terms & Conditions:", 14, termsY);
@@ -230,12 +275,12 @@ export default function RfqGeneratorModal({
       );
 
       doc.save(
-        `RFQ_${companyName.replace(/\s+/g, "_") || "Quote"}_${rate.id.substring(0, 6)}.pdf`,
+        `RFQ_${companyName.replace(/\s+/g, "_") || "Quote"}_${(rate.id || "DRAFT").substring(0, 6)}.pdf`,
       );
 
       // Save to backend
       const quotePayload = {
-        quoteNumber: `RFQ-${rate.id.substring(0, 6)}`,
+        quoteNumber: `RFQ-${(rate.id || "DRAFT").substring(0, 6)}`,
         customerId: "00000000-0000-0000-0000-000000000001", // Placeholder or from context
         equipment: rate.containerType || "40HC",
         buyRateTotal: getBaseTotal(),
@@ -396,7 +441,7 @@ export default function RfqGeneratorModal({
                           {s.name} (+ {activeCurrency}{" "}
                           {convertAmount(
                             s.amount,
-                            rate.currency,
+                            rate.currency || "USD",
                           ).toLocaleString()}
                           )
                         </label>
@@ -462,7 +507,10 @@ export default function RfqGeneratorModal({
                   <p className="text-xs text-slate-500 mt-1">
                     {hideCarrier
                       ? "Premium Carrier"
-                      : rate.carrierName || rate.carrier}{" "}
+                      : rate.carrierName ||
+                        (typeof rate.carrier === "string"
+                          ? rate.carrier
+                          : rate.carrier?.name || "")}{" "}
                     • {rate.transitTimeDays} days
                   </p>
                 </div>
@@ -489,7 +537,7 @@ export default function RfqGeneratorModal({
                         + {activeCurrency}{" "}
                         {convertAmount(
                           s.amount,
-                          rate.currency,
+                          rate.currency || "USD",
                         ).toLocaleString()}
                       </span>
                     </div>

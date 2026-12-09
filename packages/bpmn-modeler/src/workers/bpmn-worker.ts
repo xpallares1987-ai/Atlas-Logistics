@@ -226,7 +226,7 @@ self.onmessage = async (event) => {
       onError: (msg: string) => {
         throw new Error(`XML Parse Error: ${msg}`);
       },
-    } as any);
+    } as Record<string, unknown>);
     const doc = parser.parseFromString(xml, "application/xml");
 
     // Step 2: Validate Well-formedness

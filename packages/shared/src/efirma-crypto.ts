@@ -36,7 +36,7 @@ export interface EFirmaCertificateMetadata {
 export interface EFirmaSigningPayload {
   documentType: EFirmaDocumentType;
   documentId: string;
-  rawContent: Record<string, any> | string;
+  rawContent: Record<string, unknown> | string;
   rfcEmisor: string;
   rfcReceptor: string;
   declaredAmountMxn?: number;
