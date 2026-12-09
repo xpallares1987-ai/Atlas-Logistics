@@ -1,4 +1,3 @@
-// @ts-nocheck
 import React from "react";
 import { Ship, Anchor, LayoutDashboard, Settings } from "lucide-react";
 import { useSelector } from "react-redux";
@@ -38,20 +37,20 @@ export default function App() {
           <div className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
             Main Menu
           </div>
-          <a
-            href="#"
-            className="flex items-center gap-3 px-3 py-2.5 bg-indigo-500/10 text-indigo-400 rounded-lg font-medium shadow-inner border border-indigo-500/20 transition-all"
+          <button
+            type="button"
+            className="w-full text-left flex items-center gap-3 px-3 py-2.5 bg-indigo-500/10 text-indigo-400 rounded-lg font-medium shadow-inner border border-indigo-500/20 transition-all"
           >
             <Anchor className="w-4 h-4" />
             {t("market_rates")}
-          </a>
-          <a
-            href="#"
-            className="flex items-center gap-3 px-3 py-2.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg font-medium transition-all"
+          </button>
+          <button
+            type="button"
+            className="w-full text-left flex items-center gap-3 px-3 py-2.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg font-medium transition-all"
           >
             <LayoutDashboard className="w-4 h-4" />
             {t("analytics")}
-          </a>
+          </button>
         </nav>
 
         <div className="p-6 border-t border-slate-800">

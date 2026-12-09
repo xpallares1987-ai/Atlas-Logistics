@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { z } from "zod";
 import { parseNum, toProperCase } from "../services/rateParser";
 
@@ -69,7 +68,9 @@ export type ValidatedFreightRate = z.infer<typeof FreightRateSchema>;
 /**
  * Validates an array of raw objects (from Excel/CSV) against the FreightRate schema.
  */
-export function validateFreightRates(data: any[]): ValidatedFreightRate[] {
+export function validateFreightRates(
+  data: Record<string, unknown>[],
+): ValidatedFreightRate[] {
   return data.map((item, index) => {
     try {
       return FreightRateSchema.parse(item);

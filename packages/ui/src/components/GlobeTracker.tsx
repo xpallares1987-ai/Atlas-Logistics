@@ -119,21 +119,24 @@ export function GlobeTracker({
 
         // Markers
         labelsData={markers}
-        labelLat={(d: any) => d.lat}
-        labelLng={(d: any) => d.lng}
-        labelText={(d: any) => d.name}
-        labelSize={(d: any) => d.size || 1.5}
-        labelDotRadius={(d: any) => (d.size || 1.5) / 2}
-        labelColor={(d: any) => d.color || "#10b981"}
+        labelLat={(d: object) => (d as Marker).lat}
+        labelLng={(d: object) => (d as Marker).lng}
+        labelText={(d: object) => (d as Marker).name}
+        labelSize={(d: object) => (d as Marker).size || 1.5}
+        labelDotRadius={(d: object) => ((d as Marker).size || 1.5) / 2}
+        labelColor={(d: object) => (d as Marker).color || "#10b981"}
         labelResolution={2}
 
         // Arcs
         arcsData={arcs}
-        arcStartLat={(d: any) => d.startLat}
-        arcStartLng={(d: any) => d.startLng}
-        arcEndLat={(d: any) => d.endLat}
-        arcEndLng={(d: any) => d.endLng}
-        arcColor={(d: any) => [d.color || "#38bdf8", d.color || "#10b981"]}
+        arcStartLat={(d: object) => (d as Arc).startLat}
+        arcStartLng={(d: object) => (d as Arc).startLng}
+        arcEndLat={(d: object) => (d as Arc).endLat}
+        arcEndLng={(d: object) => (d as Arc).endLng}
+        arcColor={(d: object) => [
+          (d as Arc).color || "#38bdf8",
+          (d as Arc).color || "#10b981",
+        ]}
         arcDashLength={0.4}
         arcDashGap={0.2}
         arcDashAnimateTime={1600}

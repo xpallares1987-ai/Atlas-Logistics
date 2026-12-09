@@ -25,7 +25,7 @@ export class SyncManager {
   async addToQueue(
     entity: string,
     action: "CREATE" | "UPDATE" | "DELETE",
-    payload: any,
+    payload: object,
   ): Promise<number> {
     const job: DbSyncJob = {
       entity,

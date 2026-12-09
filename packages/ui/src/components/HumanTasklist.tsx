@@ -28,8 +28,18 @@ export interface HumanTask {
   name: string;
   assignee?: string;
   creationDate: string;
-  variables: Record<string, any>;
+  variables: Record<string, unknown>;
   state: TaskState;
+}
+
+interface RawHumanTaskApi {
+  id: string;
+  shipmentId?: string;
+  title: string;
+  assignedTo?: string;
+  createdAt?: string;
+  description?: string;
+  status: TaskState;
 }
 
 // Sortable Item Component (Card)
@@ -60,7 +70,15 @@ function SortableTaskCard({
       style={style}
       {...attributes}
       {...listeners}
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if ((e.key === "Enter" || e.key === " ") && onClick) {
+          e.preventDefault();
+          onClick();
+        }
+      }}
       className={`bg-slate-900/60 border ${isDragging ? "border-indigo-500 shadow-xl" : "border-slate-700/50 hover:border-blue-500/50"} rounded-xl p-4 cursor-grab active:cursor-grabbing transition-colors mb-3`}
     >
       <div className="flex justify-between items-start">
@@ -90,9 +108,9 @@ export function HumanTasklist() {
     const fetchTasks = async () => {
       try {
         const res = await fetch(`/api/tasks`);
-        const data = await res.json();
+        const data = (await res.json()) as RawHumanTaskApi[];
         // map data to the format we need
-        const mapped = data.map((t: any) => ({
+        const mapped: HumanTask[] = data.map((t) => ({
           id: t.id,
           processInstanceKey: t.shipmentId || t.id,
           name: t.title,

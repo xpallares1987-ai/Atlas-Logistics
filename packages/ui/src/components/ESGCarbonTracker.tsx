@@ -130,15 +130,15 @@ export function ESGCarbonTracker({
 }: ESGCarbonTrackerProps) {
   const shipments = data;
 
-  const exportToCSV = (data: Record<string, any>[], filename: string) => {
-    if (!data.length) return;
-    const headers = Object.keys(data[0]);
+  const exportToCSV = <T extends object>(rows: T[], filename: string) => {
+    if (!rows.length) return;
+    const headers = Object.keys(rows[0]);
     const csvRows = [
       headers.join(","),
-      ...data.map((row) =>
+      ...rows.map((row) =>
         headers
           .map((h) => {
-            const val = row[h];
+            const val = (row as Record<string, unknown>)[h];
             const str = val === null || val === undefined ? "" : String(val);
             return str.includes(",") || str.includes('"') || str.includes("\n")
               ? `"${str.replace(/"/g, '""')}"`
@@ -163,7 +163,6 @@ export function ESGCarbonTracker({
   const metrics = useMemo(() => {
     let totalCO2 = 0;
     let totalWeight = 0;
-    let totalDistance = 0;
 
     const modeBreakdown = { Ocean: 0, Air: 0, Road: 0 };
     const monthlyData: Record<string, number> = {};
@@ -171,7 +170,6 @@ export function ESGCarbonTracker({
     shipments.forEach((s) => {
       totalCO2 += s.co2eTonnes;
       totalWeight += s.weightTons;
-      totalDistance += s.distanceKm;
       if (modeBreakdown[s.mode] !== undefined) {
         modeBreakdown[s.mode] += s.co2eTonnes;
       }

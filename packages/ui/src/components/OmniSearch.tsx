@@ -24,11 +24,37 @@ interface SemanticProtocolHit {
   score: number;
 }
 
+interface OmniShipmentItem {
+  id: string;
+  bookingReference?: string;
+  referenceNumber?: string;
+  bookingId?: string;
+  originPort?: string;
+  origin?: string;
+  destinationPort?: string;
+  destination?: string;
+  vesselName?: string;
+  carrier?: string;
+  pol?: string;
+  pod?: string;
+  status?: string;
+}
+
+interface OmniDocumentItem {
+  id: string;
+  title?: string;
+  name?: string;
+  type?: string;
+  documentType?: string;
+  documentReference?: string;
+  shipmentId?: string;
+}
+
 export function OmniSearch() {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [liveShipments, setLiveShipments] = useState<any[]>([]);
-  const [liveDocuments, setLiveDocuments] = useState<any[]>([]);
+  const [liveShipments, setLiveShipments] = useState<OmniShipmentItem[]>([]);
+  const [liveDocuments, setLiveDocuments] = useState<OmniDocumentItem[]>([]);
   const [semanticResults, setSemanticResults] = useState<SemanticProtocolHit[]>(
     [],
   );
@@ -170,7 +196,6 @@ export function OmniSearch() {
                   onValueChange={setQuery}
                   placeholder="Busca expediciones SQLite o escribe una incidencia para Gemini Embeddings..."
                   className="w-full bg-transparent border-none py-4 text-slate-800 placeholder-slate-400 focus:ring-0 outline-none text-sm"
-                  autoFocus
                 />
                 <button
                   type="button"
@@ -216,7 +241,8 @@ export function OmniSearch() {
                   </div>
                   <div className="space-y-1.5 max-h-44 overflow-y-auto">
                     {semanticResults.map((hit) => (
-                      <div
+                      <button
+                        type="button"
                         key={hit.id}
                         onClick={() =>
                           handleSelect(
@@ -227,7 +253,7 @@ export function OmniSearch() {
                                 : "/system-panel",
                           )
                         }
-                        className="p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 cursor-pointer transition-colors flex items-start justify-between gap-3"
+                        className="w-full text-left p-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-800 cursor-pointer transition-colors flex items-start justify-between gap-3"
                       >
                         <div>
                           <div className="text-xs font-bold text-white">
@@ -240,7 +266,7 @@ export function OmniSearch() {
                         <span className="shrink-0 font-mono text-[10px] font-bold px-2 py-0.5 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
                           {(hit.score * 100).toFixed(1)}% match
                         </span>
-                      </div>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -364,6 +390,7 @@ export function OmniSearch() {
             </Command>
           </div>
           <div
+            aria-hidden="true"
             className="absolute inset-0 z-[-1]"
             onClick={() => setOpen(false)}
           />

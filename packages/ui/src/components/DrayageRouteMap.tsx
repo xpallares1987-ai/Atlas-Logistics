@@ -49,7 +49,11 @@ export const DrayageRouteMap: React.FC<DrayageRouteMapProps> = ({
       // CARTO Voyager tile layer with API Key and OSM fallback
       const rawApiKey =
         (typeof import.meta !== "undefined" &&
-          (import.meta as any).env?.VITE_CARTO_API_KEY) ||
+          (
+            import.meta as ImportMeta & {
+              env?: Record<string, string | undefined>;
+            }
+          ).env?.VITE_CARTO_API_KEY) ||
         (typeof process !== "undefined" && process.env?.CARTO_API_KEY) ||
         "";
       const cartoApiKey =

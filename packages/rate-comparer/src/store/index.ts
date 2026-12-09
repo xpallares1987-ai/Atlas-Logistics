@@ -16,13 +16,18 @@ export interface LocationItem {
   country: string;
 }
 
+export interface QuoteCartItem {
+  id?: string;
+  [key: string]: unknown;
+}
+
 export interface AppState {
   user: User | null;
   sidebarOpen: boolean;
   theme: "light" | "dark" | "system";
   currency: string;
   language: string;
-  quoteCart: any[];
+  quoteCart: QuoteCartItem[];
   catalogs: {
     locations: LocationItem[];
     customers: Array<{ id: string; name: string }>;
@@ -65,7 +70,7 @@ export const appSlice = createSlice({
     setLanguage: (state, action: PayloadAction<string>) => {
       state.language = action.payload;
     },
-    addToCart: (state, action: PayloadAction<any>) => {
+    addToCart: (state, action: PayloadAction<QuoteCartItem>) => {
       state.quoteCart.push(action.payload);
     },
     setLocations: (state, action: PayloadAction<LocationItem[]>) => {
@@ -109,6 +114,8 @@ export const useAppStore = () => {
     ...state,
     setCurrency: (cur: string) => dispatch(appSlice.actions.setCurrency(cur)),
     setLanguage: (lang: string) => dispatch(appSlice.actions.setLanguage(lang)),
+    addToCart: (item: QuoteCartItem) =>
+      dispatch(appSlice.actions.addToCart(item)),
     toggleSidebar: () => dispatch(appSlice.actions.toggleSidebar()),
     dispatch,
   };

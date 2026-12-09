@@ -35,5 +35,5 @@ export function initPassiveEventsPatch() {
     return originalAddEventListener.call(this, type, listener, addOptions);
   };
 
-  console.log("⚡ Passive Event Listeners Shim initialized");
+  console.info("⚡ Passive Event Listeners Shim initialized");
 }
