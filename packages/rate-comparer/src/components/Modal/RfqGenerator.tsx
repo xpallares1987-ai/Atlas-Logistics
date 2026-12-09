@@ -10,7 +10,7 @@ import {
   Percent,
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
-import { Switch, Checkbox } from "@atlas/ui";
+import { Switch, Checkbox, Toast } from "@atlas/ui";
 import jsPDF from "jspdf";
 import "jspdf-autotable";
 import { useAppStore } from "../../store";
@@ -306,7 +306,7 @@ export default function RfqGeneratorModal({
         console.error("Error saving quote", err);
       }
 
-      alert("Quote generated and saved successfully!");
+      Toast.show("Quote generated and saved successfully!", "success");
     } finally {
       setIsGenerating(false);
       onClose();
