@@ -180,6 +180,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       try {
         const user = request.user;
         if (!user || !user.id) {
@@ -258,6 +259,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       try {
         const user = request.user;
         if (!user || !user.id || !user.companyId) {
@@ -281,9 +283,11 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
 
         return reply.send({ success: true, shipmentId });
       } catch (error: unknown) {
-        const message =
-          error instanceof Error ? error.message : "Failed to create shipment";
-        return reply.code(500).send({ error: message });
+        logger.error(
+          { err: error },
+          "Error creating customer portal shipment:",
+        );
+        return reply.code(500).send({ error: "Failed to create shipment" });
       }
     },
   );
@@ -293,6 +297,12 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
   }>(
     "/:ref",
     {
+      config: {
+        rateLimit: {
+          max: 60,
+          timeWindow: "1 minute",
+        },
+      },
       schema: {
         tags: [...TRACKING_TAG],
         summary: "Track a shipment, container, or booking by reference number",
@@ -307,6 +317,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     async (request, reply) => {
+      reply.header("Cache-Control", "private, no-store");
       try {
         const { ref } = request.params;
         if (!ref) {
@@ -431,11 +442,9 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         });
       } catch (error: unknown) {
         logger.error({ err: error }, "Error in public tracking endpoint:");
-        const message =
-          error instanceof Error
-            ? error.message
-            : "Failed to retrieve tracking info";
-        return reply.code(500).send({ error: message });
+        return reply
+          .code(500)
+          .send({ error: "Failed to retrieve tracking info" });
       }
     },
   );
