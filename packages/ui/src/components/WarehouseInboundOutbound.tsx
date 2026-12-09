@@ -111,31 +111,38 @@ export function WarehouseInboundOutbound({ mode }: Props) {
     };
 
     // Optimistic UI
+    const previousItems = items;
     setItems([newItem, ...items]);
 
+    let res: Response;
     try {
       // Persist to Backend
-      const res = await fetch("/api/operations/warehouse/inventory", {
+      res = await fetch("/api/operations/warehouse/inventory", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ items: [newItem] }),
       });
-
-      if (!res.ok) {
-        throw new Error("Backend save failed");
-      }
-
-      Toast.show("Recibo guardado exitosamente.", "success");
     } catch (err) {
-      console.error("Error saving online, queuing offline:", err);
-      // Queue for Backend Sync
+      // Network failure only: queue for offline sync.
+      console.error("Network error saving receipt, queuing offline:", err);
       await db.warehouseInventory.add(newItem);
       await syncManager.addToQueue("warehouseInventory", "CREATE", newItem);
       Toast.show(
         "Guardado localmente. Se sincronizará en cuanto haya conexión.",
         "info",
       );
+      return;
     }
+
+    if (!res.ok) {
+      // The server rejected the receipt: queuing it would only replay the
+      // same rejection later, so undo the optimistic row and tell the user.
+      setItems(previousItems);
+      Toast.show(`No se pudo guardar el recibo (HTTP ${res.status}).`, "error");
+      return;
+    }
+
+    Toast.show("Recibo guardado exitosamente.", "success");
   };
 
   const runAiOptimization = () => {
