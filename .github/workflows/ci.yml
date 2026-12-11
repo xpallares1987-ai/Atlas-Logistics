@@ -117,6 +117,11 @@ jobs:
           pnpm --filter @atlas/shared type-check
 
       - name: Build monorepo
+        # VITE_API_URL is inlined into the frontend bundle at build time, so
+        # the CI artifact must be built with a representative value instead
+        # of leaving it undefined.
+        env:
+          VITE_API_URL: http://127.0.0.1:3001
         run: pnpm run build
 
       - name: Verify SPA bundle budget, manifest & federation chunks
@@ -545,6 +550,129 @@ jobs:
           path: playwright-report/
           retention-days: 30
 
+  e2e-preview:
+    name: E2E Smoke Test on Production Artifact
+    # Serves packages/frontend/dist with `vite preview` and runs the routes
+    # smoke test against it, so production-only build issues (wrong base,
+    # PWA precache, federation remotes) are caught in CI. Runs in parallel
+    # with the dev-server e2e job.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Install Playwright browsers & dependencies
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium
+
+      - name: Install Playwright system dependencies only
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: Check Bitwarden secret availability
+        id: bws-check
+        env:
+          HAS_BWS: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
+        run: echo "available=${HAS_BWS}" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch Secrets from Bitwarden Secrets Manager for E2E
+        if: steps.bws-check.outputs.available == 'true'
+        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
+        with:
+          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
+          cloud_region: eu
+          secrets: |
+            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
+            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
+            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
+            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
+
+      - name: Prepare database for E2E
+        run: |
+          JWT_VAL="${JWT_SECRET:-$(openssl rand -hex 32)}"
+          COOKIE_VAL="${COOKIE_SECRET:-$(openssl rand -hex 32)}"
+          GEMINI_VAL="${GEMINI_API_KEY:-ci-ephemeral-gemini-test-key}"
+          CARTO_VAL="${CARTO_API_KEY:-ci-ephemeral-carto-test-key}"
+          if [ -z "${JWT_SECRET:-}" ]; then
+            echo "::add-mask::$JWT_VAL"
+            echo "::add-mask::$COOKIE_VAL"
+            {
+              echo "JWT_SECRET=${JWT_VAL}"
+              echo "COOKIE_SECRET=${COOKIE_VAL}"
+              echo "GEMINI_API_KEY=${GEMINI_VAL}"
+              echo "CARTO_API_KEY=${CARTO_VAL}"
+            } >> "$GITHUB_ENV"
+          fi
+          mkdir -p data
+          cat <<EOF > .env.local
+          NODE_ENV=test
+          DATABASE_URL=file:./data/test-e2e.db
+          JWT_SECRET=${JWT_VAL}
+          COOKIE_SECRET=${COOKIE_VAL}
+          GEMINI_API_KEY=${GEMINI_VAL}
+          CARTO_API_KEY=${CARTO_VAL}
+          USE_REDIS_MOCK=true
+          EOF
+          pnpm run db:migrate
+          pnpm run db:seed
+
+      - name: Build frontend production artifact
+        run: pnpm --filter @atlas/frontend build
+        env:
+          VITE_API_URL: http://127.0.0.1:3001
+
+      - name: Serve production artifact with vite preview
+        run: |
+          pnpm --filter @atlas/frontend preview > /tmp/vite-preview.log 2>&1 &
+          echo $! > /tmp/vite-preview.pid
+          npx wait-on http://127.0.0.1:4173 --timeout 60000
+
+      - name: Run routes smoke test against production artifact
+        run: pnpm exec playwright test tests/e2e/routes-smoke.spec.ts
+        env:
+          PLAYWRIGHT_PREVIEW: "1"
+          PLAYWRIGHT_TEST_BASE_URL: http://127.0.0.1:4173
+          VITE_API_URL: http://127.0.0.1:3001
+          JWT_SECRET: ${{ env.JWT_SECRET }}
+          COOKIE_SECRET: ${{ env.COOKIE_SECRET }}
+          USE_REDIS_MOCK: "true"
+
+      - name: Stop vite preview server
+        if: always()
+        run: |
+          kill "$(cat /tmp/vite-preview.pid)" || true
+          cat /tmp/vite-preview.log || true
+
+      - name: Upload Playwright report on failure
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-preview
+          path: playwright-report/
+          retention-days: 30
+
   container-config-validation:
     name: Production Compose Configuration Validation
     runs-on: ubuntu-24.04
@@ -616,3 +744,4 @@ jobs:
           - **Container Images (GHCR / Docker Hub)**: ✅ Published (`atlas-frontend`, `atlas-backend`, `atlas-worker`)
           - **SLSA v1.0 Provenance Gate**: 🛡️ Cryptographically Verified & Enforced (`verify-provenance`)
           EOF
+
