@@ -1,4 +1,4 @@
-import { and, eq, desc } from "drizzle-orm";
+import { and, eq, desc, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   scmOutboxMessages,
@@ -28,6 +28,7 @@ interface RegisteredSubscriber {
 
 class TransactionalOutboxBus {
   private subscribers: RegisteredSubscriber[] = [];
+  private enqueueListeners: Set<() => void> = new Set();
   private maxRetries: number = 3;
 
   public setMaxRetries(retries: number): void {
@@ -36,6 +37,31 @@ class TransactionalOutboxBus {
 
   public clearSubscribers(): void {
     this.subscribers = [];
+  }
+
+  public getSubscriberCount(): number {
+    return this.subscribers.length;
+  }
+
+  /**
+   * Registers a non-blocking callback invoked whenever events are enqueued into the outbox.
+   * Returns an unsubscribe function.
+   */
+  public registerEnqueueListener(listener: () => void): () => void {
+    this.enqueueListeners.add(listener);
+    return () => {
+      this.enqueueListeners.delete(listener);
+    };
+  }
+
+  private notifyEnqueueListeners(): void {
+    for (const listener of this.enqueueListeners) {
+      try {
+        listener();
+      } catch {
+        // Listener notification must never abort a domain write
+      }
+    }
   }
 
   public subscribe<TPayload = unknown>(
@@ -83,6 +109,8 @@ class TransactionalOutboxBus {
         })
         .onConflictDoNothing();
     }
+
+    this.notifyEnqueueListeners();
   }
 
   /**
@@ -263,36 +291,112 @@ class TransactionalOutboxBus {
   }
 
   /**
+   * Returns aggregate counts of outbox messages grouped by status along with subscriber count.
+   */
+  public async getOutboxSummary(): Promise<{
+    pending: number;
+    processing: number;
+    processed: number;
+    failed: number;
+    total: number;
+    registeredSubscribersCount: number;
+  }> {
+    const rows = await db
+      .select({
+        status: scmOutboxMessages.status,
+        count: sql<number>`count(*)`,
+      })
+      .from(scmOutboxMessages)
+      .groupBy(scmOutboxMessages.status);
+
+    let pending = 0;
+    let processing = 0;
+    let processed = 0;
+    let failed = 0;
+
+    for (const row of rows) {
+      const count = Number(row.count) || 0;
+      if (row.status === "PENDING") pending = count;
+      else if (row.status === "PROCESSING") processing = count;
+      else if (row.status === "PROCESSED") processed = count;
+      else if (row.status === "FAILED") failed = count;
+    }
+
+    return {
+      pending,
+      processing,
+      processed,
+      failed,
+      total: pending + processing + processed + failed,
+      registeredSubscribersCount: this.subscribers.length,
+    };
+  }
+
+  /**
    * Retrieves messages that have permanently failed processing and are held in the Dead Letter Queue (DLQ).
    */
-  public async getDeadLetterQueue(): Promise<
+  public async getDeadLetterQueue(options?: {
+    limit?: number;
+    offset?: number;
+  }): Promise<
     Array<{
       eventId: string;
       eventType: string;
+      producerContext: string;
       aggregateId: string;
       aggregateType: string;
+      correlationId: string;
       retryCount: number;
       lastError: string | null;
       occurredAt: Date;
       payload: unknown;
     }>
   > {
-    const rows = await db
+    const baseQuery = db
       .select()
       .from(scmOutboxMessages)
       .where(eq(scmOutboxMessages.status, "FAILED"))
       .orderBy(desc(scmOutboxMessages.occurredAt));
 
-    return rows.map((r) => ({
-      eventId: r.eventId,
-      eventType: r.eventType,
-      aggregateId: r.aggregateId,
-      aggregateType: r.aggregateType,
-      retryCount: r.retryCount,
-      lastError: r.lastError,
-      occurredAt: r.occurredAt,
-      payload: JSON.parse(r.payloadJson),
-    }));
+    const limit =
+      typeof options?.limit === "number" && options.limit > 0
+        ? Math.min(options.limit, 200)
+        : undefined;
+    const offset =
+      typeof options?.offset === "number" && options.offset >= 0
+        ? options.offset
+        : undefined;
+
+    const rows =
+      limit !== undefined && offset !== undefined
+        ? await baseQuery.limit(limit).offset(offset)
+        : limit !== undefined
+          ? await baseQuery.limit(limit)
+          : offset !== undefined
+            ? await baseQuery.offset(offset)
+            : await baseQuery;
+
+    return rows.map((r) => {
+      let parsedPayload: unknown = r.payloadJson;
+      try {
+        parsedPayload = JSON.parse(r.payloadJson);
+      } catch {
+        parsedPayload = { raw: r.payloadJson };
+      }
+
+      return {
+        eventId: r.eventId,
+        eventType: r.eventType,
+        producerContext: r.producerContext,
+        aggregateId: r.aggregateId,
+        aggregateType: r.aggregateType,
+        correlationId: r.correlationId,
+        retryCount: r.retryCount,
+        lastError: r.lastError,
+        occurredAt: r.occurredAt,
+        payload: parsedPayload,
+      };
+    });
   }
 
   /**

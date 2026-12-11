@@ -5,9 +5,14 @@ import React, {
   useState,
   useRef,
 } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import type { Notification } from "../store/useAppStore";
 import { resolveApiUrl } from "../hooks/useApiQuery";
 import { withSseTicket } from "@atlas/shared";
+import {
+  createDebouncedQueryInvalidator,
+  type SseDomainEventPayload,
+} from "../lib/realtime/sse-query-invalidation";
 
 type ApiStatus = "connected" | "reconnecting" | "disconnected";
 
@@ -27,6 +32,7 @@ export function ApiStatusProvider({
   children: React.ReactNode;
   onNotification?: (notification: Notification) => void;
 }) {
+  const queryClient = useContext(QueryClientContext);
   const [status, setStatus] = useState<ApiStatus>("reconnecting");
   const [lastHeartbeat, setLastHeartbeat] = useState<Date | null>(null);
   const backoffRef = useRef(1000);
@@ -37,6 +43,9 @@ export function ApiStatusProvider({
     let mounted = true;
     let consecutiveFailures = 0;
     const MAX_SILENT_FAILURES = 3;
+    const queryInvalidator = queryClient
+      ? createDebouncedQueryInvalidator(queryClient, 250)
+      : null;
 
     const healthUrl = resolveApiUrl("/api/health");
     const eventsUrl = resolveApiUrl("/api/events");
@@ -99,20 +108,30 @@ export function ApiStatusProvider({
         setLastHeartbeat(new Date());
 
         try {
-          const data = JSON.parse(event.data);
+          const data = JSON.parse(event.data) as SseDomainEventPayload & {
+            title?: string;
+            message?: string;
+            timestamp?: string;
+          };
           if (data.type === "connected") return;
 
+          queryInvalidator?.enqueueEvent(data);
+
           if ((data.title || data.message) && onNotification) {
+            const notificationType: Notification["type"] =
+              data.type === "ALERT" || data.type === "error"
+                ? "error"
+                : data.type === "MILESTONE" || data.type === "success"
+                  ? "success"
+                  : data.type === "warning"
+                    ? "warning"
+                    : "info";
+
             onNotification({
               id: data.id || Date.now().toString(),
               title: data.title || data.type || "Notification",
-              message: data.message,
-              type:
-                data.type === "ALERT"
-                  ? "error"
-                  : data.type === "MILESTONE"
-                    ? "success"
-                    : data.type || "info",
+              message: data.message || data.title || "",
+              type: notificationType,
               timestamp: data.timestamp || new Date().toISOString(),
               read: false,
             });
@@ -145,6 +164,7 @@ export function ApiStatusProvider({
 
     return () => {
       mounted = false;
+      queryInvalidator?.dispose();
       window.removeEventListener("focus", handleResume);
       window.removeEventListener("online", handleResume);
       if (eventSourceRef.current) {
@@ -154,7 +174,7 @@ export function ApiStatusProvider({
         clearTimeout(reconnectTimeoutRef.current);
       }
     };
-  }, [onNotification]);
+  }, [onNotification, queryClient]);
 
   return (
     <ApiStatusContext.Provider value={{ status, lastHeartbeat }}>

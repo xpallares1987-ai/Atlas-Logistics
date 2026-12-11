@@ -10,8 +10,49 @@ export type SystemSubTab =
   | "DATABASE_SEED"
   | "INTEGRATIONS"
   | "CONTROL_PLANE"
+  | "OUTBOX_DLQ"
   | "SECURITY_VAULT"
   | "WEBHOOKS";
+
+export interface OutboxDlqItem {
+  eventId: string;
+  eventType: string;
+  producerContext: string;
+  aggregateId: string;
+  aggregateType: string;
+  correlationId: string;
+  retryCount: number;
+  lastError: string | null;
+  occurredAt: string;
+  payload: unknown;
+}
+
+export interface OutboxSummaryResponse {
+  summary: {
+    pending: number;
+    processing: number;
+    processed: number;
+    failed: number;
+    total: number;
+    registeredSubscribersCount: number;
+  };
+  scheduler: {
+    running: boolean;
+    inFlight: boolean;
+    pollIntervalMs: number;
+    nudgeDebounceMs: number;
+    lastRunAt: string | null;
+    totalRelayed: number;
+    totalFailed: number;
+  };
+}
+
+export interface OutboxDlqResponse {
+  count: number;
+  limit: number;
+  offset: number;
+  items: OutboxDlqItem[];
+}
 
 export interface SeedStatusStats {
   phase1: { shipments: number; incidents: number; drayageOrders: number };

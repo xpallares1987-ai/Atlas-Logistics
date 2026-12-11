@@ -16,6 +16,7 @@ import tasksRoutes from "./tasks.routes.js";
 import exceptionsRoutes from "./exceptions.routes.js";
 import aiRoutes from "./ai.routes.js";
 import adminDbRoutes from "./admin-db.routes.js";
+import adminOutboxRoutes from "./admin-outbox.routes.js";
 import adminSeedRoutes from "./admin-seed.routes.js";
 import adminRoutes from "./admin.routes.js";
 import settingsRoutes from "./settings.routes.js";
@@ -121,6 +122,7 @@ export {
   exceptionsRoutes,
   aiRoutes,
   adminDbRoutes,
+  adminOutboxRoutes,
   adminRoutes,
   settingsRoutes,
   customsRoutes,
@@ -202,6 +204,7 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(settingsRoutes, { prefix: "/api/settings" });
   await fastify.register(apiKeysRoutes, { prefix: "/api/settings/api-keys" });
   await fastify.register(adminDbRoutes, { prefix: "/api/admin/db" });
+  await fastify.register(adminOutboxRoutes, { prefix: "/api/admin/outbox" });
   await fastify.register(adminSeedRoutes, { prefix: "/api/admin/seed" });
   await fastify.register(operationsRoutes, { prefix: "/api/operations" });
   await fastify.register(trackingRoutes, { prefix: "/api/tracking" });
