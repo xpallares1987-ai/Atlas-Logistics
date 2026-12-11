@@ -445,7 +445,7 @@ export default function WarehouseTerminalModule() {
           onClick={() => setMode("CROSS_DOCK")}
           className={`min-h-[48px] py-2 px-1 rounded flex flex-col items-center justify-center font-bold text-xs border ${
             mode === "CROSS_DOCK"
-              ? "bg-cyan-600 text-white border-cyan-400 ring-2 ring-cyan-500/40"
+              ? "bg-cyan-700 text-white border-cyan-400 ring-2 ring-cyan-500/40"
               : "bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700"
           }`}
         >
@@ -456,7 +456,7 @@ export default function WarehouseTerminalModule() {
           onClick={() => setMode("PUTAWAY")}
           className={`min-h-[48px] py-2 px-1 rounded flex flex-col items-center justify-center font-bold text-xs border ${
             mode === "PUTAWAY"
-              ? "bg-amber-600 text-white border-amber-400 ring-2 ring-amber-500/40"
+              ? "bg-amber-700 text-white border-amber-400 ring-2 ring-amber-500/40"
               : "bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700"
           }`}
         >
@@ -467,7 +467,7 @@ export default function WarehouseTerminalModule() {
           onClick={() => setMode("PICKING")}
           className={`min-h-[48px] py-2 px-1 rounded flex flex-col items-center justify-center font-bold text-xs border ${
             mode === "PICKING"
-              ? "bg-emerald-600 text-white border-emerald-400 ring-2 ring-emerald-500/40"
+              ? "bg-emerald-700 text-white border-emerald-400 ring-2 ring-emerald-500/40"
               : "bg-zinc-800 text-zinc-300 border-zinc-700 hover:bg-zinc-700"
           }`}
         >
