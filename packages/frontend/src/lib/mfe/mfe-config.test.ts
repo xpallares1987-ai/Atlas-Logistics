@@ -91,6 +91,52 @@ describe("MFE Federation Configuration & Dynamic Resolver", () => {
     expect(mockFetch).not.toHaveBeenCalled();
   });
 
+  it("probeRemoteEndpoint should reject HTTP URLs that only smuggle loopback in the path", async () => {
+    const mockFetch = vi.fn();
+    vi.stubGlobal("fetch", mockFetch);
+
+    // The hostname is evil.example: "127.0.0.1" only appears in the path,
+    // so this must not count as a loopback remote (CWE-20).
+    const result = await probeRemoteEndpoint(
+      "http://evil.example/127.0.0.1/assets/remoteEntry.js",
+      1000,
+    );
+    expect(result).toBe(false);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("probeRemoteEndpoint should reject HTTP URLs that only smuggle localhost in the path", async () => {
+    const mockFetch = vi.fn();
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await probeRemoteEndpoint(
+      "http://evil.example/localhost/assets/remoteEntry.js",
+      1000,
+    );
+    expect(result).toBe(false);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
+  it("probeRemoteEndpoint should allow plain HTTP for a localhost hostname", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    const result = await probeRemoteEndpoint(
+      "http://localhost:5174/assets/remoteEntry.js",
+      1000,
+    );
+    expect(result).toBe(true);
+    expect(mockFetch).toHaveBeenCalledWith(
+      "http://localhost:5174/assets/remoteEntry.js",
+      expect.objectContaining({
+        method: "GET",
+      }),
+    );
+  });
+
   it("probeRemoteEndpoint should allow plain HTTP for loopback remotes", async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: true,

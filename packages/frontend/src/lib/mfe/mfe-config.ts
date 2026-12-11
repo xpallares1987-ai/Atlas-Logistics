@@ -42,30 +42,41 @@ const probeCache = new Map<string, { reachable: boolean; timestamp: number }>();
 const CACHE_TTL_MS = 30000; // 30 seconds
 
 /**
+ * True when a parsed URL hostname is a loopback host. Decided from the
+ * parsed hostname only: a raw-URL substring check would wrongly accept
+ * hosts such as "http://evil.example/127.0.0.1/x.js" as loopback (CWE-20).
+ */
+function isLoopbackHostname(hostname: string): boolean {
+  if (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === "[::1]"
+  ) {
+    return true;
+  }
+  const octets = hostname.split(".");
+  return (
+    octets.length === 4 &&
+    octets[0] === "127" &&
+    octets.slice(1).every((octet) => /^\d{1,3}$/.test(octet))
+  );
+}
+
+/**
  * Checks if a remoteEntry endpoint is reachable within the specified timeout.
  * HTTPS is strictly required for non-local remotes to prevent insecure
- * script loading (CWE-829). Plain HTTP is allowed only for loopback in
- * development, where the MFE dev servers serve without TLS (see ADR 0081).
+ * script loading (CWE-829). Plain HTTP is allowed only to a loopback host
+ * in development, where the MFE dev servers serve without TLS (see
+ * ADR 0081). Loopback is decided from the parsed URL hostname, never from
+ * a substring of the raw URL, so a hostile host cannot smuggle "127.0.0.1"
+ * or "localhost" in its path to bypass the check (CWE-20).
  */
 export async function probeRemoteEndpoint(
   url: string,
   timeoutMs: number = 2000,
 ): Promise<boolean> {
   if (!url || typeof url !== "string") {
-    return false;
-  }
-
-  const isLocalLoopback =
-    url.includes("127.0.0.1") || url.includes("localhost");
-  const isStandaloneEnabled =
-    import.meta.env?.VITE_ENABLE_MFE_STANDALONE === "true";
-  const isDevelopment = import.meta.env?.MODE === "development";
-  const isTest =
-    import.meta.env?.MODE === "test" ||
-    (typeof process !== "undefined" && process.env?.NODE_ENV === "test");
-  // Loopback remotes are only probed when explicitly enabled or in
-  // development; in production a loopback URL would target the end user.
-  if (isLocalLoopback && !isStandaloneEnabled && !isDevelopment && !isTest) {
     return false;
   }
 
@@ -76,11 +87,29 @@ export async function probeRemoteEndpoint(
     probeCache.set(url, { reachable: false, timestamp: Date.now() });
     return false;
   }
-  // Non-loopback remotes must be HTTPS. Loopback in development (or with
-  // standalone mode enabled) may use HTTP, matching the MFE dev servers.
+
+  const isLoopbackHost = isLoopbackHostname(parsed.hostname);
+  const isStandaloneEnabled =
+    import.meta.env?.VITE_ENABLE_MFE_STANDALONE === "true";
+  const isDevelopment = import.meta.env?.MODE === "development";
+  const isTest =
+    import.meta.env?.MODE === "test" ||
+    (typeof process !== "undefined" && process.env?.NODE_ENV === "test");
+  // Plain HTTP is allowed only to a loopback host in development, test or
+  // standalone mode (the MFE dev servers serve without TLS, see ADR 0081).
+  // Every other remote must use HTTPS; any other scheme is rejected.
   const httpLoopbackAllowed =
-    isLocalLoopback && (isDevelopment || isStandaloneEnabled || isTest);
+    parsed.protocol === "http:" &&
+    isLoopbackHost &&
+    (isDevelopment || isStandaloneEnabled || isTest);
   if (parsed.protocol !== "https:" && !httpLoopbackAllowed) {
+    probeCache.set(url, { reachable: false, timestamp: Date.now() });
+    return false;
+  }
+  // Loopback remotes are only probed when explicitly enabled or in
+  // development/test; in production a loopback URL would target the end
+  // user's own machine.
+  if (isLoopbackHost && !isStandaloneEnabled && !isDevelopment && !isTest) {
     probeCache.set(url, { reachable: false, timestamp: Date.now() });
     return false;
   }
