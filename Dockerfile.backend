@@ -3,7 +3,7 @@ ARG PNPM_VERSION=11.5.1
 # ============================================================================
 # STAGE 1: BASE — Minimal dependencies with pnpm setup
 # ============================================================================
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS base
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -17,7 +17,7 @@ ENV npm_config_network_timeout=180000
 ENV npm_config_network_concurrency=4
 
 RUN apk add --no-cache git python3 make g++ && \
-    corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+    npm install -g pnpm@${PNPM_VERSION}
 
 WORKDIR /app
 
@@ -74,7 +74,7 @@ RUN pnpm prune --prod --ignore-scripts && \
 # ============================================================================
 # STAGE 5: PRODUCTION — Lightweight Fastify runtime
 # ============================================================================
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS production
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS production
 
 LABEL maintainer="xpallares1987-ai"
 LABEL version="1.0.0"

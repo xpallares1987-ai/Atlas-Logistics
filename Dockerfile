@@ -10,7 +10,7 @@ ARG BUILDKIT_INLINE_CACHE=1
 # ============================================================================
 # STAGE 1: DEPENDENCIES — Install and cache pnpm dependencies
 # ============================================================================
-FROM node:22-alpine@sha256:1314fb30ec37592d5845e5a160d522c0e680972aa534549940b8d73bde88481a AS dependencies
+FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS dependencies
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
@@ -24,7 +24,7 @@ ENV npm_config_network_timeout=180000
 ENV npm_config_network_concurrency=4
 
 RUN apk add --no-cache git python3 make g++ && \
-    corepack enable && corepack prepare pnpm@${PNPM_VERSION} --activate
+    npm install -g pnpm@${PNPM_VERSION}
 
 WORKDIR /app
 
