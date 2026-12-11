@@ -1,13 +1,37 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "nodeVersion": "24.x",
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "NODE_ENV=production pnpm --filter @atlas/frontend build",
   "outputDirectory": "packages/frontend/dist",
+  "headers": [
+    {
+      "headers": [
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=63072000; includeSubDomains; preload"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ],
+      "source": "/(.*)"
+    }
+  ],
   "rewrites": [
     {
-      "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/index.html",
+      "source": "/(.*)"
     }
   ]
 }

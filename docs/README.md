@@ -81,7 +81,7 @@ docs/
 - [**Enterprise Evolution Plan**](architecture/enterprise_evolution_plan.md) — Strategic roadmap for scaling freight forwarding domains and external integrations.
 - [**Comprehensive System Architecture**](architecture/ARCHITECTURE.md) — Monorepo micro-frontends, Fastify backend architecture, and data isolation.
 
-#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0078)
+#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0081)
 
 | ADR | Title | Status | Date | Domain / Bounded Context | Notes / Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -163,6 +163,7 @@ docs/
 | [**0076**](adr/0076-central-tenant-isolation-guard.md) | Central Tenant Isolation Guard | `Accepted` | 2026-12-03 | Security / Multi-Tenancy / Authorization | Global preHandler refuses requests naming another company's shipment, booking, quote, invoice, document or claim; list endpoints scoped with `scopeByTenant` / `scopeToTenantShipments` and tracked by a shrinking inventory |
 | [**0077**](adr/0077-unified-engine-evaluation-persistence-and-live-entity-binding.md) | Unified Engine Evaluation Persistence & Live Entity Binding | `Accepted` | 2026-12-04 | Persistence / SQLite WAL / Outbox / Live UI | Hybrid `engine_evaluations` polymorphic SQLite WAL ledger, normalized domain lifecycle sync, `/api/engine-evaluations` history API, `sh_demo_01` deterministic seeder, and shared `<EngineContextBar />` across 3 waves |
 | [**0078**](adr/0078-autonomous-road-mobility-package-tachograph-cabotage-engine.md) | Autonomous Road Freight EU Mobility Package I Tachograph, Cabotage Cooling-Off & ERRU Compliance Engine | `Accepted` | 2026-12-04 | Road Freight / EC 561/2006 / Cabotage / ERRU / G2V2 | Multi-day tachograph hours (split 15+30 breaks, 10h extensions, 56h/90h caps, Art. 8(8) in-cab ban), Reg 1072/2009 3-in-7 & 4-day cooling-off lockouts, 8-week return, IMI, ERRU, and ADR 0077 audit persistence |
+| [**0081**](adr/0081-module-federation-remote-urls.md) | Module Federation Remote URLs: Single Env Source and Real Remotes | `Accepted` | 2026-12-11 | Frontend Architecture / Module Federation | Unified VITE_MFE_*_URL remote source, HTTP loopback probing in development only, no-remote fallback in production, Turborepo build hash includes MFE URLs |
 
 
 

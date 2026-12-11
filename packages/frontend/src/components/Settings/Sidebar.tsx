@@ -62,7 +62,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <Button
         variant="ghost"
         onClick={() => void handleSignOut()}
-        className="w-full justify-start gap-3 px-4 py-3 rounded-xl text-sm font-medium text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors h-auto"
+        className="w-full justify-start gap-3 px-4 py-3 rounded-xl text-sm font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 transition-colors h-auto"
       >
         <LogOut className="w-5 h-5" />
         {t("settings.signOut")}

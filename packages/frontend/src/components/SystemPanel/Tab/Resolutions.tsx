@@ -101,7 +101,7 @@ export function Resolutions({
           size="sm"
           onClick={() => onSemanticSearch(notes, noteSearch)}
           disabled={isSearchingSemantic}
-          className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-4 rounded-2xl flex items-center gap-1.5 shrink-0"
+          className="bg-emerald-700 hover:bg-emerald-600 text-white text-xs font-bold px-4 rounded-2xl flex items-center gap-1.5 shrink-0"
         >
           <Sparkles size={14} />
           {isSearchingSemantic
@@ -174,7 +174,7 @@ export function Resolutions({
                   {note.category}
                 </span>
                 {note.isSystemDefault && (
-                  <span className="text-[10px] text-slate-500 font-medium">
+                  <span className="text-[10px] text-slate-400 font-medium">
                     System Protocol
                   </span>
                 )}
@@ -189,7 +189,7 @@ export function Resolutions({
               <div className="pt-2 border-t border-slate-800 flex justify-end">
                 <button
                   onClick={() => onDeleteNote(note.id)}
-                  className="text-slate-500 hover:text-red-400 text-xs flex items-center gap-1 transition-colors"
+                  className="text-slate-400 hover:text-red-400 text-xs flex items-center gap-1 transition-colors"
                   title="Delete custom note"
                 >
                   <Trash2 size={14} />

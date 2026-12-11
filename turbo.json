@@ -4,6 +4,20 @@
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
+      // Build inputs: Vite inlines these variables into the frontend bundle,
+      // so a change must invalidate the cached build (see ADR 0081 §4).
+      "env": [
+        "VITE_API_URL",
+        "VITE_BASE_PATH",
+        "VITE_CARTO_API_KEY",
+        "CARTO_API_KEY",
+        "VITE_MFE_DASHBOARD_URL",
+        "VITE_MFE_WAREHOUSE_URL",
+        "VITE_MFE_RATES_URL",
+        "VITE_ENABLE_MFE_STANDALONE",
+        "FRONTEND_PORT",
+        "VITE_PORT"
+      ],
       "outputs": ["dist/**", "build/**", "!-node_modules"]
     },
     "@atlas/ui#build": {

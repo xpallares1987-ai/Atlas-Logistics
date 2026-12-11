@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 @source "../src";
 @source "../../ui/src";
 @source "../../rate-comparer/src";

@@ -45,8 +45,15 @@ export function Header({
       {/* Role Simulator Badge */}
       {isAdmin && (
         <div className="flex items-center gap-2 bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
-          <span className="text-slate-400 font-medium">RBAC Preview:</span>
+          <label
+            htmlFor="rbac-preview-select"
+            className="text-slate-400 font-medium"
+          >
+            RBAC Preview:
+          </label>
           <select
+            id="rbac-preview-select"
+            aria-label="RBAC Preview Role"
             value={simulatedRole}
             onChange={(e) => onSimulatedRoleChange(e.target.value)}
             className="bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs text-indigo-400 font-bold"

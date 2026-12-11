@@ -187,7 +187,7 @@ export default function CustomerPortalModule() {
 
             <Button
               onClick={() => setIsQuoteModalOpen(true)}
-              className="w-full md:w-auto px-6 py-3 bg-emerald-500 hover:bg-emerald-400 text-white font-bold rounded-xl shadow-lg shadow-emerald-500/20 whitespace-nowrap"
+              className="w-full md:w-auto px-6 py-3 bg-emerald-700 hover:bg-emerald-600 text-white font-bold rounded-xl shadow-lg shadow-emerald-700/20 whitespace-nowrap"
             >
               <PlusCircle className="w-5 h-5 mr-2" />
               Get Instant Quote
