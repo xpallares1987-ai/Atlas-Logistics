@@ -85,7 +85,7 @@ To inspect or update the ruleset configuration, run the following GitHub CLI com
 
 ### 6.1. Inspect Active Ruleset Definition
 ```powershell
-$env:GITHUB_TOKEN=""; gh api repos/xpallares1987-ai/Atlas-Logistics/rulesets/26896465
+gh api repos/xpallares1987-ai/Atlas-Logistics/rulesets/26896465
 ```
 
 ### 6.2. Test Branch Protection Enforcement
