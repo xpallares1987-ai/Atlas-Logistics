@@ -187,7 +187,8 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha,scope=${{ matrix.image-suffix }}
-          cache-to: type=gha,mode=min,scope=${{ matrix.image-suffix }}
+          # Chained workflow_run jobs receive Cache mode: read; ci.yml already populates this GHA cache scope.
+          cache-to: ${{ github.event_name != 'workflow_run' && format('type=gha,mode=min,scope={0}', matrix.image-suffix) || '' }}
           build-args: |
             NODE_VERSION=26
             PNPM_VERSION=11.5.1
