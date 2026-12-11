@@ -4,12 +4,22 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_run:
+    workflows: ["Release"]
+    types:
+      - completed
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       force_rebuild:
         description: 'Force rebuild ignoring cache'
         required: false
         default: 'false'
+
+concurrency:
+  group: container-release-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
@@ -25,20 +35,87 @@ permissions:
 
 jobs:
   prepare:
-    name: Prepare Dynamic Image Namespace
+    name: Prepare Release Context & Image Namespace
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     permissions:
       contents: read
     outputs:
       image_repo: ${{ steps.repo.outputs.image_repo }}
+      should_run: ${{ steps.release_ref.outputs.should_run }}
+      checkout_ref: ${{ steps.release_ref.outputs.checkout_ref }}
+      verify_tag: ${{ steps.release_ref.outputs.verify_tag }}
+      is_semver: ${{ steps.release_ref.outputs.is_semver }}
+      is_stable_semver: ${{ steps.release_ref.outputs.is_stable_semver }}
+      semver_full: ${{ steps.release_ref.outputs.semver_full }}
+      semver_minor: ${{ steps.release_ref.outputs.semver_minor }}
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
       - id: repo
         run: echo "image_repo=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve release tag
+        id: release_ref
+        run: |
+          git fetch --tags --force
+
+          EVENT_NAME="${{ github.event_name }}"
+          REF_NAME="${{ github.ref_name }}"
+          TAG=""
+
+          if [ "$EVENT_NAME" = "workflow_run" ]; then
+            TAG=$(git tag --points-at HEAD --list 'v*' | sort -V | tail -n 1)
+            if [ -z "$TAG" ]; then
+              echo "No v* release tag points at HEAD; skipping container build for no-op Release run."
+              echo "should_run=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            VERIFY_TAG="$TAG"
+            CHECKOUT_REF="refs/tags/$TAG"
+          elif [ "$EVENT_NAME" = "push" ]; then
+            VERIFY_TAG="$REF_NAME"
+            CHECKOUT_REF="${{ github.ref }}"
+          else
+            VERIFY_TAG="$REF_NAME"
+            CHECKOUT_REF="${{ github.ref }}"
+          fi
+
+          IS_SEMVER="false"
+          IS_STABLE_SEMVER="false"
+          SEMVER_FULL=""
+          SEMVER_MINOR=""
+
+          if [[ "$VERIFY_TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-.+)?$ ]]; then
+            IS_SEMVER="true"
+            SEMVER_FULL="${VERIFY_TAG#v}"
+            if [ -z "${BASH_REMATCH[4]}" ]; then
+              IS_STABLE_SEMVER="true"
+              SEMVER_MINOR="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+            fi
+          fi
+
+          {
+            echo "should_run=true"
+            echo "checkout_ref=$CHECKOUT_REF"
+            echo "verify_tag=$VERIFY_TAG"
+            echo "is_semver=$IS_SEMVER"
+            echo "is_stable_semver=$IS_STABLE_SEMVER"
+            echo "semver_full=$SEMVER_FULL"
+            echo "semver_minor=$SEMVER_MINOR"
+          } >> "$GITHUB_OUTPUT"
 
   build-and-push:
     name: Build & Push ${{ matrix.image-suffix }} Image
     needs: prepare
+    if: ${{ needs.prepare.outputs.should_run == 'true' }}
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -63,7 +140,9 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ needs.prepare.outputs.checkout_ref }}
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Free up disk space
         run: |
@@ -91,12 +170,11 @@ jobs:
         with:
           images: ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_repo }}/atlas-${{ matrix.image-suffix }}
           tags: |
-            type=ref,event=branch
-            type=sha,prefix={{branch}}-
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable={{is_default_branch}}
-            type=raw,value=${{ github.ref_name }}
+            type=raw,value=${{ needs.prepare.outputs.verify_tag }}
+            type=raw,value=${{ needs.prepare.outputs.semver_full }},enable=${{ needs.prepare.outputs.is_semver == 'true' }}
+            type=raw,value=${{ needs.prepare.outputs.semver_minor }},enable=${{ needs.prepare.outputs.is_stable_semver == 'true' }}
+            type=raw,value=latest,enable=${{ needs.prepare.outputs.is_stable_semver == 'true' || github.event_name == 'workflow_dispatch' }}
+            type=sha,prefix=${{ needs.prepare.outputs.verify_tag }}-,enable=${{ needs.prepare.outputs.is_semver != 'true' }}
 
       - name: Build and push image
         id: build
@@ -111,7 +189,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.image-suffix }}
           cache-to: type=gha,mode=min,scope=${{ matrix.image-suffix }}
           build-args: |
-            NODE_VERSION=22
+            NODE_VERSION=26
             PNPM_VERSION=11.5.1
             BUILDKIT_INLINE_CACHE=1
           network: host
@@ -125,8 +203,8 @@ jobs:
 
       - name: Verify image pull
         run: |
-          docker pull ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_repo }}/atlas-${{ matrix.image-suffix }}:${{ github.ref_name }}
-          docker inspect ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_repo }}/atlas-${{ matrix.image-suffix }}:${{ github.ref_name }}
+          docker pull ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_repo }}/atlas-${{ matrix.image-suffix }}:${{ needs.prepare.outputs.verify_tag }}
+          docker inspect ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_repo }}/atlas-${{ matrix.image-suffix }}:${{ needs.prepare.outputs.verify_tag }}
 
       - name: Upload build error logs
         if: failure()
@@ -140,7 +218,8 @@ jobs:
     name: Trivy Security Scan (${{ matrix.image-suffix }})
     needs: [prepare, build-and-push]
     runs-on: ubuntu-24.04
-    if: success()
+    timeout-minutes: 15
+    if: ${{ needs.prepare.outputs.should_run == 'true' && needs.build-and-push.result == 'success' }}
     permissions:
       contents: read
       packages: read
@@ -155,7 +234,7 @@ jobs:
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_repo }}/atlas-${{ matrix.image-suffix }}:${{ github.ref_name }}
+          image-ref: ${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_repo }}/atlas-${{ matrix.image-suffix }}:${{ needs.prepare.outputs.verify_tag }}
           format: 'sarif'
           output: 'trivy-results-${{ matrix.image-suffix }}.sarif'
           severity: 'CRITICAL,HIGH'
@@ -180,6 +259,7 @@ jobs:
           cat << 'EOF' >> $GITHUB_STEP_SUMMARY
           ### 📦 Container Release & Security Audit Results
           - **Dynamic Namespace**: `${{ env.REGISTRY }}/${{ needs.prepare.outputs.image_repo }}`
-          - **Build & Push Status**: ${{ needs.build-and-push.result == 'success' && '✅ Success' || '❌ Failed' }}
-          - **Trivy Vulnerability Scan & SARIF Upload**: ${{ needs.security-scan.result == 'success' && '✅ Clean / Processed' || '⚠️ Completed with warnings' }}
+          - **Resolved Release Tag**: `${{ needs.prepare.outputs.verify_tag || 'none (skipped)' }}`
+          - **Build & Push Status**: ${{ needs.prepare.outputs.should_run != 'true' && '⏭️ Skipped (no new release tag)' || (needs.build-and-push.result == 'success' && '✅ Success' || '❌ Failed') }}
+          - **Trivy Vulnerability Scan & SARIF Upload**: ${{ needs.prepare.outputs.should_run != 'true' && '⏭️ Skipped' || (needs.security-scan.result == 'success' && '✅ Clean / Processed' || '⚠️ Completed with warnings') }}
           EOF
