@@ -9,10 +9,10 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
-import Fastify, { type FastifyInstance } from "fastify";
 import jwt from "jsonwebtoken";
 import crypto from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
+import app from "../src/app.js";
 import { db } from "../src/db/index.js";
 import { companies, addresses, addressTypes } from "../src/db/schema/core.js";
 import { quotes } from "../src/db/schema/pricing.js";
@@ -36,11 +36,7 @@ import {
   scmInboxProcessedMessages,
 } from "../src/db/schema/scm_foundation.js";
 import { getJWTConfig } from "../src/config/jwt.js";
-import { authMiddleware } from "../src/middleware/auth.js";
-import {
-  tenancyPlugin,
-  getOperatorCompanyId,
-} from "../src/lib/tenancy/index.js";
+import { getOperatorCompanyId } from "../src/lib/tenancy/index.js";
 import { outboxBus } from "../src/scm/kernel/outbox-bus.js";
 import { bootstrapOperationalSubscribers } from "../src/scm/kernel/bootstrap-subscribers.js";
 import {
@@ -51,10 +47,6 @@ import {
 } from "../src/services/lifecycle/operational-lifecycle-guard.js";
 import { handleBookingConfirmedDraftProvisioning } from "../src/services/lifecycle/booking-confirmed-draft.subscriber.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../src/scm/kernel/primitives.js";
-import quotesRoutes from "../src/routes/quotes.routes.js";
-import bookingsRoutes from "../src/routes/bookings.routes.js";
-import customsBrokerageRoutes from "../src/routes/customs/customs-brokerage.routes.js";
-import shipmentLifecycleRoutes from "../src/routes/shipments/lifecycle.routes.js";
 
 function signToken(payload: {
   id: string;
@@ -75,7 +67,6 @@ describe("ADR 0082 Wave 2 — Commercial-to-Execution Lifecycle Cohesion", () =>
   const poId = `po_w2_${suffix}`;
   const poLineId = `pol_w2_${suffix}`;
 
-  let app: FastifyInstance;
   let salesTokenA: string;
   let opsTokenA: string;
   let customsTokenA: string;
@@ -237,21 +228,10 @@ describe("ADR 0082 Wave 2 — Commercial-to-Execution Lifecycle Cohesion", () =>
       companyId: operatorCompanyId,
     });
 
-    app = Fastify();
-    app.addHook("preHandler", authMiddleware);
-    await app.register(tenancyPlugin);
-    await app.register(quotesRoutes, { prefix: "/api/quotes" });
-    await app.register(bookingsRoutes, { prefix: "/api/bookings" });
-    await app.register(customsBrokerageRoutes, {
-      prefix: "/api/customs/brokerage",
-    });
-    await app.register(shipmentLifecycleRoutes, { prefix: "/api/shipments" });
     await app.ready();
-  });
+  }, 60_000);
 
   afterAll(async () => {
-    if (app) await app.close();
-
     // Clean up in FK-safe reverse order
     if (createdClearanceId) {
       await db
