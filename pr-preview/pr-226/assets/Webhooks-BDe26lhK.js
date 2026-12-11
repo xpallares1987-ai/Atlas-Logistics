@@ -1,1 +1,0 @@
-export{t as Webhooks,t as default}from"./Webhooks-C0docSJ_.js";
