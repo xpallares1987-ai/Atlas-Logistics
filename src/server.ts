@@ -24,6 +24,8 @@ import { initPubSub } from "./services/pubsub.service.js";
 import { loadSecrets } from "./config/secrets.js";
 import { logger } from "./config/logger.js";
 import { connectRedis } from "./config/redis.js";
+import { bootstrapOperationalSubscribers } from "./scm/kernel/bootstrap-subscribers.js";
+import { outboxRelayScheduler } from "./scm/kernel/outbox-relay-scheduler.js";
 
 const PORT = parseInt(
   process.env.PORT ||
@@ -98,6 +100,15 @@ async function bootstrap() {
   await connectRedis();
 
   await initPubSub();
+
+  // Bootstrap unified SCM + SSE outbox subscribers and in-process relay scheduler (ADR 0082)
+  bootstrapOperationalSubscribers();
+  if (process.env.ATLAS_DISABLE_OUTBOX_RELAY !== "true") {
+    outboxRelayScheduler.start();
+    app.addHook("onClose", async () => {
+      await outboxRelayScheduler.stop();
+    });
+  }
 
   try {
     await app.listen({ port: PORT, host: "0.0.0.0" });

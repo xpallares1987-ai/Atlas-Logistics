@@ -4,6 +4,7 @@ import {
   integer,
   real,
   check,
+  index,
 } from "drizzle-orm/sqlite-core";
 import { sql } from "drizzle-orm";
 import { commonAuditFields } from "./_common.js";
@@ -102,6 +103,18 @@ export const rateTiers = sqliteTable("rate_tiers", {
   ...commonAuditFields,
 });
 
+export interface LockedQuoteRateSnapshot {
+  quoteId: string;
+  quoteNumber: string;
+  equipment: string;
+  buyRateTotalCents: number;
+  sellMarginCents: number;
+  sellRateTotalCents: number;
+  currency?: string;
+  validTo: string;
+  lockedAt: string;
+}
+
 export const quotes = sqliteTable(
   "quotes",
   {
@@ -119,8 +132,13 @@ export const quotes = sqliteTable(
     buyRateTotalCents: integer("buy_rate_total_cents").notNull(),
     sellMarginCents: integer("sell_margin_cents").notNull(),
     sellRateTotalCents: integer("sell_rate_total_cents").notNull(),
-    status: text("status").notNull().default("DRAFT"), // DRAFT, SENT, ACCEPTED, REJECTED, EXPIRED
+    status: text("status").notNull().default("DRAFT"), // DRAFT, SENT, ACCEPTED, CONVERTED, REJECTED, EXPIRED
     validTo: integer("valid_to", { mode: "timestamp" }).notNull(),
+    convertedBookingId: text("converted_booking_id"),
+    convertedAt: integer("converted_at", { mode: "timestamp" }),
+    lockedRateSnapshotJson: text("locked_rate_snapshot_json", {
+      mode: "json",
+    }).$type<LockedQuoteRateSnapshot>(),
     createdBy: text("created_by").references(() => users.id),
     ...commonAuditFields,
   },
@@ -132,6 +150,9 @@ export const quotes = sqliteTable(
     buyAmountCheck: check(
       "quotes_buy_amount_check",
       sql`${table.buyRateTotalCents} >= 0`,
+    ),
+    convertedBookingIdx: index("idx_quotes_converted_booking_id").on(
+      table.convertedBookingId,
     ),
   }),
 );

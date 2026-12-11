@@ -21,7 +21,7 @@ import {
   tradeCreditInstruments,
   tradeDiscrepancies,
 } from "../db/schema/trade_finance.js";
-import { outboxStreamBus } from "../events/outbox-stream.bus.js";
+import { outboxBus } from "../scm/kernel/outbox-bus.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
 import {
   translateMt103ToPain001Xml,
@@ -190,7 +190,7 @@ export class SwiftIso20022Service {
     await db.insert(bankingTransmissions).values(transmissionRecord);
 
     // 5. Publish to Transactional Outbox
-    await outboxStreamBus.publish({
+    await outboxBus.publish({
       eventType: "financial.banking.payment_initiated",
       aggregateType: "banking_transmission",
       aggregateId: transmissionRecord.id,
@@ -328,7 +328,7 @@ export class SwiftIso20022Service {
       .where(eq(cbamCertificateInventory.id, lot.id));
 
     // 5. Publish to Outbox
-    await outboxStreamBus.publish({
+    await outboxBus.publish({
       eventType: "financial.iso20022.cbam_payment_initiated.v1",
       aggregateType: "banking_transmission",
       aggregateId: transmissionId,
@@ -454,7 +454,7 @@ export class SwiftIso20022Service {
       .where(eq(fuelEuPenaltiesLedger.id, penalty.id));
 
     // 5. Publish to Outbox
-    await outboxStreamBus.publish({
+    await outboxBus.publish({
       eventType: "financial.iso20022.fueleu_payment_initiated.v1",
       aggregateType: "banking_transmission",
       aggregateId: transmissionId,
@@ -626,7 +626,7 @@ export class SwiftIso20022Service {
       .where(eq(tradeCreditInstruments.id, instrument.id));
 
     // 7. Dispatch Outbox Event
-    await outboxStreamBus.publish({
+    await outboxBus.publish({
       eventType: "financial.iso20022.trade_credit_honoured.v1",
       aggregateType: "trade_credit_instrument",
       aggregateId: instrument.id,
@@ -785,7 +785,7 @@ export class SwiftIso20022Service {
     }
 
     // Publish reconciliation outbox event
-    await outboxStreamBus.publish({
+    await outboxBus.publish({
       eventType: "financial.banking.statement_reconciled",
       aggregateType: "bank_statement",
       aggregateId: parsed.statementId || parsed.messageId,

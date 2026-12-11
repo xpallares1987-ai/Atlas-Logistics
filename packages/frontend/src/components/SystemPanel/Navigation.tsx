@@ -13,6 +13,7 @@ import {
   Server,
   Key,
   BellRing,
+  Activity,
 } from "lucide-react";
 import type { SystemSubTab } from "../../types/system-panel.types";
 
@@ -93,6 +94,18 @@ export function Navigation({
       >
         <Server size={15} />
         <span>Platform Governance (CQRS)</span>
+      </button>
+
+      <button
+        onClick={() => onTabChange("OUTBOX_DLQ")}
+        className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all ${
+          activeSubTab === "OUTBOX_DLQ"
+            ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/30"
+            : "text-slate-400 hover:text-white"
+        }`}
+      >
+        <Activity size={15} />
+        <span>Outbox &amp; DLQ</span>
       </button>
 
       <button

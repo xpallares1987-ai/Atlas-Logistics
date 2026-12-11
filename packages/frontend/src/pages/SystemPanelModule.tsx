@@ -34,6 +34,9 @@ const IntegrationsTab = lazy(
 const ControlPlaneTab = lazy(
   () => import("../components/SystemPanel/Tab/ControlPlane"),
 );
+const OutboxDlqTab = lazy(
+  () => import("../components/SystemPanel/Tab/OutboxDlq"),
+);
 const SecurityVaultTab = lazy(
   () => import("../components/SystemPanel/Tab/SecurityVault"),
 );
@@ -264,6 +267,12 @@ export default function SystemPanelModule() {
             rebuildSuccess={rebuildSuccess}
             onRebuildProjections={() => void handleRebuildProjections()}
           />
+        </Suspense>
+      )}
+
+      {activeSubTab === "OUTBOX_DLQ" && (
+        <Suspense fallback={<TabSkeleton />}>
+          <OutboxDlqTab isAdmin={isAdmin} />
         </Suspense>
       )}
 

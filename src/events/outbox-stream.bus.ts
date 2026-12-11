@@ -1,8 +1,11 @@
 /**
  * @file outbox-stream.bus.ts
- * @description Outbox Event Bus Stream Adapter & Idempotent Consumer for SQLite WAL transactional outbox.
+ * @description Legacy Outbox Event Bus Stream Adapter & Idempotent Consumer for SQLite WAL transactional outbox.
+ * @deprecated Per ADR 0082, all domain publishers must use `outboxBus` from `src/scm/kernel/outbox-bus.ts`
+ * backed by `OutboxRelayScheduler`. Kept for backward compatibility with existing ADR 0040 unit tests.
  * @module @atlas/events/outbox-stream
  * @see {@link docs/adr/0040-financial-settlement-automated-clearing-and-outbox-event-bus.md}
+ * @see {@link docs/adr/0082-unified-operational-cohesion-event-backbone.md}
  */
 
 import { EventEmitter } from "node:events";

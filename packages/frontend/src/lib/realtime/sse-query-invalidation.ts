@@ -1,0 +1,213 @@
+/**
+ * @file sse-query-invalidation.ts
+ * @description Maps incoming Server-Sent Events (SSE) domain event envelopes to targeted
+ * TanStack Query cache invalidation keys, coalesced over a short debounce window (ADR 0082).
+ * @module @atlas/frontend/lib/realtime/sse-query-invalidation
+ * @see {@link docs/adr/0082-unified-operational-cohesion-event-backbone.md}
+ */
+
+import type { QueryClient } from "@tanstack/react-query";
+
+// ============================================================================
+// 1. TYPES
+// ============================================================================
+
+export interface SseDomainEventPayload {
+  id?: string;
+  type?: string;
+  eventType?: string;
+  aggregateType?: string;
+  aggregateId?: string;
+  shipmentId?: string;
+  producerContext?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface DebouncedQueryInvalidator {
+  enqueueEvent: (event: SseDomainEventPayload) => void;
+  flush: () => void;
+  dispose: () => void;
+}
+
+// ============================================================================
+// 2. EVENT-TO-QUERY-KEY RESOLUTION
+// ============================================================================
+
+function pushUnique(
+  target: Array<readonly string[]>,
+  seen: Set<string>,
+  key: readonly string[],
+): void {
+  const sig = JSON.stringify(key);
+  if (!seen.has(sig)) {
+    seen.add(sig);
+    target.push(key);
+  }
+}
+
+/**
+ * Resolves the minimal set of React Query key prefixes to invalidate for a live SSE event.
+ */
+export function resolveInvalidationQueryKeys(
+  event: SseDomainEventPayload,
+): ReadonlyArray<readonly string[]> {
+  const rawType = (event.eventType || event.type || "").trim();
+  const normalized = rawType.toLowerCase();
+  const aggregateType = (event.aggregateType || "").toLowerCase();
+  const shipmentId =
+    typeof event.shipmentId === "string" && event.shipmentId.trim().length > 0
+      ? event.shipmentId.trim()
+      : undefined;
+
+  if (!normalized || normalized === "connected" || normalized === "heartbeat") {
+    return [];
+  }
+
+  const keys: Array<readonly string[]> = [];
+  const seen = new Set<string>();
+
+  if (normalized.includes("quote") || aggregateType.includes("quote")) {
+    pushUnique(keys, seen, ["quotes"]);
+    pushUnique(keys, seen, ["/api/quotes"]);
+    pushUnique(keys, seen, ["cockpit"]);
+  }
+
+  if (normalized.includes("booking") || aggregateType.includes("booking")) {
+    pushUnique(keys, seen, ["bookings"]);
+    pushUnique(keys, seen, ["/api/bookings"]);
+    pushUnique(keys, seen, ["cockpit"]);
+  }
+
+  if (
+    normalized.includes("po.") ||
+    normalized.includes("purchase_order") ||
+    normalized.includes("purchaseorder") ||
+    aggregateType.includes("purchase_order")
+  ) {
+    pushUnique(keys, seen, ["purchase-orders"]);
+    pushUnique(keys, seen, ["/api/scm/purchase-orders"]);
+    pushUnique(keys, seen, ["bookings"]);
+    pushUnique(keys, seen, ["/api/bookings"]);
+  }
+
+  if (
+    normalized.includes("shipment") ||
+    normalized.includes("milestone") ||
+    normalized.includes("tracking") ||
+    aggregateType.includes("shipment")
+  ) {
+    pushUnique(keys, seen, ["shipments"]);
+    pushUnique(keys, seen, ["/api/shipments"]);
+    pushUnique(keys, seen, ["/api/scm/v1/shipments-360"]);
+    pushUnique(keys, seen, ["cockpit"]);
+    pushUnique(keys, seen, ["clientShipments"]);
+  }
+
+  if (normalized.includes("customs") || aggregateType.includes("customs")) {
+    pushUnique(keys, seen, ["customs"]);
+    pushUnique(keys, seen, ["/api/customs-declarations"]);
+    pushUnique(keys, seen, ["shipments"]);
+    pushUnique(keys, seen, ["clientShipments"]);
+    pushUnique(keys, seen, ["cockpit"]);
+  }
+
+  if (
+    normalized.includes("exception") ||
+    normalized.includes("disruption") ||
+    normalized.includes("incident") ||
+    normalized.includes("sla") ||
+    aggregateType.includes("exception")
+  ) {
+    pushUnique(keys, seen, ["exceptions"]);
+    pushUnique(keys, seen, ["/api/shipments/exceptions"]);
+    pushUnique(keys, seen, ["cockpit"]);
+    pushUnique(keys, seen, ["clientShipments"]);
+  }
+
+  if (
+    normalized.includes("invoice") ||
+    normalized.includes("billing") ||
+    normalized.includes("financial") ||
+    normalized.includes("iso20022") ||
+    normalized.includes("banking") ||
+    normalized.includes("settlement") ||
+    aggregateType.includes("invoice") ||
+    aggregateType.includes("banking")
+  ) {
+    pushUnique(keys, seen, ["invoices"]);
+    pushUnique(keys, seen, ["/api/invoices"]);
+    pushUnique(keys, seen, ["iso20022-transmissions"]);
+    pushUnique(keys, seen, ["iso20022-statements"]);
+    pushUnique(keys, seen, ["agent-settlements"]);
+    pushUnique(keys, seen, ["cockpit"]);
+  }
+
+  if (normalized.includes("external_data")) {
+    pushUnique(keys, seen, ["external-governance"]);
+  }
+
+  if (normalized.includes("outbox") || normalized.includes("dlq")) {
+    pushUnique(keys, seen, ["outbox-dlq"]);
+    pushUnique(keys, seen, ["outbox-summary"]);
+  }
+
+  if (shipmentId) {
+    pushUnique(keys, seen, ["shipment-360", shipmentId]);
+    pushUnique(keys, seen, ["shipmentDocuments", shipmentId]);
+  }
+
+  return keys;
+}
+
+// ============================================================================
+// 3. DEBOUNCED INVALIDATION COALESCER
+// ============================================================================
+
+/**
+ * Coalesces bursts of SSE events within `windowMs` into deduplicated `invalidateQueries` calls.
+ */
+export function createDebouncedQueryInvalidator(
+  queryClient: QueryClient,
+  windowMs = 250,
+): DebouncedQueryInvalidator {
+  const pending = new Map<string, readonly string[]>();
+  let timer: ReturnType<typeof setTimeout> | null = null;
+
+  const flush = (): void => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    if (pending.size === 0) return;
+
+    const batch = Array.from(pending.values());
+    pending.clear();
+
+    for (const queryKey of batch) {
+      void queryClient.invalidateQueries({ queryKey });
+    }
+  };
+
+  const enqueueEvent = (event: SseDomainEventPayload): void => {
+    const keys = resolveInvalidationQueryKeys(event);
+    if (keys.length === 0) return;
+
+    for (const key of keys) {
+      pending.set(JSON.stringify(key), key);
+    }
+
+    if (!timer) {
+      timer = setTimeout(flush, windowMs);
+    }
+  };
+
+  const dispose = (): void => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    pending.clear();
+  };
+
+  return { enqueueEvent, flush, dispose };
+}

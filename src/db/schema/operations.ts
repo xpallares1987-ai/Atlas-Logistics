@@ -6,7 +6,7 @@ import {
   index,
 } from "drizzle-orm/sqlite-core";
 import { commonAuditFields } from "./_common.js";
-import { lanes } from "./pricing.js";
+import { lanes, quotes } from "./pricing.js";
 import { locations, companies, users, addresses } from "./core.js";
 
 export const routeSegments = sqliteTable("route_segments", {
@@ -180,41 +180,54 @@ export const customsDeclarations = sqliteTable(
   }),
 );
 
-export const bookings = sqliteTable("bookings", {
-  id: text("id").primaryKey(),
-  referenceNumber: text("reference_number"),
-  customerId: text("customer_id")
-    .notNull()
-    .references(() => companies.id),
-  status: text("status").notNull().default("Pending"), // Pending, Confirmed, Rejected, Cancelled
-  origin: text("origin"),
-  destination: text("destination"),
-  serviceType: text("service_type"), // FCL, LCL, AIR, ROAD
-  equipment: text("equipment"),
-  vessel: text("vessel"),
-  voyage: text("voyage"),
-  cargoDetails: text("cargo_details"), // JSON string
-  estimatedDeparture: integer("estimated_departure", { mode: "timestamp" }),
+export const bookings = sqliteTable(
+  "bookings",
+  {
+    id: text("id").primaryKey(),
+    referenceNumber: text("reference_number"),
+    customerId: text("customer_id")
+      .notNull()
+      .references(() => companies.id),
+    quoteId: text("quote_id").references(() => quotes.id, {
+      onDelete: "restrict",
+    }),
+    shipmentId: text("shipment_id").references(() => shipments.id, {
+      onDelete: "restrict",
+    }),
+    status: text("status").notNull().default("Pending"), // Pending, Confirmed, Rejected, Cancelled
+    origin: text("origin"),
+    destination: text("destination"),
+    serviceType: text("service_type"), // FCL, LCL, AIR, ROAD
+    equipment: text("equipment"),
+    vessel: text("vessel"),
+    voyage: text("voyage"),
+    cargoDetails: text("cargo_details"), // JSON string
+    estimatedDeparture: integer("estimated_departure", { mode: "timestamp" }),
 
-  // B/L Party foreign keys to Addresses Hub
-  shipperAddressId: text("shipper_address_id").references(() => addresses.id),
-  consigneeAddressId: text("consignee_address_id").references(
-    () => addresses.id,
-  ),
-  notifyAddressId: text("notify_address_id").references(() => addresses.id),
-  dischargeAgentAddressId: text("discharge_agent_address_id").references(
-    () => addresses.id,
-  ),
+    // B/L Party foreign keys to Addresses Hub
+    shipperAddressId: text("shipper_address_id").references(() => addresses.id),
+    consigneeAddressId: text("consignee_address_id").references(
+      () => addresses.id,
+    ),
+    notifyAddressId: text("notify_address_id").references(() => addresses.id),
+    dischargeAgentAddressId: text("discharge_agent_address_id").references(
+      () => addresses.id,
+    ),
 
-  // Negotiable B/L Options
-  isToOrder: integer("is_to_order", { mode: "boolean" }).default(false),
-  orderOf: text("order_of"),
+    // Negotiable B/L Options
+    isToOrder: integer("is_to_order", { mode: "boolean" }).default(false),
+    orderOf: text("order_of"),
 
-  // Immutable Canonical B/L Parties Snapshot (BIMCO / FIATA / DCSA)
-  blPartiesSnapshot: text("bl_parties_snapshot", { mode: "json" }),
+    // Immutable Canonical B/L Parties Snapshot (BIMCO / FIATA / DCSA)
+    blPartiesSnapshot: text("bl_parties_snapshot", { mode: "json" }),
 
-  ...commonAuditFields,
-});
+    ...commonAuditFields,
+  },
+  (table) => ({
+    quoteIdx: index("idx_bookings_quote_id").on(table.quoteId),
+    shipmentIdx: index("idx_bookings_shipment_id").on(table.shipmentId),
+  }),
+);
 
 export const demurrageAlerts = sqliteTable("demurrage_alerts", {
   id: text("id").primaryKey(),

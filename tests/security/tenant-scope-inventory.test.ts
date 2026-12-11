@@ -49,6 +49,7 @@ const NO_TENANT_DATA: Readonly<Record<string, string>> = {
     "stateless calculator over the request body and built-in reference data",
   "src/routes/admin.routes.ts": "ADMIN-only plugin hook",
   "src/routes/admin-db.routes.ts": "ADMIN-only plugin hook",
+  "src/routes/admin-outbox.routes.ts": "ADMIN-only plugin hook",
   "src/routes/admin-seed.routes.ts": "ADMIN-only plugin hook (outside tests)",
   "src/routes/health.routes.ts": "liveness and readiness probes",
   "src/routes/auth.routes.ts": "the caller's own identity and sessions",
