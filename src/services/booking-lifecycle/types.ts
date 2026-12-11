@@ -122,6 +122,7 @@ export interface CreateBookingInput {
   referenceNumber?: string;
   bookingReference?: string;
   customerId?: string;
+  quoteId?: string | null;
   customerName?: string;
   consigneeName?: string;
   origin: string;

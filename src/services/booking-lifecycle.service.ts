@@ -143,6 +143,7 @@ export async function createBookingRequest(input: CreateBookingInput) {
       id,
       referenceNumber,
       customerId,
+      quoteId: input.quoteId || null,
       status: input.status || "PENDING",
       origin: input.origin || "CNSHA",
       destination: input.destination || "ESBCN",

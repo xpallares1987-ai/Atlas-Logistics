@@ -43,6 +43,7 @@ import {
   ExecuteActionModal,
   RaiseExceptionModal,
 } from "../components/Shipment/index";
+import { LifecycleStepper } from "../components/Lifecycle";
 
 export default function ShipmentWorkspace360Module() {
   const {
@@ -233,6 +234,9 @@ export default function ShipmentWorkspace360Module() {
                 shipmentDetail={shipmentDetail}
                 healthBadge={getHealthBadge(shipmentDetail.health)}
               />
+
+              {/* Unified End-to-End Lifecycle Chain (ADR 0082) */}
+              <LifecycleStepper shipmentId={selectedShipmentId} />
 
               {/* Navigation Tabs (7 Perspectives) */}
               <ShipmentNavigationTabs

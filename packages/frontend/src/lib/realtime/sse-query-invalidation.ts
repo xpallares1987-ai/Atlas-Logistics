@@ -153,6 +153,7 @@ export function resolveInvalidationQueryKeys(
 
   if (shipmentId) {
     pushUnique(keys, seen, ["shipment-360", shipmentId]);
+    pushUnique(keys, seen, ["shipment-lifecycle", shipmentId]);
     pushUnique(keys, seen, ["shipmentDocuments", shipmentId]);
   }
 

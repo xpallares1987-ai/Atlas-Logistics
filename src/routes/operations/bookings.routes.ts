@@ -26,6 +26,8 @@ import {
   cancelBookingRequest,
   type ConfirmBookingInput,
 } from "../../services/booking-lifecycle.service.js";
+import { authMiddleware, requireRole } from "../../middleware/auth.js";
+import { LifecycleTransitionError } from "../../services/lifecycle/operational-lifecycle-guard.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -450,6 +452,7 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.post<{ Params: { id: string }; Body: ConfirmBookingInput }>(
     "/bookings/:id/confirm",
     {
+      preHandler: [authMiddleware, requireRole(["OPERATIONS"])],
       schema: {
         tags: [...OPERATIONS_BOOKINGS_TAG],
         summary:
@@ -457,7 +460,7 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
         params: OPENAPI_ID_PARAMS_SCHEMA,
         response: {
           200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 404, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 409, 500]),
         },
       },
     },
@@ -468,6 +471,11 @@ export const bookingOperationsRoutes: FastifyPluginAsync = async (fastify) => {
         const result = await confirmBookingToShipment(id, body);
         return reply.send(result);
       } catch (error: unknown) {
+        if (error instanceof LifecycleTransitionError) {
+          return reply
+            .code(error.statusCode)
+            .send({ error: error.message, code: error.code });
+        }
         const message =
           error instanceof Error ? error.message : "Error confirming booking";
         if (message.includes("not found")) {

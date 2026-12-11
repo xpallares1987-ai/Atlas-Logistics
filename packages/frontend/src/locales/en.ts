@@ -36,4 +36,41 @@ export default {
     theme: "Interface Theme",
     density: "Density",
   },
+  lifecycle: {
+    ariaLabel: "Operational lifecycle progression",
+    title: "End-to-End Lifecycle Chain",
+    loading: "Loading operational lifecycle chain...",
+    accrual: "Accrual",
+    poLinked: "{{count}} PO line(s) linked",
+    stages: {
+      quote: "Quote",
+      booking: "Booking",
+      shipment: "Shipment",
+      customs: "Customs",
+    },
+    quotesPanel: {
+      title: "Saved Commercial Quotes → Booking Handoff",
+      subtitle:
+        "Lock quote rates and hand off to Operations as a PENDING booking (ADR 0082)",
+      loading: "Loading persisted quotes...",
+      empty:
+        "No persisted commercial quotes yet. Generate a quote below to unlock 1-click booking conversion.",
+      convertCta: "Convert to Booking",
+    },
+    convertModal: {
+      title: "Lock Rate & Convert Quote to Booking",
+      quoteNumber: "Quote Reference",
+      equipment: "Equipment",
+      sellRate: "Locked Sell Rate",
+      validUntil: "Rate Valid Until",
+      carrier: "Preferred Carrier",
+      commodity: "Commodity Description",
+      poOptional: "Purchase Order Reference (optional)",
+      converting: "Locking & Creating...",
+      confirm: "Lock Rate & Convert to Booking",
+      convertedSuccess: "Rate locked and PENDING operational booking created.",
+      alreadyConverted: "Quote was already converted (idempotent replay).",
+      openBookings: "Open Bookings Pipeline",
+    },
+  },
 };
