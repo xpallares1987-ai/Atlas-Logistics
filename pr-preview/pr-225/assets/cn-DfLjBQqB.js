@@ -1,0 +1,1 @@
+import{a as e}from"./bpmn-vendor-BOuDgj6U.js";import{Xa as t}from"./vendor-g7ycVyIY.js";function n(...n){return t(e(n))}export{n as t};
