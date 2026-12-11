@@ -21,11 +21,13 @@ This guide aggregates diagnosis steps, quick resolutions for common errors, and 
   ```
 
 ### Issue 3: GitHub CLI / GH Authentication Token Error
-* **Cause**: Dummy token in sandbox environment (`HTTP 401: Bad credentials`).
-* **Fix**: Prefix command with environment clear:
+* **Cause**: A dummy or stale `GITHUB_TOKEN` in the environment overrides the stored `gh auth login` credentials (`HTTP 401: Bad credentials`).
+* **Fix**: Run `gh` commands directly (e.g. `gh pr list`); no prefix is needed in normal use. If the 401 persists, clear the variable for the session so `gh` falls back to its stored credentials:
   ```powershell
-  $env:GITHUB_TOKEN=""; gh pr list
+  $env:GITHUB_TOKEN = ""
+  gh auth status
   ```
+  For Claude Code sessions, set `"env": { "GITHUB_TOKEN": "" }` in `~/.claude/settings.json` instead of prefixing every command.
 
 ### Issue 4: SQLite Database Locked (`SQLITE_BUSY`)
 * **Cause**: Multiple write operations without WAL mode or hung transaction.
