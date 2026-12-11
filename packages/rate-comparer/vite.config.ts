@@ -1,3 +1,11 @@
+/**
+ * @file vite.config.ts
+ * @description Vite configuration for the rate-comparer micro-frontend
+ * remote: Module Federation remote exposing ./RateComparer, served on
+ * port 5176.
+ * @module @atlas/rate-comparer/vite-config
+ * @see {@link docs/adr/0081-module-federation-remote-urls.md}
+ */
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import federation from "@originjs/vite-plugin-federation";
@@ -22,10 +30,11 @@ export default defineConfig({
   },
   server: {
     port: 5176,
+    strictPort: true,
     cors: true,
   },
   build: {
-    target: "esnext",
+    target: "es2022",
     lib: {
       entry: path.resolve(import.meta.dirname, "src/index.ts"),
       name: "AtlasRateComparer",

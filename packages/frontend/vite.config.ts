@@ -1,3 +1,10 @@
+/**
+ * @file vite.config.ts
+ * @description Vite configuration for the Atlas Logistics frontend host:
+ * Tailwind, React Compiler, Module Federation host, PWA and build chunking.
+ * @module @atlas/frontend/vite-config
+ * @see {@link docs/adr/0081-module-federation-remote-urls.md}
+ */
 import { defineConfig } from "vite";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -6,7 +13,28 @@ import federation from "@originjs/vite-plugin-federation";
 import { VitePWA } from "vite-plugin-pwa";
 import devtoolsJson from "vite-plugin-devtools-json";
 
-export default defineConfig({
+// Micro-frontend remote URLs. Single source of truth for the host: the same
+// VITE_MFE_*_URL variables that mfe-config.ts reads at runtime (see ADR 0081).
+// In development the remotes are the local MFE dev servers (plain HTTP on
+// loopback); in production they must point at deployed HTTPS hosts — without
+// them the host falls back to the local workspace packages.
+const mfeRemoteUrl = (envKey: string, devPort: number) =>
+  process.env[envKey] ||
+  `http://127.0.0.1:${devPort}/assets/remoteEntry.js`;
+
+const apiProxy = {
+  "/api": {
+    target: process.env.VITE_API_URL || "http://127.0.0.1:3001",
+    changeOrigin: true,
+  },
+  "/ws": {
+    target: process.env.VITE_API_URL || "http://127.0.0.1:3001",
+    changeOrigin: true,
+    ws: true,
+  },
+};
+
+export default defineConfig(({ mode }) => ({
   base: process.env.VITE_BASE_PATH || "/",
   define: {
     "import.meta.env.VITE_CARTO_API_KEY": JSON.stringify(
@@ -14,9 +42,16 @@ export default defineConfig({
     ),
   },
   plugins: [
-    devtoolsJson({
-      projectRoot: path.resolve(import.meta.dirname, "../.."),
-    }),
+    // DevTools JSON only in development: in production it would ship
+    // `.well-known/appspecific/com.chrome.devtools.json` with the project
+    // root path inside `dist`.
+    ...(mode === "development"
+      ? [
+          devtoolsJson({
+            projectRoot: path.resolve(import.meta.dirname, "../.."),
+          }),
+        ]
+      : []),
     tailwindcss(),
     react({
       babel: {
@@ -26,9 +61,9 @@ export default defineConfig({
     federation({
       name: "host",
       remotes: {
-        dashboard: "http://127.0.0.1:5174/assets/remoteEntry.js",
-        warehouse: "http://127.0.0.1:5175/assets/remoteEntry.js",
-        rates: "http://127.0.0.1:5176/assets/remoteEntry.js",
+        dashboard: mfeRemoteUrl("VITE_MFE_DASHBOARD_URL", 5174),
+        warehouse: mfeRemoteUrl("VITE_MFE_WAREHOUSE_URL", 5175),
+        rates: mfeRemoteUrl("VITE_MFE_RATES_URL", 5176),
       },
       shared: [
         "react",
@@ -47,6 +82,9 @@ export default defineConfig({
         name: "Atlas Logistics ERP",
         short_name: "Atlas",
         description: "Next-Gen Logistics ERP System",
+        id: "/",
+        start_url: "/",
+        display: "standalone",
         theme_color: "#4f46e5",
         background_color: "#ffffff",
         icons: [
@@ -59,6 +97,12 @@ export default defineConfig({
             src: "pwa-512x512.png",
             sizes: "512x512",
             type: "image/png",
+          },
+          {
+            src: "pwa-512x512.png",
+            sizes: "512x512",
+            type: "image/png",
+            purpose: "any maskable",
           },
         ],
       },
@@ -107,9 +151,18 @@ export default defineConfig({
   build: {
     target: "es2022",
     cssCodeSplit: true,
+    // Hidden sourcemaps: generated for production debugging (e.g. an error
+    // tracking service) but not referenced from the bundle, so browsers do
+    // not download them.
+    sourcemap: "hidden",
     modulePreload: {
       polyfill: false,
       resolveDependencies: (_filename, deps) => {
+        // Keep the heavy vendor chunks and the code-split page chunks out of
+        // <link rel="modulepreload">: vendors load on demand via the PWA
+        // runtime cache, and page chunks load when their route is visited.
+        // Review this filter when adding new libraries or routes, as a
+        // substring here silently excludes future chunks too.
         return deps.filter(
           (dep) =>
             !dep.includes("three-") &&
@@ -127,7 +180,10 @@ export default defineConfig({
         );
       },
     },
-    chunkSizeWarningLimit: 2500,
+    // 1000 kB budget: heavy vendors (three/bpmn/recharts) legitimately exceed
+    // the 500 kB default, but anything above 1000 kB should be investigated
+    // instead of silenced (see also the dist size check in CI).
+    chunkSizeWarningLimit: 1000,
     rollupOptions: {
       output: {
         manualChunks(id) {
@@ -154,13 +210,13 @@ export default defineConfig({
             if (id.includes("@react-three/fiber")) {
               return "three-fiber-vendor";
             }
-            if (id.includes("three")) {
+            if (/[\\/]node_modules[\\/]three[\\/]/.test(id)) {
               return "three-core-vendor";
             }
             if (id.includes("recharts")) {
               return "recharts-vendor";
             }
-            if (id.includes("d3-")) {
+            if (/[\\/]node_modules[\\/]d3-[^\\/]+[\\/]/.test(id)) {
               return "d3-vendor";
             }
             if (id.includes("bpmn-js") && !id.endsWith(".css")) {
@@ -172,28 +228,32 @@ export default defineConfig({
             if (id.includes("lucide-react")) {
               return "lucide-icons";
             }
+            // Catch-all so the chunk graph stays predictable: every other
+            // node_modules dependency lands in `vendor` instead of Rollup's
+            // default chunking.
+            return "vendor";
           }
         },
       },
     },
   },
   server: {
-    host: "0.0.0.0",
+    // Loopback only: the dev server (including HMR) must not be exposed on
+    // the local network unless a documented use case needs it.
+    host: "127.0.0.1",
     port: parseInt(
       process.env.FRONTEND_PORT || process.env.VITE_PORT || "3100",
       10,
     ),
-    proxy: {
-      "/api": {
-        target: process.env.VITE_API_URL || "http://127.0.0.1:3001",
-        changeOrigin: true,
-        ws: true,
-      },
-      "/ws": {
-        target: process.env.VITE_API_URL || "http://127.0.0.1:3001",
-        changeOrigin: true,
-        ws: true,
-      },
-    },
+    strictPort: true,
+    proxy: apiProxy,
   },
-});
+  preview: {
+    port: 4173,
+    strictPort: true,
+    // Same backend proxy as the dev server, so `vite preview` can serve the
+    // production artifact against a real backend (used by the CI preview
+    // smoke test). Validate with: pnpm --filter @atlas/frontend preview
+    proxy: apiProxy,
+  },
+}));

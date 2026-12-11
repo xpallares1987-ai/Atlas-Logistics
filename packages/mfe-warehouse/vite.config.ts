@@ -1,3 +1,10 @@
+/**
+ * @file vite.config.ts
+ * @description Vite configuration for the warehouse micro-frontend remote:
+ * Module Federation remote exposing ./WarehouseOps, served on port 5175.
+ * @module @atlas/warehouse-ops/vite-config
+ * @see {@link docs/adr/0081-module-federation-remote-urls.md}
+ */
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import federation from "@originjs/vite-plugin-federation";
@@ -21,10 +28,11 @@ export default defineConfig({
   ],
   server: {
     port: 5175,
+    strictPort: true,
     cors: true,
   },
   build: {
-    target: "esnext",
+    target: "es2022",
     lib: {
       entry: "src/WarehouseOps.tsx",
       formats: ["es"],

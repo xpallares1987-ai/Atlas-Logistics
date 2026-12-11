@@ -36,6 +36,10 @@ interface ImportMetaEnv {
   readonly VITE_BASE_PATH: string;
   readonly VITE_CARTO_API_KEY?: string;
   readonly VITE_SPEED_INSIGHTS_DSN?: string;
+  readonly VITE_MFE_DASHBOARD_URL?: string;
+  readonly VITE_MFE_WAREHOUSE_URL?: string;
+  readonly VITE_MFE_RATES_URL?: string;
+  readonly VITE_ENABLE_MFE_STANDALONE?: string;
 }
 
 interface ImportMeta {
