@@ -154,7 +154,7 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "node", "--import", "tsx/esm", "src/worker-healthcheck.ts"]
+      test: ["CMD", "node", "dist/worker-healthcheck.mjs"]
       interval: 30s
       timeout: 10s
       retries: 3
