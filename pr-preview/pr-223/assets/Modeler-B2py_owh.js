@@ -1,0 +1,1 @@
+export{t as default}from"./bpmn-vendor-BOuDgj6U.js";

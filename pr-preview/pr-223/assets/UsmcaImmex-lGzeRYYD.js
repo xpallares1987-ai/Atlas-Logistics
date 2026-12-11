@@ -1,0 +1,1 @@
+export{t as UsmcaImmex}from"./UsmcaImmex-2lHp0oS8.js";
