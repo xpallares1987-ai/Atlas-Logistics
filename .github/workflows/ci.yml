@@ -119,6 +119,9 @@ jobs:
       - name: Build monorepo
         run: pnpm run build
 
+      - name: Verify SPA bundle budget, manifest & federation chunks
+        run: node ./scripts/verify-spa-bundle.mjs
+
       - name: Check Bitwarden secret availability
         id: bws-check
         env:

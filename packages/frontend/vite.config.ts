@@ -19,8 +19,7 @@ import devtoolsJson from "vite-plugin-devtools-json";
 // loopback); in production they must point at deployed HTTPS hosts — without
 // them the host falls back to the local workspace packages.
 const mfeRemoteUrl = (envKey: string, devPort: number) =>
-  process.env[envKey] ||
-  `http://127.0.0.1:${devPort}/assets/remoteEntry.js`;
+  process.env[envKey] || `http://127.0.0.1:${devPort}/assets/remoteEntry.js`;
 
 const apiProxy = {
   "/api": {
@@ -34,8 +33,10 @@ const apiProxy = {
   },
 };
 
+const base = process.env.VITE_BASE_PATH || "/";
+
 export default defineConfig(({ mode }) => ({
-  base: process.env.VITE_BASE_PATH || "/",
+  base,
   define: {
     "import.meta.env.VITE_CARTO_API_KEY": JSON.stringify(
       process.env.CARTO_API_KEY || process.env.VITE_CARTO_API_KEY || "",
@@ -82,8 +83,8 @@ export default defineConfig(({ mode }) => ({
         name: "Atlas Logistics ERP",
         short_name: "Atlas",
         description: "Next-Gen Logistics ERP System",
-        id: "/",
-        start_url: "/",
+        id: base,
+        start_url: base,
         display: "standalone",
         theme_color: "#4f46e5",
         background_color: "#ffffff",
@@ -228,10 +229,11 @@ export default defineConfig(({ mode }) => ({
             if (id.includes("lucide-react")) {
               return "lucide-icons";
             }
-            // Catch-all so the chunk graph stays predictable: every other
-            // node_modules dependency lands in `vendor` instead of Rollup's
-            // default chunking.
-            return "vendor";
+            // Do NOT add a catch-all `return "vendor"` here: lumping unmatched
+            // node_modules packages together pulls lazy-only libraries (e.g.
+            // three-stdlib, diagram-js, html2canvas) into an eagerly
+            // modulepreloaded monolith (>1.8 MB), blowing the 512 KB initial
+            // preload budget enforced by scripts/verify-spa-bundle.mjs.
           }
         },
       },
