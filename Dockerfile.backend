@@ -25,7 +25,7 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
 COPY packages ./packages
 
 # ============================================================================
-# STAGE 2: DEPENDENCIES — Install all dependencies (shared by dev & prod)
+# STAGE 2: DEPENDENCIES — Install all dependencies (shared by dev & builder)
 # ============================================================================
 FROM base AS dependencies
 
@@ -63,16 +63,52 @@ HEALTHCHECK --interval=15s --timeout=10s --retries=3 --start-period=15s \
 CMD ["pnpm", "start:backend"]
 
 # ============================================================================
-# STAGE 4: PRODUCTION-DEPS — Lightweight production dependencies only
+# STAGE 4: BUILDER — Compile backend & worker entrypoints to pure Node 26 ESM
 # ============================================================================
-FROM dependencies AS production-deps
+FROM base AS builder
 
-# Prune dev dependencies for production (tsx lives in root dependencies for tsx/esm runtime)
-RUN pnpm prune --prod --ignore-scripts && \
-    node --import tsx/esm -e "process.exit(0)"
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts || \
+    pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts || \
+    pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts
+
+COPY src ./src
+COPY scripts/build-backend.mjs ./scripts/build-backend.mjs
+COPY tsconfig*.json ./
+
+RUN node scripts/build-backend.mjs
 
 # ============================================================================
-# STAGE 5: PRODUCTION — Lightweight Fastify runtime
+# STAGE 5: PRODUCTION-DEPS — Backend-only runtime dependencies (zero tsx/esbuild/tsc)
+# ============================================================================
+FROM base AS production-deps
+
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    (pnpm install --frozen-lockfile --prod --filter atlas-logistics --ignore-scripts || \
+     pnpm install --frozen-lockfile --prod --filter atlas-logistics --ignore-scripts || \
+     pnpm install --frozen-lockfile --prod --filter atlas-logistics --ignore-scripts) && \
+    rm -rf /app/node_modules/tsx \
+           /app/node_modules/esbuild \
+           /app/node_modules/@esbuild \
+           /app/node_modules/typescript \
+           /app/node_modules/.bin/tsx \
+           /app/node_modules/.bin/esbuild \
+           /app/node_modules/.bin/tsc \
+           /app/node_modules/.pnpm/tsx@* \
+           /app/node_modules/.pnpm/esbuild@* \
+           /app/node_modules/.pnpm/@esbuild+* \
+           /app/node_modules/.pnpm/typescript@* \
+           /app/node_modules/.pnpm/@typescript+typescript-* \
+           /app/node_modules/.pnpm/node_modules/tsx \
+           /app/node_modules/.pnpm/node_modules/esbuild \
+           /app/node_modules/.pnpm/node_modules/@esbuild \
+           /app/node_modules/.pnpm/node_modules/typescript && \
+    find /app/node_modules -path '*/.bin/*' \( -name 'tsx' -o -name 'esbuild' -o -name 'tsc' \) -delete && \
+    found="$(find /app/node_modules -type f \( -name 'esbuild' -o -name 'tsc' \))" && \
+    if [ -n "$found" ]; then echo "Unexpected compiler binaries found: $found" >&2; exit 1; fi
+
+# ============================================================================
+# STAGE 6: PRODUCTION — Hardened Fastify runtime (no compilers, no npm CLI)
 # ============================================================================
 FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS production
 
@@ -85,19 +121,26 @@ ENV NODE_OPTIONS="--max-old-space-size=2048"
 
 WORKDIR /app
 
-# Copy production node_modules and packages from production-deps stage
-COPY --from=production-deps /app/node_modules /app/node_modules
-COPY --from=production-deps /app/packages /app/packages
-COPY src ./src
-COPY drizzle ./drizzle
-COPY package.json pnpm-lock.yaml ./
+# Upgrade Alpine packages and strip unused package managers (npm/npx/corepack/yarn)
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/bin/npm \
+           /usr/local/bin/npx \
+           /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/corepack \
+           /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+           /var/cache/apk/*
 
-# Create data directory for SQLite (production use)
-RUN mkdir -p /app/data && chmod 755 /app/data
+# Copy compiled ESM bundles and pruned production dependencies (owned by non-root node user)
+COPY --from=production-deps --chown=node:node /app/node_modules /app/node_modules
+COPY --from=builder --chown=node:node /app/dist /app/dist
+COPY --chown=node:node drizzle ./drizzle
+COPY --chown=node:node src/scripts/backup-db.js ./src/scripts/backup-db.js
+COPY --chown=node:node packages/frontend/public/favicon.png ./packages/frontend/public/favicon.png
+COPY --chown=node:node package.json ./
 
-# Run as non-root for security (ensure node user and group exist and own /app)
-RUN (id -u node >/dev/null 2>&1 || (addgroup -g 1000 node && adduser -D -u 1000 -G node node)) && \
-    chown -R node:node /app
+# Create writable data directory for SQLite (production use) owned by non-root node user
+RUN mkdir -p /app/data && chown node:node /app/data && chmod 755 /app/data
 
 USER node
 
@@ -107,4 +150,4 @@ EXPOSE 3001
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=30s \
     CMD node -e "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" || exit 1
 
-CMD ["node", "--import", "tsx/esm", "src/server.ts"]
+CMD ["node", "dist/server.mjs"]

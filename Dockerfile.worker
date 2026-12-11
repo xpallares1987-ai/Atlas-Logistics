@@ -24,19 +24,52 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
 COPY packages ./packages
 
 # ============================================================================
-# STAGE 2: PRODUCTION DEPENDENCIES — Install only runtime deps with retries
+# STAGE 2: BUILDER — Compile worker & healthcheck entrypoints to pure Node 26 ESM
+# ============================================================================
+FROM base AS builder
+
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
+    pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts || \
+    pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts || \
+    pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts
+
+COPY src ./src
+COPY scripts/build-backend.mjs ./scripts/build-backend.mjs
+COPY tsconfig*.json ./
+
+RUN node scripts/build-backend.mjs
+
+# ============================================================================
+# STAGE 3: PRODUCTION DEPENDENCIES — Runtime deps only (zero tsx/esbuild/tsc)
 # ============================================================================
 FROM base AS prod-deps
 
-# Install production dependencies (tsx lives in root dependencies for tsx/esm runtime)
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    (pnpm install --frozen-lockfile --prod --ignore-scripts || \
-     pnpm install --frozen-lockfile --prod --ignore-scripts || \
-     pnpm install --frozen-lockfile --prod --ignore-scripts) && \
-    node --import tsx/esm -e "process.exit(0)"
+    (pnpm install --frozen-lockfile --prod --filter atlas-logistics --ignore-scripts || \
+     pnpm install --frozen-lockfile --prod --filter atlas-logistics --ignore-scripts || \
+     pnpm install --frozen-lockfile --prod --filter atlas-logistics --ignore-scripts) && \
+    rm -rf /app/node_modules/tsx \
+           /app/node_modules/esbuild \
+           /app/node_modules/@esbuild \
+           /app/node_modules/typescript \
+           /app/node_modules/.bin/tsx \
+           /app/node_modules/.bin/esbuild \
+           /app/node_modules/.bin/tsc \
+           /app/node_modules/.pnpm/tsx@* \
+           /app/node_modules/.pnpm/esbuild@* \
+           /app/node_modules/.pnpm/@esbuild+* \
+           /app/node_modules/.pnpm/typescript@* \
+           /app/node_modules/.pnpm/@typescript+typescript-* \
+           /app/node_modules/.pnpm/node_modules/tsx \
+           /app/node_modules/.pnpm/node_modules/esbuild \
+           /app/node_modules/.pnpm/node_modules/@esbuild \
+           /app/node_modules/.pnpm/node_modules/typescript && \
+    find /app/node_modules -path '*/.bin/*' \( -name 'tsx' -o -name 'esbuild' -o -name 'tsc' \) -delete && \
+    found="$(find /app/node_modules -type f \( -name 'esbuild' -o -name 'tsc' \))" && \
+    if [ -n "$found" ]; then echo "Unexpected compiler binaries found: $found" >&2; exit 1; fi
 
 # ============================================================================
-# STAGE 3: PRODUCTION — Lightweight Worker runtime
+# STAGE 4: PRODUCTION — Hardened Worker runtime (no compilers, no npm CLI)
 # ============================================================================
 FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS production
 
@@ -49,25 +82,30 @@ ENV NODE_OPTIONS="--max-old-space-size=1024"
 
 WORKDIR /app
 
-# Copy production node_modules
-COPY --from=prod-deps /app/node_modules /app/node_modules
-COPY --from=prod-deps /app/packages /app/packages
-COPY src ./src
-COPY drizzle ./drizzle
-COPY package.json pnpm-lock.yaml ./
+# Upgrade Alpine packages and strip unused package managers (npm/npx/corepack/yarn)
+RUN apk upgrade --no-cache && \
+    rm -rf /usr/local/lib/node_modules/npm \
+           /usr/local/bin/npm \
+           /usr/local/bin/npx \
+           /usr/local/lib/node_modules/corepack \
+           /usr/local/bin/corepack \
+           /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+           /var/cache/apk/*
 
-# Create data directory for any local persistence
-RUN mkdir -p /app/data && chmod 755 /app/data
+# Copy compiled ESM bundles and pruned production dependencies (owned by non-root node user)
+COPY --from=prod-deps --chown=node:node /app/node_modules /app/node_modules
+COPY --from=builder --chown=node:node /app/dist /app/dist
+COPY --chown=node:node drizzle ./drizzle
+COPY --chown=node:node package.json ./
 
-# Run as non-root for security
-RUN (id -u node >/dev/null 2>&1 || (addgroup -g 1000 node && adduser -D -u 1000 -G node node)) && \
-    chown -R node:node /app
+# Create writable data directory for any local persistence owned by non-root node user
+RUN mkdir -p /app/data && chown node:node /app/data && chmod 755 /app/data
 
 USER node
 
 # Production healthcheck verifying worker heartbeat & DB connectivity
 HEALTHCHECK --interval=30s --timeout=10s --retries=3 --start-period=30s \
-    CMD ["node", "--import", "tsx/esm", "src/worker-healthcheck.ts"]
+    CMD ["node", "dist/worker-healthcheck.mjs"]
 
 # Start production worker node
-CMD ["node", "--import", "tsx/esm", "src/worker-node.ts"]
+CMD ["node", "dist/worker-node.mjs"]

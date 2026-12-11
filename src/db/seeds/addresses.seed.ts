@@ -198,9 +198,10 @@ export async function seedAddressesAndBookings(tenantCompanyId = "c-1") {
   await seedDemoBookings(tenantCompanyId, seedEntities);
 }
 
+const invokedFile = process.argv[1] ? path.resolve(process.argv[1]) : "";
 const isMain =
-  Boolean(process.argv[1]) &&
-  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+  invokedFile === fileURLToPath(import.meta.url) &&
+  path.basename(invokedFile).startsWith("addresses.seed.");
 
 if (isMain) {
   seedAddressesAndBookings()
