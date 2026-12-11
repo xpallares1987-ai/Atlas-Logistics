@@ -1,1 +1,0 @@
-export{t as Dossier,t as default}from"./Dossier-_QXHXs4L.js";
