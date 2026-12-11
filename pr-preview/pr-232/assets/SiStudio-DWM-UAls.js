@@ -1,0 +1,1 @@
+export{t as BookingSiStudioTab}from"./SiStudio-7uS1iWT1.js";

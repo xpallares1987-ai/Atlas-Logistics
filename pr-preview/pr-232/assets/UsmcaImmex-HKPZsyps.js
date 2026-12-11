@@ -1,0 +1,1 @@
+export{t as UsmcaImmex}from"./UsmcaImmex-ChP4anNG.js";
