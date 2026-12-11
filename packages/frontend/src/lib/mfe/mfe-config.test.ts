@@ -157,6 +157,29 @@ describe("MFE Federation Configuration & Dynamic Resolver", () => {
     );
   });
 
+  it("probeRemoteEndpoint should fetch the reconstructed URL without query, fragment or credentials", async () => {
+    const mockFetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+    });
+    vi.stubGlobal("fetch", mockFetch);
+
+    // The guards validate the parsed host (loopback) and scheme; the probe
+    // must then fetch exactly that validated endpoint, with any query
+    // string, fragment or embedded credentials stripped.
+    const result = await probeRemoteEndpoint(
+      "http://user:secret@127.0.0.1:5176/assets/remoteEntry.js?cache=bust#section",
+      1000,
+    );
+    expect(result).toBe(true);
+    expect(mockFetch).toHaveBeenCalledWith(
+      "http://127.0.0.1:5176/assets/remoteEntry.js",
+      expect.objectContaining({
+        method: "GET",
+      }),
+    );
+  });
+
   it("probeRemoteEndpoint should return false when endpoint returns 500 error", async () => {
     const mockFetch = vi.fn().mockResolvedValue({
       ok: false,

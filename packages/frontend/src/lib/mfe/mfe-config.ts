@@ -71,6 +71,13 @@ function isLoopbackHostname(hostname: string): boolean {
  * ADR 0081). Loopback is decided from the parsed URL hostname, never from
  * a substring of the raw URL, so a hostile host cannot smuggle "127.0.0.1"
  * or "localhost" in its path to bypass the check (CWE-20).
+ * The request itself fetches only the reconstructed URL built from the
+ * validated parsed components (scheme, host, path): any query string,
+ * fragment or embedded credentials in the input are dropped, so the probe
+ * goes exactly to the endpoint the guards below validated. The response
+ * body is never read or executed, only the status is used as a
+ * reachability signal; the federation runtime loads remoteEntry.js itself
+ * (with local fallback on failure).
  */
 export async function probeRemoteEndpoint(
   url: string,
@@ -125,7 +132,14 @@ export async function probeRemoteEndpoint(
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetch(url, {
+    // Fetch the reconstructed URL built from the validated parsed
+    // components (scheme, host including port, path) instead of the raw
+    // input string, so the request goes exactly to the endpoint the guards
+    // above validated: query strings, fragments and embedded credentials
+    // are stripped and cannot smuggle a different destination into the
+    // probe (CWE-20/CWE-829).
+    const probeUrl = `${parsed.protocol}//${parsed.host}${parsed.pathname}`;
+    const response = await fetch(probeUrl, {
       method: "GET",
       signal: controller.signal,
     });
