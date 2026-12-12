@@ -353,7 +353,7 @@ describe("Pre-v1.20.0 Remediation Suite (ATL-01..ATL-12)", () => {
       "/api/admin/seed/all",
       "/api/addresses",
       "/api/addresses/groups",
-      "/api/shipments/exceptions/exc_1",
+      "/api/scm/v1/operational/exceptions",
       "/api/tracking/my-shipments",
       "/api/customs/declarations",
       "/api/rail/corridors",
