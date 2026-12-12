@@ -105,6 +105,8 @@ export function LifecycleStepper({
         return `/shipment-360?id=${data.shipmentId}`;
       case "customs":
         return `/customs?shipmentId=${data.shipmentId}`;
+      default:
+        return `/invoices?shipmentId=${data.shipmentId}`;
     }
   };
 
@@ -118,6 +120,8 @@ export function LifecycleStepper({
         return t("lifecycle.stages.shipment", { defaultValue: "Shipment" });
       case "customs":
         return t("lifecycle.stages.customs", { defaultValue: "Customs" });
+      default:
+        return t("lifecycle.stages.invoicing", { defaultValue: "Invoicing" });
     }
   };
 
@@ -131,6 +135,8 @@ export function LifecycleStepper({
         return Ship;
       case "customs":
         return ShieldCheck;
+      default:
+        return FileSpreadsheet;
     }
   };
 

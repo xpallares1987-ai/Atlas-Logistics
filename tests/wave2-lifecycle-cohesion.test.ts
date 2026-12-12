@@ -95,8 +95,8 @@ describe("ADR 0082 Wave 2 — Commercial-to-Execution Lifecycle Cohesion", () =>
     await db
       .insert(addressTypes)
       .values({
-        code: "CUSTOMS_BROKER",
-        name: "Customs Broker",
+        code: "CLA",
+        name: "Customs Broker / Clearing Agent",
         description: "Licensed Customs Declarant",
       })
       .onConflictDoNothing();
@@ -106,7 +106,7 @@ describe("ADR 0082 Wave 2 — Commercial-to-Execution Lifecycle Cohesion", () =>
       .values({
         id: declarantAddrId,
         companyId: companyA,
-        addressType: "CUSTOMS_BROKER",
+        addressType: "CLA",
         companyName: "Wave 2 AEO Customs Broker SL",
         street1: "Moll de Barcelona 1",
         zipCode: "08039",
@@ -558,6 +558,7 @@ describe("ADR 0082 Wave 2 — Commercial-to-Execution Lifecycle Cohesion", () =>
       "booking:COMPLETED",
       "shipment:ACTIVE",
       "customs:COMPLETED",
+      "invoicing:PENDING",
     ]);
 
     // Step I: Cross-tenant isolation on lifecycle endpoint

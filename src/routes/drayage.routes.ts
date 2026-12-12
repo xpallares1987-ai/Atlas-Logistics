@@ -23,6 +23,8 @@ import {
 } from "../db/schema/index.js";
 import { eq, desc, and, inArray, SQL } from "drizzle-orm";
 import { scopeToTenantShipments } from "../lib/tenancy/tenant-guard.js";
+import { recordShipmentPodDelivery } from "../services/lifecycle/shipment-pod.service.js";
+import { LifecycleTransitionError } from "../services/lifecycle/operational-lifecycle-guard.js";
 import {
   OPENAPI_ID_PARAMS_SCHEMA,
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -512,6 +514,34 @@ const drayageRoutes: FastifyPluginAsync = async (fastify) => {
           .from(drayageTransportOrders)
           .where(eq(drayageTransportOrders.id, id))
           .limit(1);
+
+        if (body.status === "DELIVERED" && updated?.shipmentId) {
+          try {
+            await recordShipmentPodDelivery({
+              shipmentId: updated.shipmentId,
+              podReference: updated.orderNumber,
+              location: `Drayage Order ${updated.orderNumber}`,
+              actor: {
+                userId: request.user?.id,
+                roles: request.user?.role ? [request.user.role] : undefined,
+              },
+              source: "drayage-order",
+            });
+          } catch (podErr: unknown) {
+            if (podErr instanceof LifecycleTransitionError) {
+              fastify.log.warn(
+                {
+                  shipmentId: updated.shipmentId,
+                  code: podErr.code,
+                  message: podErr.message,
+                },
+                "Drayage DELIVERED status skipped shipment POD emission due to active hold/exception",
+              );
+            } else {
+              throw podErr;
+            }
+          }
+        }
 
         return reply.send(updated);
       } catch (err: unknown) {

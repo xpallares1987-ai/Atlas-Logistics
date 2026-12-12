@@ -26,6 +26,8 @@ import { scopeByTenant } from "../lib/tenancy/index.js";
 import { outboxBus } from "../scm/kernel/outbox-bus.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
 import { sanitizeCustomerPortalAlert } from "../services/lifecycle/portal-projection.subscriber.js";
+import { recordShipmentPodDelivery } from "../services/lifecycle/shipment-pod.service.js";
+import { LifecycleTransitionError } from "../services/lifecycle/operational-lifecycle-guard.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -176,6 +178,31 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             recordedAt: new Date().toISOString(),
           },
         });
+
+        if (newStatus === "DELIVERED") {
+          try {
+            await recordShipmentPodDelivery({
+              shipmentId: shipment.id,
+              location: `${payload.latitude},${payload.longitude}`,
+              podReference: `AIS-${payload.imoNumber || shipment.id}`,
+              wasAlreadyMarkedDeliveredByCaller: true,
+              source: "tracking-ais",
+            });
+          } catch (podErr: unknown) {
+            if (podErr instanceof LifecycleTransitionError) {
+              logger.warn(
+                {
+                  shipmentId: shipment.id,
+                  code: podErr.code,
+                  message: podErr.message,
+                },
+                "AIS DELIVERED webhook skipped POD outbox emission due to active hold/exception",
+              );
+            } else {
+              throw podErr;
+            }
+          }
+        }
 
         logger.info(
           `Shipment ${payload.trackingNumber} updated successfully via AIS Webhook.`,

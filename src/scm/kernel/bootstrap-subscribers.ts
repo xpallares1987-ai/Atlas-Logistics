@@ -13,6 +13,7 @@ import { registerSseOutboxBridge } from "./sse-outbox-bridge.js";
 import { registerBookingConfirmedDraftSubscriber } from "../../services/lifecycle/booking-confirmed-draft.subscriber.js";
 import { registerExceptionLoopSubscribers } from "../../services/lifecycle/exception-loop.subscribers.js";
 import { registerPortalProjectionSubscriber } from "../../services/lifecycle/portal-projection.subscriber.js";
+import { registerPodInvoicingSubscriber } from "../../services/lifecycle/pod-invoicing.subscriber.js";
 import { outboxBus } from "./outbox-bus.js";
 import { logger } from "../../config/logger.js";
 
@@ -27,6 +28,7 @@ export function bootstrapOperationalSubscribers(): number {
   registerBookingConfirmedDraftSubscriber();
   registerExceptionLoopSubscribers();
   registerPortalProjectionSubscriber();
+  registerPodInvoicingSubscriber();
   registerSseOutboxBridge();
 
   const count = outboxBus.getSubscriberCount();
