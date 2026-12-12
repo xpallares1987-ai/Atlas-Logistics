@@ -11,6 +11,8 @@ import { registerShipment360Projectors } from "../contexts/operational-intellige
 import { registerOperationalBffSubscribers } from "../contexts/operational-intelligence/operations-cockpit-bff.context.js";
 import { registerSseOutboxBridge } from "./sse-outbox-bridge.js";
 import { registerBookingConfirmedDraftSubscriber } from "../../services/lifecycle/booking-confirmed-draft.subscriber.js";
+import { registerExceptionLoopSubscribers } from "../../services/lifecycle/exception-loop.subscribers.js";
+import { registerPortalProjectionSubscriber } from "../../services/lifecycle/portal-projection.subscriber.js";
 import { outboxBus } from "./outbox-bus.js";
 import { logger } from "../../config/logger.js";
 
@@ -23,6 +25,8 @@ export function bootstrapOperationalSubscribers(): number {
   registerShipment360Projectors();
   registerOperationalBffSubscribers();
   registerBookingConfirmedDraftSubscriber();
+  registerExceptionLoopSubscribers();
+  registerPortalProjectionSubscriber();
   registerSseOutboxBridge();
 
   const count = outboxBus.getSubscriberCount();

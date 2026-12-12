@@ -60,6 +60,22 @@ describe("sse-query-invalidation (ADR 0082)", () => {
 
     expect(
       resolveInvalidationQueryKeys({
+        eventType: "exception.opened",
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["exceptions"],
+        ["/api/scm/v1/operational/exceptions"],
+        ["disruption-plans"],
+        ["/api/scm/disruptions/plans"],
+        ["clientShipments"],
+        ["shipment-360", "sh_demo_01"],
+      ]),
+    );
+
+    expect(
+      resolveInvalidationQueryKeys({
         eventType: "financial.iso20022.cbam_payment_initiated.v1",
       }),
     ).toEqual(

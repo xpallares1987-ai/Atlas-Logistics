@@ -8,6 +8,7 @@
 import React from "react";
 import { AlertTriangle, CheckCircle2, PlusCircle } from "lucide-react";
 import { ShipmentExceptionsTabProps } from "../../../types/shipment-workspace360.types";
+import { MitigationPlansPanel } from "../../ExceptionCenter";
 
 export const Exceptions: React.FC<ShipmentExceptionsTabProps> = ({
   shipmentDetail,
@@ -142,6 +143,8 @@ export const Exceptions: React.FC<ShipmentExceptionsTabProps> = ({
           })}
         </div>
       )}
+
+      <MitigationPlansPanel shipmentId={shipmentDetail.shipmentId} compact />
     </div>
   );
 };

@@ -5,6 +5,8 @@ import {
   Search,
   PlusCircle,
   AlertTriangle,
+  CheckCircle2,
+  ShieldAlert,
 } from "lucide-react";
 import {
   ShipmentTracker,
@@ -23,6 +25,15 @@ interface PortalShipmentEvent {
   date: string | Date;
 }
 
+interface SanitizedPortalAlert {
+  id: string;
+  category: string;
+  severity: string;
+  status: string;
+  customerMessage: string;
+  recordedAt: string;
+}
+
 interface PortalShipmentItem {
   id: string;
   referenceNumber: string;
@@ -32,6 +43,7 @@ interface PortalShipmentItem {
   status: string;
   progress: number;
   events: PortalShipmentEvent[];
+  activeAlerts: SanitizedPortalAlert[];
 }
 
 export default function CustomerPortalModule() {
@@ -76,6 +88,7 @@ export default function CustomerPortalModule() {
       origin?: string | null;
       destination?: string | null;
       events?: PortalShipmentEvent[];
+      activeAlerts?: SanitizedPortalAlert[];
     }) => {
       let prog = 10;
       if (s.status === "IN_TRANSIT") prog = 60;
@@ -92,6 +105,7 @@ export default function CustomerPortalModule() {
         status: s.status,
         progress: prog,
         events: Array.isArray(s.events) ? s.events : [],
+        activeAlerts: Array.isArray(s.activeAlerts) ? s.activeAlerts : [],
       };
     },
   );
@@ -233,6 +247,77 @@ export default function CustomerPortalModule() {
                     <FileText className="w-4 h-4 mr-2" /> Download HBL
                   </Button>
                 </div>
+                {shipment.activeAlerts.length > 0 && (
+                  <div
+                    className="mb-4 space-y-2"
+                    aria-label="Shipment operational status notices"
+                  >
+                    {shipment.activeAlerts.map((alert) => {
+                      const isResolved =
+                        alert.status === "RESOLVED" ||
+                        alert.status === "WAIVED";
+                      const isCritical =
+                        !isResolved &&
+                        (alert.severity === "CRITICAL" ||
+                          alert.severity === "HIGH");
+                      return (
+                        <div
+                          key={alert.id}
+                          data-testid={`portal-alert-${alert.id}`}
+                          className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-3 ${
+                            isResolved
+                              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+                              : isCritical
+                                ? "bg-rose-50 border-rose-200 text-rose-900"
+                                : "bg-amber-50 border-amber-200 text-amber-900"
+                          }`}
+                        >
+                          <div className="flex items-start gap-2">
+                            {isResolved ? (
+                              <CheckCircle2
+                                className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <ShieldAlert
+                                className={`w-4 h-4 shrink-0 mt-0.5 ${
+                                  isCritical
+                                    ? "text-rose-600"
+                                    : "text-amber-600"
+                                }`}
+                                aria-hidden="true"
+                              />
+                            )}
+                            <div className="space-y-0.5">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className="font-bold uppercase tracking-wide text-[10px]">
+                                  {alert.category.replace(/_/g, " ")}
+                                </span>
+                                <span
+                                  className={`px-1.5 py-0.5 rounded font-bold uppercase text-[10px] ${
+                                    isResolved
+                                      ? "bg-emerald-100 text-emerald-800"
+                                      : isCritical
+                                        ? "bg-rose-100 text-rose-800"
+                                        : "bg-amber-100 text-amber-800"
+                                  }`}
+                                >
+                                  {alert.status}
+                                </span>
+                              </div>
+                              <p className="font-medium leading-snug">
+                                {alert.customerMessage}
+                              </p>
+                            </div>
+                          </div>
+                          <span className="text-[11px] opacity-75 whitespace-nowrap font-mono">
+                            {new Date(alert.recordedAt).toLocaleDateString()}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
                 <ShipmentTracker shipment={shipment} />
                 <DocumentUpload shipmentId={shipment.id} />
               </motion.div>

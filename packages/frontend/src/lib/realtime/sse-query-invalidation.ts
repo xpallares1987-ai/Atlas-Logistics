@@ -120,6 +120,9 @@ export function resolveInvalidationQueryKeys(
   ) {
     pushUnique(keys, seen, ["exceptions"]);
     pushUnique(keys, seen, ["/api/shipments/exceptions"]);
+    pushUnique(keys, seen, ["/api/scm/v1/operational/exceptions"]);
+    pushUnique(keys, seen, ["disruption-plans"]);
+    pushUnique(keys, seen, ["/api/scm/disruptions/plans"]);
     pushUnique(keys, seen, ["cockpit"]);
     pushUnique(keys, seen, ["clientShipments"]);
   }
