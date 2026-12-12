@@ -76,6 +76,38 @@ describe("sse-query-invalidation (ADR 0082)", () => {
 
     expect(
       resolveInvalidationQueryKeys({
+        eventType: "shipment.delivered_pod",
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["shipments"],
+        ["shipment-lifecycle"],
+        ["shipment-lifecycle", "sh_demo_01"],
+        ["invoices"],
+        ["/api/invoices"],
+        ["clientShipments"],
+      ]),
+    );
+
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "invoice.settled",
+        metadata: { shipmentId: "sh_demo_01" },
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["invoices"],
+        ["invoice"],
+        ["/api/invoices"],
+        ["shipment-lifecycle"],
+        ["shipment-lifecycle", "sh_demo_01"],
+        ["agent-settlements"],
+      ]),
+    );
+
+    expect(
+      resolveInvalidationQueryKeys({
         eventType: "financial.iso20022.cbam_payment_initiated.v1",
       }),
     ).toEqual(

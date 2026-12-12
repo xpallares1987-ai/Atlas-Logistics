@@ -54,9 +54,14 @@ export function resolveInvalidationQueryKeys(
   const rawType = (event.eventType || event.type || "").trim();
   const normalized = rawType.toLowerCase();
   const aggregateType = (event.aggregateType || "").toLowerCase();
+  const metaShipmentId =
+    event.metadata && typeof event.metadata.shipmentId === "string"
+      ? event.metadata.shipmentId
+      : undefined;
+  const rawShipmentId = event.shipmentId || metaShipmentId;
   const shipmentId =
-    typeof event.shipmentId === "string" && event.shipmentId.trim().length > 0
-      ? event.shipmentId.trim()
+    typeof rawShipmentId === "string" && rawShipmentId.trim().length > 0
+      ? rawShipmentId.trim()
       : undefined;
 
   if (!normalized || normalized === "connected" || normalized === "heartbeat") {
@@ -94,13 +99,20 @@ export function resolveInvalidationQueryKeys(
     normalized.includes("shipment") ||
     normalized.includes("milestone") ||
     normalized.includes("tracking") ||
+    normalized.includes("delivered_pod") ||
     aggregateType.includes("shipment")
   ) {
     pushUnique(keys, seen, ["shipments"]);
     pushUnique(keys, seen, ["/api/shipments"]);
     pushUnique(keys, seen, ["/api/scm/v1/shipments-360"]);
+    pushUnique(keys, seen, ["shipment-lifecycle"]);
     pushUnique(keys, seen, ["cockpit"]);
     pushUnique(keys, seen, ["clientShipments"]);
+  }
+
+  if (normalized.includes("delivered_pod")) {
+    pushUnique(keys, seen, ["invoices"]);
+    pushUnique(keys, seen, ["/api/invoices"]);
   }
 
   if (normalized.includes("customs") || aggregateType.includes("customs")) {
@@ -138,7 +150,9 @@ export function resolveInvalidationQueryKeys(
     aggregateType.includes("banking")
   ) {
     pushUnique(keys, seen, ["invoices"]);
+    pushUnique(keys, seen, ["invoice"]);
     pushUnique(keys, seen, ["/api/invoices"]);
+    pushUnique(keys, seen, ["shipment-lifecycle"]);
     pushUnique(keys, seen, ["iso20022-transmissions"]);
     pushUnique(keys, seen, ["iso20022-statements"]);
     pushUnique(keys, seen, ["agent-settlements"]);
