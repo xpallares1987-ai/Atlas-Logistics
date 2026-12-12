@@ -17,6 +17,7 @@ import {
 } from "../db/schema/financial_clearing.js";
 import { cbamCertificateInventory } from "../db/schema/cbam.js";
 import { fuelEuPenaltiesLedger } from "../db/schema/fueleu_maritime.js";
+import { reconcileCamt053ArInvoice } from "./lifecycle/camt053-ar-reconciliation.js";
 import {
   tradeCreditInstruments,
   tradeDiscrepancies,
@@ -752,6 +753,21 @@ export class SwiftIso20022Service {
               settledAt: new Date().toISOString(),
             })
             .where(eq(fuelEuPenaltiesLedger.id, matchedPenalty.id));
+          break;
+        }
+
+        // 4. Tier 4 (ADR 0082 Wave 4): Match against open Issued AR invoices by invoiceNumber
+        const tier4 = await reconcileCamt053ArInvoice({
+          candidateRef,
+          entryId,
+          entryAmount: entry.amount,
+          statementId: parsed.statementId || parsed.messageId,
+          endToEndId: entry.endToEndId,
+        });
+        if (tier4.matched && tier4.invoiceId) {
+          matchedInvoiceId = tier4.invoiceId;
+          reconciliationStatus = "RECONCILED";
+          reconciledCount++;
           break;
         }
       }

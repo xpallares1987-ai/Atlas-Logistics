@@ -558,6 +558,7 @@ describe("ADR 0082 Wave 2 — Commercial-to-Execution Lifecycle Cohesion", () =>
       "booking:COMPLETED",
       "shipment:ACTIVE",
       "customs:COMPLETED",
+      "invoicing:PENDING",
     ]);
 
     // Step I: Cross-tenant isolation on lifecycle endpoint

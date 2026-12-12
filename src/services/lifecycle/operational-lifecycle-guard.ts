@@ -16,17 +16,38 @@ export type LifecycleErrorCode =
   | "QUOTE_EXPIRED"
   | "QUOTE_NOT_CONVERTIBLE"
   | "BOOKING_NOT_CONFIRMABLE"
-  | "INVALID_CUSTOMS_TRANSITION";
+  | "INVALID_CUSTOMS_TRANSITION"
+  | "SHIPMENT_NOT_DELIVERABLE"
+  | "SHIPMENT_CUSTOMS_HOLD"
+  | "SHIPMENT_BLOCKING_EXCEPTION"
+  | "INVALID_INVOICE_STATUS"
+  | "INVALID_INVOICE_TRANSITION";
+
+export interface DeliveryBlockerDetail {
+  type: "CUSTOMS_HOLD" | "BLOCKING_EXCEPTION" | "SHIPMENT_STATUS";
+  id: string;
+  reference: string;
+  detail: string;
+}
 
 export class LifecycleTransitionError extends Error {
   public readonly statusCode: number;
   public readonly code: LifecycleErrorCode;
+  public readonly blockers?: readonly DeliveryBlockerDetail[];
 
-  constructor(code: LifecycleErrorCode, message: string, statusCode = 409) {
+  constructor(
+    code: LifecycleErrorCode,
+    message: string,
+    statusCode = 409,
+    blockers?: readonly DeliveryBlockerDetail[],
+  ) {
     super(message);
     this.name = "LifecycleTransitionError";
     this.code = code;
     this.statusCode = statusCode;
+    if (blockers && blockers.length > 0) {
+      this.blockers = blockers;
+    }
   }
 }
 
@@ -248,4 +269,219 @@ export function mapCustomsEventSemanticStatus(
   }
   if (s === "REGISTERED" || s === "ROUTED" || s === "FILED") return "FILED";
   return "DRAFT";
+}
+
+// ============================================================================
+// 5. SHIPMENT POD DELIVERY GUARD (ADR 0082 WAVE 4)
+// ============================================================================
+
+export interface ShipmentDeliverableSubject {
+  id: string;
+  trackingNumber: string | null;
+  status: string;
+  clearanceStatus: string | null;
+}
+
+export interface ShipmentCustomsHoldCheckItem {
+  id: string;
+  clearanceNumber?: string | null;
+  status: string;
+  routingChannel?: string | null;
+}
+
+export interface ShipmentBlockingExceptionCheckItem {
+  exceptionId: string;
+  category: string;
+  status: string;
+  isBlocking: boolean | number;
+}
+
+export interface AssertShipmentDeliverableOptions {
+  forceOverride?: boolean;
+  isAdmin?: boolean;
+}
+
+/**
+ * Validates that a shipment can legally record Proof of Delivery (`DELIVERED`).
+ * - Idempotent if already `DELIVERED`.
+ * - Rejects `CANCELLED` shipments with 409 `SHIPMENT_NOT_DELIVERABLE`.
+ * - Hard-blocks with 409 `SHIPMENT_BLOCKING_EXCEPTION` if any OPEN blocking operational exception exists.
+ * - Hard-blocks with 409 `SHIPMENT_CUSTOMS_HOLD` if any linked customs clearance is on HOLD/RED.
+ * - An explicit `forceOverride: true` by an `ADMIN` caller may override active holds for emergency release.
+ */
+export function assertShipmentDeliverable(
+  shipment: ShipmentDeliverableSubject,
+  clearances: readonly ShipmentCustomsHoldCheckItem[],
+  blockingExceptions: readonly ShipmentBlockingExceptionCheckItem[],
+  options: AssertShipmentDeliverableOptions = {},
+): { alreadyDelivered: boolean } {
+  const normalizedStatus = (shipment.status || "").trim().toUpperCase();
+  if (normalizedStatus === "DELIVERED") {
+    return { alreadyDelivered: true };
+  }
+  if (normalizedStatus === "CANCELLED") {
+    throw new LifecycleTransitionError(
+      "SHIPMENT_NOT_DELIVERABLE",
+      `Shipment '${shipment.trackingNumber || shipment.id}' cannot be delivered from status '${shipment.status}'.`,
+      409,
+      [
+        {
+          type: "SHIPMENT_STATUS",
+          id: shipment.id,
+          reference: shipment.trackingNumber || shipment.id,
+          detail: `Shipment status is '${shipment.status}'`,
+        },
+      ],
+    );
+  }
+
+  const canOverride = Boolean(options.forceOverride && options.isAdmin);
+  if (!canOverride) {
+    const activeBlocking = blockingExceptions.filter(
+      (exc) =>
+        Boolean(exc.isBlocking) &&
+        (exc.status || "").trim().toUpperCase() !== "RESOLVED",
+    );
+    if (activeBlocking.length > 0) {
+      const refs = activeBlocking
+        .map((e) => `${e.exceptionId} (${e.category})`)
+        .join(", ");
+      throw new LifecycleTransitionError(
+        "SHIPMENT_BLOCKING_EXCEPTION",
+        `Shipment '${shipment.trackingNumber || shipment.id}' has ${activeBlocking.length} open blocking operational exception(s): ${refs}. Resolve or approve mitigation before recording POD.`,
+        409,
+        activeBlocking.map((e) => ({
+          type: "BLOCKING_EXCEPTION" as const,
+          id: e.exceptionId,
+          reference: e.category,
+          detail: `Open blocking exception (${e.status})`,
+        })),
+      );
+    }
+
+    const heldClearances = clearances.filter((clr) => {
+      const semantic = mapCustomsEventSemanticStatus(
+        clr.status,
+        clr.routingChannel,
+      );
+      return semantic === "HOLD";
+    });
+    const shipmentHeld =
+      (shipment.clearanceStatus || "").trim().toUpperCase() === "HOLD";
+    const allClearancesReleased =
+      clearances.length > 0 &&
+      clearances.every((clr) => {
+        const sem = mapCustomsEventSemanticStatus(
+          clr.status,
+          clr.routingChannel,
+        );
+        return sem === "CLEARED" || sem === "RELEASED";
+      });
+
+    if (heldClearances.length > 0 || (shipmentHeld && !allClearancesReleased)) {
+      const blockers: DeliveryBlockerDetail[] =
+        heldClearances.length > 0
+          ? heldClearances.map((c) => ({
+              type: "CUSTOMS_HOLD" as const,
+              id: c.id,
+              reference: c.clearanceNumber || c.id,
+              detail: `Customs clearance status=${c.status}, channel=${c.routingChannel || "HOLD"}`,
+            }))
+          : [
+              {
+                type: "CUSTOMS_HOLD",
+                id: shipment.id,
+                reference: shipment.trackingNumber || shipment.id,
+                detail: "Shipment clearanceStatus is HOLD",
+              },
+            ];
+      const refs = blockers.map((b) => b.reference).join(", ");
+      throw new LifecycleTransitionError(
+        "SHIPMENT_CUSTOMS_HOLD",
+        `Shipment '${shipment.trackingNumber || shipment.id}' cannot record POD while under Customs HOLD (${refs}). Release customs clearance first.`,
+        409,
+        blockers,
+      );
+    }
+  }
+
+  return { alreadyDelivered: false };
+}
+
+// ============================================================================
+// 6. INVOICE LIFECYCLE GUARD (ADR 0082 WAVE 4)
+// ============================================================================
+
+export type CanonicalInvoiceStatus =
+  "Draft" | "Pending" | "Issued" | "Overdue" | "Paid" | "Cancelled";
+
+const CANONICAL_INVOICE_STATUS_MAP: Readonly<
+  Record<string, CanonicalInvoiceStatus>
+> = {
+  DRAFT: "Draft",
+  PENDING: "Pending",
+  ISSUED: "Issued",
+  OVERDUE: "Overdue",
+  PAID: "Paid",
+  SETTLED: "Paid",
+  CANCELLED: "Cancelled",
+  CANCELED: "Cancelled",
+};
+
+const LEGAL_INVOICE_TRANSITIONS: Readonly<
+  Record<CanonicalInvoiceStatus, readonly CanonicalInvoiceStatus[]>
+> = {
+  Draft: ["Issued", "Pending", "Cancelled"],
+  Pending: ["Issued", "Paid", "Overdue", "Cancelled"],
+  Issued: ["Paid", "Overdue", "Cancelled"],
+  Overdue: ["Paid", "Cancelled"],
+  Paid: [],
+  Cancelled: [],
+};
+
+/**
+ * Normalizes case-insensitive invoice status inputs to the canonical Title-case
+ * values used by `invoices` & `InvoicingModule`.
+ */
+export function normalizeInvoiceStatus(raw: string): CanonicalInvoiceStatus {
+  const key = (raw || "").trim().toUpperCase();
+  const normalized = CANONICAL_INVOICE_STATUS_MAP[key];
+  if (!normalized) {
+    throw new LifecycleTransitionError(
+      "INVALID_INVOICE_STATUS",
+      `Unsupported invoice status '${raw}'. Expected one of Draft, Pending, Issued, Overdue, Paid, Cancelled.`,
+      400,
+    );
+  }
+  return normalized;
+}
+
+/**
+ * Enforces strict `Draft -> Issued -> Paid` lifecycle transitions.
+ * - Idempotent on same-state replay.
+ * - Immutable once `Paid` or `Cancelled`.
+ * - Rejects skipping `Issued` (`Draft -> Paid`) with HTTP 409 `INVALID_INVOICE_TRANSITION`.
+ */
+export function assertInvoiceStatusTransition(
+  currentStatus: string,
+  nextStatus: CanonicalInvoiceStatus,
+): { idempotent: boolean; currentCanonical: CanonicalInvoiceStatus } {
+  const currentKey = (currentStatus || "Draft").trim().toUpperCase();
+  const currentCanonical: CanonicalInvoiceStatus =
+    CANONICAL_INVOICE_STATUS_MAP[currentKey] ?? "Draft";
+
+  if (currentCanonical === nextStatus) {
+    return { idempotent: true, currentCanonical };
+  }
+
+  const allowed = LEGAL_INVOICE_TRANSITIONS[currentCanonical];
+  if (!allowed.includes(nextStatus)) {
+    throw new LifecycleTransitionError(
+      "INVALID_INVOICE_TRANSITION",
+      `Illegal invoice status transition: '${currentCanonical}' -> '${nextStatus}'. Invoices must follow Draft -> Issued -> Paid and are immutable once Paid.`,
+      409,
+    );
+  }
+
+  return { idempotent: false, currentCanonical };
 }
