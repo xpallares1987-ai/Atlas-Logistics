@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { authFetch } from "../lib/api";
 import {
   AlertCircle,
@@ -17,6 +18,7 @@ import {
 import {
   ResolveExceptionModal,
   RaiseExceptionModal,
+  MitigationPlansPanel,
 } from "../components/ExceptionCenter";
 
 export interface OperationalExceptionRecord {
@@ -43,12 +45,9 @@ type ExceptionFilterTab = "OPEN" | "BLOCKING" | "ASSIGNED" | "RESOLVED";
 
 export default function ExceptionCenterModule() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
-  const [exceptions, setExceptions] = useState<OperationalExceptionRecord[]>(
-    [],
-  );
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [mutationError, setMutationError] = useState<string | null>(null);
 
   // Filter states
   const [activeTab, setActiveTab] = useState<ExceptionFilterTab>("OPEN");
@@ -75,30 +74,30 @@ export default function ExceptionCenterModule() {
   const [newIsBlocking, setNewIsBlocking] = useState(true);
   const [raisingSubmitting, setRaisingSubmitting] = useState(false);
 
-  // Fetch exceptions
-  const fetchExceptions = useCallback(async () => {
-    try {
-      setLoading(true);
-      setError(null);
+  // Live SSE-reactive TanStack Query fetch (invalidated via sse-query-invalidation.ts)
+  const {
+    data: exceptions = [],
+    isLoading: loading,
+    error: queryError,
+    refetch: fetchExceptions,
+  } = useQuery<OperationalExceptionRecord[]>({
+    queryKey: ["exceptions"],
+    queryFn: async () => {
       const res = await authFetch("/api/scm/v1/operational/exceptions");
       if (!res.ok)
         throw new Error(`HTTP error ${res.status}: Failed to fetch exceptions`);
       const data = await res.json();
-      setExceptions(Array.isArray(data) ? data : (data?.items ?? []));
-    } catch (err: unknown) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Error loading operational exceptions",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+      return Array.isArray(data) ? data : (data?.items ?? []);
+    },
+  });
 
-  useEffect(() => {
-    fetchExceptions();
-  }, [fetchExceptions]);
+  const error =
+    mutationError ??
+    (queryError instanceof Error
+      ? queryError.message
+      : queryError
+        ? "Error loading operational exceptions"
+        : null);
 
   // Submit in-situ resolution
   const handleResolveSubmit = async (e: React.FormEvent) => {
@@ -107,7 +106,7 @@ export default function ExceptionCenterModule() {
 
     try {
       setResolvingSubmitting(true);
-      setError(null);
+      setMutationError(null);
       const res = await authFetch(
         `/api/scm/v1/operational/exceptions/${resolvingException.exceptionId}/resolve`,
         {
@@ -126,9 +125,9 @@ export default function ExceptionCenterModule() {
       );
       setResolvingException(null);
       setResolutionNote("");
-      await fetchExceptions();
+      await queryClient.invalidateQueries({ queryKey: ["exceptions"] });
     } catch (err: unknown) {
-      setError(
+      setMutationError(
         err instanceof Error ? err.message : "Error resolving exception",
       );
     } finally {
@@ -143,7 +142,7 @@ export default function ExceptionCenterModule() {
 
     try {
       setRaisingSubmitting(true);
-      setError(null);
+      setMutationError(null);
       const res = await authFetch("/api/scm/v1/operational/exceptions", {
         method: "POST",
         body: JSON.stringify({
@@ -164,9 +163,11 @@ export default function ExceptionCenterModule() {
       setNewShipmentId("");
       setNewTitle("");
       setNewDescription("");
-      await fetchExceptions();
+      await queryClient.invalidateQueries({ queryKey: ["exceptions"] });
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Error raising exception");
+      setMutationError(
+        err instanceof Error ? err.message : "Error raising exception",
+      );
     } finally {
       setRaisingSubmitting(false);
     }
@@ -258,7 +259,7 @@ export default function ExceptionCenterModule() {
           </button>
 
           <button
-            onClick={fetchExceptions}
+            onClick={() => void fetchExceptions()}
             disabled={loading}
             className="px-3 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1.5 transition disabled:opacity-50"
           >
@@ -294,13 +295,21 @@ export default function ExceptionCenterModule() {
               <span>{error}</span>
             </div>
             <button
-              onClick={() => setError(null)}
+              onClick={() => setMutationError(null)}
               className="text-rose-400 hover:text-rose-200 font-bold ml-4"
             >
               ✕
             </button>
           </div>
         )}
+
+        {/* Role-Gated Proposed Mitigation Plans (ADR 0082 §5) */}
+        <MitigationPlansPanel
+          onPlanMutated={(message) => {
+            setActionSuccessMessage(message);
+            void queryClient.invalidateQueries({ queryKey: ["exceptions"] });
+          }}
+        />
 
         {/* 4 Perspectives Filter Tabs */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

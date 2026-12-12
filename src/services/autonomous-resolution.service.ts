@@ -18,6 +18,7 @@ import {
   DisruptionResolutionPlan,
 } from "../db/schema/resolution_plans.js";
 import { supplyChainExceptions } from "../db/schema/supply_chain_visibility.js";
+import { scmOperationalExceptionsV2 } from "../db/schema/scm_operational_intelligence_sqlite.js";
 import { purchaseOrders } from "../db/schema/po.js";
 import { bookings, shipments } from "../db/schema/operations.js";
 import { outboxBus } from "../scm/kernel/outbox-bus.js";
@@ -41,12 +42,15 @@ export interface SynthesizePlansInput {
   exceptionId: string;
   tenantId?: string;
   forceReevaluation?: boolean;
+  /** When false (ADR 0082 §5 safe-draft mode), plans remain strictly PROPOSED until operator sign-off. */
+  allowAutoExecute?: boolean;
 }
 
 export interface ListResolutionPlansFilters {
   tenantId?: string;
   exceptionId?: string;
   poId?: string;
+  shipmentId?: string;
   status?: ResolutionPlanStatus;
 }
 
@@ -260,12 +264,15 @@ export async function synthesizeResolutionPlansForException(
   const createdPlans: DisruptionResolutionPlan[] = [];
 
   // 5. Persist candidates to SQLite WAL
+  const allowAutoExecute = input.allowAutoExecute !== false;
   for (let i = 0; i < evaluatedPlans.length; i++) {
     const item = evaluatedPlans[i];
     const planId = `plan_${randomUUID().replace(/-/g, "").slice(0, 16)}`;
     const rank = i + 1;
     const initialStatus: ResolutionPlanStatus =
-      item.isAutoEligible && rank === 1 ? "AUTO_APPROVED" : "PROPOSED";
+      allowAutoExecute && item.isAutoEligible && rank === 1
+        ? "AUTO_APPROVED"
+        : "PROPOSED";
 
     const [savedPlan] = await db
       .insert(disruptionResolutionPlans)
@@ -305,7 +312,7 @@ export async function synthesizeResolutionPlansForException(
 
   // 6. Check if top plan is auto-executable and execute immediately if eligible
   const topPlan = createdPlans[0];
-  if (topPlan && topPlan.status === "AUTO_APPROVED") {
+  if (allowAutoExecute && topPlan && topPlan.status === "AUTO_APPROVED") {
     const executed = await executeResolutionPlan(
       {
         planId: topPlan.id,
@@ -337,6 +344,11 @@ export async function listResolutionPlans(
   }
   if (filters.poId) {
     conditions.push(eq(disruptionResolutionPlans.poId, filters.poId));
+  }
+  if (filters.shipmentId) {
+    conditions.push(
+      eq(disruptionResolutionPlans.shipmentId, filters.shipmentId),
+    );
   }
   if (filters.status) {
     conditions.push(eq(disruptionResolutionPlans.status, filters.status));
@@ -514,7 +526,26 @@ export async function executeResolutionPlan(
         ),
       );
 
-    // E. Emit Transactional Outbox Event within the same transaction
+    // D2. Synchronize linked operational exception records on the shipment (ADR 0082 Wave 3)
+    if (plan.shipmentId) {
+      await tx
+        .update(scmOperationalExceptionsV2)
+        .set({
+          status: "RESOLVED",
+          resolvedByUserId: actorContext.userId,
+          resolvedAt: now,
+          resolutionNotes: `[ADR 0082] Mitigation plan ${plan.id} (${plan.planType}) approved & executed${input.notes ? `: ${input.notes}` : ""}`,
+          updatedAt: now,
+        })
+        .where(
+          and(
+            eq(scmOperationalExceptionsV2.shipmentId, plan.shipmentId),
+            ne(scmOperationalExceptionsV2.status, "RESOLVED"),
+          ),
+        );
+    }
+
+    // E. Emit Transactional Outbox Events within the same transaction
     await outboxBus.publish(
       {
         eventType: "scm.disruption.resolution_executed.v1",
@@ -532,6 +563,55 @@ export async function executeResolutionPlan(
           costDeltaAmount: plan.costDeltaAmount,
           executedBy: actorContext.userId,
           timestamp: now.toISOString(),
+        },
+      },
+      tx,
+    );
+
+    await outboxBus.publish(
+      {
+        eventType: "exception.mitigation_approved",
+        producerContext: "autonomous-resolution",
+        aggregateType: "DisruptionResolutionPlan",
+        aggregateId: plan.id,
+        correlationId: plan.shipmentId || plan.poId,
+        causationId: plan.exceptionId,
+        actor: actorContext,
+        payload: {
+          planId: plan.id,
+          exceptionId: plan.exceptionId,
+          poId: plan.poId,
+          bookingId: plan.bookingId,
+          shipmentId: plan.shipmentId,
+          companyId: actorContext.organizationId,
+          planType: plan.planType,
+          status: "RESOLVED",
+          approvedBy: actorContext.userId,
+          executedAt: now.toISOString(),
+        },
+      },
+      tx,
+    );
+
+    await outboxBus.publish(
+      {
+        eventType: "exception.resolved",
+        producerContext: "autonomous-resolution",
+        aggregateType: "OperationalException",
+        aggregateId: plan.exceptionId,
+        correlationId: plan.shipmentId || plan.poId,
+        causationId: plan.id,
+        actor: actorContext,
+        payload: {
+          exceptionId: plan.exceptionId,
+          planId: plan.id,
+          poId: plan.poId,
+          bookingId: plan.bookingId,
+          shipmentId: plan.shipmentId,
+          companyId: actorContext.organizationId,
+          status: "RESOLVED",
+          resolvedBy: actorContext.userId,
+          resolvedAt: now.toISOString(),
         },
       },
       tx,

@@ -19,9 +19,13 @@ import {
   bookings,
   shipmentContainers,
   shipmentEventLogs,
+  scmOperationalExceptionsV2,
 } from "../db/schema/index.js";
 import { desc, eq, inArray, or } from "drizzle-orm";
 import { scopeByTenant } from "../lib/tenancy/index.js";
+import { outboxBus } from "../scm/kernel/outbox-bus.js";
+import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
+import { sanitizeCustomerPortalAlert } from "../services/lifecycle/portal-projection.subscriber.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -149,6 +153,30 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           },
         });
 
+        await outboxBus.publish({
+          eventType: "shipment.milestone.recorded",
+          producerContext: "tracking-ais",
+          aggregateType: "Shipment",
+          aggregateId: shipment.id,
+          correlationId: shipment.trackingNumber || shipment.id,
+          causationId: `ais_${shipment.id}_${Date.now()}`,
+          actor: {
+            ...DEFAULT_OPERATOR_ACTOR,
+            organizationId:
+              shipment.companyId || DEFAULT_OPERATOR_ACTOR.organizationId,
+          },
+          payload: {
+            shipmentId: shipment.id,
+            trackingNumber: payload.trackingNumber,
+            companyId: shipment.companyId,
+            status: newStatus,
+            eventCode: newStatus,
+            location: `${payload.latitude},${payload.longitude}`,
+            eta: payload.eta ?? null,
+            recordedAt: new Date().toISOString(),
+          },
+        });
+
         logger.info(
           `Shipment ${payload.trackingNumber} updated successfully via AIS Webhook.`,
         );
@@ -221,8 +249,36 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           eventsByShipment.set(evt.shipmentId, list);
         }
 
+        // Fetch operational exceptions and project strictly sanitized customer-safe alerts (ADR 0082 §6)
+        const rawExceptions =
+          shipmentIds.length > 0
+            ? await db
+                .select({
+                  exceptionId: scmOperationalExceptionsV2.exceptionId,
+                  shipmentId: scmOperationalExceptionsV2.shipmentId,
+                  category: scmOperationalExceptionsV2.category,
+                  severity: scmOperationalExceptionsV2.severity,
+                  status: scmOperationalExceptionsV2.status,
+                  createdAt: scmOperationalExceptionsV2.createdAt,
+                })
+                .from(scmOperationalExceptionsV2)
+                .where(
+                  inArray(scmOperationalExceptionsV2.shipmentId, shipmentIds),
+                )
+            : [];
+        const alertsByShipment = new Map<
+          string,
+          ReturnType<typeof sanitizeCustomerPortalAlert>[]
+        >();
+        for (const exc of rawExceptions) {
+          const list = alertsByShipment.get(exc.shipmentId) || [];
+          list.push(sanitizeCustomerPortalAlert(exc));
+          alertsByShipment.set(exc.shipmentId, list);
+        }
+
         const enrichedShipments = clientShipments.map((shipment) => {
           const events = eventsByShipment.get(shipment.id) || [];
+          const activeAlerts = alertsByShipment.get(shipment.id) || [];
           return {
             ...shipment,
             referenceNumber: shipment.referenceNumber || shipment.id,
@@ -231,6 +287,7 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
               location: e.location,
               date: e.recordedAt,
             })),
+            activeAlerts,
           };
         });
 

@@ -28,6 +28,9 @@ import {
   getCurrentTenant,
   isTenantBoundCaller,
 } from "../../lib/tenancy/tenancy-context.js";
+import { isRoleAuthorized } from "../../middleware/roles.js";
+
+const MITIGATION_APPROVER_ROLES = ["OPERATIONS", "MANAGEMENT"] as const;
 
 /**
  * The tenant whose plans a request reads or changes. A tenant-bound caller is
@@ -128,6 +131,7 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
             tenantId: { type: "string" },
             exceptionId: { type: "string" },
             poId: { type: "string" },
+            shipmentId: { type: "string" },
             status: { type: "string" },
           },
         },
@@ -243,6 +247,11 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
   }>(
     "/plans/:id/execute",
     {
+      preValidation: async (request) => {
+        if (request.body === undefined || request.body === null) {
+          request.body = {};
+        }
+      },
       schema: {
         description:
           "Execute a disruption resolution plan and mutate physical routing/milestones",
@@ -257,11 +266,25 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
         },
         response: {
           200: openApiObject(RESOLUTION_PLAN_PROPERTIES),
-          ...buildErrorResponses([400, 404, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
     async (request, reply) => {
+      if (!request.user && process.env.NODE_ENV !== "test") {
+        return reply.code(401).send({ error: "Unauthorized" });
+      }
+      if (
+        request.user &&
+        !isRoleAuthorized(request.user.role, [...MITIGATION_APPROVER_ROLES])
+      ) {
+        return reply.code(403).send({
+          error:
+            "Forbidden: OPERATIONS or MANAGEMENT role required to approve and execute mitigation plans",
+          code: "INSUFFICIENT_ROLE",
+          requiredRoles: [...MITIGATION_APPROVER_ROLES],
+        });
+      }
       try {
         const executed = await executeResolutionPlan(
           {
@@ -307,11 +330,25 @@ export const resolutionPlansRoutes: FastifyPluginAsync = async (app) => {
         },
         response: {
           200: openApiObject(RESOLUTION_PLAN_PROPERTIES),
-          ...buildErrorResponses([400, 404, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
         },
       },
     },
     async (request, reply) => {
+      if (!request.user && process.env.NODE_ENV !== "test") {
+        return reply.code(401).send({ error: "Unauthorized" });
+      }
+      if (
+        request.user &&
+        !isRoleAuthorized(request.user.role, [...MITIGATION_APPROVER_ROLES])
+      ) {
+        return reply.code(403).send({
+          error:
+            "Forbidden: OPERATIONS or MANAGEMENT role required to reject mitigation plans",
+          code: "INSUFFICIENT_ROLE",
+          requiredRoles: [...MITIGATION_APPROVER_ROLES],
+        });
+      }
       try {
         const rejected = await rejectResolutionPlan(
           {

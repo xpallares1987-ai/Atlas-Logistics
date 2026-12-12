@@ -62,6 +62,10 @@ export const SENSITIVE_WRITE_RULES: readonly WriteRule[] = [
   { prefix: "/api/customs-declarations", roles: CUSTOMS },
   { prefix: "/api/customs-warehouse", roles: CUSTOMS },
   { prefix: "/api/edi/shipments", roles: ["OPERATIONS", "CUSTOMS"] },
+  {
+    prefix: "/api/scm/disruptions/plans",
+    roles: ["OPERATIONS", "MANAGEMENT"],
+  },
 ].sort((a, b) => b.prefix.length - a.prefix.length);
 
 /** Self-service writes open to external roles. */
