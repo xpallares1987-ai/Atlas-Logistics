@@ -20,7 +20,6 @@ import { quotes } from "../../db/schema/pricing.js";
 import { companies } from "../../db/schema/core.js";
 import { eq, inArray, sql } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
-import { pubsub } from "../../services/pubsub.service.js";
 import { PDFService, InvoiceData } from "../../services/pdf.service.js";
 import { GlSyncService } from "../../services/accounting/gl-sync.service.js";
 import { outboxBus } from "../../scm/kernel/outbox-bus.js";
@@ -508,11 +507,24 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
           }
         });
 
-        pubsub.emit("accounting.sync.requested", {
-          invoiceId,
-          invoiceNumber: data.invoiceNumber,
-          status: "Draft",
-          timestamp: new Date().toISOString(),
+        await outboxBus.publish({
+          eventType: "invoice.draft_created",
+          producerContext: "financial-invoicing",
+          aggregateType: "Invoice",
+          aggregateId: invoiceId,
+          correlationId: data.shipmentId || invoiceId,
+          actor: {
+            ...DEFAULT_OPERATOR_ACTOR,
+            organizationId: companyId || DEFAULT_OPERATOR_ACTOR.organizationId,
+          },
+          payload: {
+            invoiceId,
+            invoiceNumber: data.invoiceNumber,
+            shipmentId: data.shipmentId ?? null,
+            companyId,
+            status: "Draft",
+            timestamp: new Date().toISOString(),
+          },
         });
 
         return reply.code(201).send({ id: invoiceId });
@@ -677,12 +689,6 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         if (canonicalStatus === "Paid") {
-          pubsub.emit("accounting.sync.requested", {
-            invoiceId: id,
-            status: "Paid",
-            timestamp: now.toISOString(),
-          });
-
           await outboxBus.publish({
             eventType: "invoice.settled",
             producerContext: "financial-invoicing",

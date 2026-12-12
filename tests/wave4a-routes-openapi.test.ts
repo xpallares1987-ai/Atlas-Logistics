@@ -134,11 +134,6 @@ const WAVE4A_T24_ROUTE_FILES: readonly Wave4ARouteSpec[] = [
 
 const WAVE4A_ADDITIONAL_UNLOCKED_FILES: readonly Wave4ARouteSpec[] = [
   {
-    relativePath: "src/routes/exceptions.routes.ts",
-    expectedEndpoints: 1,
-    expectedTag: "Exceptions",
-  },
-  {
     relativePath: "src/routes/health.routes.ts",
     expectedEndpoints: 4,
     expectedTag: "Health & Probes",
@@ -419,7 +414,7 @@ describe("P1-A Wave 4A — Unlocked Route OpenAPI Contracts & AST Gates", () => 
     }
 
     expect(totalT24).toBe(149);
-    expect(totalAll).toBe(162);
+    expect(totalAll).toBe(161);
   });
 
   it("intentionally omits 200 JSON schemas on binary PDF, SSE, and WebSocket routes to prevent fast-json-stringify corruption", () => {

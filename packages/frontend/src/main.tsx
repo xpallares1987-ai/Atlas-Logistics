@@ -4,7 +4,6 @@ import App from "./App";
 import "./index.css";
 import "./i18n";
 import { registerSW } from "virtual:pwa-register";
-import { syncManager } from "@atlas/shared";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { resolveApiUrl } from "./hooks/useApiQuery";
 
@@ -13,10 +12,12 @@ if ("serviceWorker" in navigator) {
   registerSW({ immediate: true });
 }
 
-// Automatically sync when connection is restored
+// Automatically sync when connection is restored (lazy-load Dexie syncManager on demand)
 window.addEventListener("online", () => {
   console.info("Online again. Processing sync queue...");
-  syncManager.processQueue();
+  void import("@atlas/shared").then(({ syncManager }) =>
+    syncManager.processQueue(),
+  );
 });
 
 // Suppress harmless Three.js deprecation warnings from React-Three-Fiber

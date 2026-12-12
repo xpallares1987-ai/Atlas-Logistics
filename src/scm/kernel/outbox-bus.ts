@@ -26,10 +26,66 @@ interface RegisteredSubscriber {
   handler: DomainEventHandler<unknown>;
 }
 
-class TransactionalOutboxBus {
+const RETRY_AFTER_PREFIX = "[RETRY_AFTER:";
+
+/**
+ * Computes deterministic exponential backoff delay (in milliseconds).
+ * Formula: delayMs = min(maxMs, baseMs * 2^(retryCount - 1))
+ */
+export function computeBackoffDelay(
+  retryCount: number,
+  baseMs: number,
+  maxMs: number,
+): number {
+  if (retryCount <= 0 || baseMs <= 0) return 0;
+  const factor = Math.pow(2, Math.min(retryCount - 1, 30));
+  return Math.min(maxMs, Math.max(0, Math.floor(baseMs * factor)));
+}
+
+/**
+ * Encodes next retry timestamp into the lastError string without DDL schema drift.
+ */
+export function encodeLastError(
+  errorMessage: string,
+  nextRetryAtMs: number,
+): string {
+  return `${RETRY_AFTER_PREFIX} ${nextRetryAtMs}] ${errorMessage}`;
+}
+
+/**
+ * Parses next retry timestamp from lastError string if present.
+ */
+export function parseRetryAfter(
+  lastError: string | null | undefined,
+): number | null {
+  if (!lastError || !lastError.startsWith(RETRY_AFTER_PREFIX)) {
+    return null;
+  }
+  const endIdx = lastError.indexOf("]");
+  if (endIdx === -1) return null;
+  const tsStr = lastError.substring(RETRY_AFTER_PREFIX.length, endIdx).trim();
+  const ts = Number(tsStr);
+  return Number.isFinite(ts) ? ts : null;
+}
+
+export interface TransactionalOutboxBusOptions {
+  maxRetries?: number;
+  baseBackoffMs?: number;
+  maxBackoffMs?: number;
+}
+
+export class TransactionalOutboxBus {
   private subscribers: RegisteredSubscriber[] = [];
   private enqueueListeners: Set<() => void> = new Set();
-  private maxRetries: number = 3;
+  private maxRetries: number;
+  private baseBackoffMs: number;
+  private maxBackoffMs: number;
+
+  constructor(options?: TransactionalOutboxBusOptions) {
+    this.maxRetries = options?.maxRetries ?? 3;
+    this.baseBackoffMs = options?.baseBackoffMs ?? 0;
+    this.maxBackoffMs = options?.maxBackoffMs ?? 60_000;
+  }
 
   public setMaxRetries(retries: number): void {
     this.maxRetries = retries;
@@ -194,9 +250,13 @@ class TransactionalOutboxBus {
             .from(scmOutboxMessages)
             .where(eq(scmOutboxMessages.status, "PENDING"));
 
-          const eligibleRows = pendingRows.filter(
-            (r) => !failedInThisInvocation.has(r.eventId),
-          );
+          const nowMs = Date.now();
+          const eligibleRows = pendingRows.filter((r) => {
+            if (failedInThisInvocation.has(r.eventId)) return false;
+            const retryAfter = parseRetryAfter(r.lastError);
+            if (retryAfter !== null && retryAfter > nowMs) return false;
+            return true;
+          });
 
           if (eligibleRows.length === 0) break;
 
@@ -257,13 +317,26 @@ class TransactionalOutboxBus {
               failedInThisInvocation.add(row.eventId);
               const nextRetry = row.retryCount + 1;
               const isDeadLetter = nextRetry >= this.maxRetries;
+              const rawError = err instanceof Error ? err.message : String(err);
+              const backoffDelayMs =
+                !isDeadLetter && this.baseBackoffMs > 0
+                  ? computeBackoffDelay(
+                      nextRetry,
+                      this.baseBackoffMs,
+                      this.maxBackoffMs,
+                    )
+                  : 0;
+              const persistedError =
+                backoffDelayMs > 0
+                  ? encodeLastError(rawError, Date.now() + backoffDelayMs)
+                  : rawError;
 
               await db
                 .update(scmOutboxMessages)
                 .set({
                   status: isDeadLetter ? "FAILED" : "PENDING",
                   retryCount: nextRetry,
-                  lastError: err instanceof Error ? err.message : String(err),
+                  lastError: persistedError,
                 })
                 .where(eq(scmOutboxMessages.eventId, row.eventId));
 

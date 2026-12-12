@@ -50,7 +50,7 @@ for (const icon of manifest.icons || []) {
 const htmlPath = path.join(dist, "index.html");
 const html = fs.readFileSync(htmlPath, "utf8");
 const preloadMatches = [...html.matchAll(/<link[^>]*rel="modulepreload"[^>]*href="([^"]+)"/g)].map(m => m[1]);
-const forbidden = preloadMatches.filter(h => /(three-|bpmn-|jspdf|recharts-|d3-|DynamicRateEngine-|html2canvas-)/.test(h));
+const forbidden = preloadMatches.filter(h => /(three-|bpmn-|jspdf|recharts-|d3-|DynamicRateEngine-|html2canvas-|dexie-vendor)/.test(h));
 if (forbidden.length > 0) {
   throw new Error(`Heavy lazy vendor chunks must not be modulepreloaded: ${forbidden.join(", ")}`);
 }
@@ -63,8 +63,9 @@ for (const href of preloadMatches) {
     totalPreloadBytes += fs.statSync(assetPath).size;
   }
 }
-if (totalPreloadBytes > 512000) {
-  throw new Error(`Initial modulepreload JS budget exceeded: ${totalPreloadBytes} bytes (max 512,000 bytes)`);
+const MAX_PRELOAD_BYTES = 430080; // 420 KB target budget (ADR 0083 headroom below 512 KB hard cap)
+if (totalPreloadBytes > MAX_PRELOAD_BYTES) {
+  throw new Error(`Initial modulepreload JS budget exceeded: ${totalPreloadBytes} bytes (max ${MAX_PRELOAD_BYTES} bytes / 420 KB)`);
 }
 
 const assetsDir = path.join(dist, "assets");

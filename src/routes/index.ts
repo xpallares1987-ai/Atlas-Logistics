@@ -14,7 +14,6 @@ import healthRoutes from "./health.routes.js";
 import operationsRoutes from "./operations.routes.js";
 import schedulesRoutes from "./schedules.routes.js";
 import tasksRoutes from "./tasks.routes.js";
-import exceptionsRoutes from "./exceptions.routes.js";
 import aiRoutes from "./ai.routes.js";
 import adminDbRoutes from "./admin-db.routes.js";
 import adminOutboxRoutes from "./admin-outbox.routes.js";
@@ -120,7 +119,6 @@ export {
   operationsRoutes,
   schedulesRoutes,
   tasksRoutes,
-  exceptionsRoutes,
   aiRoutes,
   adminDbRoutes,
   adminOutboxRoutes,
@@ -180,9 +178,6 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(shipmentsRoutes, { prefix: "/api/shipments" });
   await fastify.register(shipmentLifecycleRoutes, { prefix: "/api/shipments" });
   await fastify.register(bookingsRoutes, { prefix: "/api/bookings" });
-  await fastify.register(exceptionsRoutes, {
-    prefix: "/api/shipments/exceptions",
-  });
   await fastify.register(quotesRoutes, { prefix: "/api/quotes" });
   await fastify.register(quotesRoutes, { prefix: "/api/rates" });
   await fastify.register(financialRoutes, { prefix: "/api" });

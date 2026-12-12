@@ -131,7 +131,6 @@ export function resolveInvalidationQueryKeys(
     aggregateType.includes("exception")
   ) {
     pushUnique(keys, seen, ["exceptions"]);
-    pushUnique(keys, seen, ["/api/shipments/exceptions"]);
     pushUnique(keys, seen, ["/api/scm/v1/operational/exceptions"]);
     pushUnique(keys, seen, ["disruption-plans"]);
     pushUnique(keys, seen, ["/api/scm/disruptions/plans"]);

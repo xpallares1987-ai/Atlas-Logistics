@@ -19,8 +19,6 @@ import path from "node:path";
 
 /** Route files that hold no tenant-owned data, with the reason. */
 const NO_TENANT_DATA: Readonly<Record<string, string>> = {
-  "src/routes/exceptions.routes.ts":
-    "development stub that echoes the requested update and never returns stored data",
   "src/modules/intermodal/dry-port-allocator.routes.ts":
     "stateless calculator over the request body and built-in reference data",
   "src/modules/rail/rail-gauge-axle.routes.ts":
