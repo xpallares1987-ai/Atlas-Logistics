@@ -117,6 +117,62 @@ describe("sse-query-invalidation (ADR 0082)", () => {
         ["iso20022-statements"],
       ]),
     );
+
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "ap.invoice.variance_detected",
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["invoices"],
+        ["shipment-job-pnl"],
+        ["shipment-job-pnl", "sh_demo_01"],
+        ["exceptions"],
+        ["/api/scm/v1/operational/exceptions"],
+      ]),
+    );
+
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "ap.payment.initiated",
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["invoices"],
+        ["shipment-job-pnl", "sh_demo_01"],
+        ["iso20022-transmissions"],
+      ]),
+    );
+
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "demurrage.accrued",
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["demurrage"],
+        ["shipment-job-pnl"],
+        ["shipment-job-pnl", "sh_demo_01"],
+        ["clientShipments"],
+      ]),
+    );
+
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "warehouse.cfs_stuffed",
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["warehouse"],
+        ["shipment-job-pnl"],
+        ["shipment-job-pnl", "sh_demo_01"],
+        ["clientShipments"],
+      ]),
+    );
   });
 
   it("coalesces bursts of SSE events within the debounce window into deduplicated invalidations", () => {

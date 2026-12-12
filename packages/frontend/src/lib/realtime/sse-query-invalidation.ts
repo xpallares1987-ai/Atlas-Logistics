@@ -145,17 +145,51 @@ export function resolveInvalidationQueryKeys(
     normalized.includes("iso20022") ||
     normalized.includes("banking") ||
     normalized.includes("settlement") ||
+    normalized.startsWith("ap.") ||
+    normalized.includes("agent.settlement") ||
     aggregateType.includes("invoice") ||
-    aggregateType.includes("banking")
+    aggregateType.includes("banking") ||
+    aggregateType.includes("agentsettlement")
   ) {
     pushUnique(keys, seen, ["invoices"]);
     pushUnique(keys, seen, ["invoice"]);
     pushUnique(keys, seen, ["/api/invoices"]);
     pushUnique(keys, seen, ["shipment-lifecycle"]);
+    pushUnique(keys, seen, ["shipment-job-pnl"]);
     pushUnique(keys, seen, ["iso20022-transmissions"]);
     pushUnique(keys, seen, ["iso20022-statements"]);
     pushUnique(keys, seen, ["agent-settlements"]);
     pushUnique(keys, seen, ["cockpit"]);
+    if (normalized.includes("variance_detected")) {
+      pushUnique(keys, seen, ["exceptions"]);
+      pushUnique(keys, seen, ["/api/scm/v1/operational/exceptions"]);
+    }
+  }
+
+  if (
+    normalized.startsWith("demurrage.") ||
+    normalized.includes("demurrage") ||
+    aggregateType.includes("demurrage")
+  ) {
+    pushUnique(keys, seen, ["demurrage"]);
+    pushUnique(keys, seen, ["shipment-lifecycle"]);
+    pushUnique(keys, seen, ["shipment-job-pnl"]);
+    pushUnique(keys, seen, ["shipments"]);
+    pushUnique(keys, seen, ["cockpit"]);
+    pushUnique(keys, seen, ["clientShipments"]);
+  }
+
+  if (
+    normalized.startsWith("warehouse.") ||
+    normalized.includes("cfs_stuffed") ||
+    normalized.includes("cargo_received")
+  ) {
+    pushUnique(keys, seen, ["warehouse"]);
+    pushUnique(keys, seen, ["shipment-lifecycle"]);
+    pushUnique(keys, seen, ["shipment-job-pnl"]);
+    pushUnique(keys, seen, ["shipments"]);
+    pushUnique(keys, seen, ["cockpit"]);
+    pushUnique(keys, seen, ["clientShipments"]);
   }
 
   if (normalized.includes("external_data")) {
@@ -170,6 +204,7 @@ export function resolveInvalidationQueryKeys(
   if (shipmentId) {
     pushUnique(keys, seen, ["shipment-360", shipmentId]);
     pushUnique(keys, seen, ["shipment-lifecycle", shipmentId]);
+    pushUnique(keys, seen, ["shipment-job-pnl", shipmentId]);
     pushUnique(keys, seen, ["shipmentDocuments", shipmentId]);
   }
 

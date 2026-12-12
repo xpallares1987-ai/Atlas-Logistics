@@ -281,6 +281,9 @@ export async function handleBookingConfirmedDraftProvisioning(
           amount,
           currency,
           description: `Initial freight cost accrual (${payload.referenceNumber || payload.bookingId})`,
+          costCategory: "FREIGHT_BUY",
+          sourceType: "QUOTE_ACCRUAL",
+          sourceEntityId: effectiveQuoteId || payload.bookingId || shipmentId,
           createdAt: now,
           updatedAt: now,
         })

@@ -242,13 +242,18 @@ export function buildCarrierDisputeDraft(params: {
 function mapCostCategoryToChargeCode(
   category?: string | null,
   description?: string | null,
+  sourceType?: string | null,
 ): CanonicalChargeCode {
   const cat = (category || "").trim().toUpperCase();
-  if (cat === "FREIGHT_BUY") return "BAS_FREIGHT";
+  const src = (sourceType || "").trim().toUpperCase();
+  if (cat === "FREIGHT_BUY" || src === "QUOTE_ACCRUAL") return "BAS_FREIGHT";
   if (cat === "DEMURRAGE") return "DEMURRAGE";
   if (cat === "DETENTION") return "DETENTION";
   if (cat === "WMS_STORAGE" || cat === "CFS_HANDLING") return "STORAGE_PORT";
   if (cat === "CUSTOMS_DISBURSEMENT") return "CUSTOMS_CLEARANCE";
+  if ((description || "").toUpperCase().includes("FREIGHT")) {
+    return "BAS_FREIGHT";
+  }
   return classifyChargeCode(description || "Ocean Freight");
 }
 
@@ -315,6 +320,7 @@ export async function resolveShipmentApBenchmark(
     const chargeCode = mapCostCategoryToChargeCode(
       c.costCategory,
       c.description,
+      c.sourceType,
     );
     if (chargeCode === "DEMURRAGE") hasDemurrageCost = true;
     if (chargeCode === "BAS_FREIGHT") hasFreightCost = true;
