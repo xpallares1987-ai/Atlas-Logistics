@@ -21,6 +21,8 @@ import {
   buildErrorResponses,
 } from "../openapi.schemas.js";
 import { fromCents } from "../../lib/money.js";
+import { outboxBus } from "../../scm/kernel/outbox-bus.js";
+import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
 
 const SETTLEMENTS_TAG = ["Financial Settlements"] as const;
 
@@ -131,6 +133,31 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
           .returning();
 
         const { netBalanceCents, ...settlement } = newSettlement[0];
+
+        await outboxBus.publish({
+          eventType: "agent.settlement.created",
+          producerContext: "agent-network-clearing",
+          aggregateType: "AgentSettlement",
+          aggregateId: settlement.id,
+          correlationId: settlement.statementNumber,
+          causationId: `agent_stl_create_${settlement.id}`,
+          actor: {
+            ...DEFAULT_OPERATOR_ACTOR,
+            userId: request.user?.id || "accounting_user",
+            roles: [request.user?.role || "ACCOUNTING"],
+            organizationId: agentId,
+          },
+          payload: {
+            settlementId: settlement.id,
+            statementNumber: settlement.statementNumber,
+            agentId,
+            netBalanceCents,
+            currency: settlement.currency,
+            status: settlement.status,
+            createdAt: new Date().toISOString(),
+          },
+        });
+
         return reply.send({
           ...settlement,
           netBalance: fromCents(netBalanceCents),
@@ -263,6 +290,99 @@ export const settlementsRoutes: FastifyPluginAsync = async (fastify) => {
           `attachment; filename=Settlement_${st.statementNumber}.pdf`,
         );
         return reply.send(pdfBuffer);
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error ? error.message : "Internal Server Error";
+        return reply.code(500).send({ error: message });
+      }
+    },
+  );
+
+  fastify.put<{ Params: SettlementParams }>(
+    "/agent-settlements/:id/settle",
+    {
+      preHandler: [authMiddleware, requireRole(["ACCOUNTING", "ADMIN"])],
+      schema: {
+        tags: [...SETTLEMENTS_TAG],
+        summary:
+          "Mark an agent settlement statement as Settled and emit outbox confirmation",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const { id } = request.params;
+        const [existing] = await db
+          .select()
+          .from(agentSettlements)
+          .where(
+            and(
+              eq(agentSettlements.id, id),
+              scopeByTenant(agentSettlements.agentId),
+            ),
+          )
+          .limit(1);
+
+        if (!existing) {
+          return reply.code(404).send({ error: "Settlement not found" });
+        }
+
+        if ((existing.status || "").toLowerCase() === "settled") {
+          return reply.send({
+            success: true,
+            id: existing.id,
+            statementNumber: existing.statementNumber,
+            status: existing.status,
+            netBalance: fromCents(existing.netBalanceCents),
+            currency: existing.currency,
+            idempotent: true,
+          });
+        }
+
+        const settledAt = new Date();
+        await db
+          .update(agentSettlements)
+          .set({ status: "Settled", updatedAt: settledAt })
+          .where(eq(agentSettlements.id, existing.id));
+
+        await outboxBus.publish({
+          eventType: "agent.settlement.settled",
+          producerContext: "agent-network-clearing",
+          aggregateType: "AgentSettlement",
+          aggregateId: existing.id,
+          correlationId: existing.statementNumber,
+          causationId: `agent_stl_settle_${existing.id}`,
+          actor: {
+            ...DEFAULT_OPERATOR_ACTOR,
+            userId: request.user?.id || "accounting_user",
+            roles: [request.user?.role || "ACCOUNTING"],
+            organizationId: existing.agentId,
+          },
+          payload: {
+            settlementId: existing.id,
+            statementNumber: existing.statementNumber,
+            agentId: existing.agentId,
+            netBalanceCents: existing.netBalanceCents,
+            currency: existing.currency,
+            status: "Settled",
+            settledAt: settledAt.toISOString(),
+          },
+        });
+
+        return reply.send({
+          success: true,
+          id: existing.id,
+          statementNumber: existing.statementNumber,
+          status: "Settled",
+          netBalance: fromCents(existing.netBalanceCents),
+          currency: existing.currency,
+          settledAt: settledAt.toISOString(),
+          idempotent: false,
+        });
       } catch (error: unknown) {
         const message =
           error instanceof Error ? error.message : "Internal Server Error";

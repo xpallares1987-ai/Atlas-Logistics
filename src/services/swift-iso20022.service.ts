@@ -18,6 +18,7 @@ import {
 import { cbamCertificateInventory } from "../db/schema/cbam.js";
 import { fuelEuPenaltiesLedger } from "../db/schema/fueleu_maritime.js";
 import { reconcileCamt053ArInvoice } from "./lifecycle/camt053-ar-reconciliation.js";
+import { reconcileCamt053ApInvoice } from "./financial/iso20022-ap-settlement.service.js";
 import {
   tradeCreditInstruments,
   tradeDiscrepancies,
@@ -756,14 +757,18 @@ export class SwiftIso20022Service {
           break;
         }
 
-        // 4. Tier 4 (ADR 0082 Wave 4): Match against open Issued AR invoices by invoiceNumber
-        const tier4 = await reconcileCamt053ArInvoice({
+        // 4. Tier 4: DBIT -> AP invoice settlement (ADR 0083); CRDT -> AR invoice settlement (ADR 0082)
+        const tier4Input = {
           candidateRef,
           entryId,
           entryAmount: entry.amount,
           statementId: parsed.statementId || parsed.messageId,
           endToEndId: entry.endToEndId,
-        });
+        };
+        const tier4 =
+          entry.creditDebitIndicator === "DBIT"
+            ? await reconcileCamt053ApInvoice(tier4Input)
+            : await reconcileCamt053ArInvoice(tier4Input);
         if (tier4.matched && tier4.invoiceId) {
           matchedInvoiceId = tier4.invoiceId;
           reconciliationStatus = "RECONCILED";
@@ -825,32 +830,24 @@ export class SwiftIso20022Service {
     };
   }
 
-  /**
-   * Translates incoming legacy SWIFT MT message into compliant ISO 20022 XML.
-   */
+  /** Translates incoming legacy SWIFT MT message into compliant ISO 20022 XML. */
   translateMtMessage(
     rawMt: string,
     targetType: "PACS_008" | "PAIN_001" | "TSMT_019",
   ): { xml: string; hash: string } {
-    let xml = "";
-    if (targetType === "TSMT_019") {
-      const mt700 = parseSwiftMt700(rawMt);
-      xml = translateMt700ToTsmt019Xml(mt700);
-    } else if (targetType === "PACS_008") {
-      const mt103 = parseSwiftMt103(rawMt);
-      xml = translateMt103ToPacs008Xml(mt103);
-    } else {
-      const mt103 = parseSwiftMt103(rawMt);
-      xml = translateMt103ToPain001Xml(mt103);
-    }
-
-    const hash = crypto.createHash("sha256").update(xml, "utf8").digest("hex");
-    return { xml, hash };
+    const xml =
+      targetType === "TSMT_019"
+        ? translateMt700ToTsmt019Xml(parseSwiftMt700(rawMt))
+        : targetType === "PACS_008"
+          ? translateMt103ToPacs008Xml(parseSwiftMt103(rawMt))
+          : translateMt103ToPain001Xml(parseSwiftMt103(rawMt));
+    return {
+      xml,
+      hash: crypto.createHash("sha256").update(xml, "utf8").digest("hex"),
+    };
   }
 
-  /**
-   * Lists banking transmissions with optional pagination.
-   */
+  /** Lists banking transmissions with optional pagination. */
   async listTransmissions(
     tenantId = "tenant-default",
     limit = 50,
@@ -863,9 +860,7 @@ export class SwiftIso20022Service {
       .limit(limit);
   }
 
-  /**
-   * Retrieves single transmission record by ID.
-   */
+  /** Retrieves single transmission record by ID. */
   async getTransmissionDetails(
     id: string,
     tenantId = "tenant-default",
@@ -880,13 +875,10 @@ export class SwiftIso20022Service {
         ),
       )
       .limit(1);
-
     return record || null;
   }
 
-  /**
-   * Lists ingested bank statement entries.
-   */
+  /** Lists ingested bank statement entries. */
   async listStatementEntries(
     tenantId = "tenant-default",
     limit = 50,

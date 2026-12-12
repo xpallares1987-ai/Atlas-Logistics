@@ -16,6 +16,7 @@ import {
   isTenantBoundCaller,
 } from "../../lib/tenancy/tenancy-context.js";
 import { DemurrageEngineService } from "../../services/equipment/demurrage-engine.service.js";
+import { recordWarehouseCargoReceived } from "../../services/lifecycle/warehouse-cfs-accrual.service.js";
 import { broadcastWarehouseEvent } from "../warehouse-events.js";
 import type { TerminalGateInBody, TerminalScanBody } from "./types.js";
 
@@ -307,6 +308,18 @@ export async function handleTerminalGateIn(
       }
     }
 
+    const wmsAccrual = await recordWarehouseCargoReceived({
+      shipmentId,
+      sourceEntityId: `gatein:${cleanContainer}:${sealNumber || "NONE"}`,
+      containerNumber: cleanContainer,
+      warehouseRef: tractorPlate || null,
+      unitsCount: 1,
+      actor: {
+        userId: request.user?.id || driverName,
+        roles: [request.user?.role || "OPERATIONS"],
+      },
+    }).catch(() => null);
+
     broadcastWarehouseEvent(
       {
         type: "GATE_IN_CONFIRMED",
@@ -326,6 +339,7 @@ export async function handleTerminalGateIn(
       containerNumber: cleanContainer,
       sealNumber,
       lifecycleEvent: eventResult.event,
+      wmsAccrual,
     });
   } catch (error: unknown) {
     const message =

@@ -17,8 +17,7 @@ import {
   demurrageAccruals,
   EquipmentEventType,
 } from "../../db/schema/containers.js";
-import { costs } from "../../db/schema/finance.js";
-import { shipments } from "../../db/schema/operations.js";
+import { recordSafeDraftDemurrageAccrual } from "../lifecycle/demurrage-accrual.service.js";
 import {
   isValidIso6346,
   validateEquipmentTransition,
@@ -282,23 +281,26 @@ export class DemurrageEngineService {
 
         if (existing.length === 0) {
           const accrualId = crypto.randomUUID();
-          const costId = crypto.randomUUID();
           const dailyRate =
             dAndD.demurrage.tierBreakdown[
               dAndD.demurrage.tierBreakdown.length - 1
             ]?.rate || 150;
           const accrualAmount = dailyRate;
 
-          // 1. Post to costs table
-          await db.insert(costs).values({
-            id: costId,
+          // 1. Post ADR 0083 safe-draft accrual to costs table + emit demurrage.accrued
+          const accrualResult = await recordSafeDraftDemurrageAccrual({
             shipmentId: cont.shipmentId,
-            amount: accrualAmount,
+            containerNumber: cont.containerNumber,
+            chargeType: "DEMURRAGE",
+            accrualDate: todayStr,
+            daysExceeded: dAndD.demurrage.billableDays,
+            dailyRate,
             currency: dAndD.currency,
-            description: `[D&D Demurrage Accrual] Container ${cont.containerNumber} on ${todayStr} (Day ${dAndD.demurrage.billableDays} billable)`,
-            createdAt: new Date(),
           });
-          costsPosted++;
+          const costId = accrualResult.costId;
+          if (!accrualResult.idempotent) {
+            costsPosted++;
+          }
 
           // 2. Insert into demurrage_accruals with costId
           await db.insert(demurrageAccruals).values({
@@ -352,23 +354,26 @@ export class DemurrageEngineService {
 
         if (existing.length === 0) {
           const accrualId = crypto.randomUUID();
-          const costId = crypto.randomUUID();
           const dailyRate =
             dAndD.detention.tierBreakdown[
               dAndD.detention.tierBreakdown.length - 1
             ]?.rate || 100;
           const accrualAmount = dailyRate;
 
-          // 1. Post to costs table
-          await db.insert(costs).values({
-            id: costId,
+          // 1. Post ADR 0083 safe-draft accrual to costs table + emit demurrage.accrued
+          const accrualResult = await recordSafeDraftDemurrageAccrual({
             shipmentId: cont.shipmentId,
-            amount: accrualAmount,
+            containerNumber: cont.containerNumber,
+            chargeType: "DETENTION",
+            accrualDate: todayStr,
+            daysExceeded: dAndD.detention.billableDays,
+            dailyRate,
             currency: dAndD.currency,
-            description: `[D&D Detention Accrual] Container ${cont.containerNumber} on ${todayStr} (Day ${dAndD.detention.billableDays} billable)`,
-            createdAt: new Date(),
           });
-          costsPosted++;
+          const costId = accrualResult.costId;
+          if (!accrualResult.idempotent) {
+            costsPosted++;
+          }
 
           // 2. Insert into demurrage_accruals with costId
           await db.insert(demurrageAccruals).values({
