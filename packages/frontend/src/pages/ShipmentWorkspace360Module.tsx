@@ -43,7 +43,7 @@ import {
   ExecuteActionModal,
   RaiseExceptionModal,
 } from "../components/Shipment/index";
-import { LifecycleStepper } from "../components/Lifecycle";
+import { JobPnlClosurePanel, LifecycleStepper } from "../components/Lifecycle";
 
 export default function ShipmentWorkspace360Module() {
   const {
@@ -245,6 +245,9 @@ export default function ShipmentWorkspace360Module() {
                   }
                 }}
               />
+
+              {/* Unified Accrual-vs-Actual Job P&L & Financial Closure (ADR 0083) */}
+              <JobPnlClosurePanel shipmentId={selectedShipmentId} />
 
               {/* Navigation Tabs (7 Perspectives) */}
               <ShipmentNavigationTabs

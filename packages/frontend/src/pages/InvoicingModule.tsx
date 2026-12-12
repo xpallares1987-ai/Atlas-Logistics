@@ -18,6 +18,7 @@ import {
 import { motion, Variants } from "framer-motion";
 import { ReportsDashboard } from "../features/invoicing/ReportsDashboard";
 import {
+  ApWorkbenchBanner,
   CreateInvoiceModal,
   FreightMatching,
   InvoiceTraceabilityBanner,
@@ -45,6 +46,12 @@ interface Invoice {
   dueDate: string;
   shipmentId?: string;
   partyId: string;
+  matchStatus?: string | null;
+  expectedAccrualCents?: number | null;
+  varianceCents?: number | null;
+  approvedByUserId?: string | null;
+  approvedAt?: string | null;
+  payoutTransmissionId?: string | null;
   traceability?: InvoiceTraceability | null;
 }
 
@@ -219,6 +226,7 @@ export default function InvoicingModule() {
     void queryClient.invalidateQueries({ queryKey: ["invoice", invoiceId] });
     void queryClient.invalidateQueries({ queryKey: ["agent-settlements"] });
     void queryClient.invalidateQueries({ queryKey: ["shipment-lifecycle"] });
+    void queryClient.invalidateQueries({ queryKey: ["shipment-job-pnl"] });
   };
 
   return (
@@ -536,6 +544,42 @@ export default function InvoicingModule() {
                       null,
                   }}
                   onStatusChanged={handleInvoiceActionCompleted}
+                  onError={(message) => {
+                    setStatusSuccess(null);
+                    setStatusError(message);
+                  }}
+                />
+
+                {/* AP 3-Way Match, Variance Audit & ISO 20022 Payout Workbench (ADR 0083) */}
+                <ApWorkbenchBanner
+                  invoice={{
+                    ...selectedInvoice,
+                    matchStatus:
+                      selectedInvoiceDetails?.matchStatus ??
+                      selectedInvoice.matchStatus ??
+                      null,
+                    expectedAccrualCents:
+                      selectedInvoiceDetails?.expectedAccrualCents ??
+                      selectedInvoice.expectedAccrualCents ??
+                      null,
+                    varianceCents:
+                      selectedInvoiceDetails?.varianceCents ??
+                      selectedInvoice.varianceCents ??
+                      null,
+                    approvedByUserId:
+                      selectedInvoiceDetails?.approvedByUserId ??
+                      selectedInvoice.approvedByUserId ??
+                      null,
+                    approvedAt:
+                      selectedInvoiceDetails?.approvedAt ??
+                      selectedInvoice.approvedAt ??
+                      null,
+                    payoutTransmissionId:
+                      selectedInvoiceDetails?.payoutTransmissionId ??
+                      selectedInvoice.payoutTransmissionId ??
+                      null,
+                  }}
+                  onActionCompleted={handleInvoiceActionCompleted}
                   onError={(message) => {
                     setStatusSuccess(null);
                     setStatusError(message);

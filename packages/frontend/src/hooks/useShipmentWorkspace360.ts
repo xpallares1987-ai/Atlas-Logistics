@@ -132,8 +132,9 @@ export function useShipmentWorkspace360() {
 
       if (items.length > 0) {
         if (
-          !selectedShipmentId ||
-          !items.some((i) => i.shipmentId === selectedShipmentId)
+          !urlShipmentId &&
+          (!selectedShipmentId ||
+            !items.some((i) => i.shipmentId === selectedShipmentId))
         ) {
           const canonical = items.find(
             (i) =>
@@ -150,7 +151,7 @@ export function useShipmentWorkspace360() {
             return next;
           });
         }
-      } else if (!selectedShipmentId) {
+      } else if (!selectedShipmentId && !urlShipmentId) {
         setSelectedShipmentId("sh_demo_01");
         setSearchParams((prev) => {
           const next = new URLSearchParams(prev);
@@ -165,7 +166,7 @@ export function useShipmentWorkspace360() {
     } finally {
       setLoading(false);
     }
-  }, [selectedShipmentId, setSearchParams]);
+  }, [selectedShipmentId, setSearchParams, urlShipmentId]);
 
   const fetchShipmentDetail = useCallback(async (id: string) => {
     if (!id) return;

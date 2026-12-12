@@ -37,6 +37,8 @@ import {
 import { fromCents, toCents } from "../../lib/money.js";
 import { LifecycleTransitionError } from "../../services/lifecycle/operational-lifecycle-guard.js";
 import { recordShipmentPodDelivery } from "../../services/lifecycle/shipment-pod.service.js";
+import { computeShipmentJobPnl } from "../../services/accounting/job-pnl.service.js";
+import { EXTERNAL_ROLES } from "../../middleware/route-rbac.js";
 import {
   OPENAPI_ID_PARAMS_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -198,14 +200,20 @@ export const shipmentLifecycleRoutes: FastifyPluginAsync = async (fastify) => {
             invoiceNumber: invoices.invoiceNumber,
             type: invoices.type,
             status: invoices.status,
+            matchStatus: invoices.matchStatus,
             amountCents: invoices.amountCents,
             taxAmountCents: invoices.taxAmountCents,
+            expectedAccrualCents: invoices.expectedAccrualCents,
+            varianceCents: invoices.varianceCents,
+            payoutTransmissionId: invoices.payoutTransmissionId,
             currency: invoices.currency,
             dueDate: invoices.dueDate,
             paidDate: invoices.paidDate,
           })
           .from(invoices)
           .where(eq(invoices.shipmentId, shipment.id));
+
+        const jobPnl = await computeShipmentJobPnl(shipment.id);
 
         // 6. Open blocking operational exceptions (Wave 3)
         const shipmentExceptions = await db
@@ -401,24 +409,39 @@ export const shipmentLifecycleRoutes: FastifyPluginAsync = async (fastify) => {
             !isCustomsBlocked &&
             openBlockingExceptions.length === 0,
           profitability: {
-            revenueTotal: fromCents(revenueBaseCents),
-            costTotal: fromCents(totalCostCents),
-            marginTotal: fromCents(marginCents),
-            marginPercent,
-            currency: financialCurrency,
+            revenueTotal:
+              jobPnl?.revenue.effectiveRevenue ?? fromCents(revenueBaseCents),
+            costTotal:
+              jobPnl?.profitability.effectiveCost ?? fromCents(totalCostCents),
+            marginTotal:
+              jobPnl?.profitability.grossMargin ?? fromCents(marginCents),
+            marginPercent:
+              jobPnl?.profitability.grossMarginPercent ?? marginPercent,
+            currency: jobPnl?.currency ?? financialCurrency,
           },
           financialClosure: {
-            currency: financialCurrency,
+            currency: jobPnl?.currency ?? financialCurrency,
             totalBilledCents,
             totalBilled: fromCents(totalBilledCents),
-            totalCostCents,
-            totalCost: fromCents(totalCostCents),
-            marginCents,
-            margin: fromCents(marginCents),
-            marginPercent,
+            totalCostCents:
+              jobPnl?.profitability.effectiveCostCents ?? totalCostCents,
+            totalCost:
+              jobPnl?.profitability.effectiveCost ?? fromCents(totalCostCents),
+            marginCents: jobPnl?.profitability.grossMarginCents ?? marginCents,
+            margin: jobPnl?.profitability.grossMargin ?? fromCents(marginCents),
+            marginPercent:
+              jobPnl?.profitability.grossMarginPercent ?? marginPercent,
             draftInvoiceId: draftArInvoice?.id ?? null,
             draftInvoiceNumber: draftArInvoice?.invoiceNumber ?? null,
-            isFinanciallyClosed: allArPaid,
+            apBilledTotalCents: jobPnl?.payables.apBilledTotalCents ?? 0,
+            apPaidTotalCents: jobPnl?.payables.apPaidTotalCents ?? 0,
+            apDisputedCount: jobPnl?.payables.disputedCount ?? 0,
+            apPendingApprovalCount: jobPnl?.payables.pendingApprovalCount ?? 0,
+            apApprovedCount: jobPnl?.payables.approvedCount ?? 0,
+            apPaidCount: jobPnl?.payables.paidCount ?? 0,
+            closureBlockers: jobPnl?.closure.blockers ?? [],
+            isFinanciallyClosed:
+              jobPnl?.closure.isFinanciallyClosed ?? allArPaid,
           },
         });
       } catch (error: unknown) {
@@ -542,6 +565,66 @@ export const shipmentLifecycleRoutes: FastifyPluginAsync = async (fastify) => {
             error instanceof Error
               ? error.message
               : "Failed to record shipment POD delivery",
+        });
+      }
+    },
+  );
+
+  // 3. Unified Accrual-vs-Actual Job P&L & Financial Closure (ADR 0083 Phase 3A, Zero-Leak)
+  fastify.get<{ Params: { id: string } }>(
+    "/:id/job-pnl",
+    {
+      schema: {
+        tags: ["Shipments"],
+        summary:
+          "Fetch Accrual-vs-Actual AR/AP Job P&L breakdown (GL 700000/600000/475000, D&D, WMS/CFS) and strict financial closure state (ADR 0083)",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const callerRole = (request.user?.role || "").trim().toUpperCase();
+        if (EXTERNAL_ROLES.has(callerRole)) {
+          return reply.code(403).send({
+            error:
+              "Forbidden: Internal Job P&L and vendor cost breakdowns are restricted to internal staff",
+            code: "JOB_PNL_ZERO_LEAK_DENIED",
+          });
+        }
+
+        const { id } = request.params;
+        const [shipmentRow] = await db
+          .select({ id: shipments.id, companyId: shipments.companyId })
+          .from(shipments)
+          .where(eq(shipments.id, id))
+          .limit(1);
+
+        if (!shipmentRow) {
+          return reply.code(404).send({ error: `Shipment '${id}' not found` });
+        }
+
+        assertTenantAccess(shipmentRow.companyId);
+
+        const jobPnl = await computeShipmentJobPnl(id);
+        if (!jobPnl) {
+          return reply.code(404).send({ error: `Shipment '${id}' not found` });
+        }
+
+        return reply.code(200).send(jobPnl);
+      } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
+        fastify.log.error(error, "Error fetching shipment Job P&L closure");
+        return reply.code(500).send({
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to fetch shipment Job P&L",
         });
       }
     },
