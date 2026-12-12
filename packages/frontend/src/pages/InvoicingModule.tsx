@@ -1,10 +1,7 @@
 import { useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import { notify } from "../store/useUiFeedbackStore";
-import {
-  useApiQuery,
-  useQueryClient,
-  resolveApiUrl,
-} from "../hooks/useApiQuery";
+import { useApiQuery, useQueryClient } from "../hooks/useApiQuery";
 import {
   Receipt,
   Landmark,
@@ -23,6 +20,8 @@ import { ReportsDashboard } from "../features/invoicing/ReportsDashboard";
 import {
   CreateInvoiceModal,
   FreightMatching,
+  InvoiceTraceabilityBanner,
+  type InvoiceTraceability,
 } from "../features/invoicing/components";
 import {
   Button,
@@ -46,6 +45,7 @@ interface Invoice {
   dueDate: string;
   shipmentId?: string;
   partyId: string;
+  traceability?: InvoiceTraceability | null;
 }
 
 interface InvoiceLineItem {
@@ -79,6 +79,10 @@ const itemVariants: Variants = {
 };
 
 export default function InvoicingModule() {
+  const [searchParams] = useSearchParams();
+  const deepLinkInvoiceId = searchParams.get("invoiceId");
+  const deepLinkShipmentId = searchParams.get("shipmentId");
+
   const [activeTab, setActiveTab] = useState<
     "Invoices" | "Reports" | "FreightMatching"
   >("Invoices");
@@ -87,10 +91,11 @@ export default function InvoicingModule() {
   >("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string | null>(
-    null,
+    deepLinkInvoiceId,
   );
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusSuccess, setStatusSuccess] = useState<string | null>(null);
 
   const queryClient = useQueryClient();
 
@@ -120,12 +125,25 @@ export default function InvoicingModule() {
 
   // Derived selected invoice without side-effects or infinite render loops
   const selectedInvoice = useMemo(() => {
-    if (selectedInvoiceId) {
-      const found = invoices.find((inv) => inv.id === selectedInvoiceId);
+    const targetId = selectedInvoiceId || deepLinkInvoiceId;
+    if (targetId) {
+      const found = invoices.find((inv) => inv.id === targetId);
       if (found) return found;
     }
+    if (deepLinkShipmentId) {
+      const foundByShipment = invoices.find(
+        (inv) => inv.shipmentId === deepLinkShipmentId,
+      );
+      if (foundByShipment) return foundByShipment;
+    }
     return filteredInvoices[0] || null;
-  }, [invoices, filteredInvoices, selectedInvoiceId]);
+  }, [
+    invoices,
+    filteredInvoices,
+    selectedInvoiceId,
+    deepLinkInvoiceId,
+    deepLinkShipmentId,
+  ]);
 
   const { data: selectedInvoiceDetails } = useApiQuery<InvoiceDetails>(
     ["invoice", selectedInvoice?.id || "none"],
@@ -192,32 +210,15 @@ export default function InvoicingModule() {
     }
   };
 
-  const markAsPaid = async (inv: Invoice) => {
+  const handleInvoiceActionCompleted = (invoiceId: string, message: string) => {
     setStatusError(null);
-    try {
-      const res = await fetch(resolveApiUrl(`/api/invoices/${inv.id}/status`), {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ status: "Paid" }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        throw new Error(
-          data?.error ||
-            data?.message ||
-            `Failed to update invoice status (HTTP ${res.status})`,
-        );
-      }
-      queryClient.invalidateQueries({ queryKey: ["invoices"] });
-      queryClient.invalidateQueries({ queryKey: ["agent-settlements"] });
-      setSelectedInvoiceId(inv.id);
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to update invoice status";
-      console.error("Failed to update status:", err);
-      setStatusError(message);
-    }
+    setStatusSuccess(message);
+    notify.success(message, "Invoicing");
+    setSelectedInvoiceId(invoiceId);
+    void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+    void queryClient.invalidateQueries({ queryKey: ["invoice", invoiceId] });
+    void queryClient.invalidateQueries({ queryKey: ["agent-settlements"] });
+    void queryClient.invalidateQueries({ queryKey: ["shipment-lifecycle"] });
   };
 
   return (
@@ -271,6 +272,22 @@ export default function InvoicingModule() {
             </Button>
           </div>
         </div>
+
+        {statusSuccess && (
+          <div className="mb-6 p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-sm flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+              {statusSuccess}
+            </span>
+            <button
+              type="button"
+              onClick={() => setStatusSuccess(null)}
+              className="text-xs text-emerald-300 hover:text-white underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
 
         {statusError && (
           <div className="mb-6 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-sm flex items-center justify-between gap-3">
@@ -500,14 +517,6 @@ export default function InvoicingModule() {
                     </span>
                   </div>
                   <div className="flex gap-2">
-                    {selectedInvoice.status !== "Paid" && (
-                      <Button
-                        onClick={() => markAsPaid(selectedInvoice)}
-                        className="px-4 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-sm font-medium hover:bg-emerald-500/30"
-                      >
-                        <CheckCircle2 className="w-4 h-4 mr-2" /> Mark Paid
-                      </Button>
-                    )}
                     <Button
                       onClick={() => downloadPdf(selectedInvoice)}
                       className="px-4 py-2 rounded-xl bg-white/10 text-white border border-white/10 text-sm font-medium hover:bg-white/20"
@@ -516,6 +525,22 @@ export default function InvoicingModule() {
                     </Button>
                   </div>
                 </div>
+
+                {/* Upstream Traceability & Role-Gated Accounting Actions (ADR 0082 Wave 4) */}
+                <InvoiceTraceabilityBanner
+                  invoice={{
+                    ...selectedInvoice,
+                    traceability:
+                      selectedInvoiceDetails?.traceability ??
+                      selectedInvoice.traceability ??
+                      null,
+                  }}
+                  onStatusChanged={handleInvoiceActionCompleted}
+                  onError={(message) => {
+                    setStatusSuccess(null);
+                    setStatusError(message);
+                  }}
+                />
 
                 {/* PDF Preview Area */}
                 <div className="flex-1 overflow-y-auto p-8 bg-[#0f172a] flex justify-center custom-scrollbar">

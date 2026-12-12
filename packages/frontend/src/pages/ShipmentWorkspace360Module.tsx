@@ -236,7 +236,15 @@ export default function ShipmentWorkspace360Module() {
               />
 
               {/* Unified End-to-End Lifecycle Chain (ADR 0082) */}
-              <LifecycleStepper shipmentId={selectedShipmentId} />
+              <LifecycleStepper
+                shipmentId={selectedShipmentId}
+                onPodRecorded={() => {
+                  if (selectedShipmentId) {
+                    void fetchShipmentDetail(selectedShipmentId);
+                    void fetchShipmentsList();
+                  }
+                }}
+              />
 
               {/* Navigation Tabs (7 Perspectives) */}
               <ShipmentNavigationTabs
