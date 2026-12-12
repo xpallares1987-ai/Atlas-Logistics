@@ -1,0 +1,1 @@
+export{t as Resolutions,t as default}from"./Resolutions-C_X3msS5.js";
