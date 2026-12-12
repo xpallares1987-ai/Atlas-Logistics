@@ -10,6 +10,7 @@ import { sql } from "drizzle-orm";
 import { commonAuditFields } from "./_common.js";
 import { shipments } from "./operations.js";
 import { companies, users, addresses } from "./core.js";
+import { freightOcrExtractions } from "./freight_matching.js";
 
 export const invoices = sqliteTable(
   "invoices",
@@ -29,6 +30,19 @@ export const invoices = sqliteTable(
     status: text("status").notNull(), // DRAFT, ISSUED, PARTIAL, PAID, OVERDUE
     dueDate: integer("due_date", { mode: "timestamp" }),
     paidDate: integer("paid_date", { mode: "timestamp" }),
+    /** ADR 0083 Procure-to-Pay (AP) matching & approval lifecycle state. */
+    matchStatus: text("match_status"), // UNMATCHED | MATCHED_PENDING_APPROVAL | VARIANCE_DISPUTED | APPROVED_FOR_PAYMENT | PAID
+    sourceExtractionId: text("source_extraction_id").references(
+      () => freightOcrExtractions.id,
+      { onDelete: "set null" },
+    ),
+    expectedAccrualCents: integer("expected_accrual_cents"),
+    varianceCents: integer("variance_cents"),
+    approvedByUserId: text("approved_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    approvedAt: integer("approved_at", { mode: "timestamp" }),
+    payoutTransmissionId: text("payout_transmission_id"),
     createdBy: text("created_by").references(() => users.id),
     updatedBy: text("updated_by").references(() => users.id),
     ...commonAuditFields,
@@ -39,6 +53,14 @@ export const invoices = sqliteTable(
     typeCreatedAtIdx: index("idx_invoices_type_created_at").on(
       table.type,
       table.createdAt,
+    ),
+    shipmentTypeIdx: index("idx_invoices_shipment_type").on(
+      table.shipmentId,
+      table.type,
+    ),
+    matchStatusIdx: index("idx_invoices_match_status").on(table.matchStatus),
+    sourceExtractionIdx: index("idx_invoices_source_extraction").on(
+      table.sourceExtractionId,
     ),
   }),
 );
@@ -102,10 +124,29 @@ export const costs = sqliteTable(
     amount: real("amount").notNull(),
     currency: text("currency").notNull(),
     description: text("description"),
+    /** ADR 0083 operational cost categorization & idempotent source correlation (D&D, WMS/CFS, Freight). */
+    costCategory: text("cost_category"), // FREIGHT_BUY | DEMURRAGE | DETENTION | WMS_STORAGE | CFS_HANDLING | CUSTOMS_DISBURSEMENT | OTHER
+    sourceType: text("source_type"), // QUOTE_ACCRUAL | DEMURRAGE_ALERT | WMS_CFS | MANUAL
+    sourceEntityId: text("source_entity_id"),
+    reconciledApInvoiceId: text("reconciled_ap_invoice_id").references(
+      () => invoices.id,
+      { onDelete: "set null" },
+    ),
     ...commonAuditFields,
   },
   (table) => ({
     amountCheck: check("costs_amount_check", sql`${table.amount} >= 0`),
+    shipmentCategoryIdx: index("idx_costs_shipment_category").on(
+      table.shipmentId,
+      table.costCategory,
+    ),
+    sourceEntityIdx: index("idx_costs_source_entity").on(
+      table.sourceType,
+      table.sourceEntityId,
+    ),
+    reconciledApIdx: index("idx_costs_reconciled_ap_invoice").on(
+      table.reconciledApInvoiceId,
+    ),
   }),
 );
 

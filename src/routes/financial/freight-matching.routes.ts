@@ -7,11 +7,67 @@
 
 import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyInstance, FastifyPluginAsync } from "fastify";
+import { z } from "zod";
+import { desc, eq } from "drizzle-orm";
+import { db } from "../../db/index.js";
+import { invoices } from "../../db/schema/finance.js";
+import {
+  freightInvoiceLines,
+  threeWayMatchAudits,
+} from "../../db/schema/freight_matching.js";
+import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import { threeWayMatchService } from "../../services/financial/three-way-match.service.js";
 import {
+  executeSafeDraftApThreeWayMatch,
+  type ApDisputeDraft,
+} from "../../services/accounting/three-way-match.service.js";
+import { fromCents } from "../../lib/money.js";
+import {
+  OPENAPI_ID_PARAMS_SCHEMA,
   OPENAPI_RESULT_ENVELOPE_SCHEMA,
   buildErrorResponses,
+  openApiObject,
 } from "../openapi.schemas.js";
+
+const apBillMatchBodySchema = z.object({
+  apInvoiceId: z.string().trim().min(1).optional(),
+  extractionId: z.string().trim().min(1).optional(),
+  shipmentId: z.string().trim().min(1).optional(),
+  vendorCompanyId: z.string().trim().min(1).optional(),
+  carrierName: z.string().trim().max(200).optional(),
+  carrierInvoiceNumber: z.string().trim().max(120).optional(),
+  currency: z.string().trim().min(3).max(6).optional(),
+  dueDate: z.string().trim().optional(),
+  billedAmountCents: z.number().int().nonnegative().optional(),
+  maxToleranceCents: z.number().int().nonnegative().optional(),
+  maxTolerancePercent: z.number().nonnegative().max(100).optional(),
+  lines: z
+    .array(
+      z.object({
+        chargeCode: z
+          .enum([
+            "BAS_FREIGHT",
+            "BAF_FUEL",
+            "CAF_CURRENCY",
+            "THC_ORIGIN",
+            "THC_DESTINATION",
+            "DEMURRAGE",
+            "DETENTION",
+            "SECURITY_ISPS",
+            "CUSTOMS_CLEARANCE",
+            "DOCUMENTATION_FEE",
+            "STORAGE_PORT",
+            "MISCELLANEOUS",
+          ])
+          .optional(),
+        description: z.string().trim().min(1).max(300),
+        amountCents: z.number().int().nonnegative(),
+        currency: z.string().trim().min(3).max(6).optional(),
+        containerNumber: z.string().trim().max(32).nullable().optional(),
+      }),
+    )
+    .optional(),
+});
 
 export const freightMatchingRoutes: FastifyPluginAsync = async (
   app: FastifyInstance,
@@ -172,6 +228,172 @@ export const freightMatchingRoutes: FastifyPluginAsync = async (
         return reply.status(400).send({
           statusCode: 400,
           error: "Bad Request",
+          message: err instanceof Error ? err.message : String(err),
+        });
+      }
+    },
+  );
+
+  // 5. ADR 0083 Phase 1A: Safe-Draft AP 3-Way Match (<=2% or <=$25 -> MATCHED_PENDING_APPROVAL; else VARIANCE_DISPUTED)
+  app.post<{ Body: z.infer<typeof apBillMatchBodySchema> }>(
+    "/ap-bills/match",
+    {
+      preHandler: [
+        authMiddleware,
+        requireRole(["ACCOUNTING", "OPERATIONS", "ADMIN"]),
+      ],
+      schema: {
+        summary:
+          "Execute safe-draft AP 3-way match against live shipment accruals with <=2% / <=$25 dual tolerance (ADR 0083)",
+        tags: ["Financial & Settlement"],
+        body: openApiObject({
+          apInvoiceId: { type: "string" },
+          extractionId: { type: "string" },
+          shipmentId: { type: "string" },
+          vendorCompanyId: { type: "string" },
+          carrierName: { type: "string" },
+          carrierInvoiceNumber: { type: "string" },
+          currency: { type: "string" },
+          dueDate: { type: "string" },
+          billedAmountCents: { type: "integer" },
+          maxToleranceCents: { type: "integer" },
+          maxTolerancePercent: { type: "number" },
+          lines: {
+            type: "array",
+            items: { type: "object", additionalProperties: true },
+          },
+        }),
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const parsed = apBillMatchBodySchema.safeParse(request.body ?? {});
+        if (!parsed.success) {
+          return reply.status(400).send({
+            statusCode: 400,
+            error: "Bad Request",
+            message: "Invalid AP 3-way match payload",
+            details: parsed.error.issues,
+          });
+        }
+
+        const result = await executeSafeDraftApThreeWayMatch({
+          ...parsed.data,
+          actor: {
+            userId: request.user?.id || "accounting_user",
+            roles: [request.user?.role || "ACCOUNTING"],
+          },
+        });
+
+        return reply.status(200).send({
+          message:
+            result.matchStatus === "MATCHED_PENDING_APPROVAL"
+              ? "AP invoice matched within safe-draft tolerance; pending ACCOUNTING approval"
+              : "AP invoice exceeded variance tolerance; blocking exception and dispute draft opened",
+          data: result,
+        });
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const statusCode = msg.includes("not found") ? 404 : 400;
+        return reply.status(statusCode).send({
+          statusCode,
+          error: statusCode === 404 ? "Not Found" : "Bad Request",
+          message: msg,
+        });
+      }
+    },
+  );
+
+  // 6. ADR 0083 Phase 1A: Fetch AP 3-Way Match Audit, Line Variances & Dispute Draft
+  app.get<{ Params: { id: string } }>(
+    "/ap-bills/:id/match",
+    {
+      preHandler: [
+        authMiddleware,
+        requireRole(["ACCOUNTING", "OPERATIONS", "ADMIN"]),
+      ],
+      schema: {
+        summary:
+          "Get AP invoice 3-way match audit, line variances, blocking exception, and carrier dispute draft (ADR 0083)",
+        tags: ["Financial & Settlement"],
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          200: OPENAPI_RESULT_ENVELOPE_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const { id } = request.params;
+        const [inv] = await db
+          .select()
+          .from(invoices)
+          .where(eq(invoices.id, id))
+          .limit(1);
+
+        if (!inv) {
+          return reply.status(404).send({
+            statusCode: 404,
+            error: "Not Found",
+            message: `AP invoice '${id}' not found.`,
+          });
+        }
+
+        const [audit] = await db
+          .select()
+          .from(threeWayMatchAudits)
+          .where(eq(threeWayMatchAudits.apInvoiceId, id))
+          .orderBy(desc(threeWayMatchAudits.createdAt))
+          .limit(1);
+
+        const extractionId =
+          inv.sourceExtractionId ?? audit?.extractionId ?? null;
+        const lines = extractionId
+          ? await db
+              .select()
+              .from(freightInvoiceLines)
+              .where(eq(freightInvoiceLines.extractionId, extractionId))
+              .orderBy(freightInvoiceLines.lineIndex)
+          : [];
+
+        let disputeDraft: ApDisputeDraft | null = null;
+        if (audit?.disputeDraftJson) {
+          try {
+            disputeDraft = JSON.parse(audit.disputeDraftJson) as ApDisputeDraft;
+          } catch {
+            disputeDraft = null;
+          }
+        }
+
+        return reply.status(200).send({
+          data: {
+            apInvoiceId: inv.id,
+            invoiceNumber: inv.invoiceNumber,
+            shipmentId: inv.shipmentId,
+            status: inv.status,
+            matchStatus: inv.matchStatus ?? "UNMATCHED",
+            amountCents: inv.amountCents,
+            amount: fromCents(inv.amountCents),
+            expectedAccrualCents: inv.expectedAccrualCents ?? null,
+            varianceCents: inv.varianceCents ?? null,
+            currency: inv.currency,
+            sourceExtractionId: extractionId,
+            audit: audit ?? null,
+            blockingExceptionId: audit?.blockingExceptionId ?? null,
+            disputeDraft,
+            lines,
+          },
+        });
+      } catch (err: unknown) {
+        request.log.error(err, "Failed to fetch AP 3-way match detail");
+        return reply.status(500).send({
+          statusCode: 500,
+          error: "Internal Server Error",
           message: err instanceof Error ? err.message : String(err),
         });
       }
