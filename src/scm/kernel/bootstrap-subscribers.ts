@@ -10,6 +10,7 @@ import { registerOperationalSubscribers } from "../contexts/operational-core/ope
 import { registerShipment360Projectors } from "../contexts/operational-intelligence/shipment360.projector.js";
 import { registerOperationalBffSubscribers } from "../contexts/operational-intelligence/operations-cockpit-bff.context.js";
 import { registerSseOutboxBridge } from "./sse-outbox-bridge.js";
+import { registerBookingConfirmedDraftSubscriber } from "../../services/lifecycle/booking-confirmed-draft.subscriber.js";
 import { outboxBus } from "./outbox-bus.js";
 import { logger } from "../../config/logger.js";
 
@@ -21,6 +22,7 @@ export function bootstrapOperationalSubscribers(): number {
   registerOperationalSubscribers();
   registerShipment360Projectors();
   registerOperationalBffSubscribers();
+  registerBookingConfirmedDraftSubscriber();
   registerSseOutboxBridge();
 
   const count = outboxBus.getSubscriberCount();

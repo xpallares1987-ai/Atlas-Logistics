@@ -7,7 +7,8 @@
  */
 
 import { useState, useEffect, useCallback } from "react";
-import { Package, RefreshCw, AlertCircle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Package, RefreshCw, AlertCircle, ExternalLink } from "lucide-react";
 import {
   Metrics,
   Table,
@@ -24,6 +25,7 @@ import {
 } from "../components/PurchaseOrders";
 
 export default function PurchaseOrdersModule() {
+  const navigate = useNavigate();
   const [orders, setOrders] = useState<PurchaseOrderRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -270,16 +272,26 @@ export default function PurchaseOrdersModule() {
             </div>
           </div>
 
-          <button
-            onClick={fetchOrders}
-            disabled={loading}
-            className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors border border-slate-700"
-          >
-            <RefreshCw
-              className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-            />
-            <span>Refresh</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => navigate("/bookings")}
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors shadow"
+            >
+              <span>Allocate &amp; Open Bookings</span>
+              <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+            <button
+              onClick={fetchOrders}
+              disabled={loading}
+              className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition-colors border border-slate-700"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+              />
+              <span>Refresh</span>
+            </button>
+          </div>
         </div>
 
         {/* Global Error Notice */}

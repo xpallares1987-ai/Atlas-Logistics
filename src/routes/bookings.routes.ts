@@ -21,6 +21,7 @@ import {
   TenantAccessDeniedError,
 } from "../lib/tenancy/index.js";
 import { authMiddleware, requireRole } from "../middleware/auth.js";
+import { LifecycleTransitionError } from "../services/lifecycle/operational-lifecycle-guard.js";
 import {
   OPENAPI_ID_PARAMS_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
@@ -40,6 +41,7 @@ const BOOKING_RECORD_PROPERTIES = {
   equipment: { type: ["string", "null"] },
   vessel: { type: ["string", "null"] },
   voyage: { type: ["string", "null"] },
+  quoteId: { type: ["string", "null"] },
   shipmentId: { type: ["string", "null"] },
   trackingNumber: { type: ["string", "null"] },
 } as const;
@@ -300,6 +302,11 @@ const bookingsRoutes: FastifyPluginAsync = async (fastify) => {
       } catch (error: unknown) {
         if (error instanceof TenantAccessDeniedError) {
           return reply.code(403).send({ error: error.message });
+        }
+        if (error instanceof LifecycleTransitionError) {
+          return reply
+            .code(error.statusCode)
+            .send({ error: error.message, code: error.code });
         }
         const message =
           error instanceof Error ? error.message : "Error confirming booking";

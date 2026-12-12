@@ -9,8 +9,10 @@ import { FastifyReply, FastifyRequest } from "fastify";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "../../db/index.js";
 import { quotes } from "../../db/schema/index.js";
-import { eq } from "drizzle-orm";
+import { poLineItems } from "../../db/schema/po.js";
+import { eq, inArray } from "drizzle-orm";
 import {
+  assertTenantAccess,
   tenantOwnerForWrite,
   TenantAccessDeniedError,
 } from "../../lib/tenancy/index.js";
@@ -18,11 +20,24 @@ import { toCents, fromCents } from "../../lib/money.js";
 import {
   createBookingRequest,
   confirmBookingToShipment,
+  getBookingById,
 } from "../../services/booking-lifecycle.service.js";
 import { recordEscrowDeposit } from "../../modules/smart-contracts/smart-contracts.routes.js";
 import { DcsaHubService } from "../../services/dcsa/dcsa-hub.service.js";
 import { TariffResolutionService } from "../../services/pricing/tariff-resolution.service.js";
-import { type QuoteParams, type AcceptAndBookBody } from "./types.js";
+import { outboxBus } from "../../scm/kernel/outbox-bus.js";
+import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
+import {
+  assertQuoteConvertible,
+  buildLockedRateSnapshot,
+  LifecycleTransitionError,
+} from "../../services/lifecycle/operational-lifecycle-guard.js";
+import {
+  quoteToApi,
+  type QuoteParams,
+  type AcceptAndBookBody,
+  type ConvertToBookingBody,
+} from "./types.js";
 
 export async function handleAcceptAndBookQuote(
   request: FastifyRequest<{ Params: QuoteParams; Body: AcceptAndBookBody }>,
@@ -123,6 +138,7 @@ export async function handleAcceptAndBookQuote(
     // confirmed into) belongs to the quote's customer, never the default.
     const createdBooking = await createBookingRequest({
       customerId: quoteRecord?.customerId || undefined,
+      quoteId: quoteRecord?.id || null,
       origin,
       destination,
       carrier,
@@ -144,6 +160,41 @@ export async function handleAcceptAndBookQuote(
       drayageDestinationAddressId:
         body.drayageDestinationAddressId || undefined,
     });
+
+    if (quoteRecord) {
+      const now = new Date();
+      const lockedSnapshot = buildLockedRateSnapshot(
+        quoteRecord,
+        currency,
+        now,
+      );
+      await db
+        .update(quotes)
+        .set({
+          convertedBookingId: createdBooking.id,
+          convertedAt: now,
+          lockedRateSnapshotJson: lockedSnapshot,
+          updatedAt: now,
+        })
+        .where(eq(quotes.id, quoteRecord.id));
+
+      await outboxBus.publish({
+        eventType: "quote.converted_to_booking",
+        producerContext: "quotes",
+        aggregateType: "Quote",
+        aggregateId: quoteRecord.id,
+        correlationId: quoteRecord.quoteNumber || quoteRecord.id,
+        causationId: quoteRecord.id,
+        payload: {
+          quoteId: quoteRecord.id,
+          quoteNumber: quoteRecord.quoteNumber,
+          bookingId: createdBooking.id,
+          bookingReference: createdBooking.referenceNumber,
+          companyId: quoteRecord.customerId,
+          lockedRateSnapshot: lockedSnapshot,
+        },
+      });
+    }
 
     // 2. Confirm ocean booking assigning vessel, voyage, container, and cut-off
     const confirmed = await confirmBookingToShipment(createdBooking.id, {
@@ -264,6 +315,151 @@ export async function handleAcceptAndBookQuote(
       return reply.code(403).send({ error: error.message });
     }
     request.log.error(error, "Error in accept-and-book quote");
+    const message =
+      error instanceof Error ? error.message : "Internal Server Error";
+    return reply.code(500).send({ error: message });
+  }
+}
+
+/**
+ * ADR 0082 Wave 2 safe-draft conversion: SALES/OPERATIONS role-gated conversion
+ * of a commercial quote into a PENDING operational booking with frozen rate snapshot,
+ * optional PO line-item linkage, strict expiry guard, and idempotency.
+ */
+export async function handleConvertQuoteToBooking(
+  request: FastifyRequest<{ Params: QuoteParams; Body: ConvertToBookingBody }>,
+  reply: FastifyReply,
+) {
+  try {
+    const { id } = request.params;
+    const body = request.body || {};
+
+    const rows = await db
+      .select()
+      .from(quotes)
+      .where(eq(quotes.id, id))
+      .limit(1);
+
+    if (rows.length === 0) {
+      return reply.code(404).send({ error: `Quote '${id}' not found` });
+    }
+
+    const quote = rows[0];
+    assertTenantAccess(quote.customerId);
+
+    const now = new Date();
+    const check = assertQuoteConvertible(quote, now);
+
+    if (check.idempotent) {
+      const existingBooking = await getBookingById(check.existingBookingId);
+      return reply.code(200).send({
+        success: true,
+        alreadyConverted: true,
+        quote: quoteToApi(quote),
+        booking: existingBooking,
+        lockedRateSnapshot: quote.lockedRateSnapshotJson ?? null,
+      });
+    }
+
+    const currency = (body.currency || "USD").toUpperCase();
+    const lockedSnapshot = buildLockedRateSnapshot(quote, currency, now);
+    const weight = Number(body.grossWeightKg || body.weight || 18500);
+    const commodity = body.commodity || "General Commercial Merchandise";
+    const sellRateMajor = fromCents(quote.sellRateTotalCents);
+
+    const createdBooking = await createBookingRequest({
+      customerId: quote.customerId,
+      quoteId: quote.id,
+      origin: body.origin || quote.originLocationId || "CNSHA",
+      destination: body.destination || quote.destinationLocationId || "ESBCN",
+      carrier: body.carrier || "Maersk",
+      serviceType: body.serviceType || "FCL",
+      equipment: body.equipment || quote.equipment || "40HC",
+      commodity,
+      commodities: [{ description: commodity, grossWeightKg: weight }],
+      weight,
+      customerName: body.shipperName || quote.customerId,
+      consigneeName: body.consigneeName || "Continental Distribution Hub",
+      rateAmount: sellRateMajor > 0 ? sellRateMajor : 2450,
+      currency,
+      transitDays: Number(body.transitDays || 28),
+      poNumber: body.poNumber || "",
+      incoterm: body.incoterm || "FOB",
+      status: "PENDING",
+    });
+
+    const updatedQuoteRows = await db
+      .update(quotes)
+      .set({
+        status: "CONVERTED",
+        convertedBookingId: createdBooking.id,
+        convertedAt: now,
+        lockedRateSnapshotJson: lockedSnapshot,
+        updatedAt: now,
+      })
+      .where(eq(quotes.id, quote.id))
+      .returning();
+
+    let linkedPoLineItemsCount = 0;
+    if (Array.isArray(body.poLineItemIds) && body.poLineItemIds.length > 0) {
+      const updatedLines = await db
+        .update(poLineItems)
+        .set({ bookingId: createdBooking.id, updatedAt: now })
+        .where(inArray(poLineItems.id, body.poLineItemIds))
+        .returning({ id: poLineItems.id });
+      linkedPoLineItemsCount = updatedLines.length;
+    } else if (body.poId) {
+      const updatedLines = await db
+        .update(poLineItems)
+        .set({ bookingId: createdBooking.id, updatedAt: now })
+        .where(eq(poLineItems.poId, body.poId))
+        .returning({ id: poLineItems.id });
+      linkedPoLineItemsCount = updatedLines.length;
+    }
+
+    await outboxBus.publish({
+      eventType: "quote.converted_to_booking",
+      producerContext: "quotes",
+      aggregateType: "Quote",
+      aggregateId: quote.id,
+      correlationId: quote.quoteNumber || quote.id,
+      causationId: quote.id,
+      actor: {
+        ...DEFAULT_OPERATOR_ACTOR,
+        userId: request.user?.id || "system",
+        roles: [request.user?.role || "SALES"],
+        organizationId: quote.customerId,
+      },
+      payload: {
+        quoteId: quote.id,
+        quoteNumber: quote.quoteNumber,
+        bookingId: createdBooking.id,
+        bookingReference: createdBooking.referenceNumber,
+        companyId: quote.customerId,
+        poId: body.poId ?? null,
+        linkedPoLineItemsCount,
+        lockedRateSnapshot: lockedSnapshot,
+      },
+    });
+
+    return reply.code(201).send({
+      success: true,
+      alreadyConverted: false,
+      quote: quoteToApi(updatedQuoteRows[0] ?? quote),
+      booking: createdBooking,
+      lockedRateSnapshot: lockedSnapshot,
+      linkedPoLineItemsCount,
+    });
+  } catch (error: unknown) {
+    if (error instanceof TenantAccessDeniedError) {
+      return reply.code(403).send({ error: error.message });
+    }
+    if (error instanceof LifecycleTransitionError) {
+      return reply
+        .code(error.statusCode)
+        .send({ error: error.message, code: error.code });
+    }
+    request.log.error(error, "Error converting quote to booking");
     const message =
       error instanceof Error ? error.message : "Internal Server Error";
     return reply.code(500).send({ error: message });

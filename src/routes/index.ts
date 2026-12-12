@@ -1,6 +1,7 @@
 import { FastifyPluginAsync } from "fastify";
 
 import shipmentsRoutes from "./shipments.routes.js";
+import shipmentLifecycleRoutes from "./shipments/lifecycle.routes.js";
 import bookingsRoutes from "./bookings.routes.js";
 import quotesRoutes from "./quotes.routes.js";
 import financialRoutes from "./financial.routes.js";
@@ -177,6 +178,7 @@ export {
 export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   // Core Operational & Transactional Routes
   await fastify.register(shipmentsRoutes, { prefix: "/api/shipments" });
+  await fastify.register(shipmentLifecycleRoutes, { prefix: "/api/shipments" });
   await fastify.register(bookingsRoutes, { prefix: "/api/bookings" });
   await fastify.register(exceptionsRoutes, {
     prefix: "/api/shipments/exceptions",

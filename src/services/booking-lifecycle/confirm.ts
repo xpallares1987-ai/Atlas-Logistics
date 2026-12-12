@@ -38,6 +38,8 @@ import {
   parseCargoDetails,
   resolveBlPartiesSnapshot,
 } from "./parties.js";
+import { outboxBus } from "../../scm/kernel/outbox-bus.js";
+import { assertBookingConfirmable } from "../lifecycle/operational-lifecycle-guard.js";
 
 export async function confirmBookingToShipment(
   idOrRef: string,
@@ -56,17 +58,20 @@ export async function confirmBookingToShipment(
   }
 
   const bkg = existing[0];
-  if (bkg.status === "CANCELLED") {
-    throw new Error(`Cannot confirm a CANCELLED booking ('${idOrRef}')`);
-  }
-
   const details = parseCargoDetails(bkg.cargoDetails);
+  const existingShipmentId = bkg.shipmentId || details.shipmentId || null;
+  const confirmCheck = assertBookingConfirmable({
+    id: bkg.id,
+    referenceNumber: bkg.referenceNumber,
+    status: bkg.status,
+    shipmentId: existingShipmentId,
+  });
 
-  if (bkg.status === "CONFIRMED" && details.shipmentId) {
+  if (confirmCheck.alreadyConfirmed && existingShipmentId) {
     const existingShipment = await db
       .select()
       .from(shipments)
-      .where(eq(shipments.id, details.shipmentId))
+      .where(eq(shipments.id, existingShipmentId))
       .limit(1);
     const existingDoc = details.blDocumentId
       ? await db
@@ -78,16 +83,16 @@ export async function confirmBookingToShipment(
     const existingEvents = await db
       .select()
       .from(shipmentEventLogs)
-      .where(eq(shipmentEventLogs.shipmentId, details.shipmentId));
+      .where(eq(shipmentEventLogs.shipmentId, existingShipmentId));
     const existingDrayage = await db
       .select()
       .from(drayageTransportOrders)
-      .where(eq(drayageTransportOrders.shipmentId, details.shipmentId))
+      .where(eq(drayageTransportOrders.shipmentId, existingShipmentId))
       .limit(1);
     const existingDecl = await db
       .select()
       .from(customsDeclarations)
-      .where(eq(customsDeclarations.shipmentId, details.shipmentId))
+      .where(eq(customsDeclarations.shipmentId, existingShipmentId))
       .limit(1);
 
     return {
@@ -677,6 +682,7 @@ export async function confirmBookingToShipment(
       .update(bookings)
       .set({
         status: "CONFIRMED",
+        shipmentId,
         vessel: vesselName,
         voyage: voyageNumber,
         cargoDetails: JSON.stringify(updatedDetails),
@@ -696,6 +702,34 @@ export async function confirmBookingToShipment(
       })
       .where(eq(bookings.id, bkg.id))
       .returning();
+
+    // 7. Emit unified ADR 0082 `booking.confirmed` event inside the transaction
+    await outboxBus.publish(
+      {
+        eventType: "booking.confirmed",
+        producerContext: "booking-lifecycle",
+        aggregateType: "Booking",
+        aggregateId: bkg.id,
+        correlationId: bkg.referenceNumber || bkg.id,
+        causationId: bkg.quoteId || bkg.id,
+        payload: {
+          bookingId: bkg.id,
+          shipmentId,
+          companyId: bkg.customerId || "c-1",
+          quoteId: bkg.quoteId || null,
+          referenceNumber: bkg.referenceNumber,
+          trackingNumber,
+          origin: bkg.origin || "CNSHA",
+          destination: bkg.destination || "ESBCN",
+          equipment: bkg.equipment || "40HC",
+          weightKg,
+          commodity: details.commodity || "General Commercial Cargo",
+          rateAmount: details.rateAmount ?? 2450,
+          currency: details.currency || "USD",
+        },
+      },
+      tx,
+    );
 
     const createdShipment = await tx
       .select()

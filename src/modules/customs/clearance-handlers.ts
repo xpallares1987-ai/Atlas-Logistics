@@ -24,6 +24,9 @@ import { TariffService } from "./tariff.service.js";
 import { ComplianceService } from "./compliance.service.js";
 import { DuaXmlService, DuaXmlPayload } from "./dua-xml.service.js";
 import { domainEventBus } from "../../lib/events/index.js";
+import { outboxBus } from "../../scm/kernel/outbox-bus.js";
+import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
+import { mapCustomsEventSemanticStatus } from "../../services/lifecycle/operational-lifecycle-guard.js";
 import {
   scopeByTenant,
   assertTenantAccess,
@@ -336,6 +339,44 @@ export async function handleDispatchClearance(
         totalDutyPayable: totalDisbursement,
       });
     }
+
+    const semanticStatus = isGreenChannel
+      ? "CLEARED"
+      : mapCustomsEventSemanticStatus(
+          body.channel,
+          body.channel.toUpperCase().includes("RED")
+            ? "RED"
+            : body.channel.toUpperCase().includes("ORANGE")
+              ? "ORANGE"
+              : "PENDING",
+        );
+
+    await outboxBus.publish({
+      eventType: "customs.status.changed",
+      producerContext: "customs-declarations",
+      aggregateType: "CustomsDeclaration",
+      aggregateId: decl.id,
+      correlationId: decl.duaNumber || decl.id,
+      causationId: decl.id,
+      actor: {
+        ...DEFAULT_OPERATOR_ACTOR,
+        userId: request.user?.id || "customs_broker",
+        roles: [request.user?.role || "CUSTOMS"],
+        organizationId:
+          shipment?.companyId || DEFAULT_OPERATOR_ACTOR.organizationId,
+      },
+      payload: {
+        declarationId: decl.id,
+        duaNumber: decl.duaNumber,
+        shipmentId: decl.shipmentId,
+        companyId: shipment?.companyId ?? null,
+        channel: body.channel,
+        status: isGreenChannel ? "CLEARED" : body.channel,
+        semanticStatus,
+        totalDisbursement,
+        updatedAt: now.toISOString(),
+      },
+    });
 
     return reply.send({
       success: true,

@@ -191,6 +191,6 @@ describe("2-Phase Booking-to-Shipment Conversion Lifecycle", () => {
       url: `/api/bookings/${toCancel.id}/confirm`,
       payload: {},
     });
-    expect(confirmCancelledRes.statusCode).toBe(500);
+    expect(confirmCancelledRes.statusCode).toBe(409);
   });
 });

@@ -51,6 +51,7 @@ export interface BookingInboxItem {
   dischargeAgentAddressId?: string;
   isToOrder?: boolean;
   orderOf?: string;
+  quoteId?: string | null;
   shipmentId?: string;
   trackingNumber?: string;
   containers?: Array<{ containerNumber?: string }>;
@@ -231,7 +232,16 @@ export function BookingInbox({
                     className="hover:bg-slate-800/40 transition-colors"
                   >
                     <td className="py-3 px-3 font-mono font-bold text-indigo-400">
-                      {bkg.referenceNumber}
+                      <div>{bkg.referenceNumber}</div>
+                      {bkg.quoteId && (
+                        <button
+                          type="button"
+                          onClick={() => navigate("/pricing")}
+                          className="mt-1 inline-flex items-center gap-1 rounded bg-indigo-500/15 px-1.5 py-0.5 text-[10px] font-medium text-indigo-300 border border-indigo-500/30 hover:bg-indigo-500/25"
+                        >
+                          Quote linked
+                        </button>
+                      )}
                     </td>
                     <td className="py-3 px-3">
                       <div className="font-semibold text-white">

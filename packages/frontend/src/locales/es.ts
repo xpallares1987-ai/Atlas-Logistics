@@ -36,4 +36,42 @@ export default {
     theme: "Tema de la Interfaz",
     density: "Densidad",
   },
+  lifecycle: {
+    ariaLabel: "Progresión del ciclo operativo",
+    title: "Cadena Operativa Integral",
+    loading: "Cargando cadena de ciclo operativo...",
+    accrual: "Provisión",
+    poLinked: "{{count}} línea(s) de PO vinculadas",
+    stages: {
+      quote: "Cotización",
+      booking: "Reserva",
+      shipment: "Expedición",
+      customs: "Aduanas",
+    },
+    quotesPanel: {
+      title: "Cotizaciones Comerciales → Traspaso a Reserva",
+      subtitle:
+        "Bloquea la tarifa y entrega a Operaciones como reserva PENDING (ADR 0082)",
+      loading: "Cargando cotizaciones persistidas...",
+      empty:
+        "Aún no hay cotizaciones comerciales guardadas. Genera una cotización abajo para habilitar la conversión en 1 clic.",
+      convertCta: "Convertir a Reserva",
+    },
+    convertModal: {
+      title: "Bloquear Tarifa y Convertir Cotización a Reserva",
+      quoteNumber: "Referencia de Cotización",
+      equipment: "Equipo",
+      sellRate: "Tarifa de Venta Bloqueada",
+      validUntil: "Válida Hasta",
+      carrier: "Naviera Preferida",
+      commodity: "Descripción de Mercancía",
+      poOptional: "Referencia de Pedido PO (opcional)",
+      converting: "Bloqueando y Creando...",
+      confirm: "Bloquear Tarifa y Convertir a Reserva",
+      convertedSuccess: "Tarifa bloqueada y reserva operativa PENDING creada.",
+      alreadyConverted:
+        "La cotización ya fue convertida (respuesta idempotente).",
+      openBookings: "Abrir Bandeja de Reservas",
+    },
+  },
 };

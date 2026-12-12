@@ -14,6 +14,7 @@ import {
   type CreateQuoteBody,
   type QuoteParams,
   type AcceptAndBookBody,
+  type ConvertToBookingBody,
   type GeneratePdfBody,
   type PreviewRatesBody,
   type BulkImportRatesBody,
@@ -33,10 +34,12 @@ import {
 } from "./quotes/rate-handlers.js";
 import {
   handleAcceptAndBookQuote,
+  handleConvertQuoteToBooking,
   handleResolveQuoteTariff,
   handleInvalidateRateEarly,
   handleValidateQuoteMargin,
 } from "./quotes/booking-handlers.js";
+import { authMiddleware, requireRole } from "../middleware/auth.js";
 import { db } from "../db/index.js";
 import {
   rates,
@@ -415,6 +418,50 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       },
     },
     handleAcceptAndBookQuote,
+  );
+
+  fastify.post<{ Params: QuoteParams; Body: ConvertToBookingBody }>(
+    "/:id/convert-to-booking",
+    {
+      preHandler: [authMiddleware, requireRole(["SALES", "OPERATIONS"])],
+      schema: {
+        tags: ["Quotes & Rates"],
+        summary:
+          "Idempotently lock commercial quote rate snapshot and create a PENDING operational booking (ADR 0082)",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        body: openApiObject({
+          origin: { type: "string" },
+          destination: { type: "string" },
+          carrier: { type: "string" },
+          serviceType: { type: "string" },
+          equipment: { type: "string" },
+          commodity: { type: "string" },
+          grossWeightKg: { type: "number" },
+          weight: { type: "number" },
+          shipperName: { type: "string" },
+          consigneeName: { type: "string" },
+          currency: { type: "string" },
+          transitDays: { type: "number" },
+          poId: { type: "string" },
+          poNumber: { type: "string" },
+          poLineItemIds: { type: "array", items: { type: "string" } },
+          incoterm: { type: "string" },
+        }),
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([400, 401, 403, 404, 409, 500]),
+        },
+      },
+      config: {
+        rateLimit: {
+          max: process.env.CI ? 10000 : 50,
+          timeWindow: "1 minute",
+          allowList: ["127.0.0.1", "::1"],
+        },
+      },
+    },
+    handleConvertQuoteToBooking,
   );
 
   fastify.get<{ Params: QuoteParams }>(

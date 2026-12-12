@@ -34,6 +34,7 @@ import {
   SummaryKpi,
   getModeFamily,
 } from "../components/Cockpit";
+import { LifecycleStepper } from "../components/Lifecycle";
 
 export type {
   ScoreFactor,
@@ -424,16 +425,24 @@ export default function OperationsCockpitModule() {
         </div>
 
         {/* Right Column: Explain → Decide → Act Detail Panel */}
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 space-y-4">
           {selectedItem ? (
-            <Action
-              item={selectedItem}
-              formData={formData}
-              submitting={submitting}
-              onInputChange={handleInputChange}
-              onExecute={handleExecuteInSitu}
-              onInvestigateIn360={handleNavigateResolveIn360}
-            />
+            <>
+              {selectedItem.shipmentId && (
+                <LifecycleStepper
+                  shipmentId={selectedItem.shipmentId}
+                  compact
+                />
+              )}
+              <Action
+                item={selectedItem}
+                formData={formData}
+                submitting={submitting}
+                onInputChange={handleInputChange}
+                onExecute={handleExecuteInSitu}
+                onInvestigateIn360={handleNavigateResolveIn360}
+              />
+            </>
           ) : (
             <div className="p-12 text-center text-slate-400 text-sm bg-slate-900/30 rounded-2xl border border-slate-800">
               Select an item from the queue to inspect and act upon.

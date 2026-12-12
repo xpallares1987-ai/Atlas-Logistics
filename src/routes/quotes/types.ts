@@ -111,6 +111,25 @@ export interface AcceptAndBookBody {
   sealNumber?: string;
 }
 
+export interface ConvertToBookingBody {
+  origin?: string;
+  destination?: string;
+  carrier?: string;
+  serviceType?: string;
+  equipment?: string;
+  commodity?: string;
+  grossWeightKg?: number;
+  weight?: number;
+  shipperName?: string;
+  consigneeName?: string;
+  currency?: string;
+  transitDays?: number;
+  poId?: string;
+  poNumber?: string;
+  poLineItemIds?: string[];
+  incoterm?: string;
+}
+
 export interface GeneratePdfBody {
   quoteNumber?: string;
   customer?: string;
