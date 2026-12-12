@@ -19,6 +19,7 @@
     "db:inspect": "drizzle-kit studio",
     "db:ui": "drizzle-kit studio",
     "build": "turbo run build",
+    "build:backend": "node scripts/build-backend.mjs",
     "lint": "pnpm run eslint",
     "test": "vitest run --fileParallelism=false",
     "test:coverage": "vitest run --coverage",

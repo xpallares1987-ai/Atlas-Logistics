@@ -71,7 +71,8 @@ eslint.config.js
 # Misc
 .env*
 .devcontainer
-scripts
+scripts/*
+!scripts/build-backend.mjs
 audit.json
 scout-spdx*.json
 backups
