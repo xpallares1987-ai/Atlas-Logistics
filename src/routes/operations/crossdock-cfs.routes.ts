@@ -23,6 +23,7 @@ import {
   getErrorMessage,
 } from "../openapi.schemas.js";
 import { engineEvaluationService } from "../../services/engine-evaluation.service.js";
+import { recordWarehouseCargoReceived } from "../../services/lifecycle/warehouse-cfs-accrual.service.js";
 
 const CROSSDOCK_CFS_TAG = [
   "Cross-Dock CFS Deconsolidation & Drayage Orchestrator",
@@ -194,9 +195,30 @@ export const crossDockCfsRoutes: FastifyPluginAsync = async (fastify) => {
           resultPayload: plan as unknown as Record<string, unknown>,
         });
 
+        let wmsAccrual = null;
+        if (parsed.data.shipmentId && !parsed.data.dryRun) {
+          const totalPieces = parsed.data.manifestItems.reduce(
+            (sum, item) => sum + item.manifestedPieceCount,
+            0,
+          );
+          wmsAccrual = await recordWarehouseCargoReceived({
+            shipmentId: parsed.data.shipmentId,
+            sourceEntityId: `cfs-decon:${parsed.data.containerNumber}:${parsed.data.mblNumber}`,
+            containerNumber: parsed.data.containerNumber,
+            warehouseRef: parsed.data.inboundDockDoor,
+            unitsCount: Math.max(1, Math.round(totalPieces)),
+            description: `[CFS Deconsolidation Receipt] Container ${parsed.data.containerNumber} / MBL ${parsed.data.mblNumber} (${parsed.data.manifestItems.length} HBLs)`,
+            actor: {
+              userId: request.user?.id || "operations_user",
+              roles: [request.user?.role || "OPERATIONS"],
+            },
+          });
+        }
+
         return reply.code(200).send({
           ...plan,
           _persistence: persistence,
+          ...(wmsAccrual ? { _wmsAccrual: wmsAccrual } : {}),
         });
       } catch (err) {
         return reply.code(500).send({

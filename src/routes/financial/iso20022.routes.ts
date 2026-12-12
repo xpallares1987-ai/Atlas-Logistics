@@ -8,7 +8,12 @@
 
 import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
+import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import { swiftIso20022Service } from "../../services/swift-iso20022.service.js";
+import {
+  generateApVendorPayout,
+  Iso20022ApPayoutError,
+} from "../../services/financial/iso20022-ap-settlement.service.js";
 import {
   buildErrorResponses,
   openApiArray,
@@ -595,6 +600,100 @@ export const iso20022Routes: FastifyPluginAsync = async (fastify) => {
         success: true,
         entries,
       });
+    },
+  );
+
+  /**
+   * POST /api/financial/iso20022/ap/generate
+   * ADR 0083 Phase 2A: Generates a compliant ISO 20022 pain.001.001.09 vendor payout XML
+   * for an approved AP invoice (`matchStatus === "APPROVED_FOR_PAYMENT"`).
+   */
+  fastify.post<{
+    Body: {
+      invoiceId: string;
+      debtorName?: string;
+      debtorIban?: string;
+      debtorBic?: string;
+      creditorName?: string;
+      creditorIban?: string;
+      creditorBic?: string;
+    };
+  }>(
+    "/api/financial/iso20022/ap/generate",
+    {
+      preHandler: [authMiddleware, requireRole(["ACCOUNTING", "ADMIN"])],
+      schema: {
+        description:
+          "Generates ISO 20022 pain.001.001.09 vendor payout XML for an approved AP invoice",
+        tags: ["Financial Clearing - ISO 20022"],
+        body: openApiObject({
+          invoiceId: { type: "string" },
+          debtorName: { anyOf: [{ type: "string" }, { type: "null" }] },
+          debtorIban: { anyOf: [{ type: "string" }, { type: "null" }] },
+          debtorBic: { anyOf: [{ type: "string" }, { type: "null" }] },
+          creditorName: { anyOf: [{ type: "string" }, { type: "null" }] },
+          creditorIban: { anyOf: [{ type: "string" }, { type: "null" }] },
+          creditorBic: { anyOf: [{ type: "string" }, { type: "null" }] },
+        }),
+        response: {
+          200: openApiObject({
+            success: { type: "boolean" },
+            invoiceId: { type: "string" },
+            invoiceNumber: { type: "string" },
+            payoutTransmissionId: { type: "string" },
+            idempotent: { type: "boolean" },
+            payment: openApiObject(BANKING_TRANSMISSION_PROPERTIES),
+          }),
+          ...buildErrorResponses([400, 403, 404, 409, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const { invoiceId } = request.body || {};
+        if (!invoiceId || !invoiceId.trim()) {
+          return reply.code(400).send({
+            error: "BAD_REQUEST",
+            message: "invoiceId is mandatory.",
+          });
+        }
+
+        const result = await generateApVendorPayout({
+          invoiceId: invoiceId.trim(),
+          debtorName: request.body.debtorName,
+          debtorIban: request.body.debtorIban,
+          debtorBic: request.body.debtorBic,
+          creditorName: request.body.creditorName,
+          creditorIban: request.body.creditorIban,
+          creditorBic: request.body.creditorBic,
+          actor: {
+            userId: request.user?.id || "accounting_user",
+            roles: [request.user?.role || "ACCOUNTING"],
+          },
+        });
+
+        return reply.code(200).send({
+          success: true,
+          invoiceId: result.invoiceId,
+          invoiceNumber: result.invoiceNumber,
+          payoutTransmissionId: result.payoutTransmissionId,
+          idempotent: result.idempotent,
+          payment: result.payment,
+        });
+      } catch (err: unknown) {
+        if (err instanceof Iso20022ApPayoutError) {
+          return reply.code(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+          });
+        }
+        const error = err as Error;
+        return reply.code(500).send({
+          error: "INTERNAL_SERVER_ERROR",
+          message:
+            error.message || "Failed to generate ISO 20022 AP vendor payout",
+        });
+      }
     },
   );
 };

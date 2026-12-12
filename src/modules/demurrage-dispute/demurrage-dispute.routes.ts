@@ -13,6 +13,7 @@ import * as schema from "../../db/schema/index.js";
 import { eq, and, inArray } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
+import { emitDemurrageDisputeOpened } from "../../services/lifecycle/demurrage-accrual.service.js";
 
 /**
  * Whether the caller may act on a carrier demurrage invoice: operator staff
@@ -427,6 +428,29 @@ export const demurrageDisputeRoutes: FastifyPluginAsync = async (fastify) => {
           .update(schema.demurrageInvoices)
           .set({ status: "DISPUTED" })
           .where(eq(schema.demurrageInvoices.id, invoiceId));
+
+        const [disputedInv] = await db
+          .select({
+            shipmentId: schema.demurrageInvoices.shipmentId,
+            containerNumber: schema.demurrageInvoices.containerNumber,
+          })
+          .from(schema.demurrageInvoices)
+          .where(eq(schema.demurrageInvoices.id, invoiceId))
+          .limit(1);
+
+        await emitDemurrageDisputeOpened({
+          disputeId,
+          invoiceId,
+          shipmentId: disputedInv?.shipmentId ?? null,
+          containerNumber: disputedInv?.containerNumber ?? null,
+          fmcRuleClause,
+          disputedAmountUsd: Number(disputedAmountUsd),
+          revisedPayableUsd: Number(revisedPayableUsd),
+          actor: {
+            userId: request.user?.id || "operations_user",
+            roles: [request.user?.role || "OPERATIONS"],
+          },
+        });
 
         return reply.status(201).send({
           success: true,

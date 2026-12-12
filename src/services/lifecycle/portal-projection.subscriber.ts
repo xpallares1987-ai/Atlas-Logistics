@@ -32,6 +32,10 @@ export const PORTAL_PROJECTION_EVENT_TYPES = [
   "exception.resolved",
   "exception.mitigation_approved",
   "shipment.delivered_pod",
+  "demurrage.accrued",
+  "demurrage.dispute_opened",
+  "warehouse.cargo_received",
+  "warehouse.cfs_stuffed",
 ] as const;
 
 /**

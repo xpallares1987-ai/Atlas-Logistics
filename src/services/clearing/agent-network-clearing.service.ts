@@ -24,6 +24,8 @@ import {
 import crypto from "node:crypto";
 import { logger } from "../../config/logger.js";
 import { toCents } from "../../lib/money.js";
+import { outboxBus } from "../../scm/kernel/outbox-bus.js";
+import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
 
 export interface RecordAgentNoteDto {
   entryNumber?: string;
@@ -280,11 +282,37 @@ export class AgentNetworkClearingService {
         .where(eq(agentClearingLedger.id, entry.id));
     }
 
+    const netBalanceCents = toCents(summary.netSettlementBalanceTarget);
+
+    await outboxBus.publish({
+      eventType: "agent.settlement.created",
+      producerContext: "agent-network-clearing",
+      aggregateType: "AgentSettlement",
+      aggregateId: settlementId,
+      correlationId: statementNumber,
+      causationId: `agent_netting_${settlementId}`,
+      actor: {
+        ...DEFAULT_OPERATOR_ACTOR,
+        organizationId: agentCompanyId,
+      },
+      payload: {
+        settlementId,
+        statementNumber,
+        agentId: agentCompanyId,
+        netBalanceCents,
+        currency: targetCurrency.toUpperCase(),
+        status: "Pending",
+        settledEntriesCount: openEntries.length,
+        tenantId,
+        createdAt: new Date().toISOString(),
+      },
+    });
+
     logger.info(
       {
         settlementId,
         statementNumber,
-        netBalanceCents: toCents(summary.netSettlementBalanceTarget),
+        netBalanceCents,
       },
       "Executed bilateral period netting and created agent settlement",
     );

@@ -17,6 +17,10 @@ import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import { PDFService } from "../../services/pdf.service.js";
 import { ensureOperationsSeedData } from "./seed-data.js";
 import {
+  recordCfsCargoStuffed,
+  type WarehouseCfsAccrualResult,
+} from "../../services/lifecycle/warehouse-cfs-accrual.service.js";
+import {
   EQUIPMENT_CATALOG,
   optimizeStowage3D,
   CargoItemInput,
@@ -563,6 +567,50 @@ export const lclOperationsRoutes: FastifyPluginAsync = async (fastify) => {
             .update(cargoItems)
             .set({ containerId: masterContainerId, updatedAt: new Date() })
             .where(inArray(cargoItems.id, assignedCargoIds));
+
+          const assignedRows = await db
+            .select({
+              id: cargoItems.id,
+              shipmentId: cargoItems.shipmentId,
+            })
+            .from(cargoItems)
+            .where(inArray(cargoItems.id, assignedCargoIds));
+
+          const itemsByShipment = new Map<string, string[]>();
+          for (const row of assignedRows) {
+            if (!row.shipmentId) continue;
+            const list = itemsByShipment.get(row.shipmentId) ?? [];
+            list.push(row.id);
+            itemsByShipment.set(row.shipmentId, list);
+          }
+
+          const containerNumber =
+            existingContainer[0]?.containerNumber ??
+            `MSCU-${masterContainerId.toUpperCase()}-7`;
+
+          const cfsAccruals: WarehouseCfsAccrualResult[] = [];
+          for (const [shipmentId, itemIds] of itemsByShipment.entries()) {
+            const accrual = await recordCfsCargoStuffed({
+              shipmentId,
+              sourceEntityId: `lcl-stuff:${masterContainerId}:${shipmentId}`,
+              containerId: masterContainerId,
+              containerNumber,
+              cargoItemIds: itemIds,
+              actor: {
+                userId: request.user?.id || "operations_user",
+                roles: [request.user?.role || "OPERATIONS"],
+              },
+            });
+            cfsAccruals.push(accrual);
+          }
+
+          return reply.send({
+            success: true,
+            message: "LCL consolidation saved",
+            masterContainerId,
+            assignedCargoIds,
+            cfsAccruals,
+          });
         }
         return reply.send({
           success: true,

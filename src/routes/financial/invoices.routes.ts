@@ -15,13 +15,19 @@ import {
   agentSettlements,
   payments,
 } from "../../db/schema/finance.js";
-import { bookings, shipments } from "../../db/schema/operations.js";
-import { quotes } from "../../db/schema/pricing.js";
 import { companies } from "../../db/schema/core.js";
-import { eq, inArray, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { v4 as uuidv4 } from "uuid";
 import { PDFService, InvoiceData } from "../../services/pdf.service.js";
 import { GlSyncService } from "../../services/accounting/gl-sync.service.js";
+import {
+  approveApInvoice,
+  ApApprovalError,
+} from "../../services/accounting/ap-approval.service.js";
+import {
+  resolveInvoiceTraceabilityMap,
+  type InvoiceTraceabilitySummary,
+} from "../../services/accounting/invoice-traceability.service.js";
 import { outboxBus } from "../../scm/kernel/outbox-bus.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
 import {
@@ -54,120 +60,18 @@ const INVOICE_RECORD_PROPERTIES = {
   dueDate: { type: ["string", "null"] },
   paidDate: { type: ["string", "null"] },
   shipmentId: { type: ["string", "null"] },
+  matchStatus: { type: ["string", "null"] },
+  sourceExtractionId: { type: ["string", "null"] },
+  expectedAccrualCents: { type: ["integer", "null"] },
+  varianceCents: { type: ["integer", "null"] },
+  approvedByUserId: { type: ["string", "null"] },
+  approvedAt: { type: ["string", "null"] },
+  payoutTransmissionId: { type: ["string", "null"] },
   traceability: {
     type: ["object", "null"],
     additionalProperties: true,
   },
 } as const;
-
-interface InvoiceTraceabilitySummary {
-  quoteId: string | null;
-  quoteNumber: string | null;
-  bookingId: string | null;
-  bookingReference: string | null;
-  shipmentId: string | null;
-  shipmentTrackingNumber: string | null;
-}
-
-/**
- * Batch-resolves upstream Quote -> Booking -> Shipment traceability for a set of shipment IDs
- * without N+1 queries.
- */
-async function resolveInvoiceTraceabilityMap(
-  shipmentIds: readonly string[],
-): Promise<Map<string, InvoiceTraceabilitySummary>> {
-  const uniqueIds = Array.from(new Set(shipmentIds.filter(Boolean)));
-  const map = new Map<string, InvoiceTraceabilitySummary>();
-  if (uniqueIds.length === 0) return map;
-
-  const shipmentRows = await db
-    .select({
-      id: shipments.id,
-      trackingNumber: shipments.trackingNumber,
-    })
-    .from(shipments)
-    .where(inArray(shipments.id, uniqueIds));
-
-  const bookingRows = await db
-    .select({
-      id: bookings.id,
-      referenceNumber: bookings.referenceNumber,
-      shipmentId: bookings.shipmentId,
-      quoteId: bookings.quoteId,
-    })
-    .from(bookings)
-    .where(inArray(bookings.shipmentId, uniqueIds));
-
-  const bookingByShipmentId = new Map<string, (typeof bookingRows)[number]>();
-  const quoteIds: string[] = [];
-  const bookingIdsWithoutQuoteId: string[] = [];
-
-  for (const b of bookingRows) {
-    if (b.shipmentId && !bookingByShipmentId.has(b.shipmentId)) {
-      bookingByShipmentId.set(b.shipmentId, b);
-      if (b.quoteId) {
-        quoteIds.push(b.quoteId);
-      } else {
-        bookingIdsWithoutQuoteId.push(b.id);
-      }
-    }
-  }
-
-  const quoteById = new Map<string, { id: string; quoteNumber: string }>();
-  const quoteByConvertedBookingId = new Map<
-    string,
-    { id: string; quoteNumber: string }
-  >();
-
-  if (quoteIds.length > 0) {
-    const qRows = await db
-      .select({ id: quotes.id, quoteNumber: quotes.quoteNumber })
-      .from(quotes)
-      .where(inArray(quotes.id, quoteIds));
-    for (const q of qRows) {
-      quoteById.set(q.id, q);
-    }
-  }
-
-  if (bookingIdsWithoutQuoteId.length > 0) {
-    const qRows = await db
-      .select({
-        id: quotes.id,
-        quoteNumber: quotes.quoteNumber,
-        convertedBookingId: quotes.convertedBookingId,
-      })
-      .from(quotes)
-      .where(inArray(quotes.convertedBookingId, bookingIdsWithoutQuoteId));
-    for (const q of qRows) {
-      if (q.convertedBookingId) {
-        quoteByConvertedBookingId.set(q.convertedBookingId, {
-          id: q.id,
-          quoteNumber: q.quoteNumber,
-        });
-      }
-    }
-  }
-
-  for (const s of shipmentRows) {
-    const booking = bookingByShipmentId.get(s.id) ?? null;
-    const quote = booking
-      ? ((booking.quoteId ? quoteById.get(booking.quoteId) : undefined) ??
-        quoteByConvertedBookingId.get(booking.id) ??
-        null)
-      : null;
-
-    map.set(s.id, {
-      quoteId: quote?.id ?? null,
-      quoteNumber: quote?.quoteNumber ?? null,
-      bookingId: booking?.id ?? null,
-      bookingReference: booking?.referenceNumber ?? null,
-      shipmentId: s.id,
-      shipmentTrackingNumber: s.trackingNumber ?? null,
-    });
-  }
-
-  return map;
-}
 
 // ============================================================================
 // TYPE DEFINITIONS
@@ -206,6 +110,27 @@ interface UpdateInvoiceStatusBody {
 // ROUTE PLUGIN
 // ============================================================================
 
+const INVOICE_SELECT_FIELDS = {
+  id: invoices.id,
+  invoiceNumber: invoices.invoiceNumber,
+  type: invoices.type,
+  party: companies.name,
+  partyId: invoices.companyId,
+  amount: sql<number>`${invoices.amountCents} / 100.0`,
+  currency: invoices.currency,
+  status: invoices.status,
+  dueDate: invoices.dueDate,
+  paidDate: invoices.paidDate,
+  shipmentId: invoices.shipmentId,
+  matchStatus: invoices.matchStatus,
+  sourceExtractionId: invoices.sourceExtractionId,
+  expectedAccrualCents: invoices.expectedAccrualCents,
+  varianceCents: invoices.varianceCents,
+  approvedByUserId: invoices.approvedByUserId,
+  approvedAt: invoices.approvedAt,
+  payoutTransmissionId: invoices.payoutTransmissionId,
+};
+
 export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/invoices",
@@ -223,19 +148,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         const tenantCondition = scopeByTenant(invoices.companyId);
         const baseQuery = db
-          .select({
-            id: invoices.id,
-            invoiceNumber: invoices.invoiceNumber,
-            type: invoices.type,
-            party: companies.name,
-            partyId: invoices.companyId,
-            amount: sql<number>`${invoices.amountCents} / 100.0`,
-            currency: invoices.currency,
-            status: invoices.status,
-            dueDate: invoices.dueDate,
-            paidDate: invoices.paidDate,
-            shipmentId: invoices.shipmentId,
-          })
+          .select(INVOICE_SELECT_FIELDS)
           .from(invoices)
           .leftJoin(companies, eq(invoices.companyId, companies.id));
 
@@ -291,19 +204,7 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         const { id } = request.params;
         const invoiceRecords = await db
-          .select({
-            id: invoices.id,
-            invoiceNumber: invoices.invoiceNumber,
-            type: invoices.type,
-            party: companies.name,
-            partyId: invoices.companyId,
-            amount: sql<number>`${invoices.amountCents} / 100.0`,
-            currency: invoices.currency,
-            status: invoices.status,
-            dueDate: invoices.dueDate,
-            paidDate: invoices.paidDate,
-            shipmentId: invoices.shipmentId,
-          })
+          .select(INVOICE_SELECT_FIELDS)
           .from(invoices)
           .leftJoin(companies, eq(invoices.companyId, companies.id))
           .where(eq(invoices.id, id))
@@ -634,6 +535,9 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             .set({
               status: canonicalStatus,
               paidDate: nextPaidDate,
+              ...(existing.type === "AP" && canonicalStatus === "Paid"
+                ? { matchStatus: "PAID" }
+                : {}),
               updatedAt: now,
             })
             .where(eq(invoices.id, id));
@@ -717,6 +621,38 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
               source: "manual-status-update",
             },
           });
+
+          if (existing.type === "AP") {
+            await outboxBus.publish({
+              eventType: "ap.invoice.settled",
+              producerContext: "financial-invoicing",
+              aggregateType: "Invoice",
+              aggregateId: id,
+              correlationId: existing.shipmentId || existing.invoiceNumber,
+              causationId: `ap_settle_${id}`,
+              actor: {
+                ...DEFAULT_OPERATOR_ACTOR,
+                userId: request.user?.id || "accounting_user",
+                roles: [request.user?.role || "ACCOUNTING"],
+                organizationId: existing.companyId,
+              },
+              payload: {
+                invoiceId: id,
+                invoiceNumber: existing.invoiceNumber,
+                shipmentId: existing.shipmentId,
+                companyId: existing.companyId,
+                type: existing.type,
+                status: canonicalStatus,
+                matchStatus: "PAID",
+                amountCents: existing.amountCents,
+                currency: existing.currency,
+                paidDate: nextPaidDate
+                  ? nextPaidDate.toISOString()
+                  : now.toISOString(),
+                source: "manual-status-update",
+              },
+            });
+          }
 
           if (
             existing.type === "AR" &&
@@ -883,6 +819,88 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
             ? 404
             : 500;
         return reply.code(statusCode).send({ error: message });
+      }
+    },
+  );
+
+  fastify.post<{ Params: InvoiceIdParams }>(
+    "/invoices/:id/approve-ap",
+    {
+      preHandler: [authMiddleware, requireRole(["ACCOUNTING", "ADMIN"])],
+      schema: {
+        tags: ["Invoices"],
+        summary:
+          "Approve a 3-way matched AP vendor invoice for GL 600000 posting and ISO 20022 payout",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          200: openApiObject(
+            {
+              success: { type: "boolean" },
+              id: { type: "string" },
+              invoiceNumber: { type: "string" },
+              status: { type: "string" },
+              matchStatus: { type: ["string", "null"] },
+              approvedByUserId: { type: ["string", "null"] },
+              approvedAt: { type: ["string", "null"] },
+              reconciledCostIds: { type: "array", items: { type: "string" } },
+              glSyncJobId: { type: ["string", "null"] },
+              idempotent: { type: "boolean" },
+            },
+            "AP invoice approval confirmation",
+          ),
+          ...buildErrorResponses([401, 403, 404, 409, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const { id } = request.params;
+        const [existing] = await db
+          .select({ id: invoices.id, companyId: invoices.companyId })
+          .from(invoices)
+          .where(eq(invoices.id, id))
+          .limit(1);
+
+        if (!existing) {
+          return reply.code(404).send({ error: "Invoice not found" });
+        }
+
+        assertTenantAccess(existing.companyId);
+
+        const result = await approveApInvoice({
+          invoiceId: id,
+          actor: {
+            userId: request.user?.id || "accounting_user",
+            roles: [request.user?.role || "ACCOUNTING"],
+            organizationId: existing.companyId,
+          },
+        });
+
+        return reply.code(200).send({
+          success: true,
+          id: result.invoice.id,
+          invoiceNumber: result.invoice.invoiceNumber,
+          status: result.invoice.status,
+          matchStatus: result.invoice.matchStatus,
+          approvedByUserId: result.invoice.approvedByUserId,
+          approvedAt: result.invoice.approvedAt
+            ? result.invoice.approvedAt.toISOString()
+            : null,
+          reconciledCostIds: result.reconciledCostIds,
+          glSyncJobId: result.glSyncJobId,
+          idempotent: result.idempotent,
+        });
+      } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError)
+          return reply.code(403).send({ error: error.message });
+        if (error instanceof ApApprovalError)
+          return reply
+            .code(error.statusCode)
+            .send({ error: error.message, code: error.code });
+        return reply.code(500).send({
+          error:
+            error instanceof Error ? error.message : "Internal Server Error",
+        });
       }
     },
   );
