@@ -1,1 +1,0 @@
-export{t as Integrations,t as default}from"./Integrations-D8JvZ-d0.js";
