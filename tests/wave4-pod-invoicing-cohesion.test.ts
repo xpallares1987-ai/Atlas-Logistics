@@ -100,8 +100,8 @@ describe("ADR 0082 Wave 4 Track A — POD, Safe-Draft AR Invoicing, GL & ISO 200
     await db
       .insert(addressTypes)
       .values({
-        code: "CUSTOMS_BROKER",
-        name: "Customs Broker",
+        code: "CLA",
+        name: "Customs Broker / Clearing Agent",
         description: "Licensed Customs Declarant",
       })
       .onConflictDoNothing();
@@ -111,7 +111,7 @@ describe("ADR 0082 Wave 4 Track A — POD, Safe-Draft AR Invoicing, GL & ISO 200
       .values({
         id: declarantAddrId,
         companyId: companyA,
-        addressType: "CUSTOMS_BROKER",
+        addressType: "CLA",
         companyName: "Wave 4 Customs Broker SL",
         street1: "Muelle de Poniente 10",
         city: "Barcelona",

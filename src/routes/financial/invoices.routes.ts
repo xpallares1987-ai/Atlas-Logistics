@@ -579,6 +579,19 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
         const existing = existingRows[0];
         assertTenantAccess(existing.companyId);
 
+        if (destinationAgentId) {
+          const agentRows = await db
+            .select({ id: companies.id })
+            .from(companies)
+            .where(eq(companies.id, destinationAgentId))
+            .limit(1);
+          if (agentRows.length === 0) {
+            return reply
+              .code(400)
+              .send({ error: "destinationAgentId is not a known company" });
+          }
+        }
+
         const canonicalStatus = normalizeInvoiceStatus(rawStatus);
         const { idempotent } = assertInvoiceStatusTransition(
           existing.status,
@@ -595,19 +608,6 @@ export const invoicesRoutes: FastifyPluginAsync = async (fastify) => {
               : null,
             idempotent: true,
           });
-        }
-
-        if (destinationAgentId) {
-          const agentRows = await db
-            .select({ id: companies.id })
-            .from(companies)
-            .where(eq(companies.id, destinationAgentId))
-            .limit(1);
-          if (agentRows.length === 0) {
-            return reply
-              .code(400)
-              .send({ error: "destinationAgentId is not a known company" });
-          }
         }
 
         const now = new Date();
