@@ -1,1 +1,0 @@
-export{t as Database,t as default}from"./Database-Do560B6W.js";
