@@ -1,7 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
-  "nodeVersion": "24.x",
   "installCommand": "pnpm install --frozen-lockfile",
   "buildCommand": "NODE_ENV=production pnpm --filter @atlas/frontend build",
   "outputDirectory": "packages/frontend/dist",
