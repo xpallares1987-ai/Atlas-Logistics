@@ -161,12 +161,16 @@ export const threeWayMatchAudits = sqliteTable(
       onDelete: "set null",
     }),
     quoteId: text("quote_id"),
+    /** ADR 0083 correlation to linked AP invoice (one-way FK lives on invoices.source_extraction_id). */
+    apInvoiceId: text("ap_invoice_id"),
     carrierInvoiceTotalEur: real("carrier_invoice_total_eur").notNull(),
     expectedTotalEur: real("expected_total_eur").notNull(),
     netVarianceEur: real("net_variance_eur").notNull(),
     toleranceThresholdEur: real("tolerance_threshold_eur")
       .notNull()
       .default(25.0),
+    tolerancePercent: real("tolerance_percent").notNull().default(2.0),
+    variancePercent: real("variance_percent").notNull().default(0.0),
     toleranceExceeded: integer("tolerance_exceeded", { mode: "boolean" })
       .notNull()
       .default(false),
@@ -176,6 +180,8 @@ export const threeWayMatchAudits = sqliteTable(
     auditedBy: text("audited_by").notNull().default("SYSTEM_3WAY_ENGINE"),
     auditedAt: text("audited_at").notNull(),
     disputeReason: text("dispute_reason"),
+    blockingExceptionId: text("blocking_exception_id"),
+    disputeDraftJson: text("dispute_draft_json"),
     createdAt: text("created_at")
       .notNull()
       .default(sql`CURRENT_TIMESTAMP`),
@@ -187,5 +193,6 @@ export const threeWayMatchAudits = sqliteTable(
     index("idx_3way_audits_extraction").on(table.extractionId),
     index("idx_3way_audits_shipment").on(table.shipmentId),
     index("idx_3way_audits_verdict").on(table.auditVerdict),
+    index("idx_3way_audits_ap_invoice").on(table.apInvoiceId),
   ],
 );

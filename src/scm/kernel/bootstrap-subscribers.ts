@@ -14,6 +14,7 @@ import { registerBookingConfirmedDraftSubscriber } from "../../services/lifecycl
 import { registerExceptionLoopSubscribers } from "../../services/lifecycle/exception-loop.subscribers.js";
 import { registerPortalProjectionSubscriber } from "../../services/lifecycle/portal-projection.subscriber.js";
 import { registerPodInvoicingSubscriber } from "../../services/lifecycle/pod-invoicing.subscriber.js";
+import { registerApMatchingSubscriber } from "../../services/lifecycle/ap-matching.subscriber.js";
 import { outboxBus } from "./outbox-bus.js";
 import { logger } from "../../config/logger.js";
 
@@ -29,6 +30,7 @@ export function bootstrapOperationalSubscribers(): number {
   registerExceptionLoopSubscribers();
   registerPortalProjectionSubscriber();
   registerPodInvoicingSubscriber();
+  registerApMatchingSubscriber();
   registerSseOutboxBridge();
 
   const count = outboxBus.getSubscriberCount();

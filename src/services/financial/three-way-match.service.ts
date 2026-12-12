@@ -15,6 +15,7 @@ import {
 } from "../../db/schema/freight_matching.js";
 import { demurrageAccruals } from "../../db/schema/containers.js";
 import { shipments } from "../../db/schema/operations.js";
+import { resolveShipmentApBenchmark } from "../accounting/three-way-match.service.js";
 import {
   parseFreightInvoiceText,
   reconcileThreeWayMatch,
@@ -133,42 +134,48 @@ export class ThreeWayMatchService {
     const expectedBenchmarkLines: OperationalQuoteItem[] = [];
 
     if (extraction.shipmentReference) {
-      // Look up operational shipment for baseline
-      const [shipment] = await db
-        .select()
-        .from(shipments)
-        .where(eq(shipments.id, extraction.shipmentReference))
-        .limit(1);
+      // Prefer live DB benchmark (costs accruals, frozen quote buy rate, demurrage accruals) per ADR 0083
+      const liveBenchmark = await resolveShipmentApBenchmark(
+        extraction.shipmentReference,
+      );
+      if (liveBenchmark && liveBenchmark.hasLiveBenchmark) {
+        expectedBenchmarkLines.push(...liveBenchmark.benchmarkLines);
+      } else {
+        // Backward-compatible baseline when a shipment has no seeded accruals/quotes yet
+        const [shipment] = await db
+          .select()
+          .from(shipments)
+          .where(eq(shipments.id, extraction.shipmentReference))
+          .limit(1);
 
-      if (shipment) {
-        // Standard booked operational rate
-        expectedBenchmarkLines.push({
-          chargeCode: "BAS_FREIGHT",
-          expectedAmountEur: 2400.0,
-        });
-        expectedBenchmarkLines.push({
-          chargeCode: "BAF_FUEL",
-          expectedAmountEur: 360.0,
-        });
-        expectedBenchmarkLines.push({
-          chargeCode: "THC_DESTINATION",
-          expectedAmountEur: 210.0,
-        });
-      }
+        if (shipment) {
+          expectedBenchmarkLines.push({
+            chargeCode: "BAS_FREIGHT",
+            expectedAmountEur: 2400.0,
+          });
+          expectedBenchmarkLines.push({
+            chargeCode: "BAF_FUEL",
+            expectedAmountEur: 360.0,
+          });
+          expectedBenchmarkLines.push({
+            chargeCode: "THC_DESTINATION",
+            expectedAmountEur: 210.0,
+          });
+        }
 
-      // Look up demurrage accruals
-      const [demurrage] = await db
-        .select()
-        .from(demurrageAccruals)
-        .where(eq(demurrageAccruals.shipmentId, extraction.shipmentReference))
-        .limit(1);
+        const [demurrage] = await db
+          .select()
+          .from(demurrageAccruals)
+          .where(eq(demurrageAccruals.shipmentId, extraction.shipmentReference))
+          .limit(1);
 
-      if (demurrage && (demurrage.accrualAmount ?? 0) > 0) {
-        expectedBenchmarkLines.push({
-          chargeCode: "DEMURRAGE",
-          expectedAmountEur: demurrage.accrualAmount ?? 0,
-          containerNumber: demurrage.containerNumber,
-        });
+        if (demurrage && (demurrage.accrualAmount ?? 0) > 0) {
+          expectedBenchmarkLines.push({
+            chargeCode: "DEMURRAGE",
+            expectedAmountEur: demurrage.accrualAmount ?? 0,
+            containerNumber: demurrage.containerNumber,
+          });
+        }
       }
     }
 
