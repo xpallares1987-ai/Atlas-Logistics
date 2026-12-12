@@ -34,6 +34,20 @@ export const EXCEPTION_LOOP_CUSTOMS_CONSUMER =
   "exception-loop-customs-subscriber";
 export const EXCEPTION_LOOP_MILESTONE_CONSUMER =
   "exception-loop-milestone-subscriber";
+export const EXCEPTION_LOOP_ETA_SLIP_CONSUMER =
+  "exception-loop-eta-slip-subscriber";
+
+export interface ShipmentEtaSlippedPayload {
+  shipmentId?: string | null;
+  companyId?: string | null;
+  source?: string | null;
+  eventCode?: string | null;
+  location?: string | null;
+  slipHours?: number | null;
+  severity?: "CRITICAL" | "MAJOR" | "NONE" | null;
+  reason?: string | null;
+  poId?: string | null;
+}
 
 export interface CustomsStatusChangedPayload {
   clearanceId?: string;
@@ -504,6 +518,41 @@ export async function handleShipmentMilestoneException(
   });
 }
 
+export async function handleShipmentEtaSlippedException(
+  envelope: DomainEventEnvelope<ShipmentEtaSlippedPayload>,
+): Promise<void> {
+  const payload = envelope.payload;
+  if (!payload?.shipmentId) return;
+  const slipHours =
+    typeof payload.slipHours === "number" && Number.isFinite(payload.slipHours)
+      ? payload.slipHours
+      : 24;
+  if (slipHours < 12) return;
+
+  const isRoll =
+    (payload.eventCode || "").toUpperCase() === "ROLL" ||
+    (payload.eventCode || "").toUpperCase() === "RL";
+
+  await openDisruptionExceptionWithProposal({
+    shipmentId: payload.shipmentId,
+    companyId: payload.companyId ?? null,
+    category: isRoll ? "CARRIER_ROLL" : "WEATHER_DELAY",
+    severity: slipHours >= 48 ? "CRITICAL" : "MAJOR",
+    title: `ETA Slip Detected (+${slipHours}h) via ${payload.source || "CARRIER"}`,
+    description:
+      payload.reason ||
+      `Carrier telemetry reported +${slipHours}h arrival slip${payload.location ? ` at ${payload.location}` : ""}.`,
+    rootCause:
+      payload.reason ||
+      `Carrier ETA slip (+${slipHours}h) from ${payload.source || "webhook"}`,
+    assignedTeam: "CARRIER_OPERATIONS",
+    delayHours: Math.round(slipHours),
+    poIdHint: payload.poId,
+    correlationId: envelope.correlationId,
+    causationId: envelope.eventId,
+  });
+}
+
 /**
  * Registers Wave 3 Exception-to-Resolution outbox subscribers (idempotent).
  */
@@ -518,5 +567,11 @@ export function registerExceptionLoopSubscribers(): void {
     "shipment.milestone.recorded",
     EXCEPTION_LOOP_MILESTONE_CONSUMER,
     handleShipmentMilestoneException,
+  );
+
+  outboxBus.subscribe<ShipmentEtaSlippedPayload>(
+    "shipment.eta_slipped",
+    EXCEPTION_LOOP_ETA_SLIP_CONSUMER,
+    handleShipmentEtaSlippedException,
   );
 }

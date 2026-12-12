@@ -201,10 +201,26 @@ export function resolveInvalidationQueryKeys(
     pushUnique(keys, seen, ["outbox-summary"]);
   }
 
+  if (
+    normalized.startsWith("carrier.") ||
+    normalized.includes("eta_slipped") ||
+    normalized.includes("dcsa")
+  ) {
+    pushUnique(keys, seen, ["shipment-carrier-telemetry"]);
+    pushUnique(keys, seen, ["shipment-lifecycle"]);
+    pushUnique(keys, seen, ["shipments"]);
+    pushUnique(keys, seen, ["demurrage"]);
+    pushUnique(keys, seen, ["exceptions"]);
+    pushUnique(keys, seen, ["/api/scm/v1/operational/exceptions"]);
+    pushUnique(keys, seen, ["cockpit"]);
+    pushUnique(keys, seen, ["clientShipments"]);
+  }
+
   if (shipmentId) {
     pushUnique(keys, seen, ["shipment-360", shipmentId]);
     pushUnique(keys, seen, ["shipment-lifecycle", shipmentId]);
     pushUnique(keys, seen, ["shipment-job-pnl", shipmentId]);
+    pushUnique(keys, seen, ["shipment-carrier-telemetry", shipmentId]);
     pushUnique(keys, seen, ["shipmentDocuments", shipmentId]);
   }
 

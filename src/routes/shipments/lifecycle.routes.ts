@@ -38,6 +38,7 @@ import { fromCents, toCents } from "../../lib/money.js";
 import { LifecycleTransitionError } from "../../services/lifecycle/operational-lifecycle-guard.js";
 import { recordShipmentPodDelivery } from "../../services/lifecycle/shipment-pod.service.js";
 import { computeShipmentJobPnl } from "../../services/accounting/job-pnl.service.js";
+import { getShipmentCarrierTelemetry } from "../../services/lifecycle/carrier-telemetry-ingestion.service.js";
 import { EXTERNAL_ROLES } from "../../middleware/route-rbac.js";
 import {
   OPENAPI_ID_PARAMS_SCHEMA,
@@ -625,6 +626,61 @@ export const shipmentLifecycleRoutes: FastifyPluginAsync = async (fastify) => {
             error instanceof Error
               ? error.message
               : "Failed to fetch shipment Job P&L",
+        });
+      }
+    },
+  );
+
+  // 4. Unified Carrier Telemetry, ETA-Slip & D&D Clock Read Model (ADR 0084, Zero-Leak)
+  fastify.get<{ Params: { id: string } }>(
+    "/:id/carrier-telemetry",
+    {
+      schema: {
+        tags: ["Shipments"],
+        summary:
+          "Fetch unified DCSA 3.0, EDI 315/214, and AIS carrier telemetry, ETA-slip status, and container D&D free-time clocks (ADR 0084)",
+        params: OPENAPI_ID_PARAMS_SCHEMA,
+        response: {
+          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+          ...buildErrorResponses([401, 403, 404, 500]),
+        },
+      },
+    },
+    async (request, reply) => {
+      try {
+        const { id } = request.params;
+        const [shipmentRow] = await db
+          .select({ id: shipments.id, companyId: shipments.companyId })
+          .from(shipments)
+          .where(eq(shipments.id, id))
+          .limit(1);
+
+        if (!shipmentRow) {
+          return reply.code(404).send({ error: `Shipment '${id}' not found` });
+        }
+
+        assertTenantAccess(shipmentRow.companyId);
+
+        const callerRole = (request.user?.role || "").trim().toUpperCase();
+        const telemetry = await getShipmentCarrierTelemetry(id, {
+          isExternalRole: EXTERNAL_ROLES.has(callerRole),
+        });
+
+        if (!telemetry) {
+          return reply.code(404).send({ error: `Shipment '${id}' not found` });
+        }
+
+        return reply.code(200).send(telemetry);
+      } catch (error: unknown) {
+        if (error instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: error.message });
+        }
+        fastify.log.error(error, "Error fetching shipment carrier telemetry");
+        return reply.code(500).send({
+          error:
+            error instanceof Error
+              ? error.message
+              : "Failed to fetch shipment carrier telemetry",
         });
       }
     },

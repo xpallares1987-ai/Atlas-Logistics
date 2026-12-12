@@ -36,6 +36,8 @@ export const PORTAL_PROJECTION_EVENT_TYPES = [
   "demurrage.dispute_opened",
   "warehouse.cargo_received",
   "warehouse.cfs_stuffed",
+  "carrier.milestone.ingested",
+  "shipment.eta_slipped",
 ] as const;
 
 /**

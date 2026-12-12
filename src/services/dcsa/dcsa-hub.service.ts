@@ -18,6 +18,7 @@ import { eq, or, desc, sql, type SQL } from "drizzle-orm";
 import { raiseOperationalException } from "../../scm/contexts/operational-intelligence/operational-exceptions.context.js";
 import { ingestOperationalTrackingEvent } from "../../scm/contexts/tracking-events/tracking-events.context.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
+import { processCarrierMilestone } from "../lifecycle/carrier-telemetry-ingestion.service.js";
 import { logger } from "../../config/logger.js";
 
 export type DcsaEventType = "EQUIPMENT" | "TRANSPORT" | "SHIPMENT";
@@ -408,6 +409,38 @@ export class DcsaHubService {
       });
     } catch (insertErr) {
       logger.warn({ insertErr }, "Could not insert DCSA event log");
+    }
+
+    // ADR 0084: Route onto unified outboxBus + Demurrage clock bridge + ETA-slip detector
+    if (linkedShipmentId) {
+      try {
+        const telemetryResult = await processCarrierMilestone({
+          source: "DCSA",
+          sourceEventId: eventId,
+          shipmentId: linkedShipmentId,
+          bookingReference: event.carrierBookingReference,
+          eventCode: event.eventTypeCode,
+          statusLabel: `${event.eventType} ${event.eventTypeCode}`,
+          eventTimestamp: event.eventDateTime,
+          location: locode,
+          containerNumber: event.equipmentReference,
+          vesselName: event.vessel?.vesselName,
+          voyageNumber: event.carrierVoyageNumber,
+          carrierCode: options.carrierCode,
+          estimatedArrival:
+            event.eventClassifierCode === "EST" ? event.eventDateTime : null,
+          delayHours: event.delayHours,
+          disruptionReason: event.disruptionReason,
+        });
+        if (telemetryResult.etaSlipExceptionId) {
+          exceptionRaised = true;
+        }
+      } catch (telemetryErr: unknown) {
+        logger.warn(
+          { telemetryErr, eventId, linkedShipmentId },
+          "ADR 0084 DCSA carrier telemetry bridge warning",
+        );
+      }
     }
 
     return {

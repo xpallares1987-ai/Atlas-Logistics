@@ -14,6 +14,8 @@ import { CarrierBookingDispatchService } from "../../services/carrier/carrier-bo
 import { EblLifecycleService } from "../../services/carrier/ebl-lifecycle.service.js";
 import { db } from "../../db/index.js";
 import { dcsaEventsLog } from "../../db/schema/index.js";
+import { DcsaHubService } from "../../services/dcsa/dcsa-hub.service.js";
+import { processCarrierMilestone } from "../../services/lifecycle/carrier-telemetry-ingestion.service.js";
 import { eq } from "drizzle-orm";
 import { logger } from "../../config/logger.js";
 import {
@@ -581,6 +583,14 @@ export const carrierIntegrationsRoutes: FastifyPluginAsync = async (
           .limit(1);
 
         if (existing.length === 0) {
+          const resolvedShipmentId =
+            parsed.scmLinkedShipmentId ||
+            (await DcsaHubService.findLinkedShipmentId(
+              parsed.carrierBookingReference,
+              parsed.transportDocumentReference,
+            )) ||
+            null;
+
           await db.insert(dcsaEventsLog).values({
             eventId: finalEventId,
             eventType: parsed.eventType,
@@ -597,12 +607,32 @@ export const carrierIntegrationsRoutes: FastifyPluginAsync = async (
             voyageNumber: parsed.voyageNumber || null,
             payloadJson: JSON.stringify(request.body),
             signatureVerified: true,
-            scmLinkedShipmentId: parsed.scmLinkedShipmentId || null,
+            scmLinkedShipmentId: resolvedShipmentId,
             processedStatus: "PROCESSED",
             exceptionTriggered: false,
             createdAt: now,
             updatedAt: now,
           });
+
+          if (resolvedShipmentId) {
+            await processCarrierMilestone({
+              source: "DCSA",
+              sourceEventId: finalEventId,
+              shipmentId: resolvedShipmentId,
+              bookingReference: parsed.carrierBookingReference,
+              eventCode: parsed.eventTypeCode,
+              statusLabel: `${parsed.eventType} ${parsed.eventTypeCode}`,
+              eventTimestamp: parsed.eventDateTime,
+              location: parsed.locationLocode,
+              containerNumber: parsed.equipmentReference,
+              vesselName: parsed.vesselName,
+              voyageNumber: parsed.voyageNumber,
+              estimatedArrival:
+                parsed.eventClassifierCode === "EST"
+                  ? parsed.eventDateTime
+                  : null,
+            });
+          }
 
           logger.info(
             {

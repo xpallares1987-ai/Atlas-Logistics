@@ -31,3 +31,10 @@ export {
   type ShipmentJobPnlResponse,
   type JobPnlInvoiceItem,
 } from "./Panel/JobPnlClosure";
+export {
+  CarrierTelemetryPanel,
+  type CarrierTelemetryPanelProps,
+  type ShipmentCarrierTelemetryResponse,
+  type CarrierTelemetryEventItem,
+  type CarrierContainerClockItem,
+} from "./Panel/CarrierTelemetry";

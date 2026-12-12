@@ -27,6 +27,7 @@ import { outboxBus } from "../scm/kernel/outbox-bus.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
 import { sanitizeCustomerPortalAlert } from "../services/lifecycle/portal-projection.subscriber.js";
 import { recordShipmentPodDelivery } from "../services/lifecycle/shipment-pod.service.js";
+import { processCarrierMilestone } from "../services/lifecycle/carrier-telemetry-ingestion.service.js";
 import { LifecycleTransitionError } from "../services/lifecycle/operational-lifecycle-guard.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
@@ -106,11 +107,15 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
           `Received AIS Webhook for tracking number: ${payload.trackingNumber}`,
         );
 
-        // We'll mock the lookup for now since schema might not have trackingNumber
         const shipmentRes = await db
           .select()
           .from(shipments)
-          .where(eq(shipments.id, payload.trackingNumber))
+          .where(
+            or(
+              eq(shipments.id, payload.trackingNumber),
+              eq(shipments.trackingNumber, payload.trackingNumber),
+            ),
+          )
           .limit(1);
 
         if (shipmentRes.length === 0) {
@@ -178,6 +183,20 @@ const trackingRoutes: FastifyPluginAsync = async (fastify, _opts) => {
             recordedAt: new Date().toISOString(),
           },
         });
+
+        await processCarrierMilestone({
+          source: "AIS",
+          sourceEventId: `ais_${shipment.id}_${newStatus}_${payload.eta || Date.now()}`,
+          shipmentId: shipment.id,
+          trackingNumber: shipment.trackingNumber,
+          eventCode: newStatus,
+          statusLabel: newStatus,
+          location: `${payload.latitude},${payload.longitude}`,
+          vesselName: shipment.vesselName,
+          estimatedArrival: payload.eta ?? null,
+          latitude: payload.latitude,
+          longitude: payload.longitude,
+        }).catch(() => undefined);
 
         if (newStatus === "DELIVERED") {
           try {
