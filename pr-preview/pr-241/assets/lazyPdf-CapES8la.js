@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/rolldown-runtime-BLXQ4ufn.js"])))=>i.map(i=>d[i]);
+import{O as e}from"./jspdf-vendor-BY8ta-ri.js";async function t(){let[{jsPDF:t},{default:n}]=await Promise.all([e(()=>import(`./jspdf.es.min-DXprU6E4.js`),__vite__mapDeps([0])),e(()=>import(`./jspdf.plugin.autotable-DF03xSeZ.js`),__vite__mapDeps([0]))]);return{jsPDF:t,autoTable:n}}export{t};
