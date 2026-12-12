@@ -176,6 +176,7 @@ export default defineConfig(({ mode }) => ({
             !dep.includes("proxy-") &&
             !dep.includes("src-") &&
             !dep.includes("html2canvas-") &&
+            !dep.includes("dexie-vendor") &&
             !dep.includes("purify") &&
             !dep.includes("sortable"),
         );
@@ -228,6 +229,9 @@ export default defineConfig(({ mode }) => ({
             }
             if (id.includes("lucide-react")) {
               return "lucide-icons";
+            }
+            if (/[\\/]node_modules[\\/]dexie[\\/]/.test(id)) {
+              return "dexie-vendor";
             }
             // Do NOT add a catch-all `return "vendor"` here: lumping unmatched
             // node_modules packages together pulls lazy-only libraries (e.g.
