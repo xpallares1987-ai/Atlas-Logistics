@@ -23,6 +23,7 @@ import { raiseOperationalException } from "../../scm/contexts/operational-intell
 import { ingestOperationalTrackingEvent } from "../../scm/contexts/tracking-events/tracking-events.context.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
 import { DomainEventBus } from "../../lib/events/domain-event-bus.js";
+import { processCarrierMilestone } from "../lifecycle/carrier-telemetry-ingestion.service.js";
 import { logger } from "../../config/logger.js";
 
 const eventBus = new DomainEventBus();
@@ -249,6 +250,18 @@ export class EdiDispatcherService {
         // Dispatch domain events & update shipment if matched
         if (matchedShipment) {
           await this.advanceShipmentMilestone(matchedShipment.id, ev);
+          await processCarrierMilestone({
+            source: "EDI",
+            sourceEventId: msgId,
+            shipmentId: matchedShipment.id,
+            bookingReference: ev.bookingReference,
+            eventCode: ev.statusCode || ev.milestone,
+            statusLabel: ev.milestone,
+            eventTimestamp: ev.eventTimestamp,
+            location: ev.locationName || ev.locationCode,
+            carrierCode: ev.senderId,
+            disruptionReason: ev.exceptionReason,
+          }).catch(() => undefined);
         }
 
         // Publish event to DomainEventBus
@@ -457,6 +470,30 @@ export class EdiDispatcherService {
             ...ev,
             locationName,
           });
+          await processCarrierMilestone({
+            source: "EDI",
+            sourceEventId: msgId,
+            shipmentId: matchedShipment.id,
+            bookingReference: ev.bookingReference,
+            eventCode: ev.statusCode || ev.milestone,
+            statusLabel: ev.milestone,
+            eventTimestamp: ev.eventTimestamp,
+            location: locationName || locCountry,
+            containerNumber:
+              "containerNumber" in ev && typeof ev.containerNumber === "string"
+                ? ev.containerNumber
+                : undefined,
+            vesselName:
+              "vesselName" in ev && typeof ev.vesselName === "string"
+                ? ev.vesselName
+                : undefined,
+            voyageNumber:
+              "voyageNumber" in ev && typeof ev.voyageNumber === "string"
+                ? ev.voyageNumber
+                : undefined,
+            carrierCode: ev.senderId,
+            disruptionReason: ev.exceptionReason,
+          }).catch(() => undefined);
         }
 
         await eventBus.publish(

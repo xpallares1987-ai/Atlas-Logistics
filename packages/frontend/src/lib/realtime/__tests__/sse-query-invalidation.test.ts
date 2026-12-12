@@ -173,6 +173,35 @@ describe("sse-query-invalidation (ADR 0082)", () => {
         ["clientShipments"],
       ]),
     );
+
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "carrier.milestone.ingested",
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["shipment-carrier-telemetry"],
+        ["shipment-carrier-telemetry", "sh_demo_01"],
+        ["demurrage"],
+        ["clientShipments"],
+      ]),
+    );
+
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "shipment.eta_slipped",
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        ["shipment-carrier-telemetry"],
+        ["shipment-carrier-telemetry", "sh_demo_01"],
+        ["exceptions"],
+        ["/api/scm/v1/operational/exceptions"],
+        ["clientShipments"],
+      ]),
+    );
   });
 
   it("coalesces bursts of SSE events within the debounce window into deduplicated invalidations", () => {

@@ -23,6 +23,7 @@ import {
   type MilestoneEventInput,
   type InvoiceReconciliationResult,
 } from "../../scm/engines/edi-reconciliation.engine.js";
+import { processCarrierMilestone } from "../lifecycle/carrier-telemetry-ingestion.service.js";
 
 export interface IngestMilestoneInput {
   tenantId?: string;
@@ -126,6 +127,25 @@ export class EdiReconciliationService {
         rawEdiSegment: input.rawEdiSegment ?? null,
       })
       .returning();
+
+    await processCarrierMilestone({
+      source: "EDI",
+      sourceEventId: created.id,
+      shipmentId: input.shipmentId,
+      bookingReference: input.bookingReference,
+      eventCode: input.statusCode || input.milestoneName,
+      statusLabel: input.milestoneName,
+      eventTimestamp: input.eventTimestamp,
+      location:
+        input.locationUnlocode || input.locationCity || input.locationCountry,
+      containerNumber: input.containerNumber,
+      vesselName: input.vesselName,
+      voyageNumber: input.voyageNumber,
+      carrierCode: input.carrierScac,
+      latitude: input.latitude,
+      longitude: input.longitude,
+      disruptionReason: input.exceptionReason,
+    }).catch(() => undefined);
 
     return {
       milestone: created,
