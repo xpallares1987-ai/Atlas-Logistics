@@ -3,7 +3,11 @@ packages:
 
 managePackageManagerVersions: false
 confirmModulesPurge: false
-minimumReleaseAge: 0
+# Supply-chain cooldown: only install package versions published at least
+# 3 days ago (4320 minutes), so a compromised fresh release is caught and
+# pulled before it can enter the lockfile. Applies to new resolution only;
+# the existing lockfile is unaffected. See https://pnpm.io/supply-chain-security
+minimumReleaseAge: 4320
 
 allowBuilds:
   "@google/genai": true
