@@ -652,6 +652,11 @@ jobs:
       - name: Run routes smoke test against production artifact
         run: pnpm exec playwright test tests/e2e/routes-smoke.spec.ts
         env:
+          # The SPA runs on 127.0.0.1:4173 in preview mode, so the backend
+          # (started by Playwright's webServer, which inherits this env)
+          # must allow that origin, or every cross-origin API call fails
+          # CORS and the auth check redirects to /login.
+          CORS_ORIGIN: http://127.0.0.1:4173
           PLAYWRIGHT_PREVIEW: "1"
           PLAYWRIGHT_TEST_BASE_URL: http://127.0.0.1:4173
           VITE_API_URL: http://127.0.0.1:3001
