@@ -25,6 +25,7 @@ const VALID_CUSTOMS_WAREHOUSE_TABS: readonly CustomsWarehouseTab[] = [
   "FACILITIES_HANDLING",
   "FTZ_OPTIMIZER",
   "IN_BOND_TRANSIT",
+  "BONDED_RELEASE",
 ];
 
 // ============================================================================

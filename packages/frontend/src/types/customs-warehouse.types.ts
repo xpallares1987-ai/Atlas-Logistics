@@ -10,7 +10,8 @@ export type CustomsWarehouseTab =
   | "GUARANTEES_TAX"
   | "FACILITIES_HANDLING"
   | "FTZ_OPTIMIZER"
-  | "IN_BOND_TRANSIT";
+  | "IN_BOND_TRANSIT"
+  | "BONDED_RELEASE";
 
 export type DischargeRegimeCode =
   "4071" | "3171" | "7171" | "5171" | "DOMESTIC_COMMERCE_DDA";
