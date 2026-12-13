@@ -19,6 +19,7 @@ import {
   CustomsClearanceValuationTransferPricingTab,
   CustomsClearancePostClearanceAuditTab,
   CustomsClearanceTransitGuaranteeMonitorTab,
+  CustomsClearanceReleaseReadinessPanel,
 } from "../components/CustomsClearance";
 
 const VALID_CUSTOMS_TABS = [
@@ -27,11 +28,12 @@ const VALID_CUSTOMS_TABS = [
   "valuation",
   "pca",
   "guarantee",
+  "release",
 ] as const;
 
 export default function CustomsClearanceModule() {
   const [mainTab, setMainTab] = useState<
-    "declarations" | "transit" | "valuation" | "pca" | "guarantee"
+    "declarations" | "transit" | "valuation" | "pca" | "guarantee" | "release"
   >(() => getInitialUrlTab(VALID_CUSTOMS_TABS, "declarations"));
   const {
     declarations,
@@ -112,8 +114,16 @@ export default function CustomsClearanceModule() {
         )}
       </div>
 
-      {/* Main Split Pane, NCTS Transit Cockpit, Valuation Reconciler, Post-Clearance Audit, or Guarantee Monitor */}
-      {mainTab === "guarantee" ? (
+      {/* Main Split Pane, Release Readiness, NCTS Transit Cockpit, Valuation Reconciler, Post-Clearance Audit, or Guarantee Monitor */}
+      {mainTab === "release" ? (
+        <div className="flex-1 px-4 md:px-8 pb-8 min-h-0 z-10 relative overflow-y-auto flex flex-col">
+          <div className="flex-1 bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl">
+            <CustomsClearanceReleaseReadinessPanel
+              initialShipmentId={urlShipmentId || undefined}
+            />
+          </div>
+        </div>
+      ) : mainTab === "guarantee" ? (
         <div className="flex-1 px-4 md:px-8 pb-8 min-h-0 z-10 relative overflow-y-auto flex flex-col">
           <div className="flex-1 bg-slate-900/60 backdrop-blur-2xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl p-4">
             <CustomsClearanceTransitGuaranteeMonitorTab />
