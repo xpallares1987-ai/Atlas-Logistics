@@ -165,6 +165,10 @@ export const Header: React.FC<HeaderProps> = ({
               id: "CERTIFICATES_INVENTORY",
               label: "Inventario de Certificados & Subastas EEX (2026+)",
             },
+            {
+              id: "DEFINITIVE_SETTLEMENT",
+              label: "Definitive Settlement & FIFO Surrender (ADR 0090)",
+            },
           ] as const
         ).map((tab) => (
           <button

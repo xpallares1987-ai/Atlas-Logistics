@@ -11,6 +11,7 @@ import {
   Calculator,
   FinanceEts,
   CertificateInventory,
+  DefinitiveSettlement,
   ValidateStatus,
   useCbam,
 } from "../components/Cbam";
@@ -144,6 +145,13 @@ export default function CbamModule() {
           onSurrenderCertificates={handleSurrenderCertificates}
           onDownloadPaymentOrder={handleDownloadPaymentOrder}
           onDownloadSurrenderPaymentOrder={handleDownloadSurrenderPaymentOrder}
+        />
+      )}
+
+      {activeTab === "DEFINITIVE_SETTLEMENT" && (
+        <DefinitiveSettlement
+          declarations={declarations}
+          initialDeclarationId={currentDeclaration?.id}
         />
       )}
 

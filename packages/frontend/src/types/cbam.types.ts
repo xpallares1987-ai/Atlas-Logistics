@@ -6,7 +6,11 @@
  */
 
 export type CbamTabId =
-  "DECLARATIONS" | "CALCULATOR" | "FINANCE_ETS" | "CERTIFICATES_INVENTORY";
+  | "DECLARATIONS"
+  | "CALCULATOR"
+  | "FINANCE_ETS"
+  | "CERTIFICATES_INVENTORY"
+  | "DEFINITIVE_SETTLEMENT";
 
 export type CbamDeclarationStatus =
   | "VALIDATED"
