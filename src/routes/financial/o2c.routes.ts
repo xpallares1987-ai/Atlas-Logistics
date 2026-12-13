@@ -9,6 +9,11 @@
 
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
+import {
+  assertTenantAccess,
+  getCurrentTenant,
+  TenantAccessDeniedError,
+} from "../../lib/tenancy/index.js";
 import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import {
   applyArReceipt,
@@ -79,11 +84,27 @@ export const o2cRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
+      const tenant = getCurrentTenant();
+      const effectiveCompanyId =
+        tenant && !tenant.isSuperAdmin && !parsed.data.companyId
+          ? tenant.organizationId
+          : parsed.data.companyId;
+      if (effectiveCompanyId) {
+        try {
+          assertTenantAccess(effectiveCompanyId);
+        } catch (err) {
+          if (err instanceof TenantAccessDeniedError) {
+            return reply.code(403).send({ error: err.message });
+          }
+          throw err;
+        }
+      }
+
       const asOfMs = parsed.data.asOf
         ? Date.parse(parsed.data.asOf)
         : undefined;
       const report = await getArAgingSummary({
-        companyId: parsed.data.companyId,
+        companyId: effectiveCompanyId,
         asOfMs,
       });
       return reply.code(200).send(report);
@@ -206,6 +227,7 @@ export const o2cRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
+        assertTenantAccess(parsed.data.companyId);
         const evaluation = await getCompanyCreditHoldStatus(
           parsed.data.companyId,
         );
@@ -214,6 +236,9 @@ export const o2cRoutes: FastifyPluginAsync = async (fastify) => {
           ...evaluation,
         });
       } catch (err) {
+        if (err instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: err.message });
+        }
         if (err instanceof O2cCollectionsError) {
           return reply
             .code(err.statusCode as 400 | 404)
@@ -248,6 +273,7 @@ export const o2cRoutes: FastifyPluginAsync = async (fastify) => {
       }
 
       try {
+        assertTenantAccess(paramsParsed.data.companyId);
         const result = await overrideCompanyCreditHold({
           companyId: paramsParsed.data.companyId,
           reason: bodyParsed.data.reason,
@@ -261,6 +287,9 @@ export const o2cRoutes: FastifyPluginAsync = async (fastify) => {
         });
         return reply.code(200).send(result);
       } catch (err) {
+        if (err instanceof TenantAccessDeniedError) {
+          return reply.code(403).send({ error: err.message });
+        }
         if (err instanceof O2cCollectionsError) {
           return reply
             .code(err.statusCode as 400 | 404)
