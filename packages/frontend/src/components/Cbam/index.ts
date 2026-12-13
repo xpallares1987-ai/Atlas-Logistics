@@ -20,6 +20,9 @@ export type { FinanceEtsProps } from "./Tab/FinanceEts";
 export { CertificateInventory } from "./Tab/CertificateInventory";
 export type { CertificateInventoryProps } from "./Tab/CertificateInventory";
 
+export { DefinitiveSettlement } from "./Panel/DefinitiveSettlement";
+export type { DefinitiveSettlementProps } from "./Panel/DefinitiveSettlement";
+
 export { PurchaseLot as PurchaseLotModal } from "./Modal/PurchaseLot";
 export type { PurchaseLotProps as PurchaseLotModalProps } from "./Modal/PurchaseLot";
 

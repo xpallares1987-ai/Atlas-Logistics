@@ -206,6 +206,12 @@ export function resolveInvalidationQueryKeys(
     pushUnique(keys, seen, ["external-governance"]);
   }
 
+  if (normalized.startsWith("cbam.") || aggregateType.includes("cbam")) {
+    pushUnique(keys, seen, ["cbam-declarations"]);
+    pushUnique(keys, seen, ["cbam-definitive-settlement"]);
+    pushUnique(keys, seen, ["cbam-inventory"]);
+  }
+
   if (normalized.includes("outbox") || normalized.includes("dlq")) {
     pushUnique(keys, seen, ["outbox-dlq"]);
     pushUnique(keys, seen, ["outbox-summary"]);
