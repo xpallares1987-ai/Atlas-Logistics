@@ -23,6 +23,17 @@ export const companies = sqliteTable("companies", {
   taxId: text("tax_id"),
   billingAddress: text("billing_address"),
   creditLimit: real("credit_limit"),
+  /** ADR 0085 Order-to-Cash (O2C) soft-gate credit hold status. */
+  creditHoldStatus: text("credit_hold_status", {
+    enum: ["CLEAR", "ON_HOLD", "OVERRIDE"],
+  })
+    .notNull()
+    .default("CLEAR"),
+  creditHoldReason: text("credit_hold_reason"),
+  creditHoldOverrideBy: text("credit_hold_override_by"),
+  creditHoldOverrideUntil: integer("credit_hold_override_until", {
+    mode: "timestamp",
+  }),
   ...commonAuditFields,
 });
 

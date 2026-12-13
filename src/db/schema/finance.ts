@@ -96,12 +96,71 @@ export const payments = sqliteTable(
       .notNull()
       .references(() => invoices.id),
     amount: real("amount").notNull(),
+    /** ADR 0085 integer minor units (cents) for exact AR/AP reconciliation. */
+    amountCents: integer("amount_cents"),
     paymentDate: integer("payment_date", { mode: "timestamp" }).notNull(),
     reference: text("reference"),
+    /** ADR 0085 ISO 20022 camt.053 / pacs.008 CRDT reference. */
+    iso20022Ref: text("iso20022_ref"),
+    reconciliationStatus: text("reconciliation_status", {
+      enum: ["PENDING", "APPLIED", "REVERSED"],
+    })
+      .notNull()
+      .default("APPLIED"),
     ...commonAuditFields,
   },
   (table) => ({
     amountCheck: check("payments_amount_check", sql`${table.amount} >= 0`),
+    invoiceIdIdx: index("idx_payments_invoice_id").on(table.invoiceId),
+    iso20022RefIdx: index("idx_payments_iso20022_ref").on(table.iso20022Ref),
+  }),
+);
+
+/**
+ * ADR 0085: Persistent AR Dunning Escalation Ledger (L1 15d, L2 30d, L3 60d).
+ */
+export const arDunningNotices = sqliteTable(
+  "ar_dunning_notices",
+  {
+    id: text("id").primaryKey(),
+    invoiceId: text("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "cascade" }),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id),
+    dunningLevel: integer("dunning_level").notNull(),
+    overdueDays: integer("overdue_days").notNull(),
+    outstandingCents: integer("outstanding_cents").notNull(),
+    currency: text("currency").notNull(),
+    status: text("status", {
+      enum: ["SENT", "ACKNOWLEDGED", "RESOLVED", "CANCELLED"],
+    })
+      .notNull()
+      .default("SENT"),
+    sentAt: integer("sent_at", { mode: "timestamp" }).notNull(),
+    createdBy: text("created_by").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    ...commonAuditFields,
+  },
+  (table) => ({
+    levelCheck: check(
+      "ar_dunning_level_check",
+      sql`${table.dunningLevel} >= 1 AND ${table.dunningLevel} <= 3`,
+    ),
+    outstandingCheck: check(
+      "ar_dunning_outstanding_check",
+      sql`${table.outstandingCents} >= 0`,
+    ),
+    invoiceLevelIdx: index("idx_ar_dunning_invoice_level").on(
+      table.invoiceId,
+      table.dunningLevel,
+    ),
+    companyStatusIdx: index("idx_ar_dunning_company_status").on(
+      table.companyId,
+      table.status,
+    ),
   }),
 );
 
