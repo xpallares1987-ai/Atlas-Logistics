@@ -70,7 +70,7 @@
   - Service functions filtering or mutating tables with enum columns (`text("col", { enum: [...] })`) must declare parameter types using the exact schema enum tuple type or `typeof schemaTable.$inferSelect['col']` rather than loose `string`.
   - Prohibited from comparing or setting enum values that are not declared in the canonical schema definition.
 - **Zod Request Validation Zero-`any` Invariant**:
-  - Prohibited from using `z.any()` in request body, parameter, or query Zod schemas within Fastify route modules.
+  - Prohibited from using `z.any()` in request body, parameter, or query Zod schemas within Fastify route modules. Do not write the literal token `z.any()` even inside comments in `src/`, as `tests/wave3-zero-any-and-domain-openapi.test.ts` scans raw source text.
   - When accepting structured dynamic payloads or engine outputs without strict sub-schemas, always declare `z.record(z.string(), z.unknown())` (or `z.unknown()`), and narrow types using type guards or double assertion (`payload as unknown as TargetType`) in the handler.
 - **Pnpm v11 Workspace Peer Dependency Configuration**: In `pnpm` v11+, the `"pnpm.peerDependencyRules"` block in root `package.json` is deprecated and ignored. All workspace peer dependency exceptions, version overrides, or allowances (e.g. `allowedVersions` for `ioredis: "6.x"`, `eslint: "10.x"`, or `typescript: ">=4.8.4"`) must reside exclusively in `pnpm-workspace.yaml` under `peerDependencyRules.allowedVersions`.
 - **Fastify 100% OpenAPI Schema Route Parity**: Every route defined in `src/modules/**/*.routes.ts` (`app.get`, `app.post`, `app.put`, `app.patch`, `app.delete`) MUST provide a corresponding `schema: { ... }` object specifying domain `tags: [...]`, a descriptive `summary`, and explicit `response` contracts utilizing `buildErrorResponses([400, 401, 403, 404, 500])` and `OPENAPI_FLEXIBLE_OBJECT_SCHEMA` / TypeBox schemas. Enforced by repository-wide static AST gates in `tests/wave3-zero-any-and-domain-openapi.test.ts`.
@@ -84,6 +84,7 @@
   - When rendering dynamic, library, or model-derived data in frontend, sidebar, or canvas extension views, NEVER interpolate raw concatenated strings directly into `innerHTML` sinks (violates CWE-79 / CWE-116 and flags `js/html-constructed-from-input`).
   - Prohibited from using `dangerouslySetInnerHTML` in React or string concatenation into `innerHTML` in vanilla DOM helpers.
   - Always construct DOM nodes programmatically using `document.createElement()` and assign untrusted or external strings to `element.textContent`, or use `setAttribute()` with sanitized attributes. `textContent` is a native browser boundary that guarantees zero script execution and permanently severs taint-tracking flows in CodeQL AST analysis.
+  - **Accessible Containers (`jsx-a11y`)**: Never place `tabIndex={0}` on non-interactive `<div role="region">` elements (`jsx-a11y/no-noninteractive-tabindex` fails Husky pre-commit).
 
 ## 5. Diátaxis Documentation Governance & Root Hygiene
 - **Root Directory Hygiene**: Keep only the 6 canonical markdown docs at root (`README.md`, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`, `CHANGELOG.md`, `CODE_OF_CONDUCT.md`); no loose specs or scratch files.
