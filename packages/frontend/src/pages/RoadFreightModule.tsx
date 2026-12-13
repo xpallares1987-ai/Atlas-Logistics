@@ -20,10 +20,15 @@ import {
   SignEcmrDialog,
   RouteAdrSimulator,
   MobilityCompliance,
+  EpodClosure,
 } from "../components/RoadFreight";
 import { getInitialUrlTab } from "../utils/engine-domain-links";
 
-const VALID_ROAD_FREIGHT_VIEWS = ["CONSIGNMENTS", "MOBILITY_PACKAGE"] as const;
+const VALID_ROAD_FREIGHT_VIEWS = [
+  "CONSIGNMENTS",
+  "MOBILITY_PACKAGE",
+  "EPOD_CLOSURE",
+] as const;
 
 const containerVariants: Variants = {
   hidden: { opacity: 0 },
@@ -83,7 +88,7 @@ interface RoadConsignmentRecord {
 
 export default function RoadFreightModule() {
   const [activeView, setActiveView] = useState<
-    "CONSIGNMENTS" | "MOBILITY_PACKAGE"
+    "CONSIGNMENTS" | "MOBILITY_PACKAGE" | "EPOD_CLOSURE"
   >(() => getInitialUrlTab(VALID_ROAD_FREIGHT_VIEWS, "CONSIGNMENTS"));
   const [activeFilter, setActiveFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
@@ -189,6 +194,17 @@ export default function RoadFreightModule() {
             <ShieldCheck className="w-4 h-4" />
             Mobility Package I (ADR 0078)
           </button>
+          <button
+            onClick={() => setActiveView("EPOD_CLOSURE")}
+            className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all flex items-center gap-2 cursor-pointer ${
+              activeView === "EPOD_CLOSURE"
+                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30 shadow-lg"
+                : "bg-white/5 text-slate-400 border-white/10 hover:text-white"
+            }`}
+          >
+            <CheckCircle2 className="w-4 h-4" />
+            e-POD &amp; AR Closure (ADR 0087)
+          </button>
         </div>
 
         {/* KPI Cards */}
@@ -274,6 +290,11 @@ export default function RoadFreightModule() {
       {/* Main Workspace View */}
       {activeView === "MOBILITY_PACKAGE" ? (
         <MobilityCompliance />
+      ) : activeView === "EPOD_CLOSURE" ? (
+        <EpodClosure
+          consignments={consignments}
+          initialConsignmentId={selectedConsignment?.id}
+        />
       ) : (
         <div className="flex-1 px-4 md:px-8 pb-6 flex flex-col lg:flex-row gap-6 min-h-[540px] z-10 relative">
           {/* Left Column: Consignments List */}

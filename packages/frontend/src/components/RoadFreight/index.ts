@@ -7,3 +7,4 @@
 export * from "./Modal/SignEcmrDialog";
 export * from "./Modal/RouteAdrSimulator";
 export * from "./Tab/MobilityCompliance";
+export * from "./Panel/EpodClosure";
