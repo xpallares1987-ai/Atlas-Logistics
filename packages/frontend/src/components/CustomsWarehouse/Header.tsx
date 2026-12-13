@@ -176,6 +176,10 @@ export function Header({
               id: "IN_BOND_TRANSIT",
               label: "In-Bond Transit (19 CFR Part 18 & Form 7512)",
             },
+            {
+              id: "BONDED_RELEASE",
+              label: "Bonded Release & 3PL Billing (ADR 0088)",
+            },
           ] as const
         ).map((tab) => (
           <button

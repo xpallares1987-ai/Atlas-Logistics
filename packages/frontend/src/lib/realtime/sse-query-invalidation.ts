@@ -190,6 +190,8 @@ export function resolveInvalidationQueryKeys(
     normalized.includes("cargo_received")
   ) {
     pushUnique(keys, seen, ["warehouse"]);
+    pushUnique(keys, seen, ["customs-warehouse"]);
+    pushUnique(keys, seen, ["bonded-release-readiness"]);
     pushUnique(keys, seen, ["shipment-lifecycle"]);
     pushUnique(keys, seen, ["shipment-job-pnl"]);
     pushUnique(keys, seen, ["shipments"]);

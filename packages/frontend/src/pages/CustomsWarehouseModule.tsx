@@ -12,6 +12,7 @@ import {
   FacilitiesHandling,
   FtzOptimizer,
   InBondTransit,
+  BondedRelease,
   UpdateLotStatus,
   useCustomsWarehouse,
 } from "../components/CustomsWarehouse";
@@ -107,6 +108,10 @@ export default function CustomsWarehouseModule() {
       {activeTab === "FTZ_OPTIMIZER" && <FtzOptimizer />}
 
       {activeTab === "IN_BOND_TRANSIT" && <InBondTransit />}
+
+      {activeTab === "BONDED_RELEASE" && (
+        <BondedRelease lots={lots} initialLotId={currentLot?.id} />
+      )}
 
       <UpdateLotStatus
         open={showStatusModal}

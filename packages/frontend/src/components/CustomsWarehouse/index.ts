@@ -22,6 +22,9 @@ export type { FtzOptimizerTabProps } from "./Tab/FtzOptimizer";
 
 export { InBondTransit } from "./Tab/InBondTransit";
 
+export { BondedRelease } from "./Panel/BondedRelease";
+export type { BondedReleaseProps } from "./Panel/BondedRelease";
+
 export { UpdateLotStatus } from "./Modal/UpdateLotStatus";
 export type { UpdateLotStatusProps } from "./Modal/UpdateLotStatus";
 
