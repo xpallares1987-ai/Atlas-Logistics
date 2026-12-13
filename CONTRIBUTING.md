@@ -7,7 +7,7 @@ Thank you for contributing to Atlas Logistics! We maintain high engineering stan
 ## 🛠️ Development Workflow (Git Flow & Conventional Commits)
 
 1. **Branching & Commit Signing**:
-   - Work directly on `main` for authorized core maintainers, or use descriptive feature branches (`feat/feature-name`, `fix/bug-description`).
+   - Never commit or push directly to `main`; all changes MUST go through a descriptive feature branch (`feat/feature-name`, `fix/bug-description`, `docs/topic`) and Pull Request.
    - All commits must be cryptographically signed using GPG or SSH (`git commit -S -m "..."`).
 2. **Commit Standards**: We strictly enforce [Conventional Commits](https://www.conventionalcommits.org/) via `commitlint`:
    ```bash
@@ -28,7 +28,7 @@ Thank you for contributing to Atlas Logistics! We maintain high engineering stan
 
 ## 🏗️ Monorepo Guidelines
 
-- **Package Management**: We use `pnpm` (v10+) with Turborepo workspaces (`packages/*`).
+- **Package Management**: We use `pnpm` (`v11.5+`) with `Node.js >=24.0.0` and Turborepo workspaces (`packages/*`). Never run `npx <tool>`; always use `pnpm exec <tool>` or workspace scripts.
 - **Shared Code**: Shared TypeScript types, utility functions, and Zod schemas reside in `@atlas/shared` (`packages/shared`).
 - **UI Components**: Visual components, glassmorphism tokens, and interactive widgets belong in `@atlas/ui` (`packages/ui`).
 - **File Size Guardrails**: Page modules under `packages/frontend/src/pages/` must remain strictly under 1,000 lines (target <700 lines), enforced via `pnpm run check:file-sizes`.
@@ -56,7 +56,7 @@ Thank you for contributing to Atlas Logistics! We maintain high engineering stan
 
 ## ⚙️ Backend API & Deterministic Engines
 
-- **Fastify REST Routes**: Group endpoints cleanly by domain in `src/routes/*.routes.ts` and register them with appropriate prefixes in `src/app.ts`.
+- **Fastify REST Routes**: Group endpoints cleanly by domain in `src/modules/**/*.routes.ts` (or `src/routes/*.routes.ts`) and register them with appropriate prefixes in `src/routes/index.ts`. Every route must declare OpenAPI schemas (`tags`, `summary`, `response` with `buildErrorResponses`) and enforce ADR 0076 tenant scoping (`assertTenantAccess` / `scopeByTenant`).
 - **RBAC Guards**: Secure sensitive operational and financial routes using `@fastify/jwt` role validation.
 - **Deterministic Services**: All regulatory, customs, air freight rating, Incoterms risk matrices, and legal liability calculations must be 100% deterministic, testable with unit tests, and devoid of non-deterministic side-effects.
 
@@ -68,6 +68,7 @@ Thank you for contributing to Atlas Logistics! We maintain high engineering stan
 - **E2E Tests**: Significant user flows and workbench modules should be accompanied by Playwright tests under `tests/e2e/*.spec.ts`.
 - Run all tests locally before submitting a PR:
   ```bash
+  pnpm run type-check
   pnpm test
-  npx playwright test
+  pnpm run test:e2e
   ```
