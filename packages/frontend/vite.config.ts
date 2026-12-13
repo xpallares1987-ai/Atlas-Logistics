@@ -252,6 +252,7 @@ export default defineConfig(({ mode }) => ({
       10,
     ),
     strictPort: true,
+    allowedHosts: ["fix-preview-startup-frontend-cf7b1f18b9a0f8d8.v0.build"],
     proxy: apiProxy,
   },
   preview: {
