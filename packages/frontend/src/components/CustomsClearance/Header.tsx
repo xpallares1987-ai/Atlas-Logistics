@@ -9,9 +9,15 @@ import { ShieldCheck, Calculator } from "lucide-react";
 interface HeaderProps {
   onOpenCalculator: () => void;
   activeMainTab?:
-    "declarations" | "transit" | "valuation" | "pca" | "guarantee";
+    "declarations" | "transit" | "valuation" | "pca" | "guarantee" | "release";
   onTabChange?: (
-    tab: "declarations" | "transit" | "valuation" | "pca" | "guarantee",
+    tab:
+      | "declarations"
+      | "transit"
+      | "valuation"
+      | "pca"
+      | "guarantee"
+      | "release",
   ) => void;
 }
 
@@ -83,6 +89,16 @@ export function Header({
               }`}
             >
               Monitor Garantías GRN (ADR 0068)
+            </button>
+            <button
+              onClick={() => onTabChange("release")}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                activeMainTab === "release"
+                  ? "bg-teal-600 text-white shadow-md shadow-teal-600/30"
+                  : "bg-slate-900 border border-slate-800 text-slate-400 hover:text-slate-200"
+              }`}
+            >
+              Release Readiness &amp; CBAM (ADR 0086)
             </button>
           </div>
         )}

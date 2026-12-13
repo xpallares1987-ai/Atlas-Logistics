@@ -10,6 +10,7 @@ export { Header as CustomsClearanceHeader } from "./Header";
 export { HoldAlert as CustomsClearanceHoldAlert } from "./Banner/HoldAlert";
 export { DeclarationList as CustomsClearanceDeclarationList } from "./Panel/DeclarationList";
 export { DeclarationDetail as CustomsClearanceDeclarationDetail } from "./Panel/DeclarationDetail";
+export { ReleaseReadiness as CustomsClearanceReleaseReadinessPanel } from "./Panel/ReleaseReadiness";
 export { CalculatorModal as CustomsClearanceCalculatorModal } from "./Modal/Calculator";
 export { GatewayFiling as CustomsClearanceGatewayFilingTab } from "./Tab/GatewayFiling";
 export { NctsTransit as CustomsClearanceNctsTransitTab } from "./Tab/NctsTransit";

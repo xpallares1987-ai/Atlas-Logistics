@@ -117,6 +117,8 @@ export function resolveInvalidationQueryKeys(
 
   if (normalized.includes("customs") || aggregateType.includes("customs")) {
     pushUnique(keys, seen, ["customs"]);
+    pushUnique(keys, seen, ["customs-release-readiness"]);
+    pushUnique(keys, seen, ["shipment-job-pnl"]);
     pushUnique(keys, seen, ["/api/customs-declarations"]);
     pushUnique(keys, seen, ["shipments"]);
     pushUnique(keys, seen, ["clientShipments"]);
