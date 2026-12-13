@@ -15,7 +15,7 @@ Structured strictly according to the 4 quadrants of the **Diátaxis Documentatio
 docs/
 ├── README.md                  # Master documentation index and navigation hub
 ├── architecture/              # [Explanation] SCM domain aggregates, outbox runtime, event blueprints
-├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0086; 85 accepted, 0075 reserved)
+├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0087; 86 accepted, 0075 reserved)
 ├── setup-guides/              # [How-To Guides] Development, container verification, DDL migrations, security
 ├── runbooks/                  # [Runbooks] Operational procedures, branch governance, incident response
 ├── deployment/                # [How-To Guides] Production deployment, Docker Compose, runner matrices
@@ -81,7 +81,7 @@ docs/
 - [**Enterprise Evolution Plan**](architecture/enterprise_evolution_plan.md) — Strategic roadmap for scaling freight forwarding domains and external integrations.
 - [**Comprehensive System Architecture**](architecture/ARCHITECTURE.md) — Monorepo micro-frontends, Fastify backend architecture, and data isolation.
 
-#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0086)
+#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0087)
 
 | ADR | Title | Status | Date | Domain / Bounded Context | Notes / Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -159,7 +159,7 @@ docs/
 | [**0072**](adr/0072-autonomous-dry-port-intermodal-slot-allocator.md) | Autonomous Inland Logistics Hub Dry Port (ICD) Rail-Sea Intermodal Slot Allocator | `Accepted` | 2026-12-01 | Intermodal / Rail / Dry Port / ICD / Port Cut-Off | Maritime vessel closing time synchronization, shuttle train TEU/tonnage constraints, customs bonded ADT gate holds, and stack move optimization |
 | [**0073**](adr/0073-edi-webhook-replay-protection.md) | Replay Protection for Signed Inbound EDI Webhooks | `Accepted` | 2026-12-01 | Security / EDI / Webhooks / HMAC | Timestamp bound into the HMAC, 5-minute window and single-use signatures on POST /api/edi/inbound, shared across replicas through Redis |
 | [**0074**](adr/0074-sse-ticket-authentication-contract.md) | SSE Ticket Authentication Contract for the Event Stream | `Accepted` | 2026-12-01 | Security / Authentication / SSE / EventSource | Short-lived (60 s) audience-scoped tickets signed with a key derived from JWT_SECRET, query-parameter transport for cross-site EventSource, and log/trace redaction of the ticket |
-| **0075** | *(Reserved / Unassigned Slot)* | `Reserved` | 2026-12-03 | Governance / Indexing | Numbering slot intentionally left unassigned between ADR 0074 and ADR 0076 (85 accepted ADRs across 0001–0086) |
+| **0075** | *(Reserved / Unassigned Slot)* | `Reserved` | 2026-12-03 | Governance / Indexing | Numbering slot intentionally left unassigned between ADR 0074 and ADR 0076 (86 accepted ADRs across 0001–0087) |
 | [**0076**](adr/0076-central-tenant-isolation-guard.md) | Central Tenant Isolation Guard | `Accepted` | 2026-12-03 | Security / Multi-Tenancy / Authorization | Global preHandler refuses requests naming another company's shipment, booking, quote, invoice, document or claim; list endpoints scoped with `scopeByTenant` / `scopeToTenantShipments` and tracked by a shrinking inventory |
 | [**0077**](adr/0077-unified-engine-evaluation-persistence-and-live-entity-binding.md) | Unified Engine Evaluation Persistence & Live Entity Binding | `Accepted` | 2026-12-04 | Persistence / SQLite WAL / Outbox / Live UI | Hybrid `engine_evaluations` polymorphic SQLite WAL ledger, normalized domain lifecycle sync, `/api/engine-evaluations` history API, `sh_demo_01` deterministic seeder, and shared `<EngineContextBar />` across 3 waves |
 | [**0078**](adr/0078-autonomous-road-mobility-package-tachograph-cabotage-engine.md) | Autonomous Road Freight EU Mobility Package I Tachograph, Cabotage Cooling-Off & ERRU Compliance Engine | `Accepted` | 2026-12-04 | Road Freight / EC 561/2006 / Cabotage / ERRU / G2V2 | Multi-day tachograph hours (split 15+30 breaks, 10h extensions, 56h/90h caps, Art. 8(8) in-cab ban), Reg 1072/2009 3-in-7 & 4-day cooling-off lockouts, 8-week return, IMI, ERRU, and ADR 0077 audit persistence |
@@ -171,6 +171,7 @@ docs/
 | [**0084**](adr/0084-carrier-tracking-edi-dcsa-webhooks-and-eta-slip-cohesion.md) | Carrier Tracking, EDI/DCSA Webhooks, and Autonomous ETA-Slip Cohesion | `Accepted` | 2026-12-12 | Carrier Telemetry / DCSA / EDI / AIS / Demurrage | Zero-DDL unified `processCarrierMilestone` backbone across DCSA 3.0, EDI 315/214/IFTSTA, and AIS webhooks -> `carrier.milestone.ingested` / `shipment.eta_slipped`, autonomous ETA-slip exceptions (`>=12h`/`>=48h`), Demurrage free-time clock bridge, and Zero-Leak `GET /api/shipments/:id/carrier-telemetry` |
 | [**0085**](adr/0085-order-to-cash-ar-collections-dunning-and-credit-hold.md) | Order-to-Cash (O2C) AR Collections, Automated Dunning & Credit-Hold Cohesion | `Accepted` | 2026-12-13 | Order-to-Cash / AR Aging / Dunning / Credit Hold / GL 120000 | Additive `ar_dunning_notices` + `companies.credit_hold_*` + `payments.amount_cents` migration, pure O2C aging/dunning/credit-hold engine, ISO 20022 `CRDT` receipt application with GL `101000`/`120000` postings, outbox events, and soft-gate `409 CREDIT_HOLD_ACTIVE` with audited Finance override |
 | [**0086**](adr/0086-customs-cbam-duty-accrual-and-cargo-release-cohesion.md) | Customs & EU CBAM Automated Duty Accrual, CN Verification & Cargo Release Cohesion | `Accepted` | 2026-12-13 | Customs / EU CBAM / Job P&L / Credit Hold / Release Gate | Zero-DDL 4-gate cargo release readiness engine (`CUSTOMS_CLEARANCE`, `CBAM_CN_VERIFICATION`, `ZERO_MARKUP_DISBURSEMENTS`, `CREDIT_HOLD`), idempotent `CUSTOMS_DUTY`/`CBAM_LIABILITY` Job P&L accruals in `costs`, `customs.duty_accrued`/`customs.cargo_released` outbox events, and live Customs Release Readiness UI panel |
+| [**0087**](adr/0087-tms-road-dispatch-epod-billing-and-delivery-closure.md) | TMS Road Dispatch & e-POD -> Safe-Draft AR Billing, Job P&L Closure & Delivery Proof Cohesion | `Accepted` | 2026-12-13 | Road Freight / TMS / e-POD / AR Billing / OS&D | Zero-DDL e-POD delivery closure engine, Box 24 OS&D damage billing hold + operational exception, idempotent `DRAFT` AR invoice from landed Job P&L `costs`, `shipments.status = DELIVERED`, `shipment.delivered_pod` outbox/SSE event, and `RoadFreightModule` e-POD Closure UI panel |
 
 
 
