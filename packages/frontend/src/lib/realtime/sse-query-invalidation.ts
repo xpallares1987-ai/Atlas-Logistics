@@ -146,6 +146,7 @@ export function resolveInvalidationQueryKeys(
     normalized.includes("banking") ||
     normalized.includes("settlement") ||
     normalized.startsWith("ap.") ||
+    normalized.startsWith("o2c.") ||
     normalized.includes("agent.settlement") ||
     aggregateType.includes("invoice") ||
     aggregateType.includes("banking") ||
@@ -154,6 +155,8 @@ export function resolveInvalidationQueryKeys(
     pushUnique(keys, seen, ["invoices"]);
     pushUnique(keys, seen, ["invoice"]);
     pushUnique(keys, seen, ["/api/invoices"]);
+    pushUnique(keys, seen, ["o2c-aging"]);
+    pushUnique(keys, seen, ["o2c-credit-hold"]);
     pushUnique(keys, seen, ["shipment-lifecycle"]);
     pushUnique(keys, seen, ["shipment-job-pnl"]);
     pushUnique(keys, seen, ["iso20022-transmissions"]);

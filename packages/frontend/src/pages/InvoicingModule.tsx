@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { motion, Variants } from "framer-motion";
 import { ReportsDashboard } from "../features/invoicing/ReportsDashboard";
+import { ArCollectionsTab } from "../components/Invoicing";
 import {
   ApWorkbenchBanner,
   CreateInvoiceModal,
@@ -91,7 +92,7 @@ export default function InvoicingModule() {
   const deepLinkShipmentId = searchParams.get("shipmentId");
 
   const [activeTab, setActiveTab] = useState<
-    "Invoices" | "Reports" | "FreightMatching"
+    "Invoices" | "ArCollections" | "Reports" | "FreightMatching"
   >("Invoices");
   const [activeFilter, setActiveFilter] = useState<
     "All" | "AR" | "AP" | "Overdue"
@@ -258,6 +259,13 @@ export default function InvoicingModule() {
                 Invoices
               </Button>
               <Button
+                onClick={() => setActiveTab("ArCollections")}
+                variant={activeTab === "ArCollections" ? "default" : "ghost"}
+                className={`px-4 py-1.5 rounded-lg text-sm font-bold ${activeTab === "ArCollections" ? "bg-indigo-500 text-white shadow-lg shadow-indigo-500/20" : "text-slate-400 hover:text-white"}`}
+              >
+                AR Collections
+              </Button>
+              <Button
                 onClick={() => setActiveTab("Reports")}
                 variant={activeTab === "Reports" ? "default" : "ghost"}
                 className={`px-4 py-1.5 rounded-lg text-sm font-bold ${activeTab === "Reports" ? "bg-indigo-500 text-white shadow-lg shadow-indigo-500/20" : "text-slate-400 hover:text-white"}`}
@@ -385,7 +393,11 @@ export default function InvoicingModule() {
         </div>
       </div>
 
-      {activeTab === "Reports" ? (
+      {activeTab === "ArCollections" ? (
+        <div className="flex-1 px-4 md:px-8 pb-8 z-10 relative overflow-y-auto">
+          <ArCollectionsTab />
+        </div>
+      ) : activeTab === "Reports" ? (
         <div className="flex-1 px-4 md:px-8 pb-8 z-10 relative overflow-y-auto">
           <ReportsDashboard invoices={invoices} />
         </div>
