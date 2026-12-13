@@ -11,6 +11,7 @@ import {
 import {
   ShipmentTracker,
   DocumentUpload,
+  ShipmentDossier,
   QuoteWizardModal,
   type PortalBookedQuote,
 } from "../features/portal";
@@ -319,6 +320,7 @@ export default function CustomerPortalModule() {
                   </div>
                 )}
                 <ShipmentTracker shipment={shipment} />
+                <ShipmentDossier shipmentId={shipment.id} />
                 <DocumentUpload shipmentId={shipment.id} />
               </motion.div>
             ))}
