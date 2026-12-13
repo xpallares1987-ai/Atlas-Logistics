@@ -11,7 +11,7 @@ minimumReleaseAge: 4320
 
 allowBuilds:
   "@google/genai": true
-  better-sqlite3: true
+  better-sqlite3: false
   core-js: true
   esbuild: true
   msgpackr-extract: true
@@ -19,7 +19,6 @@ allowBuilds:
 
 onlyBuiltDependencies:
   - "@google/genai"
-  - better-sqlite3
   - core-js
   - esbuild
   - msgpackr-extract
