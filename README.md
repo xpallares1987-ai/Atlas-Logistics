@@ -6,7 +6,7 @@ Atlas Logistics centralizes mission-critical operations for international freigh
 
 The platform is architected as a modular monorepo combining a high-throughput Fastify backend, a modern Progressive Web App (PWA) host in `packages/frontend` (React 19, Vite, TailwindCSS), reusable design primitives in `packages/ui`, a client SDK in `packages/client-sdk`, shared cryptographic and domain types in `packages/shared`, and specialized modules for freight rate comparison, visual BPMN process modeling, and warehouse digital twin operations.
 
-![Atlas Logistics Status](https://img.shields.io/badge/Status-Active-success) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16834/badge)](https://www.bestpractices.dev/projects/16834) ![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-blue) ![pnpm](https://img.shields.io/badge/pnpm-v11-orange) ![Fastify](https://img.shields.io/badge/Fastify-5.2+-emerald) ![React](https://img.shields.io/badge/React-19-blue) ![ADRs](https://img.shields.io/badge/ADRs-85%20Accepted-purple) ![SLSA Provenance](https://img.shields.io/badge/SLSA%20v1.0-Build%20Level%202-brightgreen) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Atlas Logistics Status](https://img.shields.io/badge/Status-Active-success) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16834/badge)](https://www.bestpractices.dev/projects/16834) ![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-blue) ![pnpm](https://img.shields.io/badge/pnpm-v11-orange) ![Fastify](https://img.shields.io/badge/Fastify-5.2+-emerald) ![React](https://img.shields.io/badge/React-19-blue) ![ADRs](https://img.shields.io/badge/ADRs-89%20Accepted-purple) ![SLSA Provenance](https://img.shields.io/badge/SLSA%20v1.0-Build%20Level%202-brightgreen) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
 ---
 
@@ -16,7 +16,7 @@ Atlas Logistics operates **100% locally with zero cloud subscription costs**, le
 
 - **Embedded Relational Persistence:** Drizzle ORM + SQLite / libSQL operating in Write-Ahead Logging (WAL) mode with mandatory foreign key enforcement (`PRAGMA foreign_keys = ON;`). 307 relational SQLite tables cover parties, transport planning, multimodal execution, decarbonization, and treasury state.
 - **SCM Core & Workflow Engine:** Domain-Driven Design (DDD) with an atomic Transactional Outbox pattern, live tenant-scoped SSE event bridge (`ADR 0082`), versioned workflow runtime with topological DAG cycle detection, and high-performance CQRS BFF read models (Shipment 360 and Operations Cockpit).
-- **Backend API Server:** Fastify 5 with JWT & native Web Crypto session authentication (`@fastify/jwt`), Central Tenant Isolation Guard (`ADR 0076`), Role-Based / Attribute-Based Access Control (RBAC/ABAC), 140 domain route modules with 100% OpenAPI schema parity, and real-time native WebSockets (`ws://`) + SSE streams.
+- **Backend API Server:** Fastify 5 with JWT & native Web Crypto session authentication (`@fastify/jwt`), Central Tenant Isolation Guard (`ADR 0076`), Role-Based / Attribute-Based Access Control (RBAC/ABAC), 144 domain route modules with 100% OpenAPI schema parity, and real-time native WebSockets (`ws://`) + SSE streams.
 - **Background Job Orchestration:** BullMQ + ioredis with transparent in-memory fallback for local single-process development without an external Redis instance.
 - **Monorepo Workspaces:** Turborepo + pnpm workspaces with clean modular boundaries (`@atlas/frontend`, `@atlas/ui`, `@atlas/shared`, `@atlas/client-sdk`, `@atlas/rate-comparer`, `@atlas/bpmn-modeler`, `@atlas/dashboard`, `@atlas/warehouse-ops`).
 
@@ -38,7 +38,7 @@ flowchart TD
 
     subgraph BackendLayer["Backend Server & API Gateway (Fastify 5)"]
         API["Fastify 5 Gateway (:3001)<br/>JWT + RBAC + Zod/TypeBox"]
-        Routes["140 Domain Route Modules<br/>(100% OpenAPI Schema Parity)"]
+        Routes["144 Domain Route Modules<br/>(100% OpenAPI Schema Parity)"]
         WS["Real-Time WebSockets<br/>Cargo Telemetry & Events"]
         Outbox["Transactional Outbox Bus<br/>Topological DAG Engine"]
         API --> Routes
@@ -139,7 +139,7 @@ The project's technical documentation is structured according to the **Diátaxis
 - [**Station Context & Navigation Cockpit**](docs/setup-guides/station-context-cockpit-guide.md) — Enterprise forwarding station hierarchy, role-based station switching, and dynamic navigation.
 - [**Observability & Telemetry**](docs/setup-guides/observability-monitoring.md) — Native Prometheus metrics (`/metrics`), structured Pino logging, and local telemetry benchmarking.
 - [**Security & Zero-Leak Policy**](docs/setup-guides/security-backup-policy.md) — Zero-leak pre-commit guard, credential isolation, and SQLite online backup routines.
-- [**Architectural Decision Records (ADRs)**](docs/adr/) — Complete historical registry of architectural standards (ADR 0001 through ADR 0086; 85 accepted, 0075 reserved).
+- [**Architectural Decision Records (ADRs)**](docs/adr/) — Complete historical registry of architectural standards (ADR 0001 through ADR 0090; 89 accepted, 0075 reserved).
 
 ---
 
@@ -271,12 +271,16 @@ Atlas Logistics provides end-to-end operational, regulatory, and documentary cov
 ### 21. 📚 Logistics Encyclopedia & In-App Wiki (`/wiki`)
 - **Operational Handbooks & Fuzzy Search (`Ctrl+K`)**: Comprehensive documentation of customs boxes, Incoterms rules, and multimodal regulations searchable instantaneously.
 
-### 22. 🔗 End-to-End Operational Cohesion Backbone (ADRs 0082–0086)
+### 22. 🔗 End-to-End Operational Cohesion Backbone (ADRs 0082–0090)
 - **Unified Outbox & Live SSE Sync (ADR 0082)**: In-process `TransactionalOutboxBus` relay, tenant-scoped wildcard SSE bridge with debounced TanStack Query invalidation, and SystemPanel DLQ replay.
 - **Procure-to-Pay (AP) Financial Closure (ADR 0083)**: Safe-draft 3-way match (`<=2%` / `<=$25`), `ACCOUNTING`-gated GL `600000` & ISO 20022 `pain.001`/`camt.053` DBIT payouts, D&D/WMS accruals, and unified Job P&L closure.
 - **Carrier Telemetry & ETA-Slip Cohesion (ADR 0084)**: Unified `processCarrierMilestone` backbone across DCSA 3.0, EDI 315/214/IFTSTA, and AIS webhooks with autonomous `>=12h`/`>=48h` ETA-slip exception escalation and demurrage clock sync.
 - **Order-to-Cash (O2C) AR Collections, Dunning & Credit Hold (ADR 0085)**: Live AR aging buckets, automated dunning notices, ISO 20022 `CRDT` receipt application (GL `101000`/`120000`), and soft-gate `409 CREDIT_HOLD_ACTIVE` with audited Finance override.
 - **Customs & EU CBAM Cargo Release Gate (ADR 0086)**: 4-gate cargo release readiness evaluator (`CUSTOMS_CLEARANCE`, `CBAM_CN_VERIFICATION`, `ZERO_MARKUP_DISBURSEMENTS`, `CREDIT_HOLD`), full EU Reg. 2023/956 Annex I & II sector formula engine (`FAA` 2026–2034 & `CP_origin`), and idempotent `CUSTOMS_DUTY` + `CBAM_LIABILITY` Job P&L accruals.
+- **TMS Road Dispatch & e-POD AR Closure (ADR 0087)**: SHA-256 e-CMR/e-POD delivery proof, `shipments.status = DELIVERED`, idempotent Safe-Draft AR invoicing from landed Job P&L `costs`, and Box 24 OS&D damage billing hold + operational exception.
+- **WMS/CFS Bonded Warehouse Release & 3PL Storage Billing (ADR 0088)**: Regime-aware discharge gating (`4071`/`DDA` against ADR 0086; `3171`/`7171`/`5171` via MRN), atomic guarantee credit restoration, AEAT stock ledger entries, and idempotent `WMS_STORAGE`/`CFS_HANDLING` accruals.
+- **Zero-Trust Customer Portal Shipment Dossier (ADR 0089)**: Strictly masked `/api/portal/customer/shipments/:shipmentId/dossier` exposing e-POD SHA-256 proofs, Customs/CBAM badges, and non-DRAFT AR invoices only (zero AP, costs, margins, or internal notes).
+- **EU CBAM Definitive Quarterly Reconciliation & FIFO Surrender (ADR 0090)**: Annex I/II quarterly line reconciliation, 50 t/year de minimis guard (excluding Hydrogen & Electricity), strict FIFO lot surrender with `409 CBAM_CERTIFICATE_SHORTFALL` NCA purchase quotes, and Art. 8 Verifier SHA-256 non-repudiation seals.
 
 ---
 

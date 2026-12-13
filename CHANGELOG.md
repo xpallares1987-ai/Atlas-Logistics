@@ -7,7 +7,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
-### 🌟 Added & Operational Cohesion (ADRs 0082–0086)
+### 🌟 Added & Operational Cohesion (ADRs 0082–0090)
+- **EU CBAM Definitive Quarterly Reconciliation, 50 t De Minimis Guard & FIFO Surrender (ADR 0090, PR #257)**:
+  - Implemented pure Annex I/II quarterly reconciliation engine (`src/scm/engines/cbam-definitive-settlement.engine.ts`), 50 t/year de minimis guard (automatically disqualifying Hydrogen & Electricity), strict FIFO lot allocation (`409 CBAM_CERTIFICATE_SHORTFALL` + NCA purchase quote), Art. 8 Verifier SHA-256 non-repudiation surrender seal, `/api/cbam/definitive-settlement/*` routes, and `CbamModule` Definitive Settlement tab.
+- **Zero-Trust Customer Portal Delivery Proof, Customs/CBAM Badge & Live AR Visibility (ADR 0089, PR #256)**:
+  - Added strictly masked `GET /api/portal/customer/shipments/:shipmentId/dossier` exposing e-POD SHA-256 proofs, Customs/CBAM clearance badges, and non-DRAFT AR invoices only (zero AP, costs, margins, or internal notes), narrowed public portal prefix to `/api/portal/vendor`, and added `ShipmentDossier` panel in `CustomerPortalModule.tsx`.
+- **WMS/CFS Bonded Warehouse Release & 3PL Storage Billing (ADR 0088, PR #254)**:
+  - Implemented regime-aware bonded discharge engine (`4071`/`DDA` gated by ADR 0086; `3171`/`7171`/`5171` via MRN), atomic guarantee credit restoration, AEAT stock ledger entries, idempotent `WMS_STORAGE`/`CFS_HANDLING` `costs` accruals, `/api/customs-warehouse/bonded-release/*` routes, and `BondedRelease` panel in `CustomsWarehouseModule.tsx`.
+- **TMS Road Dispatch & e-POD -> Safe-Draft AR Billing & OS&D Hold (ADR 0087, PR #253)**:
+  - Implemented pure e-POD closure engine (`src/scm/engines/epod-delivery-closure.engine.ts`) with O(N) Box 24 OS&D detection, idempotent `DRAFT` AR invoicing from landed Job P&L `costs`, `OSD_DAMAGE_CLAIM` billing hold exceptions, `/api/road-freight/epod-closure/*` routes, and `EpodClosure` panel in `RoadFreightModule.tsx`.
 - **Customs & EU CBAM Automated Duty Accrual & Cargo Release Cohesion (ADR 0086, PR #250)**:
   - Implemented Zero-DDL 4-gate cargo release readiness engine (`src/scm/engines/customs-cbam-release.engine.ts`) covering `CUSTOMS_CLEARANCE`, `CBAM_CN_VERIFICATION`, `ZERO_MARKUP_DISBURSEMENTS`, and ADR 0085 `CREDIT_HOLD`.
   - Added statutory **EU Reg. 2023/956 Annex I & II** sector rules (`resolveCbamAnnexISector`) and certificate formula (`calculateCbamCertificatesAndLiability`) supporting Cement, Electricity (MWh), Fertilizers (+1% default mark-up, `3105 60 00` exclusion), Iron & Steel, Aluminium, Hydrogen (non-exempt from 50 t/year de minimis), 2026–2034 EU ETS FAA phase-in (`97.5%` to `0%`), and `CP_origin` deduction.
@@ -27,8 +35,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - **Unified Engine Evaluation Persistence (ADR 0077)**, **Road Mobility Package I Engine (ADR 0078)**, and **Module Federation Remote URLs Unification (ADR 0081)**.
 - Upgraded workspace toolchain to **Node.js >=24.0.0**, **pnpm v11.5+**, and **Vite 8 (Rolldown)**; disabled unused `better-sqlite3` native build on Node 26 (PR #247).
 
-### 📚 Documentation & Governance
-- Refreshed root and Diátaxis documentation (`README.md`, `docs/README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, and `docs/adr/0086-...`) to reflect 85 accepted ADRs (`0001–0086`, `0075` reserved), 307 SQLite WAL tables, 140 route modules, and the EU Reg. 2023/956 Annex I & II CBAM formula matrix.
+### 📚 Documentation, CI & Modularity Hygiene
+- Modularized `src/routes/financial/invoices.routes.ts` (907 -> ~430 lines) into `invoices-status.handlers.ts` and `invoices-actions.handlers.ts`, eliminating the last >900-line ADR 0020 file-size early warning across all 2,180+ source files.
+- Hardened GitHub Actions CI with Vercel Deployment Check `repository_dispatch` workflow (PR #252), Ubuntu 24.04 unsigned `microsoft-prod` APT guard for Playwright `install-deps` (PR #257), and `/cockpit` WCAG 2.1 AA contrast & `nested-interactive` fixes.
+- Synchronized root and Diátaxis documentation (`README.md`, `docs/README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`) to reflect 89 accepted ADRs (`0001–0090`, `0075` reserved), 307 SQLite WAL tables, and 144 route modules.
 
 ---
 
