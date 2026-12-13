@@ -472,13 +472,16 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
+      - name: Remove broken third-party Microsoft APT source (Ubuntu 24.04 runner)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+
       - name: Install Playwright browsers & dependencies
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: Install Playwright system dependencies only
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: pnpm exec playwright install-deps chromium
 
       # No `pnpm run build` here: the Playwright webServer runs the backend with
       # tsx and the frontend with the Vite dev server, and workspace packages
@@ -583,13 +586,16 @@ jobs:
           restore-keys: |
             playwright-${{ runner.os }}-
 
+      - name: Remove broken third-party Microsoft APT source (Ubuntu 24.04 runner)
+        run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
+
       - name: Install Playwright browsers & dependencies
         if: steps.playwright-cache.outputs.cache-hit != 'true'
-        run: npx playwright install --with-deps chromium
+        run: pnpm exec playwright install --with-deps chromium
 
       - name: Install Playwright system dependencies only
         if: steps.playwright-cache.outputs.cache-hit == 'true'
-        run: npx playwright install-deps chromium
+        run: pnpm exec playwright install-deps chromium
 
       - name: Check Bitwarden secret availability
         id: bws-check
