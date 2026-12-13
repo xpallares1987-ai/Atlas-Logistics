@@ -15,8 +15,9 @@ Security updates and patches are actively applied to the latest stable release l
 
 ## Critical Security Focus Areas
 
-1. **Authentication & Role-Based Access Control (RBAC)**:
-   - All REST API endpoints under `/api/*` are guarded by JWT validation (`@fastify/jwt`) and strict role permissions (`ADMIN`, `MANAGER`, `OPERATIONS`, `EXECUTIVE`, `SALES`, `CUSTOMER`, `DRIVER`).
+1. **Authentication, Tenant Isolation & Role-Based Access Control (RBAC)**:
+   - All REST API endpoints under `/api/*` are guarded by JWT / native Web Crypto `HttpOnly` session validation (`ADR 0023`, `ADR 0031`), hardened public-route pathname normalization (`src/middleware/public-routes.ts`), **Central Tenant Isolation Guard (`ADR 0076`)**, and strict role permissions (`ADMIN`, `MANAGER`, `OPERATIONS`, `EXECUTIVE`, `SALES`, `ACCOUNTING`, `CUSTOMS_BROKER`, `CUSTOMER`, `DRIVER`).
+   - Cross-site SSE streams use short-lived (60 s) audience-scoped signed tickets (`ADR 0074`), and inbound carrier webhooks enforce fail-closed raw-body HMAC-SHA256 verification and replay protection (`ADR 0073`, `ADR 0079`).
    - Frontend route protection is enforced via `ProtectedRoute` and `RoleGate` components.
 
 2. **Timing Attack & Cryptographic Randomness Mitigations**:
@@ -28,7 +29,7 @@ Security updates and patches are actively applied to the latest stable release l
 
 4. **Document & Payload Sanitation**:
    - PDF generation (`PDFKit`) and XML exports (Cargo-XML, DUA XML) sanitize inputs to prevent injection and memory corruption vulnerabilities.
-   - HTML rendering in client views uses DOMPurify for strict XSS prevention.
+   - Client rendering enforces a strict **Zero-innerHTML** policy (zero `dangerouslySetInnerHTML`, `innerHTML`, `outerHTML`, or `insertAdjacentHTML` sinks), verified on every PR by `pnpm run audit:innerhtml`.
 
 5. **Secrets & Credentials Management**:
    - No production secrets or credentials are hardcoded into the repository.
@@ -43,6 +44,7 @@ Atlas Logistics enforces automated security and static analysis controls in loca
 - **SLSA v1.0 Build Provenance Gate**: All container images published to GitHub Container Registry (`ghcr.io/xpallares1987-ai/atlas-*`) generate Sigstore Cosign build provenance attestations via GitHub OIDC (`actions/attest-build-provenance@v2`). Downstream deployments are blocked unless cryptographically verified via `gh attestation verify` against `--repo` and `--signer-workflow`.
 - **Automated DDL Drift Detection (`audit:ddl-drift`)**: Every pull request and push to `main` verifies migration consistency (`drizzle-kit check`), schema drift parity between `src/db/schema/` and `drizzle/` snapshots, and replays all migrations on a fresh scratch database enforcing `PRAGMA integrity_check` and `PRAGMA foreign_key_check`.
 - **njsscan SAST & SARIF Code Scanning**: Every pull request and push to `main` runs `njsscan` across `src/` and `packages/` and uploads SARIF results to GitHub Security.
+- **Zero-innerHTML Security Guard (`audit:innerhtml`)**: Scans all workspace packages under `packages/` to guarantee zero `innerHTML` / `dangerouslySetInnerHTML` XSS sinks.
 - **Leak Prevention Guard (`audit:leaks`)**: Pre-commit and CI gates scan tracked and staged files to block sensitive identifiers, credentials, and confidential partner references.
 - **Dependabot & `pnpm audit` Overrides**: Actively monitors and constrains transitive dependencies across all monorepo packages.
 - **Strict ESLint & TypeScript Compilation**: TypeScript runs in strict mode (`tsc --noEmit`) across both the root backend (`src/`) and all workspace packages (`packages/*`).

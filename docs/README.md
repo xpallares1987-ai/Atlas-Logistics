@@ -15,7 +15,7 @@ Structured strictly according to the 4 quadrants of the **Diátaxis Documentatio
 docs/
 ├── README.md                  # Master documentation index and navigation hub
 ├── architecture/              # [Explanation] SCM domain aggregates, outbox runtime, event blueprints
-├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0078; 77 accepted)
+├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0086; 85 accepted, 0075 reserved)
 ├── setup-guides/              # [How-To Guides] Development, container verification, DDL migrations, security
 ├── runbooks/                  # [Runbooks] Operational procedures, branch governance, incident response
 ├── deployment/                # [How-To Guides] Production deployment, Docker Compose, runner matrices
@@ -44,7 +44,7 @@ docs/
 - [**Docker & Multi-Container Infrastructure**](setup-guides/docker-setup.md) — Execution profiles (default, observability, worker), CI caching strategies, and Compose orchestration.
 - [**Station Context & Navigation Cockpit Guide**](setup-guides/station-context-cockpit-guide.md) — Managing multi-station operational switches, role-based station filtering, and live SQLite persistence.
 - [**GitHub Branch Protection & Ruleset Governance**](runbooks/github-branch-governance.md) — Branch rulesets, mandatory CI status checks, and administrative bypass procedures.
-- [**Comprehensive Observability & Monitoring**](setup-guides/observability-monitoring.md) — Prometheus metrics (`/metrics`), Grafana dashboards, structured Pino logs, and telemetry benchmarking.
+- [**Comprehensive Observability & Monitoring**](setup-guides/observability-monitoring.md) — Native Prometheus metrics (`/metrics`), structured Pino logs, and local telemetry benchmarking.
 - [**Troubleshooting & Preventative Maintenance**](setup-guides/troubleshooting-maintenance.md) — Port freeing on Windows, SQLite WAL lock resolution, and background daemon hygiene.
 - [**Security, Backup & Leak Prevention Policy**](setup-guides/security-backup-policy.md) — Pre-commit leak scanning, secrets rotation, and SQLite online backup routines.
 - [**Production Deployment Handbook**](deployment/DEPLOYMENT_HANDBOOK.md) — Production Compose rollout, load testing, and operational verification.
@@ -81,7 +81,7 @@ docs/
 - [**Enterprise Evolution Plan**](architecture/enterprise_evolution_plan.md) — Strategic roadmap for scaling freight forwarding domains and external integrations.
 - [**Comprehensive System Architecture**](architecture/ARCHITECTURE.md) — Monorepo micro-frontends, Fastify backend architecture, and data isolation.
 
-#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0081)
+#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0086)
 
 | ADR | Title | Status | Date | Domain / Bounded Context | Notes / Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -159,10 +159,12 @@ docs/
 | [**0072**](adr/0072-autonomous-dry-port-intermodal-slot-allocator.md) | Autonomous Inland Logistics Hub Dry Port (ICD) Rail-Sea Intermodal Slot Allocator | `Accepted` | 2026-12-01 | Intermodal / Rail / Dry Port / ICD / Port Cut-Off | Maritime vessel closing time synchronization, shuttle train TEU/tonnage constraints, customs bonded ADT gate holds, and stack move optimization |
 | [**0073**](adr/0073-edi-webhook-replay-protection.md) | Replay Protection for Signed Inbound EDI Webhooks | `Accepted` | 2026-12-01 | Security / EDI / Webhooks / HMAC | Timestamp bound into the HMAC, 5-minute window and single-use signatures on POST /api/edi/inbound, shared across replicas through Redis |
 | [**0074**](adr/0074-sse-ticket-authentication-contract.md) | SSE Ticket Authentication Contract for the Event Stream | `Accepted` | 2026-12-01 | Security / Authentication / SSE / EventSource | Short-lived (60 s) audience-scoped tickets signed with a key derived from JWT_SECRET, query-parameter transport for cross-site EventSource, and log/trace redaction of the ticket |
-| **0075** | *(Reserved / Unassigned Slot)* | `Reserved` | 2026-12-03 | Governance / Indexing | Numbering slot intentionally left unassigned between ADR 0074 and ADR 0076 (verified 77 active ADRs) |
+| **0075** | *(Reserved / Unassigned Slot)* | `Reserved` | 2026-12-03 | Governance / Indexing | Numbering slot intentionally left unassigned between ADR 0074 and ADR 0076 (85 accepted ADRs across 0001–0086) |
 | [**0076**](adr/0076-central-tenant-isolation-guard.md) | Central Tenant Isolation Guard | `Accepted` | 2026-12-03 | Security / Multi-Tenancy / Authorization | Global preHandler refuses requests naming another company's shipment, booking, quote, invoice, document or claim; list endpoints scoped with `scopeByTenant` / `scopeToTenantShipments` and tracked by a shrinking inventory |
 | [**0077**](adr/0077-unified-engine-evaluation-persistence-and-live-entity-binding.md) | Unified Engine Evaluation Persistence & Live Entity Binding | `Accepted` | 2026-12-04 | Persistence / SQLite WAL / Outbox / Live UI | Hybrid `engine_evaluations` polymorphic SQLite WAL ledger, normalized domain lifecycle sync, `/api/engine-evaluations` history API, `sh_demo_01` deterministic seeder, and shared `<EngineContextBar />` across 3 waves |
 | [**0078**](adr/0078-autonomous-road-mobility-package-tachograph-cabotage-engine.md) | Autonomous Road Freight EU Mobility Package I Tachograph, Cabotage Cooling-Off & ERRU Compliance Engine | `Accepted` | 2026-12-04 | Road Freight / EC 561/2006 / Cabotage / ERRU / G2V2 | Multi-day tachograph hours (split 15+30 breaks, 10h extensions, 56h/90h caps, Art. 8(8) in-cab ban), Reg 1072/2009 3-in-7 & 4-day cooling-off lockouts, 8-week return, IMI, ERRU, and ADR 0077 audit persistence |
+| [**0079**](adr/0079-dcsa-carrier-webhook-authentication.md) | Fail-Closed Authentication for the DCSA Carrier Webhook | `Accepted` | 2026-12-09 | Security / DCSA / Webhooks / HMAC | Mandatory active carrier subscription, raw-body HMAC-SHA256 verification (`x-dcsa-signature`), event replay idempotency (`dcsa_events_log`), and exact shipment reference matching |
+| [**0080**](adr/0080-no-runtime-demo-data-in-production.md) | No Runtime Demo Data or Simulated Integrations in Production | `Accepted` | 2026-12-09 | Runtime Integrity / Zero-Mocks / Production Safety | Production fail-closed switches (`ATLAS_DEMO_DATA`, `ATLAS_SANDBOX_INTEGRATIONS`) disabling read-path demo seeding and NCTS/ERP sandbox simulators in production (`503 INTEGRATION_NOT_CONNECTED`) |
 | [**0081**](adr/0081-module-federation-remote-urls.md) | Module Federation Remote URLs: Single Env Source and Real Remotes | `Accepted` | 2026-12-11 | Frontend Architecture / Module Federation | Unified VITE_MFE_*_URL remote source, HTTP loopback probing in development only, no-remote fallback in production, Turborepo build hash includes MFE URLs |
 | [**0082**](adr/0082-unified-operational-cohesion-event-backbone.md) | Unified Operational Cohesion: Outbox Backbone, Live SSE Sync, and Safe-Draft Lifecycle Handoffs | `Accepted` | 2026-12-11 | Operational Cohesion / Outbox / SSE / CQRS / DLQ | Single `TransactionalOutboxBus` with in-process `server.ts` relay, tenant-scoped wildcard SSE bridge & React Query invalidation, additive `bookings`/`quotes` FKs, safe-draft RBAC boundaries, and `SystemPanel` DLQ replay |
 | [**0083**](adr/0083-procure-to-pay-financial-closure-and-execution-cohesion.md) | Procure-to-Pay (AP) Financial Closure, Safe-Draft 3-Way Match, and Operational Cost Cohesion | `Accepted` | 2026-12-12 | Procure-to-Pay / AP 3-Way Match / ISO 20022 / Job P&L | Single additive P2P/D&D/CFS Drizzle migration, safe-draft `<=2%`/`<=$25` 3-way match (`MATCHED_PENDING_APPROVAL` vs `VARIANCE_DISPUTED` + blocking exception), `ACCOUNTING`-gated GL `600000` & `pain.001`/`camt.053` DBIT payouts, D&D/WMS accruals, and unified Job P&L closure |
