@@ -7,6 +7,7 @@
 
 export { ShipmentTracker } from "./ShipmentTracker";
 export { DocumentUpload } from "./DocumentUpload";
+export { ShipmentDossier } from "./Panel/ShipmentDossier";
 export {
   QuoteWizardModal,
   QuoteWizardModal as QuoteWizard,

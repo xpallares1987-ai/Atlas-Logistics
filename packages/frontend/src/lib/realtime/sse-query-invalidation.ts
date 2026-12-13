@@ -113,11 +113,13 @@ export function resolveInvalidationQueryKeys(
   if (normalized.includes("delivered_pod")) {
     pushUnique(keys, seen, ["invoices"]);
     pushUnique(keys, seen, ["/api/invoices"]);
+    pushUnique(keys, seen, ["portal-shipment-dossier"]);
   }
 
   if (normalized.includes("customs") || aggregateType.includes("customs")) {
     pushUnique(keys, seen, ["customs"]);
     pushUnique(keys, seen, ["customs-release-readiness"]);
+    pushUnique(keys, seen, ["portal-shipment-dossier"]);
     pushUnique(keys, seen, ["shipment-job-pnl"]);
     pushUnique(keys, seen, ["/api/customs-declarations"]);
     pushUnique(keys, seen, ["shipments"]);
@@ -159,6 +161,7 @@ export function resolveInvalidationQueryKeys(
     pushUnique(keys, seen, ["/api/invoices"]);
     pushUnique(keys, seen, ["o2c-aging"]);
     pushUnique(keys, seen, ["o2c-credit-hold"]);
+    pushUnique(keys, seen, ["portal-shipment-dossier"]);
     pushUnique(keys, seen, ["shipment-lifecycle"]);
     pushUnique(keys, seen, ["shipment-job-pnl"]);
     pushUnique(keys, seen, ["iso20022-transmissions"]);
