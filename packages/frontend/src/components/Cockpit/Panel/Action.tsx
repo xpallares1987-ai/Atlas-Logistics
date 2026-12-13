@@ -98,7 +98,7 @@ export const Action: React.FC<ActionProps> = ({
         {/* Where details */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800/60 text-xs">
           <div>
-            <span className="text-[10px] text-slate-500 uppercase">
+            <span className="text-[10px] text-slate-400 uppercase">
               Shipment
             </span>
             <div className="font-mono font-semibold text-slate-200">
@@ -106,7 +106,7 @@ export const Action: React.FC<ActionProps> = ({
             </div>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 uppercase">
+            <span className="text-[10px] text-slate-400 uppercase">
               Service
             </span>
             <div className="font-semibold text-slate-200">
@@ -114,7 +114,7 @@ export const Action: React.FC<ActionProps> = ({
             </div>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 uppercase">
+            <span className="text-[10px] text-slate-400 uppercase">
               Priority
             </span>
             <div>
@@ -125,7 +125,7 @@ export const Action: React.FC<ActionProps> = ({
             </div>
           </div>
           <div>
-            <span className="text-[10px] text-slate-500 uppercase">
+            <span className="text-[10px] text-slate-400 uppercase">
               Workflow
             </span>
             <div className="font-mono text-xs text-slate-300">
