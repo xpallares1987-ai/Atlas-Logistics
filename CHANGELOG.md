@@ -7,6 +7,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 🌟 Added & Operational Cohesion (ADRs 0082–0086)
+- **Customs & EU CBAM Automated Duty Accrual & Cargo Release Cohesion (ADR 0086, PR #250)**:
+  - Implemented Zero-DDL 4-gate cargo release readiness engine (`src/scm/engines/customs-cbam-release.engine.ts`) covering `CUSTOMS_CLEARANCE`, `CBAM_CN_VERIFICATION`, `ZERO_MARKUP_DISBURSEMENTS`, and ADR 0085 `CREDIT_HOLD`.
+  - Added statutory **EU Reg. 2023/956 Annex I & II** sector rules (`resolveCbamAnnexISector`) and certificate formula (`calculateCbamCertificatesAndLiability`) supporting Cement, Electricity (MWh), Fertilizers (+1% default mark-up, `3105 60 00` exclusion), Iron & Steel, Aluminium, Hydrogen (non-exempt from 50 t/year de minimis), 2026–2034 EU ETS FAA phase-in (`97.5%` to `0%`), and `CP_origin` deduction.
+  - Added `/api/customs/release-readiness/:shipmentId` and `/authorize-release` routes with idempotent `CUSTOMS_DUTY`/`CBAM_LIABILITY` accruals into `costs`, outbox events (`customs.duty_accrued`, `customs.cargo_released`), SSE invalidation, and the `ReleaseReadiness` panel in `CustomsClearanceModule.tsx`.
+- **Order-to-Cash (O2C) AR Collections, Dunning & Credit Hold (ADR 0085, PRs #246 & #249)**:
+  - Added additive `ar_dunning_notices`, `companies.credit_hold_*`, and `payments.amount_cents` schema evolution (307 canonical operational tables).
+  - Implemented pure O2C aging/dunning/credit-hold engine, ISO 20022 `CRDT` receipt application with GL `101000`/`120000` postings, soft-gate `409 CREDIT_HOLD_ACTIVE` with audited Finance override, AR Collections & Dunning Workbench UI, SSE invalidation, and Playwright E2E coverage.
+- **Carrier Tracking, EDI/DCSA Webhooks & Autonomous ETA-Slip Cohesion (ADR 0084)**:
+  - Unified `processCarrierMilestone` ingestion across DCSA 3.0, EDI 315/214/IFTSTA, and AIS webhooks with `>=12h`/`>=48h` ETA-slip exception escalation and demurrage free-time clock synchronization.
+- **Procure-to-Pay (AP) Financial Closure & Safe-Draft 3-Way Match (ADR 0083)**:
+  - Implemented safe-draft `<=2%`/`<=$25` 3-way invoice matching, `ACCOUNTING`-gated GL `600000` & ISO 20022 `pain.001`/`camt.053` DBIT settlement, and unified Job P&L closure.
+- **Unified Operational Cohesion Event Backbone & Live SSE Sync (ADR 0082)**:
+  - Consolidated `TransactionalOutboxBus` with in-process relay, tenant-scoped wildcard SSE bridge with debounced TanStack Query invalidation, and `SystemPanel` DLQ replay.
+
+### 🔒 Security, Runtime Integrity & Tooling (ADRs 0073–0081)
+- **Central Tenant Isolation Guard (ADR 0076)**, **Fail-Closed DCSA Carrier Webhook HMAC (ADR 0079)**, **Signed Inbound EDI Replay Protection (ADR 0073)**, **Audience-Scoped SSE Tickets (ADR 0074)**, and **No Runtime Demo Data in Production (ADR 0080)**.
+- **Unified Engine Evaluation Persistence (ADR 0077)**, **Road Mobility Package I Engine (ADR 0078)**, and **Module Federation Remote URLs Unification (ADR 0081)**.
+- Upgraded workspace toolchain to **Node.js >=24.0.0**, **pnpm v11.5+**, and **Vite 8 (Rolldown)**; disabled unused `better-sqlite3` native build on Node 26 (PR #247).
+
+### 📚 Documentation & Governance
+- Refreshed root and Diátaxis documentation (`README.md`, `docs/README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`, and `docs/adr/0086-...`) to reflect 85 accepted ADRs (`0001–0086`, `0075` reserved), 307 SQLite WAL tables, 140 route modules, and the EU Reg. 2023/956 Annex I & II CBAM formula matrix.
+
+---
+
+## [1.1.0] - 2026-11-15
+
 ### 📚 Documentation & Governance
 - **Removed the Kubernetes deployment (`k8s/`, `scripts/deploy.sh`)**: the manifests ran multiple backend replicas against embedded SQLite and shipped placeholder secrets. Production is single-host Docker Compose; the deployment, rollback and disaster-recovery docs now describe only that path. Removed the stale `README_DEPLOYMENT.md`, `DEPLOYMENT_STATUS.md` and `DEPLOYMENT_SUMMARY.txt` status reports.
 - **Diátaxis Documentation Alignment & English Standard Enforcement**:

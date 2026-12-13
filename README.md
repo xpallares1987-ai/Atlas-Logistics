@@ -6,7 +6,7 @@ Atlas Logistics centralizes mission-critical operations for international freigh
 
 The platform is architected as a modular monorepo combining a high-throughput Fastify backend, a modern Progressive Web App (PWA) host in `packages/frontend` (React 19, Vite, TailwindCSS), reusable design primitives in `packages/ui`, a client SDK in `packages/client-sdk`, shared cryptographic and domain types in `packages/shared`, and specialized modules for freight rate comparison, visual BPMN process modeling, and warehouse digital twin operations.
 
-![Atlas Logistics Status](https://img.shields.io/badge/Status-Active-success) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16834/badge)](https://www.bestpractices.dev/projects/16834) ![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-blue) ![pnpm](https://img.shields.io/badge/pnpm-v11-orange) ![Fastify](https://img.shields.io/badge/Fastify-5.2+-emerald) ![React](https://img.shields.io/badge/React-19-blue) ![ADRs](https://img.shields.io/badge/ADRs-77%20Accepted-purple) ![SLSA Provenance](https://img.shields.io/badge/SLSA%20v1.0-Build%20Level%202-brightgreen) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![Atlas Logistics Status](https://img.shields.io/badge/Status-Active-success) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/16834/badge)](https://www.bestpractices.dev/projects/16834) ![TypeScript](https://img.shields.io/badge/TypeScript-5.7+-blue) ![pnpm](https://img.shields.io/badge/pnpm-v11-orange) ![Fastify](https://img.shields.io/badge/Fastify-5.2+-emerald) ![React](https://img.shields.io/badge/React-19-blue) ![ADRs](https://img.shields.io/badge/ADRs-85%20Accepted-purple) ![SLSA Provenance](https://img.shields.io/badge/SLSA%20v1.0-Build%20Level%202-brightgreen) ![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
 
 ---
 
@@ -14,9 +14,9 @@ The platform is architected as a modular monorepo combining a high-throughput Fa
 
 Atlas Logistics operates **100% locally with zero cloud subscription costs**, leveraging embedded, high-performance open technologies:
 
-- **Embedded Relational Persistence:** Drizzle ORM + SQLite / libSQL operating in Write-Ahead Logging (WAL) mode with mandatory foreign key enforcement (`PRAGMA foreign_keys = ON;`). 304 relational SQLite tables cover parties, transport planning, multimodal execution, decarbonization, and treasury state.
-- **SCM Core & Workflow Engine:** Domain-Driven Design (DDD) with an atomic Transactional Outbox pattern, versioned workflow runtime with topological DAG cycle detection, and high-performance CQRS BFF read models (Shipment 360 and Operations Cockpit).
-- **Backend API Server:** Fastify 5 with JWT authentication (`@fastify/jwt`), Role-Based / Attribute-Based Access Control (RBAC/ABAC), 30 domain route modules with 306 OpenAPI endpoints, and real-time native WebSockets (`ws://`).
+- **Embedded Relational Persistence:** Drizzle ORM + SQLite / libSQL operating in Write-Ahead Logging (WAL) mode with mandatory foreign key enforcement (`PRAGMA foreign_keys = ON;`). 307 relational SQLite tables cover parties, transport planning, multimodal execution, decarbonization, and treasury state.
+- **SCM Core & Workflow Engine:** Domain-Driven Design (DDD) with an atomic Transactional Outbox pattern, live tenant-scoped SSE event bridge (`ADR 0082`), versioned workflow runtime with topological DAG cycle detection, and high-performance CQRS BFF read models (Shipment 360 and Operations Cockpit).
+- **Backend API Server:** Fastify 5 with JWT & native Web Crypto session authentication (`@fastify/jwt`), Central Tenant Isolation Guard (`ADR 0076`), Role-Based / Attribute-Based Access Control (RBAC/ABAC), 140 domain route modules with 100% OpenAPI schema parity, and real-time native WebSockets (`ws://`) + SSE streams.
 - **Background Job Orchestration:** BullMQ + ioredis with transparent in-memory fallback for local single-process development without an external Redis instance.
 - **Monorepo Workspaces:** Turborepo + pnpm workspaces with clean modular boundaries (`@atlas/frontend`, `@atlas/ui`, `@atlas/shared`, `@atlas/client-sdk`, `@atlas/rate-comparer`, `@atlas/bpmn-modeler`, `@atlas/dashboard`, `@atlas/warehouse-ops`).
 
@@ -25,7 +25,7 @@ Atlas Logistics operates **100% locally with zero cloud subscription costs**, le
 ```mermaid
 flowchart TD
     subgraph ClientLayer["Frontend Client Host (React 19 + Vite + Tailwind CSS)"]
-        PWA["Atlas PWA Host (:5173 / :80)<br/>@atlas/frontend"]
+        PWA["Atlas PWA Host (:3100 / :80)<br/>@atlas/frontend"]
         UI["Design Primitives<br/>@atlas/ui"]
         Shared["Shared Contracts & WebCrypto<br/>@atlas/shared"]
         SDK["Client SDK<br/>@atlas/client-sdk"]
@@ -38,7 +38,7 @@ flowchart TD
 
     subgraph BackendLayer["Backend Server & API Gateway (Fastify 5)"]
         API["Fastify 5 Gateway (:3001)<br/>JWT + RBAC + Zod/TypeBox"]
-        Routes["30 Domain Route Modules<br/>(306 OpenAPI Endpoints)"]
+        Routes["140 Domain Route Modules<br/>(100% OpenAPI Schema Parity)"]
         WS["Real-Time WebSockets<br/>Cargo Telemetry & Events"]
         Outbox["Transactional Outbox Bus<br/>Topological DAG Engine"]
         API --> Routes
@@ -49,7 +49,7 @@ flowchart TD
     subgraph DataLayer["Sovereign Local Persistence ($0 Cloud)"]
         DevDB[("Development Database<br/>data/dev.db (WAL Mode)")]
         ProdDB[("Production Database<br/>data/prod.db (/app/data/prod.db)")]
-        Drizzle["Drizzle ORM Engine<br/>304 Relational Tables"]
+        Drizzle["Drizzle ORM Engine<br/>307 Relational Tables"]
         Drizzle --> DevDB
         Drizzle --> ProdDB
     end
@@ -137,9 +137,9 @@ The project's technical documentation is structured according to the **Diátaxis
 - [**Local Development Walkthrough**](docs/setup-guides/development-guide.md) — Setup with `pnpm`, environment variables, migration execution, and test suites.
 - [**Docker & Multi-Container Infrastructure**](docs/setup-guides/docker-setup.md) — Execution profiles (default, observability, worker) and BuildKit caching.
 - [**Station Context & Navigation Cockpit**](docs/setup-guides/station-context-cockpit-guide.md) — Enterprise forwarding station hierarchy, role-based station switching, and dynamic navigation.
-- [**Observability & Telemetry**](docs/setup-guides/observability-monitoring.md) — Prometheus metrics (`/metrics`), Grafana dashboards, and structured Pino logging.
+- [**Observability & Telemetry**](docs/setup-guides/observability-monitoring.md) — Native Prometheus metrics (`/metrics`), structured Pino logging, and local telemetry benchmarking.
 - [**Security & Zero-Leak Policy**](docs/setup-guides/security-backup-policy.md) — Zero-leak pre-commit guard, credential isolation, and SQLite online backup routines.
-- [**Architectural Decision Records (ADRs)**](docs/adr/) — Complete historical registry of architectural standards (ADR 0001 through ADR 0042).
+- [**Architectural Decision Records (ADRs)**](docs/adr/) — Complete historical registry of architectural standards (ADR 0001 through ADR 0086; 85 accepted, 0075 reserved).
 
 ---
 
@@ -271,6 +271,13 @@ Atlas Logistics provides end-to-end operational, regulatory, and documentary cov
 ### 21. 📚 Logistics Encyclopedia & In-App Wiki (`/wiki`)
 - **Operational Handbooks & Fuzzy Search (`Ctrl+K`)**: Comprehensive documentation of customs boxes, Incoterms rules, and multimodal regulations searchable instantaneously.
 
+### 22. 🔗 End-to-End Operational Cohesion Backbone (ADRs 0082–0086)
+- **Unified Outbox & Live SSE Sync (ADR 0082)**: In-process `TransactionalOutboxBus` relay, tenant-scoped wildcard SSE bridge with debounced TanStack Query invalidation, and SystemPanel DLQ replay.
+- **Procure-to-Pay (AP) Financial Closure (ADR 0083)**: Safe-draft 3-way match (`<=2%` / `<=$25`), `ACCOUNTING`-gated GL `600000` & ISO 20022 `pain.001`/`camt.053` DBIT payouts, D&D/WMS accruals, and unified Job P&L closure.
+- **Carrier Telemetry & ETA-Slip Cohesion (ADR 0084)**: Unified `processCarrierMilestone` backbone across DCSA 3.0, EDI 315/214/IFTSTA, and AIS webhooks with autonomous `>=12h`/`>=48h` ETA-slip exception escalation and demurrage clock sync.
+- **Order-to-Cash (O2C) AR Collections, Dunning & Credit Hold (ADR 0085)**: Live AR aging buckets, automated dunning notices, ISO 20022 `CRDT` receipt application (GL `101000`/`120000`), and soft-gate `409 CREDIT_HOLD_ACTIVE` with audited Finance override.
+- **Customs & EU CBAM Cargo Release Gate (ADR 0086)**: 4-gate cargo release readiness evaluator (`CUSTOMS_CLEARANCE`, `CBAM_CN_VERIFICATION`, `ZERO_MARKUP_DISBURSEMENTS`, `CREDIT_HOLD`), full EU Reg. 2023/956 Annex I & II sector formula engine (`FAA` 2026–2034 & `CP_origin`), and idempotent `CUSTOMS_DUTY` + `CBAM_LIABILITY` Job P&L accruals.
+
 ---
 
 ## 🏗️ Monorepo Workspaces Layout
@@ -278,17 +285,20 @@ Atlas Logistics provides end-to-end operational, regulatory, and documentary cov
 ```text
 Atlas-Logistics/
 ├── packages/
-│   ├── frontend/           # Primary PWA client host (React 19 + Vite + TailwindCSS)
+│   ├── frontend/           # Primary PWA client host (React 19 + Vite 8 + TailwindCSS v4)
 │   ├── dashboard/          # Operations dashboard & telemetry visualizations
 │   ├── rate-comparer/      # Freight rate parsing, rating, and carrier comparison
 │   ├── bpmn-modeler/       # Visual BPMN 2.0 workflow modeling and execution engine
 │   ├── warehouse-ops/      # Warehouse operations & 3D dock management
+│   ├── client-sdk/         # Typed TypeScript client SDK for Atlas Logistics APIs
 │   ├── ui/                 # Shared glassmorphism design system & atomic UI components
 │   └── shared/             # TypeScript contracts, Zod schemas, WebCrypto, UN/LOCODE cache
-├── src/                    # Backend API server (Fastify 5, Drizzle ORM, WebSockets)
-│   ├── routes/             # REST API routes (auth, customs, air, ocean, claims, edi)
-│   ├── services/           # Deterministic calculation engines & domain services
-│   ├── db/                 # Drizzle schemas, migrations, and deterministic seeders
+├── src/                    # Backend API server (Fastify 5, Drizzle ORM, WebSockets, SSE)
+│   ├── modules/            # Domain-modular Fastify route plugins & OpenAPI contracts
+│   ├── routes/             # Core REST API routes and central route registry
+│   ├── scm/engines/        # Framework-independent pure domain calculation engines
+│   ├── services/           # Orchestration services, GL sync, and regulatory gateways
+│   ├── db/                 # Drizzle schemas (307 tables), migrations, and deterministic seeders
 │   └── bpm/workers/        # BullMQ asynchronous queue workers
 ├── drizzle/                # Snapshot migration folders generated by Drizzle Kit
 ├── docs/                   # Diátaxis technical documentation hub (Tutorials, How-To, Ref, Arch)
@@ -300,8 +310,8 @@ Atlas-Logistics/
 ## 🚀 Quick Start Guide
 
 ### Prerequisites
-- **Node.js**: `v22.x` (LTS recommended) or `v24.x`
-- **pnpm**: `v10.x` or higher (enable via `corepack enable pnpm`)
+- **Node.js**: `v24.x` (`>=24.0.0` per `package.json`)
+- **pnpm**: `v11.5+` (enable via `corepack enable pnpm`)
 - **Git**: Installed with GPG or SSH commit signing configured
 
 ### Step-by-Step Setup
@@ -335,7 +345,7 @@ pnpm run db:seed
 ```bash
 pnpm run dev
 ```
-*The Vite frontend host listens on `http://localhost:3000` (or configured port) and the Fastify backend API listens on `http://localhost:3001`.*
+*The Vite frontend host listens on `http://localhost:3100` (or configured `FRONTEND_PORT`) and the Fastify backend API listens on `http://localhost:3001`.*
 
 ---
 
@@ -352,8 +362,10 @@ pnpm run dev
 | `pnpm run test:backup-restore` | Tests SQLite WAL backup, VACUUM INTO, and DR restore | Database & DR drills |
 | `pnpm run check:file-sizes` | Enforces the <1,000 line modularity limit on page files | Frontend development |
 | `pnpm run lint` | Runs ESLint across root and monorepo packages | Prior to commits |
+| `pnpm run type-check` | Runs strict TypeScript checks across backend and frontend | Before every PR |
+| `pnpm run audit:innerhtml` | Enforces zero `innerHTML` / `dangerouslySetInnerHTML` sinks | Frontend changes |
 | `pnpm run audit:leaks:staged`| Scans staged files for confidential tokens or leaks | Pre-commit hook & CI |
-| `npx playwright test` | Runs automated end-to-end browser test suites | Pre-deployment |
+| `pnpm run test:e2e` | Runs automated Playwright end-to-end browser test suites | Pre-deployment |
 
 ---
 
