@@ -48,7 +48,8 @@ const PUBLIC_SEGMENT_PREFIXES: readonly string[] = [
   "/api/ai/status",
   // Vendor portal: routes enforce their own magic-token auth (requireVendorAuth);
   // token issuance (/api/portal/vendor/tokens) requires an internal session.
-  "/api/portal",
+  // Customer portal routes (/api/portal/customer/*) MUST remain behind global auth.
+  "/api/portal/vendor",
   "/ws",
 ];
 
