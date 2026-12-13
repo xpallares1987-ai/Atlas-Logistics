@@ -39,7 +39,9 @@ test.describe("ADR 0085 Phase 2 — AR Collections & Dunning Workbench", () => {
     await expect(dryRunBtn).toBeVisible();
     await dryRunBtn.click();
 
-    await expect(page.getByRole("status")).toContainText("Dunning Dry-Run", {
+    await expect(
+      page.getByTestId("o2c-ar-collections-tab").getByRole("status"),
+    ).toContainText("Dunning Dry-Run", {
       timeout: 10000,
     });
   });
