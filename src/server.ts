@@ -6,6 +6,9 @@ const isProduction = process.env.NODE_ENV === "production";
 if (isProduction && fs.existsSync(".env.production")) {
   dotenv.config({ path: ".env.production", override: false });
 }
+if (!isProduction && fs.existsSync(".env.development.local")) {
+  dotenv.config({ path: ".env.development.local", override: false });
+}
 if (fs.existsSync(".env.local")) {
   dotenv.config({ path: ".env.local", override: false });
 }
@@ -26,13 +29,21 @@ import { connectRedis } from "./config/redis.js";
 import { bootstrapOperationalSubscribers } from "./scm/kernel/bootstrap-subscribers.js";
 import { outboxRelayScheduler } from "./scm/kernel/outbox-relay-scheduler.js";
 
-const PORT = parseInt(
-  process.env.PORT ||
-    process.env.BACKEND_PORT ||
-    process.env.API_PORT ||
-    "3001",
-  10,
-);
+function resolvePort(): number {
+  for (const candidate of [
+    process.env.PORT,
+    process.env.BACKEND_PORT,
+    process.env.API_PORT,
+  ]) {
+    const parsed = candidate ? Number.parseInt(candidate, 10) : Number.NaN;
+    if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) {
+      return parsed;
+    }
+  }
+  return 3001;
+}
+
+const PORT = resolvePort();
 
 /**
  * Validate required environment variables at startup.

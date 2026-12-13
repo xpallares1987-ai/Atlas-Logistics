@@ -20,6 +20,9 @@ const isProduction = process.env.NODE_ENV === "production";
 if (isProduction && fs.existsSync(".env.production")) {
   dotenv.config({ path: ".env.production", override: false });
 }
+if (!isProduction && fs.existsSync(".env.development.local")) {
+  dotenv.config({ path: ".env.development.local", override: false });
+}
 if (fs.existsSync(".env.local")) {
   dotenv.config({ path: ".env.local", override: false });
 }
