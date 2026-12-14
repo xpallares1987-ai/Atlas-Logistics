@@ -90,6 +90,14 @@ test.describe("Maritime General Average & Salvage Engine (York-Antwerp Rules 201
   }) => {
     await page.goto("/general-average");
 
+    // SEC-2026-VAL-001 belongs to the Valencia case. The page selects the
+    // newest case by default (cases are ordered by createdAt desc and both
+    // seed cases share a seed timestamp), so select Valencia explicitly
+    // instead of assuming it is the default selection.
+    const caseCard = page.locator("span:has-text('GA-2026-VAL-0012')").first();
+    await expect(caseCard).toBeVisible({ timeout: 15000 });
+    await caseCard.click();
+
     const tabBtn = page.locator(
       "button:has-text('Garantías de Carga, Bonos LAB 77 & Liquidación')",
     );
