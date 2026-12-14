@@ -67,10 +67,11 @@ export function DigitalSignatures({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-doc-type" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Tipo de Documento
             </label>
             <select
+              id="security-doc-type"
               value={docType}
               onChange={(e) => setDocType(e.target.value as DocumentSignType)}
               className="w-full text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-800 dark:text-slate-200"
@@ -84,10 +85,11 @@ export function DigitalSignatures({
             </select>
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-doc-id" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Identificador Oficial
             </label>
             <Input
+              id="security-doc-id"
               value={docId}
               onChange={(e) => setDocId(e.target.value)}
               className="w-full text-sm"
@@ -96,10 +98,11 @@ export function DigitalSignatures({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+          <label htmlFor="security-issuer-org" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
             Agencia Emisora / Certificado
           </label>
           <Input
+            id="security-issuer-org"
             value={issuerOrg}
             onChange={(e) => setIssuerOrg(e.target.value)}
             className="w-full text-sm"
@@ -107,10 +110,11 @@ export function DigitalSignatures({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+          <label htmlFor="security-doc-payload" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
             Cuerpo del Documento (Payload JSON)
           </label>
           <textarea
+            id="security-doc-payload"
             rows={6}
             value={docPayload}
             onChange={(e) => setDocPayload(e.target.value)}
@@ -171,10 +175,11 @@ export function DigitalSignatures({
         </div>
 
         <div>
-          <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+          <label htmlFor="security-tampered-payload" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
             Payload a Verificar
           </label>
           <textarea
+            id="security-tampered-payload"
             rows={8}
             value={tamperedPayload}
             onChange={(e) => setTamperedPayload(e.target.value)}
