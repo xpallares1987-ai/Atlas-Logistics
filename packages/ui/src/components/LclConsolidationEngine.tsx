@@ -341,11 +341,11 @@ export function LclConsolidationEngine({
                   borderRadius: "8px",
                   background:
                     activeContainerId === c.id
-                      ? "var(--accent, #818cf8)"
+                      ? "#4f46e5"
                       : "var(--bg-secondary)",
                   color:
                     activeContainerId === c.id ? "#fff" : "var(--text-primary, #f1f5f9)",
-                  border: `1px solid ${activeContainerId === c.id ? "var(--accent, #818cf8)" : "var(--border)"}`,
+                  border: `1px solid ${activeContainerId === c.id ? "#4f46e5" : "var(--border)"}`,
                   fontWeight: "600",
                   display: "flex",
                   alignItems: "center",
