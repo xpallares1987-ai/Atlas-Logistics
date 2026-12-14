@@ -152,7 +152,7 @@ export default function DrayageRouteModal({
               <div className="text-xl font-black text-white font-mono">
                 {distanceKm.toFixed(1)} km
               </div>
-              <div className="text-[10px] text-slate-500 mt-0.5">
+              <div className="text-[10px] text-slate-400 mt-0.5">
                 Ruta optimizada OSRM
               </div>
             </div>
@@ -165,7 +165,7 @@ export default function DrayageRouteModal({
               <div className="text-xl font-black text-emerald-400 font-mono">
                 ~{transitMinutes} min
               </div>
-              <div className="text-[10px] text-slate-500 mt-0.5">
+              <div className="text-[10px] text-slate-400 mt-0.5">
                 Tráfico fluido promedio
               </div>
             </div>
@@ -191,7 +191,7 @@ export default function DrayageRouteModal({
               <div className="text-xl font-black text-emerald-400 font-mono">
                 {co2Wtw.toFixed(1)} kg
               </div>
-              <div className="text-[10px] text-slate-500 mt-0.5">
+              <div className="text-[10px] text-slate-400 mt-0.5">
                 ISO 14083 / GLEC v3.0
               </div>
             </div>

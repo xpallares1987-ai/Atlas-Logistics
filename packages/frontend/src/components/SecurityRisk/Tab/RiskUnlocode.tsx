@@ -53,7 +53,7 @@ export function RiskUnlocode({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Calculador de Riesgo de Ruta Multimodal (1–100)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Ponderación en tiempo real de meteorología, geopolítica, puertos
                 y SLA
               </p>
@@ -169,7 +169,7 @@ export function RiskUnlocode({
         {/* Breakdown Bars */}
         <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
           <div className="flex justify-between items-center">
-            <span className="text-slate-500">
+            <span className="text-slate-500 dark:text-slate-400">
               Riesgo Meteorológico (Tifones / Oleaje):
             </span>
             <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -184,7 +184,7 @@ export function RiskUnlocode({
           </div>
 
           <div className="flex justify-between items-center pt-1">
-            <span className="text-slate-500">
+            <span className="text-slate-500 dark:text-slate-400">
               Riesgo Geopolítico (Mar Rojo / Aranceles):
             </span>
             <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -199,7 +199,7 @@ export function RiskUnlocode({
           </div>
 
           <div className="flex justify-between items-center pt-1">
-            <span className="text-slate-500">
+            <span className="text-slate-500 dark:text-slate-400">
               Congestión de Terminal / Huelgas Portuarias:
             </span>
             <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -245,7 +245,7 @@ export function RiskUnlocode({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Buscador UN/LOCODE (Prefix Trie + LRU Cache)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Indexación en memoria con poda de candidatos a velocidad
                 sub-milisegundo
               </p>
@@ -328,7 +328,7 @@ export function RiskUnlocode({
                   </span>
                   <span className="text-slate-400">({loc.country})</span>
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   Coords: {loc.coordinates || "N/A"} | Funciones:{" "}
                   {loc.function || "Multimodal"}
                 </div>

@@ -96,6 +96,7 @@ export function LclConsolidationEngine({
         flexDirection: "column",
         gap: "1.5rem",
         width: "100%",
+        color: "#f1f5f9",
       }}
     >
       <div
@@ -109,7 +110,7 @@ export function LclConsolidationEngine({
           <h2 style={{ fontSize: "1.5rem", fontWeight: "bold" }}>
             LCL Consolidation Engine
           </h2>
-          <p style={{ color: "var(--text-secondary)" }}>
+          <p style={{ color: "var(--text-secondary, #94a3b8)" }}>
             Cross-dock staging & Master Container packing
           </p>
         </div>
@@ -139,7 +140,7 @@ export function LclConsolidationEngine({
             <span
               style={{
                 background: "var(--accent-soft)",
-                color: "var(--accent)",
+                color: "var(--accent, #818cf8)",
                 padding: "0.2rem 0.6rem",
                 borderRadius: "99px",
                 fontSize: "0.8rem",
@@ -173,7 +174,7 @@ export function LclConsolidationEngine({
                     textAlign: "left",
                     padding: "0.75rem",
                     borderRadius: "8px",
-                    border: `1px solid ${isSelected ? "var(--accent)" : "var(--border)"}`,
+                    border: `1px solid ${isSelected ? "var(--accent, #818cf8)" : "var(--border)"}`,
                     background: isSelected
                       ? "var(--accent-soft)"
                       : "var(--bg-tertiary)",
@@ -205,7 +206,7 @@ export function LclConsolidationEngine({
                     <span
                       style={{
                         fontSize: "0.75rem",
-                        color: "var(--text-secondary)",
+                        color: "var(--text-secondary, #94a3b8)",
                       }}
                     >
                       {type.name} • {type.weight}T
@@ -222,7 +223,7 @@ export function LclConsolidationEngine({
                 style={{
                   textAlign: "center",
                   padding: "2rem",
-                  color: "var(--text-secondary)",
+                  color: "var(--text-secondary, #94a3b8)",
                   fontSize: "0.9rem",
                 }}
               >
@@ -340,11 +341,11 @@ export function LclConsolidationEngine({
                   borderRadius: "8px",
                   background:
                     activeContainerId === c.id
-                      ? "var(--accent)"
+                      ? "var(--accent, #818cf8)"
                       : "var(--bg-secondary)",
                   color:
-                    activeContainerId === c.id ? "#fff" : "var(--text-primary)",
-                  border: `1px solid ${activeContainerId === c.id ? "var(--accent)" : "var(--border)"}`,
+                    activeContainerId === c.id ? "#fff" : "var(--text-primary, #f1f5f9)",
+                  border: `1px solid ${activeContainerId === c.id ? "var(--accent, #818cf8)" : "var(--border)"}`,
                   fontWeight: "600",
                   display: "flex",
                   alignItems: "center",
@@ -363,7 +364,7 @@ export function LclConsolidationEngine({
                 padding: "0.75rem",
                 borderRadius: "8px",
                 background: "transparent",
-                color: "var(--text-secondary)",
+                color: "var(--text-secondary, #94a3b8)",
                 border: "1px dashed var(--border)",
                 cursor: "pointer",
                 display: "flex",
@@ -399,7 +400,7 @@ export function LclConsolidationEngine({
                   </h3>
                   <p
                     style={{
-                      color: "var(--text-secondary)",
+                      color: "var(--text-secondary, #94a3b8)",
                       fontSize: "0.9rem",
                       marginTop: "0.2rem",
                     }}
@@ -472,7 +473,7 @@ export function LclConsolidationEngine({
                     borderRadius: "8px",
                     background: "var(--bg-secondary)",
                     border: "1px solid var(--border)",
-                    color: "var(--text-primary)",
+                    color: "var(--text-primary, #f1f5f9)",
                     cursor:
                       activeAssignedItems.length === 0
                         ? "not-allowed"
@@ -551,7 +552,7 @@ export function LclConsolidationEngine({
                   <span
                     style={{
                       fontSize: "0.8rem",
-                      color: "var(--text-secondary)",
+                      color: "var(--text-secondary, #94a3b8)",
                     }}
                   >
                     Uso Volumen
@@ -560,7 +561,7 @@ export function LclConsolidationEngine({
                     style={{
                       fontSize: "1.5rem",
                       fontWeight: "bold",
-                      color: "var(--accent)",
+                      color: "var(--accent, #818cf8)",
                       marginTop: "0.2rem",
                     }}
                   >
@@ -578,7 +579,7 @@ export function LclConsolidationEngine({
                   <span
                     style={{
                       fontSize: "0.8rem",
-                      color: "var(--text-secondary)",
+                      color: "var(--text-secondary, #94a3b8)",
                     }}
                   >
                     Uso Peso
@@ -608,7 +609,7 @@ export function LclConsolidationEngine({
                   <span
                     style={{
                       fontSize: "0.8rem",
-                      color: "var(--text-secondary)",
+                      color: "var(--text-secondary, #94a3b8)",
                     }}
                   >
                     Bultos Estibados
@@ -634,7 +635,7 @@ export function LclConsolidationEngine({
                   <span
                     style={{
                       fontSize: "0.8rem",
-                      color: "var(--text-secondary)",
+                      color: "var(--text-secondary, #94a3b8)",
                     }}
                   >
                     Balance COG
@@ -661,7 +662,7 @@ export function LclConsolidationEngine({
                     style={{
                       fontSize: "0.9rem",
                       fontWeight: "bold",
-                      color: "var(--text-secondary)",
+                      color: "var(--text-secondary, #94a3b8)",
                       marginBottom: "0.75rem",
                     }}
                   >
@@ -696,7 +697,7 @@ export function LclConsolidationEngine({
                         <button
                           onClick={() => removeAssigned(item.id)}
                           style={{
-                            color: "var(--text-secondary)",
+                            color: "var(--text-secondary, #94a3b8)",
                             cursor: "pointer",
                             background: "none",
                             border: "none",

@@ -237,10 +237,10 @@ export default function RecentSearches({
         className="border-t border-slate-800/60 pt-4 mt-2"
       >
         <span className="text-[10px] font-bold tracking-widest text-slate-400/80 uppercase flex items-center gap-1.5 mb-2">
-          <History className="h-3 w-3 text-slate-500" />
+          <History className="h-3 w-3 text-slate-400" />
           Recent Searches
         </span>
-        <p className="text-[10px] text-slate-500 italic">
+        <p className="text-[10px] text-slate-400 italic">
           No recent filters analyzed yet
         </p>
       </div>
@@ -280,7 +280,7 @@ export default function RecentSearches({
           <button
             type="button"
             onClick={handleRequestClearAll}
-            className="text-[9px] text-slate-500 hover:text-red-400 font-bold uppercase tracking-wider transition cursor-pointer"
+            className="text-[9px] text-slate-400 hover:text-red-400 font-bold uppercase tracking-wider transition cursor-pointer"
           >
             Clear
           </button>
@@ -313,11 +313,11 @@ export default function RecentSearches({
                 {/* Card Meta details */}
                 <div className="flex items-center justify-between text-[8px] font-mono select-none">
                   <span
-                    className={`font-bold uppercase tracking-wider ${isCurrentActive ? "text-indigo-400" : "text-slate-500"}`}
+                    className={`font-bold uppercase tracking-wider ${isCurrentActive ? "text-indigo-400" : "text-slate-400"}`}
                   >
                     {isCurrentActive ? "Active State" : "Previous Search"}
                   </span>
-                  <span className="text-slate-500 group-hover:block hidden duration-150">
+                  <span className="text-slate-400 group-hover:block hidden duration-150">
                     {item.timestamp}
                   </span>
                 </div>
@@ -367,7 +367,7 @@ export default function RecentSearches({
                 <button
                   type="button"
                   onClick={(e) => handleDeleteItem(e, item.id)}
-                  className="p-1 text-slate-500 hover:text-red-400 bg-slate-900 rounded border border-slate-800"
+                  className="p-1 text-slate-400 hover:text-red-400 bg-slate-900 rounded border border-slate-800"
                   title="Remove this search from history"
                 >
                   <Trash2 className="h-2.5 w-2.5" />

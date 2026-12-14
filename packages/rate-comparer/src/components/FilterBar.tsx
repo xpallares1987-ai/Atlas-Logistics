@@ -78,7 +78,7 @@ function MultiSelectChecklist({
             placeholder={placeholder}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-slate-800 border border-slate-700/85 rounded px-2.5 py-1 text-[10px] text-white outline-none focus:border-indigo-405 placeholder:text-slate-500 transition-all duration-150"
+            className="w-full bg-slate-800 border border-slate-700/85 rounded px-2.5 py-1 text-[10px] text-white outline-none focus:border-indigo-405 placeholder:text-slate-400 transition-all duration-150"
           />
         </div>
       )}
@@ -127,7 +127,7 @@ function MultiSelectChecklist({
           );
         })}
         {filteredOptions.length === 0 && (
-          <p className="text-[10px] text-slate-500 italic p-1.5">
+          <p className="text-[10px] text-slate-400 italic p-1.5">
             No options available
           </p>
         )}
@@ -382,7 +382,7 @@ export default function FilterBar({
           </label>
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-0.5">
-              <span className="text-[9px] text-slate-500 uppercase font-semibold">
+              <span className="text-[9px] text-slate-400 uppercase font-semibold">
                 Start Date
               </span>
               <input
@@ -398,7 +398,7 @@ export default function FilterBar({
               />
             </div>
             <div className="space-y-0.5">
-              <span className="text-[9px] text-slate-500 uppercase font-semibold">
+              <span className="text-[9px] text-slate-400 uppercase font-semibold">
                 End Date
               </span>
               <input

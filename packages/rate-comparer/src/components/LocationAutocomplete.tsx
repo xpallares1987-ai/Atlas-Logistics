@@ -160,7 +160,7 @@ export default function LocationAutocomplete({
             name={inputName}
             aria-label={label}
             type="text"
-            className="bg-transparent border-none outline-none text-base font-semibold text-white placeholder-slate-500 w-full"
+            className="bg-transparent border-none outline-none text-base font-semibold text-white placeholder-slate-400 w-full"
             placeholder={placeholder}
             value={query}
             onChange={handleInputChange}
@@ -191,7 +191,7 @@ export default function LocationAutocomplete({
             locations.length === 0 &&
             debouncedQuery.length > 2 && (
               <div className="p-6 text-center text-slate-400 text-sm flex flex-col items-center gap-2">
-                <Search className="w-6 h-6 text-slate-500" />
+                <Search className="w-6 h-6 text-slate-400" />
                 No locations found matching "{debouncedQuery}"
               </div>
             )}
@@ -217,7 +217,7 @@ export default function LocationAutocomplete({
               <div>
                 <h4 className="text-sm font-bold text-slate-200">{loc.name}</h4>
                 <div className="flex items-center gap-2 text-xs text-slate-400 font-semibold mt-0.5">
-                  <span className="text-slate-500">{loc.locode}</span>
+                  <span className="text-slate-400">{loc.locode}</span>
                   <span>•</span>
                   <span>{loc.countryName || loc.countryCode}</span>
                 </div>

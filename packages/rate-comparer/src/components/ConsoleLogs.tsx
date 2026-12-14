@@ -156,7 +156,7 @@ export default function ConsoleLogs({ t }: ConsoleLogsProps) {
           className="p-4 max-h-[190px] overflow-y-auto space-y-2 text-[11px] bg-slate-950/80 border-t border-slate-900 leading-normal"
         >
           {logs.length === 0 ? (
-            <p className="text-slate-500 italic text-center py-6">
+            <p className="text-slate-400 italic text-center py-6">
               {t.consoleWarnNoData}
             </p>
           ) : (
@@ -191,7 +191,7 @@ export default function ConsoleLogs({ t }: ConsoleLogsProps) {
                   <span className={`${msgColor} break-all flex-1`}>
                     {log.message}
                     {log.details && (
-                      <span className="block text-[10px] text-slate-500 bg-slate-900/40 px-1.5 py-0.5 rounded mt-1 overflow-x-auto select-all max-w-full">
+                      <span className="block text-[10px] text-slate-400 bg-slate-900/40 px-1.5 py-0.5 rounded mt-1 overflow-x-auto select-all max-w-full">
                         {log.details}
                       </span>
                     )}

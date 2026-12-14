@@ -30,7 +30,7 @@ export function OfflineResilience({
     >
       <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 block">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
             Estado de Conexión
           </span>
           <span
@@ -43,7 +43,7 @@ export function OfflineResilience({
           </span>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 block">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
             Total en Cola
           </span>
           <span className="text-2xl font-black text-slate-900 dark:text-white mt-1 block">
@@ -51,7 +51,7 @@ export function OfflineResilience({
           </span>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 block">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
             Pendientes de Sincronización
           </span>
           <span className="text-2xl font-black text-amber-500 mt-1 block">
@@ -59,7 +59,7 @@ export function OfflineResilience({
           </span>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
-          <span className="text-xs font-semibold text-slate-500 block">
+          <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 block">
             Dead-Letter Queue (Fallidos)
           </span>
           <span className="text-2xl font-black text-red-500 mt-1 block">
@@ -74,7 +74,7 @@ export function OfflineResilience({
             <h3 className="text-lg font-bold text-slate-900 dark:text-white">
               Gestor de Cola de Documentos y Manifiestos Offline
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Almacenamiento persistente en IndexedDB con reintentos con backoff
               exponencial y limitación de tasa (rate limiting)
             </p>

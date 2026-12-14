@@ -55,7 +55,7 @@ export function DigitalSignatures({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Emisor de Sellos Criptográficos (WebCrypto)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Firma en cliente sin transmisión de llaves privadas al servidor
               </p>
             </div>
@@ -141,7 +141,7 @@ export function DigitalSignatures({
             <div className="p-2 rounded bg-slate-200/50 dark:bg-slate-800/50 font-mono text-[11px] break-all select-all text-slate-800 dark:text-slate-200">
               {digitalSeal.digitalSealSha256}
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400">
               Fecha de Timbrado:{" "}
               {new Date(digitalSeal.verificationTimestamp).toLocaleString()}
             </div>
@@ -160,7 +160,7 @@ export function DigitalSignatures({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Verificador Anti-Manipulación (Tamper-Proof)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Comprueba cómo una sola alteración invalida el sello
                 criptográfico
               </p>

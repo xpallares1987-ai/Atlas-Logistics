@@ -139,7 +139,12 @@ export const DrayageRouteMap: React.FC<DrayageRouteMapProps> = ({
 
     const originMarker = L.marker([origin.lat, origin.lon], {
       icon: originIcon,
+      title: `Origin: ${origin.name}`,
+      alt: `Origin: ${origin.name}`,
     }).addTo(map);
+    originMarker
+      .getElement()
+      ?.setAttribute("aria-label", `Origin: ${origin.name}`);
     originMarker.bindPopup(`
       <div style="font-family: sans-serif; padding: 4px;">
         <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #4f46e5; letter-spacing: 0.05em;">Port Terminal / Origin</span>
@@ -150,7 +155,12 @@ export const DrayageRouteMap: React.FC<DrayageRouteMapProps> = ({
 
     const destMarker = L.marker([destination.lat, destination.lon], {
       icon: destIcon,
+      title: `Destination: ${destination.name}`,
+      alt: `Destination: ${destination.name}`,
     }).addTo(map);
+    destMarker
+      .getElement()
+      ?.setAttribute("aria-label", `Destination: ${destination.name}`);
     destMarker.bindPopup(`
       <div style="font-family: sans-serif; padding: 4px;">
         <span style="font-size: 10px; font-weight: 800; text-transform: uppercase; color: #059669; letter-spacing: 0.05em;">Delivery Facility / Consignee</span>

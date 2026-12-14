@@ -265,7 +265,7 @@ export default function RouteAnalyticsChart({
 
         <div className="flex items-center gap-4 bg-slate-950/50 p-3 rounded-xl border border-slate-800/50">
           <div>
-            <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-0.5">
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">
               Atlas Advantage
             </p>
             <div className="flex items-center gap-2">
@@ -296,12 +296,17 @@ export default function RouteAnalyticsChart({
         {isLoading || !chartData ? (
           <div className="flex flex-col items-center gap-3">
             <Loader2 className="w-6 h-6 text-indigo-500 animate-spin" />
-            <p className="text-xs font-medium text-slate-500 uppercase tracking-widest">
+            <p className="text-xs font-medium text-slate-400 uppercase tracking-widest">
               Loading Analytics...
             </p>
           </div>
         ) : (
-          <Line data={chartData} options={chartOptions!} />
+          <Line
+            data={chartData}
+            options={chartOptions!}
+            role="img"
+            aria-label={`Market price trend chart for ${origin} to ${destination}, 6-month historical analysis`}
+          />
         )}
       </div>
     </div>

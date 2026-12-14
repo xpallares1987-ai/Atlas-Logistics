@@ -252,7 +252,7 @@ export default function RateTable({
           {/* Filter Bar */}
           <div className="flex flex-col lg:flex-row items-center gap-2 lg:gap-4 bg-slate-950/50 p-2 lg:p-2.5 rounded-2xl lg:rounded-full border border-slate-700/50 shadow-inner">
             <div className="flex items-center w-full lg:w-auto flex-1 px-3 py-2 lg:py-0">
-              <Filter className="w-4 h-4 text-slate-500 mr-2 shrink-0" />
+              <Filter className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
               <input
                 id="table-filter-origin"
                 name="filterPol"
@@ -261,7 +261,7 @@ export default function RateTable({
                 placeholder="Origin (POL)..."
                 value={filterPol}
                 onChange={(e) => setFilterPol(e.target.value)}
-                className="bg-transparent border-none outline-none text-sm font-semibold text-slate-200 placeholder-slate-500 w-full focus:ring-0"
+                className="bg-transparent border-none outline-none text-sm font-semibold text-slate-200 placeholder-slate-400 w-full focus:ring-0"
               />
             </div>
             <div className="w-full lg:w-px h-px lg:h-6 bg-slate-700"></div>
@@ -274,7 +274,7 @@ export default function RateTable({
                 placeholder="Destination (POD)..."
                 value={filterPod}
                 onChange={(e) => setFilterPod(e.target.value)}
-                className="bg-transparent border-none outline-none text-sm font-semibold text-slate-200 placeholder-slate-500 w-full focus:ring-0"
+                className="bg-transparent border-none outline-none text-sm font-semibold text-slate-200 placeholder-slate-400 w-full focus:ring-0"
               />
             </div>
             <div className="w-full lg:w-px h-px lg:h-6 bg-slate-700"></div>
@@ -287,7 +287,7 @@ export default function RateTable({
                 placeholder="Carrier..."
                 value={filterCarrier}
                 onChange={(e) => setFilterCarrier(e.target.value)}
-                className="bg-transparent border-none outline-none text-sm font-semibold text-slate-200 placeholder-slate-500 w-full focus:ring-0"
+                className="bg-transparent border-none outline-none text-sm font-semibold text-slate-200 placeholder-slate-400 w-full focus:ring-0"
               />
             </div>
           </div>
@@ -303,7 +303,7 @@ export default function RateTable({
             </span>{" "}
             Rates Found
           </h3>
-          <div className="flex items-center gap-6 text-[11px] font-black uppercase tracking-widest text-slate-500">
+          <div className="flex items-center gap-6 text-[11px] font-black uppercase tracking-widest text-slate-400">
             <span>Sort by:</span>
             <button
               onClick={() => toggleSort("transitTimeDays")}
@@ -340,7 +340,7 @@ export default function RateTable({
           <p className="text-xl font-black text-white tracking-tight">
             Searching global network...
           </p>
-          <p className="text-sm font-bold text-slate-500 mt-2 uppercase tracking-widest">
+          <p className="text-sm font-bold text-slate-400 mt-2 uppercase tracking-widest">
             Contacting 40+ carriers via API
           </p>
         </div>
@@ -350,12 +350,12 @@ export default function RateTable({
       {!isLoading && filteredAndSortedRates.length === 0 && (
         <div className="bg-slate-900/60 backdrop-blur-2xl border border-slate-700/50 rounded-3xl p-20 flex flex-col items-center justify-center shadow-lg">
           <div className="p-6 bg-slate-800/50 rounded-full border border-slate-700/50 mb-6 shadow-inner">
-            <Search className="w-10 h-10 text-slate-500" />
+            <Search className="w-10 h-10 text-slate-400" />
           </div>
           <p className="text-xl font-black text-white tracking-tight">
             No rates found
           </p>
-          <p className="text-sm font-bold text-slate-500 mt-2 uppercase tracking-widest">
+          <p className="text-sm font-bold text-slate-400 mt-2 uppercase tracking-widest">
             Try adjusting your filters or search terms
           </p>
         </div>
@@ -418,7 +418,7 @@ export default function RateTable({
 
                 {/* Schedule info */}
                 <div className="flex flex-col gap-1 w-full lg:w-1/6">
-                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                     Transit Time
                   </span>
                   <span className="text-xl font-black text-slate-200">
@@ -432,7 +432,7 @@ export default function RateTable({
                 {/* Costs Summary Box */}
                 <div className="flex flex-col sm:flex-row items-center justify-between w-full lg:flex-1 bg-slate-950/40 rounded-2xl p-4 border border-slate-800 shadow-inner gap-4 sm:gap-0">
                   <div className="flex flex-col gap-1 items-center sm:items-start w-full sm:w-auto">
-                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">
                       Base Ocean
                     </span>
                     <span className="text-sm font-bold text-slate-300 font-mono">
@@ -450,7 +450,7 @@ export default function RateTable({
                     }
                     className="flex flex-col items-center gap-1 group/surcharge hover:bg-slate-800 p-2 px-4 rounded-xl transition-colors cursor-pointer border border-transparent hover:border-slate-700/50"
                   >
-                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest group-hover/surcharge:text-indigo-400 transition-colors">
+                    <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest group-hover/surcharge:text-indigo-400 transition-colors">
                       Surcharges ({rate.surcharges.length})
                     </span>
                     <div className="flex items-center gap-1 text-indigo-400">
@@ -513,7 +513,7 @@ export default function RateTable({
                     className={`text-[10px] font-black uppercase tracking-widest transition-colors flex items-center gap-1.5 ${
                       isBooked
                         ? "text-emerald-500 cursor-default"
-                        : "text-slate-500 hover:text-indigo-400 cursor-pointer"
+                        : "text-slate-400 hover:text-indigo-400 cursor-pointer"
                     }`}
                   >
                     {isBooked ? (
@@ -571,7 +571,7 @@ export default function RateTable({
                               </div>
                               <span className="w-24 sm:w-32 text-right text-sm font-mono font-black text-slate-200">
                                 {activeCurrency} {amount.toLocaleString()}{" "}
-                                <span className="text-slate-500 text-[10px] font-bold ml-1">
+                                <span className="text-slate-400 text-[10px] font-bold ml-1">
                                   ({percentage}%)
                                 </span>
                               </span>
@@ -677,7 +677,7 @@ export default function RateTable({
                     </h4>
                     <div className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-5 shadow-lg backdrop-blur-md">
                       <div className="flex justify-between items-center mb-3">
-                        <span className="text-xs font-black text-slate-500 uppercase tracking-widest">
+                        <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
                           Valid Until
                         </span>
                         <span className="text-sm font-mono font-bold text-slate-200">
@@ -685,7 +685,7 @@ export default function RateTable({
                         </span>
                       </div>
                       <div className="flex justify-between items-center">
-                        <span className="text-xs font-black text-slate-500 uppercase tracking-widest">
+                        <span className="text-xs font-black text-slate-400 uppercase tracking-widest">
                           Reference ID
                         </span>
                         <span className="text-sm font-mono font-bold text-indigo-400">

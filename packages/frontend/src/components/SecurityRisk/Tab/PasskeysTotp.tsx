@@ -47,7 +47,7 @@ const TotpSecurityCard = React.memo(function TotpSecurityCard({
       <div className="text-4xl font-extrabold tracking-widest text-slate-900 dark:text-white font-mono my-2">
         {code.slice(0, 3)} {code.slice(3)}
       </div>
-      <div className="flex items-center justify-center gap-2 text-xs text-slate-500">
+      <div className="flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         <span>Expira en:</span>
         <span className="font-bold text-indigo-600 dark:text-indigo-400">
           {secondsRemaining}s
@@ -102,7 +102,7 @@ export function PasskeysTotp({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Passkeys & Llaves de Hardware (FIDO2)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Liberación de manifiestos y órdenes críticas con firma
                 biométrica o física
               </p>
@@ -241,7 +241,7 @@ export function PasskeysTotp({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Autenticación Doble Factor TOTP (RFC 6238)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Compatible con Google Authenticator, Microsoft Authenticator y
                 Yubico
               </p>
