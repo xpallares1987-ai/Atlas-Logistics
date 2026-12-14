@@ -127,34 +127,18 @@ jobs:
       - name: Verify SPA bundle budget, manifest & federation chunks
         run: node ./scripts/verify-spa-bundle.mjs
 
-      - name: Check Bitwarden secret availability
-        id: bws-check
-        env:
-          HAS_BWS: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
-        run: echo "available=${HAS_BWS}" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch Secrets from Bitwarden Secrets Manager
-        if: steps.bws-check.outputs.available == 'true'
-        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
-        with:
-          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
-          cloud_region: eu
-          secrets: |
-            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
-            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
-            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
-            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
-
+      # Ephemeral per-job values only (audit 2026-12-14, A2): CI jobs that
+      # execute pull-request code must not receive production JWT/COOKIE/
+      # GEMINI/CARTO secrets. Vitest defines its own test secrets and no
+      # test/e2e code calls the real Gemini/CARTO APIs.
       - name: Prepare database for tests
         run: |
-          JWT_VAL="${JWT_SECRET:-$(openssl rand -hex 32)}"
-          COOKIE_VAL="${COOKIE_SECRET:-$(openssl rand -hex 32)}"
-          GEMINI_VAL="${GEMINI_API_KEY:-ci-ephemeral-gemini-test-key}"
-          CARTO_VAL="${CARTO_API_KEY:-ci-ephemeral-carto-test-key}"
-          if [ -z "${JWT_SECRET:-}" ]; then
-            echo "::add-mask::$JWT_VAL"
-            echo "::add-mask::$COOKIE_VAL"
-          fi
+          JWT_VAL="$(openssl rand -hex 32)"
+          COOKIE_VAL="$(openssl rand -hex 32)"
+          GEMINI_VAL="ci-ephemeral-gemini-test-key"
+          CARTO_VAL="ci-ephemeral-carto-test-key"
+          echo "::add-mask::$JWT_VAL"
+          echo "::add-mask::$COOKIE_VAL"
           mkdir -p data
           cat <<EOF > .env.local
           NODE_ENV=test
@@ -216,34 +200,18 @@ jobs:
       - name: Audit high and critical dependency advisories
         run: pnpm run audit:deps
 
-      - name: Check Bitwarden secret availability
-        id: bws-check
-        env:
-          HAS_BWS: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
-        run: echo "available=${HAS_BWS}" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch Secrets from Bitwarden Secrets Manager
-        if: steps.bws-check.outputs.available == 'true'
-        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
-        with:
-          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
-          cloud_region: eu
-          secrets: |
-            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
-            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
-            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
-            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
-
+      # Ephemeral per-job values only (audit 2026-12-14, A2): CI jobs that
+      # execute pull-request code must not receive production JWT/COOKIE/
+      # GEMINI/CARTO secrets. Vitest defines its own test secrets and no
+      # test/e2e code calls the real Gemini/CARTO APIs.
       - name: Prepare database for tests
         run: |
-          JWT_VAL="${JWT_SECRET:-$(openssl rand -hex 32)}"
-          COOKIE_VAL="${COOKIE_SECRET:-$(openssl rand -hex 32)}"
-          GEMINI_VAL="${GEMINI_API_KEY:-ci-ephemeral-gemini-test-key}"
-          CARTO_VAL="${CARTO_API_KEY:-ci-ephemeral-carto-test-key}"
-          if [ -z "${JWT_SECRET:-}" ]; then
-            echo "::add-mask::$JWT_VAL"
-            echo "::add-mask::$COOKIE_VAL"
-          fi
+          JWT_VAL="$(openssl rand -hex 32)"
+          COOKIE_VAL="$(openssl rand -hex 32)"
+          GEMINI_VAL="ci-ephemeral-gemini-test-key"
+          CARTO_VAL="ci-ephemeral-carto-test-key"
+          echo "::add-mask::$JWT_VAL"
+          echo "::add-mask::$COOKIE_VAL"
           mkdir -p data
           cat <<EOF > .env.local
           NODE_ENV=test
@@ -487,40 +455,24 @@ jobs:
       # tsx and the frontend with the Vite dev server, and workspace packages
       # resolve to src/, so build output was never used. The build itself is
       # verified by the static-checks job.
-      - name: Check Bitwarden secret availability
-        id: bws-check
-        env:
-          HAS_BWS: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
-        run: echo "available=${HAS_BWS}" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch Secrets from Bitwarden Secrets Manager for E2E
-        if: steps.bws-check.outputs.available == 'true'
-        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
-        with:
-          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
-          cloud_region: eu
-          secrets: |
-            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
-            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
-            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
-            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
-
+      # Ephemeral per-job values only (audit 2026-12-14, A2): CI jobs that
+      # execute pull-request code must not receive production JWT/COOKIE/
+      # GEMINI/CARTO secrets. Vitest defines its own test secrets and no
+      # test/e2e code calls the real Gemini/CARTO APIs.
       - name: Prepare database for E2E
         run: |
-          JWT_VAL="${JWT_SECRET:-$(openssl rand -hex 32)}"
-          COOKIE_VAL="${COOKIE_SECRET:-$(openssl rand -hex 32)}"
-          GEMINI_VAL="${GEMINI_API_KEY:-ci-ephemeral-gemini-test-key}"
-          CARTO_VAL="${CARTO_API_KEY:-ci-ephemeral-carto-test-key}"
-          if [ -z "${JWT_SECRET:-}" ]; then
-            echo "::add-mask::$JWT_VAL"
-            echo "::add-mask::$COOKIE_VAL"
-            {
-              echo "JWT_SECRET=$JWT_VAL"
-              echo "COOKIE_SECRET=$COOKIE_VAL"
-              echo "GEMINI_API_KEY=$GEMINI_VAL"
-              echo "CARTO_API_KEY=$CARTO_VAL"
-            } >> "$GITHUB_ENV"
-          fi
+          JWT_VAL="$(openssl rand -hex 32)"
+          COOKIE_VAL="$(openssl rand -hex 32)"
+          GEMINI_VAL="ci-ephemeral-gemini-test-key"
+          CARTO_VAL="ci-ephemeral-carto-test-key"
+          echo "::add-mask::$JWT_VAL"
+          echo "::add-mask::$COOKIE_VAL"
+          {
+            echo "JWT_SECRET=$JWT_VAL"
+          echo "COOKIE_SECRET=$COOKIE_VAL"
+          echo "GEMINI_API_KEY=$GEMINI_VAL"
+          echo "CARTO_API_KEY=$CARTO_VAL"
+          } >> "$GITHUB_ENV"
           mkdir -p data
           cat <<EOF > .env.local
           NODE_ENV=test
@@ -597,40 +549,24 @@ jobs:
         if: steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm exec playwright install-deps chromium
 
-      - name: Check Bitwarden secret availability
-        id: bws-check
-        env:
-          HAS_BWS: ${{ secrets.BWS_ACCESS_TOKEN != '' }}
-        run: echo "available=${HAS_BWS}" >> "$GITHUB_OUTPUT"
-
-      - name: Fetch Secrets from Bitwarden Secrets Manager for E2E
-        if: steps.bws-check.outputs.available == 'true'
-        uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
-        with:
-          access_token: ${{ secrets.BWS_ACCESS_TOKEN }}
-          cloud_region: eu
-          secrets: |
-            8ec04533-36a1-46bb-a181-b51001344d85 > JWT_SECRET
-            df897fa5-0e94-4903-9065-b51001348854 > COOKIE_SECRET
-            3543f07e-e3c3-4f70-86ad-b5100134c747 > GEMINI_API_KEY
-            9403a183-698e-4750-997a-b5100134fd43 > CARTO_API_KEY
-
+      # Ephemeral per-job values only (audit 2026-12-14, A2): CI jobs that
+      # execute pull-request code must not receive production JWT/COOKIE/
+      # GEMINI/CARTO secrets. Vitest defines its own test secrets and no
+      # test/e2e code calls the real Gemini/CARTO APIs.
       - name: Prepare database for E2E
         run: |
-          JWT_VAL="${JWT_SECRET:-$(openssl rand -hex 32)}"
-          COOKIE_VAL="${COOKIE_SECRET:-$(openssl rand -hex 32)}"
-          GEMINI_VAL="${GEMINI_API_KEY:-ci-ephemeral-gemini-test-key}"
-          CARTO_VAL="${CARTO_API_KEY:-ci-ephemeral-carto-test-key}"
-          if [ -z "${JWT_SECRET:-}" ]; then
-            echo "::add-mask::$JWT_VAL"
-            echo "::add-mask::$COOKIE_VAL"
-            {
-              echo "JWT_SECRET=${JWT_VAL}"
-              echo "COOKIE_SECRET=${COOKIE_VAL}"
-              echo "GEMINI_API_KEY=${GEMINI_VAL}"
-              echo "CARTO_API_KEY=${CARTO_VAL}"
-            } >> "$GITHUB_ENV"
-          fi
+          JWT_VAL="$(openssl rand -hex 32)"
+          COOKIE_VAL="$(openssl rand -hex 32)"
+          GEMINI_VAL="ci-ephemeral-gemini-test-key"
+          CARTO_VAL="ci-ephemeral-carto-test-key"
+          echo "::add-mask::$JWT_VAL"
+          echo "::add-mask::$COOKIE_VAL"
+          {
+            echo "JWT_SECRET=${JWT_VAL}"
+          echo "COOKIE_SECRET=${COOKIE_VAL}"
+          echo "GEMINI_API_KEY=${GEMINI_VAL}"
+          echo "CARTO_API_KEY=${CARTO_VAL}"
+          } >> "$GITHUB_ENV"
           mkdir -p data
           cat <<EOF > .env.local
           NODE_ENV=test

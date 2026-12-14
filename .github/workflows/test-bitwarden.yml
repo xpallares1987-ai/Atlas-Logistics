@@ -9,11 +9,11 @@ permissions:
 jobs:
   verify-bws:
     name: Verify Bitwarden Secrets Injection
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
+      # Manual-only diagnostic (workflow_dispatch, requires write access).
+      # Deliberately no checkout: no repository code is present or executed
+      # in the job that receives the real secrets (audit 2026-12-14, A2).
       - name: Fetch Secrets from Bitwarden Secrets Manager
         uses: bitwarden/sm-action@1238aae8fc64b212641190a9227c8a734ab1a793 # v3.0.1
         with:
