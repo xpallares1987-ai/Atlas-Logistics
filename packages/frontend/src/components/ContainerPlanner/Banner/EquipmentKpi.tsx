@@ -69,19 +69,19 @@ export const EquipmentKpi: React.FC<EquipmentKpiProps> = ({
 
         <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800 text-center font-mono text-[11px]">
           <div className="bg-slate-950/60 p-2 rounded-xl">
-            <div className="text-[9px] text-slate-500 uppercase">Volumen</div>
+            <div className="text-[9px] text-slate-400 uppercase">Volumen</div>
             <div className="font-bold text-white">
               {activeContainer.internalVolumeCbm} m³
             </div>
           </div>
           <div className="bg-slate-950/60 p-2 rounded-xl">
-            <div className="text-[9px] text-slate-500 uppercase">Carga Máx</div>
+            <div className="text-[9px] text-slate-400 uppercase">Carga Máx</div>
             <div className="font-bold text-emerald-400">
               {(activeContainer.maxPayloadKg / 1000).toFixed(1)} t
             </div>
           </div>
           <div className="bg-slate-950/60 p-2 rounded-xl">
-            <div className="text-[9px] text-slate-500 uppercase">Tara</div>
+            <div className="text-[9px] text-slate-400 uppercase">Tara</div>
             <div className="font-bold text-slate-300">
               {activeContainer.tareWeightKg} kg
             </div>

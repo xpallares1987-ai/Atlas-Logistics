@@ -125,7 +125,7 @@ export const ResolveIncident: React.FC<ResolveIncidentModalProps> = ({
                 </div>
               ))
             ) : (
-              <p className="text-slate-500 text-xs py-2">
+              <p className="text-slate-400 text-xs py-2">
                 No hay alternativas pre-generadas. Introduce una acción manual
                 abajo.
               </p>

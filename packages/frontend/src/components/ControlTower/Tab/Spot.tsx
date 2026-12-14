@@ -263,12 +263,12 @@ export const Spot: React.FC<ControlTowerSpotTabProps> = ({
             </div>
           </div>
         ) : (
-          <div className="flex flex-col items-center justify-center py-20 text-center text-slate-500">
+          <div className="flex flex-col items-center justify-center py-20 text-center text-slate-400">
             <FileSpreadsheet size={40} className="mb-2 opacity-50" />
             <p className="text-sm">
               Configura los parámetros a la izquierda y pulsa "Calcular Tarifa"
             </p>
-            <p className="text-xs text-slate-600 mt-1">
+            <p className="text-xs text-slate-400 mt-1">
               El motor calculará el desglose exacto de costes, márgenes y huella
               de carbono.
             </p>

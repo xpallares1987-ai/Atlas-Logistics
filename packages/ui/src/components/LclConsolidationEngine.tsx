@@ -510,7 +510,7 @@ export function LclConsolidationEngine({
                     />
                   </Suspense>
                 ) : (
-                  <div className="flex items-center justify-center h-full text-slate-500 font-bold uppercase tracking-widest">
+                  <div className="flex items-center justify-center h-full text-slate-400 font-bold uppercase tracking-widest">
                     Top-Down View Not Implemented
                   </div>
                 )}

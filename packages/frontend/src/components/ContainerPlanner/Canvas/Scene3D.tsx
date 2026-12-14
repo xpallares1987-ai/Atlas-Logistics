@@ -503,10 +503,10 @@ export const Scene3D: React.FC<Scene3DProps> = ({
             className="absolute border border-dashed border-emerald-500/40 w-10 h-16 rounded"
             style={{ top: "calc(50% - 32px)", left: "calc(50% - 20px)" }}
           />
-          <span className="absolute top-1 left-1.5 text-[8px] font-mono text-slate-500">
+          <span className="absolute top-1 left-1.5 text-[8px] font-mono text-slate-400">
             FRONT (Nose)
           </span>
-          <span className="absolute bottom-1 right-1.5 text-[8px] font-mono text-slate-500">
+          <span className="absolute bottom-1 right-1.5 text-[8px] font-mono text-slate-400">
             DOOR
           </span>
 

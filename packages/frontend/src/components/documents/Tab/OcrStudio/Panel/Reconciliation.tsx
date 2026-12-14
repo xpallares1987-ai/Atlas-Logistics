@@ -147,7 +147,7 @@ export const ReconciliationPanel = ({
                   <Copy size={13} />
                 </button>
               </div>
-              <span className="text-[9px] text-slate-500 font-mono">
+              <span className="text-[9px] text-slate-400 font-mono">
                 Evaluado:{" "}
                 {new Date(crossCheckResult.evaluatedAt).toLocaleTimeString()}
               </span>
@@ -237,13 +237,13 @@ export const ReconciliationPanel = ({
       </div>
     ) : (
       <div className="p-12 text-center flex flex-col items-center justify-center gap-3">
-        <div className="p-4 rounded-3xl bg-slate-950 border border-slate-800 text-slate-500">
+        <div className="p-4 rounded-3xl bg-slate-950 border border-slate-800 text-slate-400">
           <Scan size={36} />
         </div>
         <h4 className="text-sm font-bold text-slate-300">
           Esperando extracción de los 4 documentos para validar
         </h4>
-        <p className="text-xs text-slate-500 max-w-md">
+        <p className="text-xs text-slate-400 max-w-md">
           Para emitir el Certificado Pre-Despacho se requiere auditar la Factura
           Comercial, Packing List / VGM y Pedimento / DUA. Selecciona una
           expedición de la base de datos arriba para auditar su expediente

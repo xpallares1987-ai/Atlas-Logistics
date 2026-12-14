@@ -154,7 +154,7 @@ export const DocumentVaultTab: React.FC<DocumentVaultTabProps> = ({
               <tr>
                 <td
                   colSpan={7}
-                  className="p-8 text-center text-slate-500 font-sans"
+                  className="p-8 text-center text-slate-400 font-sans"
                 >
                   No se encontraron documentos en la bóveda con los filtros
                   seleccionados.
@@ -184,14 +184,14 @@ export const DocumentVaultTab: React.FC<DocumentVaultTabProps> = ({
                         </span>
                         <button
                           onClick={() => handleCopy(doc.sha256Hash!)}
-                          className="text-slate-500 hover:text-indigo-400"
+                          className="text-slate-400 hover:text-indigo-400"
                           title="Copiar Hash"
                         >
                           <Copy size={12} />
                         </button>
                       </div>
                     ) : (
-                      <span className="text-slate-600 font-sans">
+                      <span className="text-slate-400 font-sans">
                         Sin calcular
                       </span>
                     )}
@@ -203,7 +203,7 @@ export const DocumentVaultTab: React.FC<DocumentVaultTabProps> = ({
                         <span className="font-semibold">{doc.signedBy}</span>
                       </div>
                     ) : (
-                      <span className="text-slate-500 italic">Pendiente</span>
+                      <span className="text-slate-400 italic">Pendiente</span>
                     )}
                   </td>
                   <td className="p-3.5 font-sans">

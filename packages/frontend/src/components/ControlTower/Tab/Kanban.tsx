@@ -63,7 +63,7 @@ export const Kanban: React.FC<ControlTowerKanbanTabProps> = ({
 
             <div className="flex flex-col gap-2 overflow-y-auto max-h-[600px]">
               {colIncidents.length === 0 ? (
-                <div className="text-center py-8 text-xs text-slate-500">
+                <div className="text-center py-8 text-xs text-slate-400">
                   Sin incidentes
                 </div>
               ) : (
