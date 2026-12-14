@@ -466,10 +466,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
 
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                      <label htmlFor="drayage-drawer-container-id" className="text-[11px] text-slate-400 font-semibold block mb-1">
                         Container ID
                       </label>
                       <input
+                        id="drayage-drawer-container-id"
                         type="text"
                         value={selectedContainer}
                         onChange={(e) => setSelectedContainer(e.target.value)}
@@ -479,10 +480,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
                     </div>
 
                     <div>
-                      <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                      <label htmlFor="drayage-drawer-equipment-type" className="text-[11px] text-slate-400 font-semibold block mb-1">
                         Equipment Size / Type
                       </label>
                       <select
+                        id="drayage-drawer-equipment-type"
                         value={containerType}
                         onChange={(e) => setContainerType(e.target.value)}
                         className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
@@ -502,10 +504,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                    <label htmlFor="drayage-drawer-cargo-weight" className="text-[11px] text-slate-400 font-semibold block mb-1">
                       Gross Cargo Weight (kg)
                     </label>
                     <input
+                      id="drayage-drawer-cargo-weight"
                       type="number"
                       value={cargoWeightKg}
                       onChange={(e) => setCargoWeightKg(Number(e.target.value))}
@@ -548,10 +551,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                    <label htmlFor="drayage-drawer-terminal" className="text-[11px] text-slate-400 font-semibold block mb-1">
                       Port Terminal (Maritime Gate)
                     </label>
                     <select
+                      id="drayage-drawer-terminal"
                       value={selectedTerminalId}
                       onChange={(e) => setSelectedTerminalId(e.target.value)}
                       className="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
@@ -565,10 +569,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                    <label htmlFor="drayage-drawer-delivery-address" className="text-[11px] text-slate-400 font-semibold block mb-1">
                       Consignee / Warehouse Destination
                     </label>
                     <select
+                      id="drayage-drawer-delivery-address"
                       value={selectedDeliveryAddressId}
                       onChange={(e) =>
                         setSelectedDeliveryAddressId(e.target.value)
@@ -653,10 +658,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
 
                 {/* Haulier Assignment */}
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+                  <label htmlFor="drayage-drawer-haulier" className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
                     Assigned Haulier Partner
                   </label>
                   <select
+                    id="drayage-drawer-haulier"
                     value={selectedHaulierId}
                     onChange={(e) => setSelectedHaulierId(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
@@ -673,10 +679,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
                 {/* Appointment Window */}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                    <label htmlFor="drayage-drawer-appointment-start" className="text-[11px] text-slate-400 font-semibold block mb-1">
                       Gate Window Start
                     </label>
                     <input
+                      id="drayage-drawer-appointment-start"
                       type="datetime-local"
                       value={appointmentStart}
                       onChange={(e) => setAppointmentStart(e.target.value)}
@@ -685,10 +692,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                    <label htmlFor="drayage-drawer-appointment-end" className="text-[11px] text-slate-400 font-semibold block mb-1">
                       Gate Window End
                     </label>
                     <input
+                      id="drayage-drawer-appointment-end"
                       type="datetime-local"
                       value={appointmentEnd}
                       onChange={(e) => setAppointmentEnd(e.target.value)}
@@ -699,10 +707,11 @@ export const ShipmentDrayageDrawer: React.FC<ShipmentDrayageDrawerProps> = ({
 
                 {/* Instructions */}
                 <div>
-                  <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                  <label htmlFor="drayage-drawer-notes" className="text-[11px] text-slate-400 font-semibold block mb-1">
                     Gate Access & Driver Notes
                   </label>
                   <textarea
+                    id="drayage-drawer-notes"
                     rows={2}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}

@@ -318,7 +318,7 @@ export default function GlobeTrackerModule() {
           <div>
             <h1 className="text-lg font-black tracking-tight text-white flex items-center gap-2">
               Radar Global 3D & Telemetría AIS de Flota
-              <span className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono font-bold uppercase tracking-widest animate-pulse">
+              <span className="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-full font-mono font-bold uppercase tracking-widest">
                 EN VIVO
               </span>
             </h1>
@@ -334,7 +334,7 @@ export default function GlobeTrackerModule() {
           <div className="flex items-center gap-2">
             <Ship className="w-4 h-4 text-cyan-400" />
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
                 Buques Activos
               </div>
               <div className="font-mono font-bold text-white">42 en Ruta</div>
@@ -343,7 +343,7 @@ export default function GlobeTrackerModule() {
           <div className="flex items-center gap-2">
             <Compass className="w-4 h-4 text-indigo-400" />
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
                 Corredores
               </div>
               <div className="font-mono font-bold text-white">8 Conectados</div>
@@ -352,7 +352,7 @@ export default function GlobeTrackerModule() {
           <div className="flex items-center gap-2">
             <Anchor className="w-4 h-4 text-emerald-400" />
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
                 Puertos Hub
               </div>
               <div className="font-mono font-bold text-white">
@@ -363,7 +363,7 @@ export default function GlobeTrackerModule() {
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-rose-400" />
             <div>
-              <div className="text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+              <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
                 Índice Puntualidad
               </div>
               <div className="font-mono font-bold text-emerald-400">
@@ -451,7 +451,7 @@ export default function GlobeTrackerModule() {
 
               <div className="mt-4 pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <div className="text-[10px] uppercase text-slate-500 font-semibold">
+                  <div className="text-[10px] uppercase text-slate-400 font-semibold">
                     Corredor
                   </div>
                   <div className="font-mono font-bold text-slate-200 mt-0.5">
@@ -459,7 +459,7 @@ export default function GlobeTrackerModule() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase text-slate-500 font-semibold">
+                  <div className="text-[10px] uppercase text-slate-400 font-semibold">
                     Velocidad GPS
                   </div>
                   <div className="font-mono font-bold text-cyan-300 mt-0.5">
@@ -467,7 +467,7 @@ export default function GlobeTrackerModule() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase text-slate-500 font-semibold">
+                  <div className="text-[10px] uppercase text-slate-400 font-semibold">
                     Posición Coords
                   </div>
                   <div className="font-mono text-[11px] text-slate-400 mt-0.5">
@@ -476,7 +476,7 @@ export default function GlobeTrackerModule() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase text-slate-500 font-semibold">
+                  <div className="text-[10px] uppercase text-slate-400 font-semibold">
                     Estimación Llegada
                   </div>
                   <div className="font-mono font-bold text-emerald-400 mt-0.5">
@@ -529,7 +529,7 @@ export default function GlobeTrackerModule() {
                     <div className="text-[11px] text-slate-400 font-mono mt-0.5 truncate">
                       {v.corridor}
                     </div>
-                    <div className="text-[10px] text-slate-500 mt-1 flex items-center gap-2 font-mono">
+                    <div className="text-[10px] text-slate-400 mt-1 flex items-center gap-2 font-mono">
                       <span>{v.speed}</span>
                       <span>•</span>
                       <span

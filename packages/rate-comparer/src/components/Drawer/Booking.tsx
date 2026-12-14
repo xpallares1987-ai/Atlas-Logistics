@@ -156,7 +156,7 @@ export default function BookingDrawer({
               generate the active shipment and Draft Bill of Lading.
             </p>
             <div className="bg-slate-950 border border-slate-800 rounded-xl p-4 w-full text-center mt-4 shadow-inner space-y-2">
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-1">
                 Booking Reference
               </p>
               <p className="text-lg font-mono font-bold text-indigo-400">
@@ -171,7 +171,7 @@ export default function BookingDrawer({
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             {/* Rate Summary */}
             <div className="bg-slate-800/40 border border-slate-700/50 rounded-2xl p-4 shadow-inner">
-              <h3 className="text-xs font-black uppercase tracking-widest text-slate-500 mb-3">
+              <h3 className="text-xs font-black uppercase tracking-widest text-slate-400 mb-3">
                 Selected Route
               </h3>
               <div className="flex items-center gap-3 mb-2">

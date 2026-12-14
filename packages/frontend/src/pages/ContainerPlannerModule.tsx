@@ -223,7 +223,7 @@ export default function ContainerPlannerModule() {
             </span>
             <Button
               onClick={() => planner.handleRunOptimizer()}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-1.5 px-3 rounded-xl flex items-center gap-1"
+              className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs py-1.5 px-3 rounded-xl flex items-center gap-1"
             >
               <RefreshCw size={13} />
               Re-calcular CoG

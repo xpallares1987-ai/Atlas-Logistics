@@ -138,7 +138,7 @@ export const DocumentOcrStudioTab: React.FC<DocumentOcrStudioTabProps> = ({
             <Button
               onClick={() => onAuditShipmentDocuments(selectedShipmentId)}
               disabled={isProcessingOcr}
-              className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-1.5 px-3 rounded-xl ml-1"
+              className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs py-1.5 px-3 rounded-xl ml-1"
             >
               {isProcessingOcr ? "Auditando..." : "Auditar Expedición"}
             </Button>
@@ -274,7 +274,7 @@ export const DocumentOcrStudioTab: React.FC<DocumentOcrStudioTabProps> = ({
                 rows={12}
                 className="w-full bg-slate-950/90 border border-slate-800 text-slate-200 font-mono text-xs rounded-2xl p-4 focus:outline-none focus:border-indigo-500/60 leading-relaxed shadow-inner"
               />
-              <div className="absolute bottom-3 right-4 text-[10px] text-slate-500 font-mono">
+              <div className="absolute bottom-3 right-4 text-[10px] text-slate-400 font-mono">
                 {ocrRawText.length} caracteres
               </div>
             </div>

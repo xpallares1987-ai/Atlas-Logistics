@@ -43,7 +43,7 @@ export const ImdgSegregation: React.FC<ImdgSegregationProps> = ({
       </div>
 
       {optResult.imoSegregation.checks.length === 0 ? (
-        <div className="p-8 text-center text-slate-500 text-xs">
+        <div className="p-8 text-center text-slate-400 text-xs">
           No hay mercancías peligrosas declaradas en este contenedor. Carga
           clasificada como carga general.
         </div>

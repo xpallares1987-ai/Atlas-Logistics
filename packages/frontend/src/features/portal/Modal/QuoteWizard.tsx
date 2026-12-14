@@ -419,7 +419,7 @@ export function QuoteWizardModal({
                   </p>
                   <p className="text-4xl font-black text-indigo-600">
                     ${generatedQuote.price.toLocaleString()}{" "}
-                    <span className="text-lg text-slate-400 font-medium">
+                    <span className="text-lg text-slate-600 font-medium">
                       {generatedQuote.currency}
                     </span>
                   </p>

@@ -119,7 +119,7 @@ export const Manifest: React.FC<ManifestProps> = ({
                 e.stopPropagation();
                 onRemoveItem(item.id);
               }}
-              className="text-slate-500 hover:text-rose-400 p-1"
+              className="text-slate-400 hover:text-rose-400 p-1"
               title="Eliminar Bulto"
             >
               <Trash2 size={13} />
@@ -144,7 +144,7 @@ export const Manifest: React.FC<ManifestProps> = ({
         />
         <div className="grid grid-cols-4 gap-1.5 font-mono text-[10px]">
           <div>
-            <span className="text-slate-500 block">Largo (m)</span>
+            <span className="text-slate-400 block">Largo (m)</span>
             <input
               type="number"
               step="0.1"
@@ -154,7 +154,7 @@ export const Manifest: React.FC<ManifestProps> = ({
             />
           </div>
           <div>
-            <span className="text-slate-500 block">Ancho (m)</span>
+            <span className="text-slate-400 block">Ancho (m)</span>
             <input
               type="number"
               step="0.1"
@@ -164,7 +164,7 @@ export const Manifest: React.FC<ManifestProps> = ({
             />
           </div>
           <div>
-            <span className="text-slate-500 block">Alto (m)</span>
+            <span className="text-slate-400 block">Alto (m)</span>
             <input
               type="number"
               step="0.1"
@@ -174,7 +174,7 @@ export const Manifest: React.FC<ManifestProps> = ({
             />
           </div>
           <div>
-            <span className="text-slate-500 block">Peso (kg)</span>
+            <span className="text-slate-400 block">Peso (kg)</span>
             <input
               type="number"
               step="50"

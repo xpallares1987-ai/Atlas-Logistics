@@ -103,7 +103,7 @@ export const DocumentVerifyTab: React.FC<DocumentVerifyTabProps> = ({
           {verifyResult.document && (
             <div className="grid grid-cols-2 gap-3 text-xs bg-slate-950/70 p-4 rounded-2xl border border-white/5 font-mono">
               <div>
-                <span className="text-[10px] text-slate-500 uppercase">
+                <span className="text-[10px] text-slate-400 uppercase">
                   Documento
                 </span>
                 <div className="font-bold text-white mt-0.5">
@@ -111,7 +111,7 @@ export const DocumentVerifyTab: React.FC<DocumentVerifyTabProps> = ({
                 </div>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 uppercase">
+                <span className="text-[10px] text-slate-400 uppercase">
                   Referencia
                 </span>
                 <div className="font-bold text-indigo-400 mt-0.5">
@@ -120,7 +120,7 @@ export const DocumentVerifyTab: React.FC<DocumentVerifyTabProps> = ({
               </div>
 
               <div className="col-span-2">
-                <span className="text-[10px] text-slate-500 uppercase">
+                <span className="text-[10px] text-slate-400 uppercase">
                   Huella Digital (SHA-256)
                 </span>
                 <div className="text-[11px] text-emerald-400 break-all mt-0.5">
@@ -129,7 +129,7 @@ export const DocumentVerifyTab: React.FC<DocumentVerifyTabProps> = ({
               </div>
 
               <div>
-                <span className="text-[10px] text-slate-500 uppercase">
+                <span className="text-[10px] text-slate-400 uppercase">
                   Firmante Acreditado
                 </span>
                 <div className="font-bold text-white mt-0.5">
@@ -140,7 +140,7 @@ export const DocumentVerifyTab: React.FC<DocumentVerifyTabProps> = ({
                 </div>
               </div>
               <div>
-                <span className="text-[10px] text-slate-500 uppercase">
+                <span className="text-[10px] text-slate-400 uppercase">
                   Certificado PKI
                 </span>
                 <div className="font-bold text-slate-300 mt-0.5">

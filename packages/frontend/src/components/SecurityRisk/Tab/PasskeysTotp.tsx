@@ -47,7 +47,7 @@ const TotpSecurityCard = React.memo(function TotpSecurityCard({
       <div className="text-4xl font-extrabold tracking-widest text-slate-900 dark:text-white font-mono my-2">
         {code.slice(0, 3)} {code.slice(3)}
       </div>
-      <div className="flex items-center justify-center gap-2 text-xs text-slate-500">
+      <div className="flex items-center justify-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         <span>Expira en:</span>
         <span className="font-bold text-indigo-600 dark:text-indigo-400">
           {secondsRemaining}s
@@ -102,7 +102,7 @@ export function PasskeysTotp({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Passkeys & Llaves de Hardware (FIDO2)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Liberación de manifiestos y órdenes críticas con firma
                 biométrica o física
               </p>
@@ -115,10 +115,11 @@ export function PasskeysTotp({
 
         <div className="space-y-4">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-user-email" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Usuario Operativo
             </label>
             <Input
+              id="security-user-email"
               value={userEmail}
               onChange={(e) => setUserEmail(e.target.value)}
               className="w-full text-sm"
@@ -127,20 +128,22 @@ export function PasskeysTotp({
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="security-manifest-id" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                 ID Manifiesto / Orden
               </label>
               <Input
+                id="security-manifest-id"
                 value={manifestId}
                 onChange={(e) => setManifestId(e.target.value)}
                 className="w-full text-sm"
               />
             </div>
             <div>
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+              <label htmlFor="security-device-model" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
                 Dispositivo FIDO2
               </label>
               <select
+                id="security-device-model"
                 value={deviceModel}
                 onChange={(e) => setDeviceModel(e.target.value)}
                 className="w-full text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-800 dark:text-slate-200"
@@ -238,7 +241,7 @@ export function PasskeysTotp({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Autenticación Doble Factor TOTP (RFC 6238)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Compatible con Google Authenticator, Microsoft Authenticator y
                 Yubico
               </p>
@@ -266,11 +269,12 @@ export function PasskeysTotp({
           </div>
 
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-totp-code" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Verificar Código del Dispositivo
             </label>
             <div className="flex gap-2">
               <Input
+                id="security-totp-code"
                 placeholder="000000"
                 maxLength={6}
                 value={totpInputCode}

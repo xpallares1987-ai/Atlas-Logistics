@@ -68,7 +68,7 @@ export const Radar: React.FC<ControlTowerRadarTabProps> = ({
       {/* Incidents Cards List */}
       <div className="grid grid-cols-1 gap-3">
         {filteredIncidents.length === 0 ? (
-          <div className="text-center py-12 text-slate-500 bg-slate-800/20 rounded-xl border border-dashed border-slate-800">
+          <div className="text-center py-12 text-slate-400 bg-slate-800/20 rounded-xl border border-dashed border-slate-800">
             No se encontraron incidencias activas con los filtros seleccionados.
           </div>
         ) : (

@@ -50,7 +50,7 @@ export const Audit: React.FC<ControlTowerAuditTabProps> = ({
           <tbody className="divide-y divide-slate-700/60">
             {auditMatches.length === 0 ? (
               <tr>
-                <td colSpan={8} className="p-8 text-center text-slate-500">
+                <td colSpan={8} className="p-8 text-center text-slate-400">
                   No hay líneas de flete registradas para auditoría.
                 </td>
               </tr>
@@ -121,7 +121,7 @@ export const Audit: React.FC<ControlTowerAuditTabProps> = ({
                           {m.disputeCode || "DISPUTADA"}
                         </span>
                       ) : (
-                        <span className="text-slate-500 text-[11px]">
+                        <span className="text-slate-400 text-[11px]">
                           Aprobado
                         </span>
                       )}

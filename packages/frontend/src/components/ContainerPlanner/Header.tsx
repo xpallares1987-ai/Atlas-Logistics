@@ -93,7 +93,7 @@ export const Header: React.FC<HeaderProps> = ({
         <Button
           onClick={onCertifyStability}
           disabled={isCertifying}
-          className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5"
+          className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs px-4 py-2 rounded-xl shadow-lg shadow-emerald-600/30 flex items-center gap-1.5"
         >
           <ShieldCheck size={15} />
           {isCertifying

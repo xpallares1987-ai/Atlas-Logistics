@@ -16,6 +16,74 @@ import { loginAsAdmin } from "./helpers/auth";
 // 5xx). The axe analysis is therefore skipped in preview mode.
 const isPreview = process.env.PLAYWRIGHT_PREVIEW === "1";
 
+/**
+ * Wait until the page has settled before running axe.
+ *
+ * Routes render behind Suspense/lazy chunks and entrance animations
+ * (framer-motion opacity transitions, animate-pulse chips). Running axe
+ * right after <main> first has text measures transient states: text caught
+ * mid-fade blends toward the background and intermittently fails
+ * color-contrast even when the settled page passes (main CI runs #772/#778
+ * failed this way while the same tree passed in PR CI #777). Settling first
+ * makes the gate deterministic without weakening it: the assertion stays
+ * zero critical/serious WCAG 2.1 AA violations, measured on the settled DOM.
+ */
+async function waitForPageToSettle(page: Page): Promise<void> {
+  // Network quiet first; routes with polling/keep-alive may never reach it,
+  // so a timeout here is not a failure.
+  await page
+    .waitForLoadState("networkidle", { timeout: 15000 })
+    .catch(() => undefined);
+
+  // Then DOM quiet: no mutations for a 750 ms window, hard-capped at 10 s.
+  await page
+    .evaluate(async () => {
+      await new Promise<void>((resolve) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const done = () => {
+          observer.disconnect();
+          resolve();
+        };
+        const arm = () => {
+          if (timer !== undefined) clearTimeout(timer);
+          timer = setTimeout(done, 750);
+        };
+        const observer = new MutationObserver(arm);
+        observer.observe(document.body, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          characterData: true,
+        });
+        arm();
+        setTimeout(done, 10000);
+      });
+    })
+    .catch(() => undefined);
+
+  // Finally, finite CSS/Web Animations (entrance fades) must have finished;
+  // infinite ones (spinners, pulses) are excluded so this cannot hang.
+  await page
+    .evaluate(async () => {
+      const running = document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.effect?.getTiming().iterations !== Infinity,
+        );
+      await Promise.race([
+        Promise.all(
+          running.map((animation) =>
+            animation.finished.catch(() => undefined),
+          ),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 5000)),
+      ]);
+    })
+    .catch(() => undefined);
+}
+
 const ROUTE_GROUPS: Array<{ name: string; routes: string[] }> = [
   {
     name: "Core, Cockpit, Exceptions & Control Tower",
@@ -131,6 +199,10 @@ async function assertRouteRendersCleanly(
     api5xxErrors,
     `HTTP 5xx API response while visiting ${route}: ${api5xxErrors.join("; ")}`,
   ).toEqual([]);
+
+  if (!isPreview) {
+    await waitForPageToSettle(page);
+  }
 
   const axeResults = isPreview
     ? { violations: [] as Array<{ id: string; impact: string | null; help: string; nodes: Array<{ target: string[]; failureSummary?: string }> }> }
