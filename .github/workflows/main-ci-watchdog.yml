@@ -1,0 +1,97 @@
+name: Main CI Watchdog
+
+# Audit 2026-12-14 (A1): the squash merge of PR #262 carried "[skip ci]"
+# inside Dependabot release notes in the commit body, so GitHub silently
+# skipped every push workflow on main (no CI, no Release, no Pages, no
+# images for that SHA). This scheduled check fails loudly if the head of
+# main has no CI/CD Pipeline run, so a silent skip cannot go unnoticed.
+#
+# Design notes / limits:
+# - Uses only the built-in GITHUB_TOKEN (actions: read, contents: read);
+#   no new secrets and no third-party actions.
+# - A run counts if it exists for the head SHA with event "push" (the
+#   normal path) or "workflow_dispatch" (the manual remediation), in any
+#   state except "cancelled" (queued/in-progress runs therefore pass).
+# - Commits whose changed files are entirely inside ci.yml's push
+#   paths-ignore list are expected to have no run and pass. The commit
+#   API lists at most 300 files; a larger docs-only commit cannot be
+#   proven docs-only here and would be reported (known limit).
+# - A skip directive ([skip ci] and friends) in the commit *title* is
+#   treated as intentional and passes. The same directive only in the
+#   *body* (the PR #262 pattern, quoted release notes) still fails:
+#   that is exactly the accident this watchdog exists to catch.
+# - Grace period: heads younger than 2 hours pass, so a just-merged
+#   commit whose run has not been created yet does not false-alarm.
+#   Age uses the committer date; a very old commit pushed to main for
+#   the first time could be reported before its run appears if checked
+#   within the first minutes (known limit, mitigated by the 6h cadence).
+# - Scheduled workflows run only from the default branch, may be
+#   delayed by GitHub under load, and are disabled after 60 days
+#   without repository activity. A failed run notifies the owner via
+#   GitHub's default Actions failure notifications.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: main-ci-watchdog
+  cancel-in-progress: false
+
+jobs:
+  check-main-has-ci:
+    name: Head of main has a CI run
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check CI/CD Pipeline run exists for main head
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          branch_json=$(gh api "repos/$REPO/branches/main")
+          sha=$(printf '%s' "$branch_json" | jq -r '.commit.sha')
+          committed_at=$(printf '%s' "$branch_json" | jq -r '.commit.commit.committer.date')
+          message=$(printf '%s' "$branch_json" | jq -r '.commit.commit.message')
+          title=$(printf '%s' "$message" | head -n 1)
+          echo "main head: $sha (committed $committed_at)"
+          echo "title: $title"
+
+          # Intentional skip declared in the title: not an accident.
+          if printf '%s' "$title" | grep -qiE '\[(skip ci|ci skip|no ci|skip actions|actions skip)\]'; then
+            echo "::notice::Skip directive in commit title; treating as intentional."
+            exit 0
+          fi
+
+          # Docs/meta-only commit: ci.yml push paths-ignore means no run
+          # is expected. Keep this list in sync with ci.yml.
+          files=$(gh api "repos/$REPO/commits/$sha" --jq '.files[].filename')
+          if [ -n "$files" ]; then
+            code=$(printf '%s\n' "$files" | grep -vE '^(docs/|LICENSE$|[^/]*\.md$|\.github/workflows/(wiki-sync|cache-clean|dependency-review|scorecard|stale|release|label|db-push|dependabot|test-bitwarden)\.yml$)' | head -n 1 || true)
+            if [ -z "$code" ]; then
+              echo "::notice::Head commit only touches paths-ignore files; no CI run expected."
+              exit 0
+            fi
+          fi
+
+          runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$sha&per_page=50" \
+            --jq '[.workflow_runs[] | select((.event == "push" or .event == "workflow_dispatch") and .status != "cancelled")] | length')
+          if [ "$runs" -gt 0 ]; then
+            echo "OK: $runs CI/CD Pipeline run(s) found for $sha."
+            exit 0
+          fi
+
+          age_seconds=$(( $(date -u +%s) - $(date -u -d "$committed_at" +%s) ))
+          if [ "$age_seconds" -lt 7200 ]; then
+            echo "::notice::No CI run yet, but head is only ${age_seconds}s old (grace period 2h)."
+            exit 0
+          fi
+
+          echo "::error::main head $sha has no CI/CD Pipeline run (push or workflow_dispatch) and is ${age_seconds}s old. A [skip ci] directive in the commit body or a skipped push workflow is the likely cause (audit 2026-12-14, A1). Remediation: run the CI/CD Pipeline manually (workflow_dispatch) on main, then check Release/Pages/images for this SHA."
+          exit 1
