@@ -90,7 +90,7 @@ export const SnapshotsPanel = ({
           </div>
         </div>
       ) : (
-        <p className="text-[11px] text-slate-500 italic">
+        <p className="text-[11px] text-slate-400 italic">
           Haz clic para cargar y extraer factura comercial.
         </p>
       )}
@@ -150,7 +150,7 @@ export const SnapshotsPanel = ({
           </div>
         </div>
       ) : (
-        <p className="text-[11px] text-slate-500 italic">
+        <p className="text-[11px] text-slate-400 italic">
           Haz clic para cargar y extraer lista de empaque.
         </p>
       )}
@@ -211,7 +211,7 @@ export const SnapshotsPanel = ({
           </div>
         </div>
       ) : (
-        <p className="text-[11px] text-slate-500 italic">
+        <p className="text-[11px] text-slate-400 italic">
           Haz clic para cargar y extraer B/L o e-CMR.
         </p>
       )}
@@ -273,7 +273,7 @@ export const SnapshotsPanel = ({
           </div>
         </div>
       ) : (
-        <p className="text-[11px] text-slate-500 italic">
+        <p className="text-[11px] text-slate-400 italic">
           Haz clic para cargar y extraer pedimento oficial.
         </p>
       )}

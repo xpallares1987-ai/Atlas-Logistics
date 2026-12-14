@@ -51,7 +51,7 @@ export const DocumentStudioTab: React.FC<DocumentStudioTabProps> = ({
                 <span className="p-2 rounded-xl bg-slate-950/60 border border-white/5">
                   {getTypeIcon(tpl.type)}
                 </span>
-                <span className="text-[10px] font-mono uppercase text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20">
+                <span className="text-[10px] font-mono uppercase text-indigo-300 bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20">
                   {tpl.domain}
                 </span>
               </div>
@@ -99,7 +99,7 @@ export const DocumentStudioTab: React.FC<DocumentStudioTabProps> = ({
               aria-label="Referencia Oficial"
               value={docReference}
               onChange={(e) => onDocReferenceChange(e.target.value)}
-              className="bg-slate-950 border-slate-800 font-mono text-xs w-48"
+              className="bg-slate-950 border-slate-800 font-mono text-xs text-slate-200 w-48"
             />
           </div>
         </div>

@@ -80,7 +80,7 @@ export function ShipmentTracker({ shipment }: ShipmentTrackerProps) {
         {/* Detailed Events Timeline */}
         {shipment.events && shipment.events.length > 0 && (
           <div className="mt-6 pt-4 border-t border-slate-200">
-            <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4">
+            <h4 className="text-xs font-bold text-slate-600 uppercase tracking-wider mb-4">
               Milestones
             </h4>
             <div className="space-y-4">

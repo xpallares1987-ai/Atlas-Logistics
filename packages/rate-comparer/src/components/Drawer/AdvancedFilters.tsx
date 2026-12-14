@@ -121,7 +121,7 @@ export default function AdvancedFiltersDrawer({
               <h3 className="font-semibold text-slate-200">
                 Direct Routes Only
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-400">
                 Show only direct sailings (no transshipment)
               </p>
             </div>

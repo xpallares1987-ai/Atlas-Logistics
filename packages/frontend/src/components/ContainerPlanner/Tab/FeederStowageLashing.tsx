@@ -366,7 +366,7 @@ export default function FeederStowageLashing() {
               </label>
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-slate-400">
                     Nivel 88 (Superior)
                   </span>
                   <input
@@ -377,7 +377,7 @@ export default function FeederStowageLashing() {
                   />
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-500">Nivel 86</span>
+                  <span className="text-[10px] text-slate-400">Nivel 86</span>
                   <input
                     type="number"
                     value={tier3Weight}
@@ -386,7 +386,7 @@ export default function FeederStowageLashing() {
                   />
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-500">Nivel 84</span>
+                  <span className="text-[10px] text-slate-400">Nivel 84</span>
                   <input
                     type="number"
                     value={tier2Weight}
@@ -395,7 +395,7 @@ export default function FeederStowageLashing() {
                   />
                 </div>
                 <div>
-                  <span className="text-[10px] text-slate-500">
+                  <span className="text-[10px] text-slate-400">
                     Nivel 82 (Inferior / Deck)
                   </span>
                   <input
@@ -463,7 +463,7 @@ export default function FeederStowageLashing() {
                     {auditResult.transverseAccelerationG}{" "}
                     <span className="text-xs text-slate-400">g</span>
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">
+                  <div className="text-[10px] text-slate-400 mt-0.5">
                     Tr: {auditResult.calculatedRollPeriodSeconds} s
                   </div>
                 </div>
@@ -510,7 +510,7 @@ export default function FeederStowageLashing() {
               <p className="font-medium text-slate-300">
                 Sin Simulación de Trincaje Activa
               </p>
-              <p className="text-slate-500 mt-1 max-w-sm">
+              <p className="text-slate-400 mt-1 max-w-sm">
                 Pulse &apos;Calcular Trincaje Conforme&apos; para ejecutar el
                 motor de cálculo de esfuerzos dinámicos según el Código CSS de
                 la OMI.

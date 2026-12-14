@@ -34,7 +34,7 @@ export default function App() {
         </div>
 
         <nav className="flex-1 px-4 py-6 space-y-2">
-          <div className="px-3 py-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">
+          <div className="px-3 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
             {t("main_menu")}
           </div>
           <button

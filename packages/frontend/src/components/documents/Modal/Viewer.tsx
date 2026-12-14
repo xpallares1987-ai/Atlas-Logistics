@@ -73,7 +73,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                     className="w-full h-full border-none"
                   />
                 ) : (
-                  <div className="text-slate-500 text-xs">
+                  <div className="text-slate-400 text-xs">
                     Cargando previsualizador PDF...
                   </div>
                 )}
@@ -108,7 +108,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                         <div className="font-bold text-white">
                           {doc.signedBy}
                         </div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[10px] text-slate-400">
                           {doc.signerTitle}
                         </div>
                         <div className="text-[9px] font-mono text-emerald-400 mt-1">
@@ -192,7 +192,7 @@ export const DocumentViewerModal: React.FC<DocumentViewerModalProps> = ({
                       <Button
                         onClick={onSignDocument}
                         disabled={isSigning}
-                        className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-xs mt-1"
+                        className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold py-2.5 rounded-2xl shadow-lg shadow-emerald-600/30 flex items-center justify-center gap-2 text-xs mt-1"
                       >
                         <Lock size={14} />
                         {isSigning ? "Firmando..." : "Firmar & Estampar Sello"}

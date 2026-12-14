@@ -443,9 +443,9 @@ export default function InvoicingModule() {
 
             <div className="flex-1 overflow-y-auto p-2">
               {isLoading ? (
-                <div className="text-center p-8 text-slate-500">Loading...</div>
+                <div className="text-center p-8 text-slate-400">Loading...</div>
               ) : filteredInvoices.length === 0 ? (
-                <div className="text-center p-8 text-slate-500 flex flex-col items-center">
+                <div className="text-center p-8 text-slate-400 flex flex-col items-center">
                   <Receipt className="w-8 h-8 opacity-50 mb-2" />
                   <p>No invoices found</p>
                 </div>
@@ -517,7 +517,7 @@ export default function InvoicingModule() {
           {/* Right Pane: Invoice Preview */}
           <div className="w-full lg:w-2/3 bg-slate-900/50 backdrop-blur-2xl border border-white/10 rounded-3xl overflow-hidden shadow-2xl flex flex-col relative min-h-[600px] lg:min-h-0">
             {!selectedInvoice ? (
-              <div className="flex-1 flex flex-col items-center justify-center text-slate-500">
+              <div className="flex-1 flex flex-col items-center justify-center text-slate-400">
                 <FileText className="w-16 h-16 opacity-20 mb-4" />
                 <p>Select an invoice to preview</p>
               </div>
@@ -605,7 +605,7 @@ export default function InvoicingModule() {
                     initial={false}
                     animate={{ opacity: 1, y: 0 }}
                     key={selectedInvoice.id}
-                    className="bg-white w-full max-w-[800px] min-h-[1056px] shadow-2xl rounded-sm p-6 md:p-12 text-slate-800 relative"
+                    className="bg-white w-full max-w-[800px] min-h-[1056px] shadow-2xl rounded-sm p-6 md:p-12 text-slate-200 relative"
                   >
                     {selectedInvoice.status === "Paid" && (
                       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-10 pointer-events-none rotate-[-30deg]">
@@ -625,13 +625,13 @@ export default function InvoicingModule() {
                     {/* Header */}
                     <div className="flex flex-col sm:flex-row justify-between items-start mb-16 gap-6">
                       <div>
-                        <div className="flex items-center gap-2 text-indigo-600 mb-4">
+                        <div className="flex items-center gap-2 text-indigo-400 mb-4">
                           <GlobeIcon className="w-8 h-8 shrink-0" />
                           <span className="text-xl sm:text-2xl font-black tracking-tighter">
                             ATLAS LOGISTICS
                           </span>
                         </div>
-                        <p className="text-slate-500 text-sm">
+                        <p className="text-slate-400 text-sm">
                           123 Maritime Blvd.
                           <br />
                           Rotterdam, 3011 AL
@@ -640,13 +640,13 @@ export default function InvoicingModule() {
                         </p>
                       </div>
                       <div className="text-right">
-                        <h2 className="text-4xl font-black text-slate-600 tracking-widest uppercase">
+                        <h2 className="text-4xl font-black text-slate-400 tracking-widest uppercase">
                           Invoice
                         </h2>
-                        <p className="text-slate-900 font-bold mt-2">
+                        <p className="text-slate-100 font-bold mt-2">
                           {selectedInvoice.invoiceNumber}
                         </p>
-                        <p className="text-slate-500 text-sm">
+                        <p className="text-slate-400 text-sm">
                           Issued: {new Date().toLocaleDateString()}
                         </p>
                       </div>
@@ -658,10 +658,10 @@ export default function InvoicingModule() {
                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
                           Billed To
                         </p>
-                        <p className="text-lg font-bold text-slate-900">
+                        <p className="text-lg font-bold text-slate-100">
                           {selectedInvoice.party || "Unknown Client"}
                         </p>
-                        <p className="text-slate-500 text-sm">
+                        <p className="text-slate-400 text-sm">
                           Client ID:{" "}
                           {selectedInvoice.partyId?.substring(0, 8) || "N/A"}
                         </p>
@@ -670,13 +670,13 @@ export default function InvoicingModule() {
                         <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">
                           Details
                         </p>
-                        <p className="text-sm font-medium text-slate-700">
+                        <p className="text-sm font-medium text-slate-300">
                           Type:{" "}
                           <span className="font-bold">
                             {selectedInvoice.type}
                           </span>
                         </p>
-                        <p className="text-sm font-medium text-slate-700">
+                        <p className="text-sm font-medium text-slate-300">
                           Due Date:{" "}
                           <span className="font-bold">
                             {new Date(
@@ -685,9 +685,9 @@ export default function InvoicingModule() {
                           </span>
                         </p>
                         {selectedInvoice.shipmentId && (
-                          <p className="text-sm font-medium text-slate-700">
+                          <p className="text-sm font-medium text-slate-300">
                             Shipment Ref:{" "}
-                            <span className="font-bold text-indigo-600">
+                            <span className="font-bold text-indigo-400">
                               {selectedInvoice.shipmentId.substring(0, 8)}
                             </span>
                           </p>
@@ -698,17 +698,17 @@ export default function InvoicingModule() {
                     {/* Line Items */}
                     <Table className="mb-12">
                       <TableHeader>
-                        <TableRow className="border-b-2 border-slate-900">
-                          <TableHead className="text-left py-3 font-bold text-slate-900">
+                        <TableRow className="border-b-2 border-slate-700">
+                          <TableHead className="text-left py-3 font-bold text-slate-100">
                             Description
                           </TableHead>
-                          <TableHead className="text-center py-3 font-bold text-slate-900">
+                          <TableHead className="text-center py-3 font-bold text-slate-100">
                             Qty
                           </TableHead>
-                          <TableHead className="text-right py-3 font-bold text-slate-900">
+                          <TableHead className="text-right py-3 font-bold text-slate-100">
                             Unit Price
                           </TableHead>
-                          <TableHead className="text-right py-3 font-bold text-slate-900">
+                          <TableHead className="text-right py-3 font-bold text-slate-100">
                             Amount
                           </TableHead>
                         </TableRow>
@@ -720,20 +720,20 @@ export default function InvoicingModule() {
                             (item, index: number) => (
                               <TableRow key={index} className="border-0">
                                 <TableCell className="py-4">
-                                  <p className="font-bold text-slate-900">
+                                  <p className="font-bold text-slate-100">
                                     {item.description}
                                   </p>
                                 </TableCell>
-                                <TableCell className="text-center py-4 text-slate-700">
+                                <TableCell className="text-center py-4 text-slate-300">
                                   {item.quantity}
                                 </TableCell>
-                                <TableCell className="text-right py-4 text-slate-700">
+                                <TableCell className="text-right py-4 text-slate-300">
                                   {new Intl.NumberFormat("en-US", {
                                     style: "currency",
                                     currency: selectedInvoice.currency,
                                   }).format(Number(item.unitPrice) || 0)}
                                 </TableCell>
-                                <TableCell className="text-right py-4 font-bold text-slate-900">
+                                <TableCell className="text-right py-4 font-bold text-slate-100">
                                   {new Intl.NumberFormat("en-US", {
                                     style: "currency",
                                     currency: selectedInvoice.currency,
@@ -746,7 +746,7 @@ export default function InvoicingModule() {
                           <TableRow className="border-0">
                             <TableCell
                               colSpan={4}
-                              className="py-8 text-center text-slate-500"
+                              className="py-8 text-center text-slate-400"
                             >
                               No line items found.
                             </TableCell>
@@ -758,7 +758,7 @@ export default function InvoicingModule() {
                     {/* Totals */}
                     <div className="flex justify-end">
                       <div className="w-72">
-                        <div className="flex justify-between py-2 text-slate-600">
+                        <div className="flex justify-between py-2 text-slate-400">
                           <span>Subtotal</span>
                           <span>
                             {new Intl.NumberFormat("en-US", {
@@ -767,7 +767,7 @@ export default function InvoicingModule() {
                             }).format(selectedInvoice.amount)}
                           </span>
                         </div>
-                        <div className="flex justify-between py-2 text-slate-600">
+                        <div className="flex justify-between py-2 text-slate-400">
                           <span>Tax (0%)</span>
                           <span>
                             {new Intl.NumberFormat("en-US", {
@@ -776,7 +776,7 @@ export default function InvoicingModule() {
                             }).format(0)}
                           </span>
                         </div>
-                        <div className="flex justify-between py-4 border-t-2 border-slate-900 text-xl font-black text-slate-900">
+                        <div className="flex justify-between py-4 border-t-2 border-slate-700 text-xl font-black text-slate-100">
                           <span>Total Due</span>
                           <span>
                             {new Intl.NumberFormat("en-US", {
@@ -790,17 +790,17 @@ export default function InvoicingModule() {
 
                     {/* Footer */}
                     <div className="absolute bottom-12 left-12 right-12 pt-8 border-t border-slate-200 text-center">
-                      <p className="text-sm text-slate-600 font-medium">
+                      <p className="text-sm text-slate-400 font-medium">
                         Thank you for your business.
                       </p>
-                      <p className="text-xs text-slate-600 mt-1">
+                      <p className="text-xs text-slate-400 mt-1">
                         Payment is due within 30 days. Please include the
                         invoice number on your check or wire transfer.
                       </p>
                       <button
                         type="button"
                         onClick={() => downloadPdf(selectedInvoice)}
-                        className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-700 hover:text-indigo-900 underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
+                        className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200 underline underline-offset-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded"
                       >
                         Download Official PDF
                       </button>

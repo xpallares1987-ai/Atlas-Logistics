@@ -369,11 +369,12 @@ export default function DrayageHaulageModule() {
 
               {/* Origin Terminal */}
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1.5">
+                <label htmlFor="drayage-origin-terminal" className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1.5">
                   <Anchor size={14} className="text-indigo-400" />
                   Origin Maritime Gate / Terminal
                 </label>
                 <select
+                  id="drayage-origin-terminal"
                   value={selectedTerminalId}
                   onChange={(e) => setSelectedTerminalId(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
@@ -388,11 +389,12 @@ export default function DrayageHaulageModule() {
 
               {/* Destination Facility */}
               <div>
-                <label className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1.5">
+                <label htmlFor="drayage-delivery-facility" className="text-xs font-bold uppercase tracking-wider text-slate-400 block mb-1.5 flex items-center gap-1.5">
                   <Building size={14} className="text-emerald-400" />
                   Delivery Facility / Consignee
                 </label>
                 <select
+                  id="drayage-delivery-facility"
                   value={selectedDeliveryId}
                   onChange={(e) => setSelectedDeliveryId(e.target.value)}
                   className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500"
@@ -408,10 +410,11 @@ export default function DrayageHaulageModule() {
               {/* Container Specs */}
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                  <label htmlFor="drayage-container-number" className="text-[11px] text-slate-400 font-semibold block mb-1">
                     Container Number
                   </label>
                   <input
+                    id="drayage-container-number"
                     type="text"
                     value={containerNumber}
                     onChange={(e) => setContainerNumber(e.target.value)}
@@ -420,10 +423,11 @@ export default function DrayageHaulageModule() {
                 </div>
 
                 <div>
-                  <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                  <label htmlFor="drayage-container-type" className="text-[11px] text-slate-400 font-semibold block mb-1">
                     Equipment Size / Type
                   </label>
                   <select
+                    id="drayage-container-type"
                     value={containerType}
                     onChange={(e) => setContainerType(e.target.value)}
                     className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"
@@ -441,10 +445,11 @@ export default function DrayageHaulageModule() {
               </div>
 
               <div>
-                <label className="text-[11px] text-slate-400 font-semibold block mb-1">
+                <label htmlFor="drayage-cargo-weight" className="text-[11px] text-slate-400 font-semibold block mb-1">
                   Gross Cargo Weight (kg)
                 </label>
                 <input
+                  id="drayage-cargo-weight"
                   type="number"
                   value={cargoWeightKg}
                   onChange={(e) => setCargoWeightKg(Number(e.target.value))}
@@ -562,10 +567,11 @@ export default function DrayageHaulageModule() {
                 {/* Dispatch Haulier Selector & Trigger */}
                 <div className="pt-2 border-t border-slate-800 space-y-3">
                   <div>
-                    <label className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block mb-1">
+                    <label htmlFor="drayage-assign-haulier" className="text-[11px] text-slate-400 font-bold uppercase tracking-wider block mb-1">
                       Assign Haulier Partner
                     </label>
                     <select
+                      id="drayage-assign-haulier"
                       value={selectedHaulierId}
                       onChange={(e) => setSelectedHaulierId(e.target.value)}
                       className="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500"

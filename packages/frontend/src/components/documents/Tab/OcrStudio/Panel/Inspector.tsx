@@ -87,7 +87,7 @@ export const InspectorPanel = ({
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5">
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Factura
                 </div>
                 <div className="font-mono font-bold text-white">
@@ -95,7 +95,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Fecha
                 </div>
                 <div className="font-mono text-slate-300">
@@ -103,7 +103,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div className="col-span-2">
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Vendedor (Exportador)
                 </div>
                 <div className="font-semibold text-slate-200">
@@ -111,7 +111,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div className="col-span-2">
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Comprador (Importador)
                 </div>
                 <div className="font-semibold text-slate-200">
@@ -122,13 +122,13 @@ export const InspectorPanel = ({
 
             <div className="grid grid-cols-3 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5 text-center">
               <div>
-                <div className="text-[10px] text-slate-500">Incoterm</div>
+                <div className="text-[10px] text-slate-400">Incoterm</div>
                 <div className="font-bold text-indigo-400">
                   {extractedInvoice.incoterm}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500">Flete + Seguro</div>
+                <div className="text-[10px] text-slate-400">Flete + Seguro</div>
                 <div className="font-bold text-slate-300">
                   $
                   {(
@@ -137,7 +137,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500">Total CIF USD</div>
+                <div className="text-[10px] text-slate-400">Total CIF USD</div>
                 <div className="font-bold text-emerald-400">
                   ${extractedInvoice.totalCifUsd.toLocaleString()}
                 </div>
@@ -145,7 +145,7 @@ export const InspectorPanel = ({
             </div>
 
             <div className="bg-slate-950/70 p-3 rounded-2xl border border-white/5">
-              <div className="text-[10px] text-slate-500 uppercase mb-1">
+              <div className="text-[10px] text-slate-400 uppercase mb-1">
                 Partidas Arancelarias ({extractedInvoice.lineItems.length}
                 ):
               </div>
@@ -170,7 +170,7 @@ export const InspectorPanel = ({
             </div>
           </div>
         ) : (
-          <div className="p-8 text-center text-slate-500 text-xs italic">
+          <div className="p-8 text-center text-slate-400 text-xs italic">
             No se ha extraído la Factura Comercial aún. Haz clic en "Ejecutar
             Extracción OCR".
           </div>
@@ -181,7 +181,7 @@ export const InspectorPanel = ({
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5">
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Packing List
                 </div>
                 <div className="font-mono font-bold text-white">
@@ -189,7 +189,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Ref. Factura
                 </div>
                 <div className="font-mono text-indigo-400">
@@ -200,20 +200,20 @@ export const InspectorPanel = ({
 
             <div className="grid grid-cols-3 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5 text-center">
               <div>
-                <div className="text-[10px] text-slate-500">Total Bultos</div>
+                <div className="text-[10px] text-slate-400">Total Bultos</div>
                 <div className="font-bold text-white">
                   {extractedPackingList.totalPackages}{" "}
                   {extractedPackingList.packageType}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500">Peso Bruto</div>
+                <div className="text-[10px] text-slate-400">Peso Bruto</div>
                 <div className="font-bold text-emerald-400">
                   {extractedPackingList.grossWeightKg.toLocaleString()} kg
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500">Volumen Total</div>
+                <div className="text-[10px] text-slate-400">Volumen Total</div>
                 <div className="font-bold text-indigo-400">
                   {extractedPackingList.totalCbm} m³
                 </div>
@@ -222,7 +222,7 @@ export const InspectorPanel = ({
 
             <div className="grid grid-cols-2 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5">
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Contenedor
                 </div>
                 <div className="font-mono text-cyan-400 font-bold">
@@ -230,7 +230,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Precinto ISO 17712
                 </div>
                 <div className="font-mono text-amber-400 font-bold">
@@ -240,7 +240,7 @@ export const InspectorPanel = ({
             </div>
           </div>
         ) : (
-          <div className="p-8 text-center text-slate-500 text-xs italic">
+          <div className="p-8 text-center text-slate-400 text-xs italic">
             No se ha extraído el Packing List aún. Haz clic en "Ejecutar
             Extracción OCR".
           </div>
@@ -251,7 +251,7 @@ export const InspectorPanel = ({
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5">
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Documento / Tipo
                 </div>
                 <div className="font-mono font-bold text-white">
@@ -260,7 +260,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Transportista
                 </div>
                 <div className="font-semibold text-slate-200">
@@ -268,7 +268,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div className="col-span-2">
-                <div className="text-[10px] text-slate-500 uppercase">Ruta</div>
+                <div className="text-[10px] text-slate-400 uppercase">Ruta</div>
                 <div className="text-slate-300">
                   {extractedTransport.originPortOrHub} →{" "}
                   {extractedTransport.destinationPortOrHub}
@@ -278,7 +278,7 @@ export const InspectorPanel = ({
 
             <div className="grid grid-cols-3 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5 text-center">
               <div>
-                <div className="text-[10px] text-slate-500">
+                <div className="text-[10px] text-slate-400">
                   Vehículo / Buque
                 </div>
                 <div className="font-bold text-white">
@@ -286,13 +286,13 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500">Viaje / Placa</div>
+                <div className="text-[10px] text-slate-400">Viaje / Placa</div>
                 <div className="font-bold text-indigo-400">
                   {extractedTransport.voyageOrPlateNumber}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500">Peso Declarado</div>
+                <div className="text-[10px] text-slate-400">Peso Declarado</div>
                 <div className="font-bold text-emerald-400">
                   {extractedTransport.declaredGrossWeightKg.toLocaleString()} kg
                 </div>
@@ -301,7 +301,7 @@ export const InspectorPanel = ({
 
             <div className="grid grid-cols-2 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5">
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Contenedor
                 </div>
                 <div className="font-mono text-cyan-400 font-bold">
@@ -309,7 +309,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Precinto de Seguridad
                 </div>
                 <div className="font-mono text-amber-400 font-bold">
@@ -319,7 +319,7 @@ export const InspectorPanel = ({
             </div>
           </div>
         ) : (
-          <div className="p-8 text-center text-slate-500 text-xs italic">
+          <div className="p-8 text-center text-slate-400 text-xs italic">
             No se ha extraído el Documento de Transporte aún. Haz clic en
             "Ejecutar Extracción OCR".
           </div>
@@ -330,7 +330,7 @@ export const InspectorPanel = ({
           <div className="space-y-3 text-xs">
             <div className="grid grid-cols-2 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5">
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Pedimento Aduanal
                 </div>
                 <div className="font-mono font-bold text-white">
@@ -338,7 +338,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Patente / Aduana
                 </div>
                 <div className="font-mono text-slate-300">
@@ -347,7 +347,7 @@ export const InspectorPanel = ({
                 </div>
               </div>
               <div className="col-span-2">
-                <div className="text-[10px] text-slate-500 uppercase">
+                <div className="text-[10px] text-slate-400 uppercase">
                   Importador
                 </div>
                 <div className="font-semibold text-slate-200">
@@ -359,19 +359,19 @@ export const InspectorPanel = ({
 
             <div className="grid grid-cols-3 gap-2 bg-slate-950/70 p-3 rounded-2xl border border-white/5 text-center">
               <div>
-                <div className="text-[10px] text-slate-500">Régimen</div>
+                <div className="text-[10px] text-slate-400">Régimen</div>
                 <div className="font-bold text-white">
                   {extractedDeclaration.regimenType}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500">Partida HS</div>
+                <div className="text-[10px] text-slate-400">Partida HS</div>
                 <div className="font-mono font-bold text-indigo-400">
                   {extractedDeclaration.primaryHsCode}
                 </div>
               </div>
               <div>
-                <div className="text-[10px] text-slate-500">Valor Aduana</div>
+                <div className="text-[10px] text-slate-400">Valor Aduana</div>
                 <div className="font-bold text-amber-400">
                   $
                   {extractedDeclaration.declaredCustomsValueUsd.toLocaleString()}{" "}
@@ -395,7 +395,7 @@ export const InspectorPanel = ({
             </div>
           </div>
         ) : (
-          <div className="p-8 text-center text-slate-500 text-xs italic">
+          <div className="p-8 text-center text-slate-400 text-xs italic">
             No se ha extraído el Pedimento aún. Haz clic en "Ejecutar Extracción
             OCR".
           </div>
@@ -408,7 +408,7 @@ export const InspectorPanel = ({
         disabled={
           !extractedInvoice || !extractedPackingList || !extractedDeclaration
         }
-        className="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs py-2 px-4 rounded-xl shadow-lg shadow-emerald-600/20 flex items-center gap-2"
+        className="bg-emerald-700 hover:bg-emerald-600 text-white font-bold text-xs py-2 px-4 rounded-xl shadow-lg shadow-emerald-600/20 flex items-center gap-2"
       >
         <ShieldCheck size={14} />
         Conciliar con Validación Tripartita

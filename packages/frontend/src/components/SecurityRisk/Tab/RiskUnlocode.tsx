@@ -53,7 +53,7 @@ export function RiskUnlocode({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Calculador de Riesgo de Ruta Multimodal (1–100)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Ponderación en tiempo real de meteorología, geopolítica, puertos
                 y SLA
               </p>
@@ -68,10 +68,11 @@ export function RiskUnlocode({
 
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-origin-port" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Puerto Origen (UN/LOCODE)
             </label>
             <select
+              id="security-origin-port"
               value={originPort}
               onChange={(e) => setOriginPort(e.target.value)}
               className="w-full text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-800 dark:text-slate-200"
@@ -84,10 +85,11 @@ export function RiskUnlocode({
             </select>
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-destination-port" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Puerto Destino (UN/LOCODE)
             </label>
             <select
+              id="security-destination-port"
               value={destinationPort}
               onChange={(e) => setDestinationPort(e.target.value)}
               className="w-full text-sm rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-800 dark:text-slate-200"
@@ -103,10 +105,11 @@ export function RiskUnlocode({
 
         <div className="grid grid-cols-3 gap-3">
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-transport-type" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Modo
             </label>
             <select
+              id="security-transport-type"
               value={transportType}
               onChange={(e) => setTransportType(e.target.value)}
               className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-800 dark:text-slate-200"
@@ -118,10 +121,11 @@ export function RiskUnlocode({
             </select>
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-shipment-status" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Estado
             </label>
             <select
+              id="security-shipment-status"
               value={shipmentStatus}
               onChange={(e) => setShipmentStatus(e.target.value)}
               className="w-full text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 p-2 text-slate-800 dark:text-slate-200"
@@ -132,10 +136,11 @@ export function RiskUnlocode({
             </select>
           </div>
           <div>
-            <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
+            <label htmlFor="security-predicted-delay" className="text-xs font-semibold text-slate-700 dark:text-slate-300 block mb-1">
               Retraso Estimado
             </label>
             <Input
+              id="security-predicted-delay"
               type="number"
               value={predictedDelay}
               onChange={(e) => setPredictedDelay(Number(e.target.value))}
@@ -164,7 +169,7 @@ export function RiskUnlocode({
         {/* Breakdown Bars */}
         <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
           <div className="flex justify-between items-center">
-            <span className="text-slate-500">
+            <span className="text-slate-500 dark:text-slate-400">
               Riesgo Meteorológico (Tifones / Oleaje):
             </span>
             <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -179,7 +184,7 @@ export function RiskUnlocode({
           </div>
 
           <div className="flex justify-between items-center pt-1">
-            <span className="text-slate-500">
+            <span className="text-slate-500 dark:text-slate-400">
               Riesgo Geopolítico (Mar Rojo / Aranceles):
             </span>
             <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -194,7 +199,7 @@ export function RiskUnlocode({
           </div>
 
           <div className="flex justify-between items-center pt-1">
-            <span className="text-slate-500">
+            <span className="text-slate-500 dark:text-slate-400">
               Congestión de Terminal / Huelgas Portuarias:
             </span>
             <span className="font-bold text-slate-800 dark:text-slate-200">
@@ -240,7 +245,7 @@ export function RiskUnlocode({
               <h3 className="text-lg font-bold text-slate-900 dark:text-white">
                 Buscador UN/LOCODE (Prefix Trie + LRU Cache)
               </h3>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 Indexación en memoria con poda de candidatos a velocidad
                 sub-milisegundo
               </p>
@@ -255,6 +260,7 @@ export function RiskUnlocode({
               className="absolute left-3 top-3 text-slate-400"
             />
             <Input
+              aria-label="Buscar UN/LOCODE por código o ciudad"
               placeholder="Buscar por código (ESBCN) o ciudad (Barcelona)..."
               value={unlocodeQuery}
               onChange={(e) =>
@@ -265,6 +271,7 @@ export function RiskUnlocode({
           </div>
           <div>
             <Input
+              aria-label="País del UN/LOCODE"
               placeholder="País (ES, US...)"
               maxLength={2}
               value={unlocodeCountry}
@@ -321,7 +328,7 @@ export function RiskUnlocode({
                   </span>
                   <span className="text-slate-400">({loc.country})</span>
                 </div>
-                <div className="text-[11px] text-slate-500 mt-0.5">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   Coords: {loc.coordinates || "N/A"} | Funciones:{" "}
                   {loc.function || "Multimodal"}
                 </div>

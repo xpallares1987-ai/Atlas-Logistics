@@ -86,7 +86,7 @@ export const Customs: React.FC<ControlTowerCustomsTabProps> = ({
           <tbody className="divide-y divide-slate-700/60">
             {customsRadar.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-8 text-center text-slate-500">
+                <td colSpan={7} className="p-8 text-center text-slate-400">
                   No hay declaraciones aduaneras ICS2 activas.
                 </td>
               </tr>
