@@ -232,8 +232,8 @@ importers:
         specifier: ^7.37.5
         version: 7.37.5(eslint@10.16.0(jiti@2.7.0))
       eslint-plugin-storybook:
-        specifier: ^11.0.4
-        version: 11.0.4(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^11.0.5
+        version: 11.0.5(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
       eslint-plugin-workspaces:
         specifier: ^0.12.1
         version: 0.12.1(eslint@10.16.0(jiti@2.7.0))
@@ -801,8 +801,8 @@ importers:
         specifier: ^5.1.2
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       eslint-plugin-storybook:
-        specifier: ^11.0.4
-        version: 11.0.4(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
+        specifier: ^11.0.5
+        version: 11.0.5(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
       playwright:
         specifier: ^1.66.0
         version: 1.66.0
@@ -5070,8 +5070,8 @@ packages:
     peerDependencies:
       eslint: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7
 
-  eslint-plugin-storybook@11.0.4:
-    resolution: {integrity: sha512-QN7oQIKPfvo8xO0SD00NdTrXFy1Bmi0WTpMgBmSkncfr8uLIJ4q+Ku1//m51pkRyBqR11SGefBWvAu3fMUNNCA==}
+  eslint-plugin-storybook@11.0.5:
+    resolution: {integrity: sha512-dm9O1+HyhO1x4dIjOs0xQq4WLXxUWam2SwISC/T6WlwldXJ6LrYj76XEfxraCS8nmgZA1f6C1tETOaG59I2UMA==}
     peerDependencies:
       eslint: '>=8'
 
@@ -12980,7 +12980,7 @@ snapshots:
       string.prototype.matchall: 4.1.0
       string.prototype.repeat: 1.0.0
 
-  eslint-plugin-storybook@11.0.4(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3):
+  eslint-plugin-storybook@11.0.5(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3):
     dependencies:
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/utils': 8.75.0(eslint@10.16.0(jiti@2.7.0))(typescript@5.9.3)
@@ -12990,7 +12990,7 @@ snapshots:
       - supports-color
       - typescript
 
-  eslint-plugin-storybook@11.0.4(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3):
+  eslint-plugin-storybook@11.0.5(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3):
     dependencies:
       '@typescript-eslint/types': 8.75.0
       '@typescript-eslint/utils': 8.75.0(eslint@10.17.0(jiti@2.7.0))(typescript@5.9.3)
