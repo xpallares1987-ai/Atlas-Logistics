@@ -29,7 +29,11 @@ overrides:
   react-router: "^8.3.0"
   valibot: "^1.4.2"
   uuid: "^14.0.3"
-  # Pinned to ^0.25.0 for vite@8.4.1 and @storybook/builder-vite@11.0.3 compatibility (aligned with devDependencies.esbuild)
+  # Pinned to ^0.25.0: vite@8.4.2 records an optional peer esbuild ^0.25.0
+  # in pnpm-lock.yaml (@storybook/builder-vite@11.0.5 declares no esbuild
+  # peer). devDependencies.esbuild ^0.28.2 is therefore overridden to
+  # 0.25.12; bumping the devDependency alone changes nothing. Removing
+  # this override requires regenerating pnpm-lock.yaml in the same change.
   esbuild: "^0.25.0"
   nanoid: ">=3.3.17"
   js-yaml: ">=5.4.1"
