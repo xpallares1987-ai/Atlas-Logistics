@@ -12,6 +12,8 @@ ARG BUILDKIT_INLINE_CACHE=1
 # ============================================================================
 FROM node:26-alpine@sha256:86e5f875d14818ce8131f24a3e8936c20694140045b8f03b645e60534852424e AS dependencies
 
+ARG PNPM_VERSION
+
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 ENV HUSKY=0
@@ -23,8 +25,17 @@ ENV npm_config_fetch_retry_maxtimeout=180000
 ENV npm_config_network_timeout=180000
 ENV npm_config_network_concurrency=4
 
+# Update the checksum when changing PNPM_VERSION (keep in sync with Dockerfile.backend).
+ADD --checksum=sha256:de7a5c1bed8301805183a87997fe1720cd5caefb57be838535a4bfc4a1596959 \
+    https://registry.npmjs.org/pnpm/-/pnpm-${PNPM_VERSION}.tgz /tmp/pnpm.tgz
+
 RUN apk add --no-cache git python3 make g++ && \
-    npm install -g pnpm@${PNPM_VERSION}
+    mkdir -p /usr/local/lib/node_modules/pnpm && \
+    tar -xzf /tmp/pnpm.tgz -C /usr/local/lib/node_modules/pnpm --strip-components=1 && \
+    ln -s /usr/local/lib/node_modules/pnpm/bin/pnpm.mjs /usr/local/bin/pnpm && \
+    ln -s /usr/local/lib/node_modules/pnpm/bin/pnpx.mjs /usr/local/bin/pnpx && \
+    rm /tmp/pnpm.tgz && \
+    pnpm --version
 
 WORKDIR /app
 
