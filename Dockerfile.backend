@@ -25,9 +25,10 @@ ADD --checksum=sha256:de7a5c1bed8301805183a87997fe1720cd5caefb57be838535a4bfc4a1
 RUN apk add --no-cache git python3 make g++ && \
     mkdir -p /usr/local/lib/node_modules/pnpm && \
     tar -xzf /tmp/pnpm.tgz -C /usr/local/lib/node_modules/pnpm --strip-components=1 && \
-    ln -s /usr/local/lib/node_modules/pnpm/bin/pnpm.cjs /usr/local/bin/pnpm && \
-    ln -s /usr/local/lib/node_modules/pnpm/bin/pnpx.cjs /usr/local/bin/pnpx && \
-    rm /tmp/pnpm.tgz
+    ln -s /usr/local/lib/node_modules/pnpm/bin/pnpm.mjs /usr/local/bin/pnpm && \
+    ln -s /usr/local/lib/node_modules/pnpm/bin/pnpx.mjs /usr/local/bin/pnpx && \
+    rm /tmp/pnpm.tgz && \
+    pnpm --version
 
 WORKDIR /app
 
