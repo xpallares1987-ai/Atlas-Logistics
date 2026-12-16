@@ -1,6 +1,6 @@
 # 0024. GitHub Pages SPA Continuous Deployment and Pull Request Previews
 
-- **Status**: Accepted
+- **Status**: Accepted (amended 2026-12-16: PR previews retired, see Amendment)
 - **Date**: 2026-11-15
 - **Context**: Atlas Logistics DevOps, Infrastructure, and Frontend Architecture Teams
 - **Quadrant**: Explanation & Architectural Decisions (`docs/adr/`)
@@ -113,3 +113,15 @@ flowchart TD
 - **Security & Integrity**: Broken code on `main` will never reach production; deployment is strictly blocked unless CI passes 100%.
 - **Reviewer Experience**: Every PR receives an isolated, interactive preview URL directly in the PR discussion.
 - **Backward Compatibility**: Fully compatible with existing API endpoints and local development.
+
+---
+
+## Amendment (2026-12-16): PR Previews Retired
+
+`.github/workflows/pr-preview.yml` has been removed. The production pipeline described above is unchanged.
+
+- **Push blocked**: the `Main Ruleset` and `Copilot review for default branch` rulesets target `~ALL` branches, so `gh-pages` also requires pull requests, linear history and status checks. The workflow's `GITHUB_TOKEN` push failed with `GH013` on nearly every pull request.
+- **Previews never served**: GitHub Pages now publishes from the Actions artifact (`build_type=workflow`, `actions/deploy-pages@v4`), not from the `gh-pages` branch, so anything under `gh-pages/pr-preview/` was unreachable even when the push succeeded.
+- **Coverage retained**: every pull request is still validated by the required `Lint, Type Check, Build & Test` and `End-to-End Playwright Tests` checks plus the E2E smoke test against the production build artifact.
+
+The flowchart's "Pull Request Pipeline" subgraph and the "Isolated PR Previews" driver are kept for historical context only. If PR previews are needed again, prefer a hosting target with native preview deployments rather than re-enabling pushes to `gh-pages`.
