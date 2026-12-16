@@ -41,7 +41,6 @@ FROM base AS dependencies
 
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --ignore-scripts || \
-    pnpm install --frozen-lockfile --ignore-scripts || \
     pnpm install --frozen-lockfile --ignore-scripts
 
 # ============================================================================
@@ -69,8 +68,8 @@ EXPOSE 3001
 HEALTHCHECK --interval=15s --timeout=10s --retries=3 --start-period=15s \
     CMD node -e "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))" || exit 1
 
-# Watch mode with tsx for fast reloads
-CMD ["pnpm", "start:backend"]
+# Run once with tsx (no file-watch restarts; `tsx watch` stalled on restart)
+CMD ["pnpm", "exec", "tsx", "src/server.ts"]
 
 # ============================================================================
 # STAGE 4: BUILDER — Compile backend & worker entrypoints to pure Node 26 ESM
