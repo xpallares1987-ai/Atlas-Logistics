@@ -28,14 +28,17 @@ RUN apk add --no-cache git python3 make g++ && \
 
 WORKDIR /app
 
-# Copy only dependency files (lockfile + package.json)
-COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json ./
-COPY packages ./packages
-COPY tsconfig*.json ./
+# Copy only dependency manifests so the install layer is cached until dependencies change
+COPY pnpm-lock.yaml pnpm-workspace.yaml package.json turbo.json tsconfig*.json ./
+COPY packages/shared/package.json ./packages/shared/package.json
+COPY packages/ui/package.json ./packages/ui/package.json
+COPY packages/frontend/package.json ./packages/frontend/package.json
+COPY packages/client-sdk/package.json ./packages/client-sdk/package.json
+COPY packages/rate-comparer/package.json ./packages/rate-comparer/package.json
+COPY packages/mfe-warehouse/package.json ./packages/mfe-warehouse/package.json
 
-# Install dependencies with extended timeouts and retries
+# Install dependencies with a single attempt plus a shell-level retry
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    pnpm install --frozen-lockfile --ignore-scripts || \
     pnpm install --frozen-lockfile --ignore-scripts || \
     pnpm install --frozen-lockfile --ignore-scripts
 
@@ -51,11 +54,13 @@ ENV CI=true
 
 WORKDIR /app
 
-# All dependencies are already installed
-# Copy source code and frontend packages
+# All dependencies are already installed; copy the workspace sources the frontend build needs
 COPY packages/shared ./packages/shared
 COPY packages/ui ./packages/ui
 COPY packages/frontend ./packages/frontend
+COPY packages/client-sdk ./packages/client-sdk
+COPY packages/rate-comparer ./packages/rate-comparer
+COPY packages/mfe-warehouse ./packages/mfe-warehouse
 
 # Build frontend assets with Turbo caching
 RUN --mount=type=cache,id=turbo-cache,target=/app/.turbo \

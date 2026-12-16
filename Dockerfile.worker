@@ -30,7 +30,6 @@ FROM base AS builder
 
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts || \
-    pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts || \
     pnpm install --frozen-lockfile --filter atlas-logistics --ignore-scripts
 
 COPY src ./src
