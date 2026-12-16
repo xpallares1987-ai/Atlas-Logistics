@@ -44,7 +44,6 @@ services:
       <<: *common_env
       DATABASE_URL: ${DATABASE_URL:-file:./data/dev.db}
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env.local}
       S3_ENDPOINT: ${S3_ENDPOINT:-}
       S3_REGION: ${S3_REGION:-us-east-1}
       S3_BUCKET: ${S3_BUCKET:-atlas-documents}
