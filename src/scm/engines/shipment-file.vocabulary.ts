@@ -1,0 +1,260 @@
+/**
+ * @file shipment-file.vocabulary.ts
+ * @description Shared, dependency-free vocabulary of the role-aware door-to-door
+ * shipment file (expediente): enum tuples used by the Drizzle schema, the pure
+ * engines, the services and the API, plus parsers that map free-form legacy
+ * shipment text onto the vocabulary. Pure module: no DB, no Fastify, no I/O.
+ * @module @atlas/scm/engines/shipment-file.vocabulary
+ * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ */
+
+// ==== 1. ROLES & PARTIES ====
+
+/** What the operating company is in a given file. TRADER is reserved for phase 2. */
+export const FILE_USER_ROLES = [
+  "SELLER",
+  "BUYER",
+  "TRADER",
+  "FORWARDER",
+  "CUSTOMS_BROKER",
+  "CARRIER",
+  "WAREHOUSE",
+] as const;
+export type FileUserRole = (typeof FILE_USER_ROLES)[number];
+
+/** The two commercial principals a provider role can act for. */
+export const FILE_PRINCIPALS = ["SELLER", "BUYER"] as const;
+export type FilePrincipal = (typeof FILE_PRINCIPALS)[number];
+
+// ==== 2. MODES & INCOTERMS ====
+
+/** Main transport mode of a file; selects the milestone template. */
+export const FILE_PRIMARY_MODES = [
+  "SEA_FCL",
+  "SEA_LCL",
+  "AIR",
+  "ROAD",
+  "RAIL",
+  "MULTIMODAL",
+] as const;
+export type FilePrimaryMode = (typeof FILE_PRIMARY_MODES)[number];
+
+/** The 11 Incoterms 2020 rules. */
+export const INCOTERM_RULES = [
+  "EXW",
+  "FCA",
+  "FAS",
+  "FOB",
+  "CFR",
+  "CIF",
+  "CPT",
+  "CIP",
+  "DAP",
+  "DPU",
+  "DDP",
+] as const;
+export type IncotermRule = (typeof INCOTERM_RULES)[number];
+
+// ==== 3. SEGMENTS & OWNERSHIP ====
+
+/** Phase segments of the door-to-door chain, in display order. */
+export const SEGMENT_CODES = [
+  "COMMERCIAL_ORDER",
+  "PRODUCTION",
+  "ORIGIN_LOADING",
+  "EXPORT_CLEARANCE",
+  "PRE_CARRIAGE",
+  "MAIN_CARRIAGE",
+  "CARGO_INSURANCE",
+  "DEST_UNLOADING",
+  "IMPORT_CLEARANCE",
+  "ON_CARRIAGE",
+  "FINAL_UNLOADING",
+] as const;
+export type SegmentCode = (typeof SEGMENT_CODES)[number];
+
+/** Editability of a segment for the file's user role. */
+export const SEGMENT_OWNERSHIPS = [
+  "OWN",
+  "COUNTERPARTY",
+  "PROVIDER_SCOPE",
+  "OUT_OF_SCOPE",
+] as const;
+export type SegmentOwnership = (typeof SEGMENT_OWNERSHIPS)[number];
+
+// ==== 4. STATUSES ====
+
+/** Derived operational status chain (spec 6.5), CANCELLED set only by cancel. */
+export const FILE_OPS_STATUSES = [
+  "DRAFT",
+  "ORDERED",
+  "PLANNED",
+  "CARGO_READY",
+  "HANDED_OVER",
+  "EXPORT_CLEARED",
+  "IN_TRANSIT",
+  "ARRIVED",
+  "IMPORT_CLEARED",
+  "RELEASED",
+  "DELIVERED",
+  "EQUIPMENT_RETURNED",
+  "OPS_COMPLETE",
+  "CANCELLED",
+] as const;
+export type FileOpsStatus = (typeof FILE_OPS_STATUSES)[number];
+
+/** Reserved financial status; no logic in phase 1. */
+export const FILE_FINANCIAL_STATUSES = ["OPEN"] as const;
+export type FileFinancialStatus = (typeof FILE_FINANCIAL_STATUSES)[number];
+
+// ==== 5. MILESTONES ====
+
+export const MILESTONE_SCOPE_TYPES = [
+  "FILE",
+  "SEGMENT",
+  "LEG",
+  "DOCUMENT",
+  "EQUIPMENT",
+] as const;
+export type MilestoneScopeType = (typeof MILESTONE_SCOPE_TYPES)[number];
+
+export const MILESTONE_OWNER_SIDES = [
+  "SELLER",
+  "BUYER",
+  "CARRIER",
+  "AUTHORITY",
+  "PROVIDER",
+] as const;
+export type MilestoneOwnerSide = (typeof MILESTONE_OWNER_SIDES)[number];
+
+export const MILESTONE_SOURCES = [
+  "MANUAL",
+  "SYSTEM",
+  "EDI",
+  "DCSA",
+  "IATA",
+  "PCS",
+  "AEAT",
+  "IMPORT",
+] as const;
+export type MilestoneSource = (typeof MILESTONE_SOURCES)[number];
+
+/** Milestone taxonomy of spec Appendix B (45 codes; DELIVERED_PER_INCOTERM once). */
+export const MILESTONE_CODES = [
+  // COMMERCIAL_ORDER
+  "ORDER_PLACED",
+  "ORDER_CONFIRMED",
+  "ORDER_CHANGED",
+  // PRODUCTION
+  "PRODUCTION_PLANNED",
+  "PRODUCTION_STARTED",
+  "INSPECTION_DONE",
+  "CARGO_READY",
+  // ORIGIN_LOADING
+  "EMPTY_RELEASED",
+  "EMPTY_PICKED_UP",
+  "STUFFED",
+  "VGM_SUBMITTED",
+  "LOADED_AT_ORIGIN",
+  // EXPORT_CLEARANCE
+  "EXPORT_LODGED",
+  "EXPORT_RELEASED",
+  "EXITED",
+  // PRE_CARRIAGE
+  "PICKED_UP",
+  "GATE_IN_FULL",
+  "DELIVERED_PER_INCOTERM",
+  // MAIN_CARRIAGE
+  "BOOKING_CONFIRMED",
+  "SI_SUBMITTED",
+  "CY_CUTOFF",
+  "SI_CUTOFF",
+  "VGM_CUTOFF",
+  "ENS_CUTOFF",
+  "DOC_CUTOFF",
+  "SHIPPED_ON_BOARD",
+  "DEPARTED",
+  "TRANSHIPPED",
+  "ARRIVED",
+  "DISCHARGED",
+  // CARGO_INSURANCE
+  "INSURANCE_DECLARED",
+  "CERTIFICATE_ISSUED",
+  // DEST_UNLOADING
+  "UNLOADED_AT_ARRIVAL",
+  // IMPORT_CLEARANCE
+  "ENS_ACCEPTED",
+  "GOODS_PRESENTED",
+  "IMPORT_LODGED",
+  "CIRCUIT_ASSIGNED",
+  "RELEASED_CUSTOMS",
+  "HEALTH_CLEARED",
+  "RELEASED_CARRIER",
+  // ON_CARRIAGE
+  "GATE_OUT_FULL",
+  "OUT_FOR_DELIVERY",
+  // FINAL_UNLOADING
+  "DELIVERED",
+  "UNLOADED",
+  "EMPTY_RETURNED",
+] as const;
+export type MilestoneCode = (typeof MILESTONE_CODES)[number];
+
+// ==== 6. LINKS ====
+
+export const FILE_LINK_ROLES = [
+  "PRIMARY_SHIPMENT",
+  "HOUSE_SHIPMENT",
+  "PURCHASE_ORDER",
+  "BOOKING",
+  "AIRWAY_BILL",
+  "ROAD_CONSIGNMENT",
+  "CUSTOMS_CLEARANCE",
+  "COMMERCIAL_CONTRACT",
+] as const;
+export type FileLinkRole = (typeof FILE_LINK_ROLES)[number];
+
+// ==== 7. LEGACY PARSERS ====
+
+/**
+ * Maps a legacy `shipments.service_type` value onto a file primary mode.
+ * @param serviceType - Free-form legacy value (`FCL`, `LCL`, `AIR`, ...), or null.
+ * @returns The mapped mode; `MULTIMODAL` for anything unknown or null.
+ */
+export function primaryModeFromServiceType(
+  serviceType: string | null,
+): FilePrimaryMode {
+  switch (serviceType?.trim().toUpperCase()) {
+    case "FCL":
+      return "SEA_FCL";
+    case "LCL":
+      return "SEA_LCL";
+    case "AIR":
+      return "AIR";
+    case "FTL":
+    case "LTL":
+    case "ROAD":
+      return "ROAD";
+    case "RAIL":
+      return "RAIL";
+    default:
+      return "MULTIMODAL";
+  }
+}
+
+/**
+ * Parses a free-form legacy `shipments.incoterm` text (`"FOB Shanghai"`,
+ * `"fob"`, `"DAT"`, ...) into an Incoterms 2020 rule. Linear token split, no
+ * regex with optional groups (ReDoS rule). The retired 2010 rule `DAT` maps to
+ * its 2020 successor `DPU`.
+ * @param raw - Legacy text, possibly empty or null.
+ * @returns The parsed rule, or null when the first token is not a known rule.
+ */
+export function incotermFromLegacy(raw: string | null): IncotermRule | null {
+  if (!raw) return null;
+  const token = raw.trim().split(/\s+/)[0]?.toUpperCase() ?? "";
+  if (token === "DAT") return "DPU";
+  return (INCOTERM_RULES as readonly string[]).includes(token)
+    ? (token as IncotermRule)
+    : null;
+}

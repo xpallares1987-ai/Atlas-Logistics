@@ -9,6 +9,7 @@
 import { sql } from "drizzle-orm";
 import { integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 import { commonAuditFields } from "../_common.js";
+import { FILE_USER_ROLES } from "../../../scm/engines/shipment-file.vocabulary.js";
 
 // ============================================================================
 // 1. CORE HOLDING ENTITIES, LOCATIONS & CONTRACTS
@@ -34,6 +35,8 @@ export const companies = sqliteTable("companies", {
   creditHoldOverrideUntil: integer("credit_hold_override_until", {
     mode: "timestamp",
   }),
+  /** ADR 0091 default role of this company in a shipment file; null means FORWARDER. */
+  defaultFileRole: text("default_file_role", { enum: FILE_USER_ROLES }),
   ...commonAuditFields,
 });
 
