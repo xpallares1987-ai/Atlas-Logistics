@@ -1,0 +1,188 @@
+/**
+ * @file shipment-files.schemas.ts
+ * @description Zod request bodies, error codes and the domain error for the
+ * shipment file services (ADR 0091). Types are inferred from the schemas.
+ * @module @atlas/modules/shipment-files/schemas
+ * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md section 6.7
+ */
+import { z } from "zod";
+import {
+  FILE_LINK_ROLES,
+  FILE_OPS_STATUSES,
+  FILE_PRIMARY_MODES,
+  FILE_PRINCIPALS,
+  FILE_USER_ROLES,
+  INCOTERM_RULES,
+  MILESTONE_CODES,
+  MILESTONE_OWNER_SIDES,
+  MILESTONE_SCOPE_TYPES,
+  MILESTONE_SOURCES,
+  SEGMENT_CODES,
+} from "../../scm/engines/shipment-file.vocabulary.js";
+
+// ==== 1. ERRORS ====
+
+/** Error codes of spec 6.7, plus NOT_FOUND (also cross-tenant) and MILESTONE_ALREADY_EXISTS (duplicate add). */
+export const FILE_ERROR_CODES = [
+  "ROLE_NOT_YET_SUPPORTED",
+  "ACTING_FOR_REQUIRED",
+  "FILE_CANCELLED",
+  "OVERRIDE_REASON_REQUIRED",
+  "FILE_SEGMENT_NOT_OWNED",
+  "LOWER_TRUST_SOURCE",
+  "CORRECTION_REASON_REQUIRED",
+  "SHIPMENT_ALREADY_PRIMARY",
+  "FILE_ALREADY_HANDED_OVER",
+  "NOT_FOUND",
+  "MILESTONE_ALREADY_EXISTS",
+] as const;
+export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
+
+/** Domain error carrying the machine-readable code and the HTTP status. */
+export class FileDomainError extends Error {
+  constructor(
+    public code: FileErrorCode,
+    public status: 403 | 404 | 409 | 422,
+  ) {
+    super(code);
+    this.name = "FileDomainError";
+  }
+}
+
+/** Authenticated caller as the services see it. */
+export interface FileCaller {
+  userId: string;
+  companyId: string;
+  role: string;
+  isSuperAdmin: boolean;
+}
+
+// ==== 2. FILE BODIES ====
+
+const optionalId = z.string().min(1).nullable().optional();
+
+export const CreateFileBodySchema = z.object({
+  title: z.string().min(1).max(200).nullable().optional(),
+  role: z.enum(FILE_USER_ROLES),
+  actingFor: z.enum(FILE_PRINCIPALS).nullable().optional(),
+  primaryMode: z.enum(FILE_PRIMARY_MODES).optional(),
+  incotermRule: z.enum(INCOTERM_RULES).nullable().optional(),
+  incotermNamedPlace: z.string().max(200).nullable().optional(),
+  namedPlaceIsSellerPremises: z.boolean().nullable().optional(),
+  fcaOnboardBlRequested: z.boolean().optional(),
+  sellerAddressId: optionalId,
+  buyerAddressId: optionalId,
+  namedPlaceAddressId: optionalId,
+  originAddressId: optionalId,
+  destinationAddressId: optionalId,
+  primaryShipmentId: z.string().min(1).optional(),
+});
+export type CreateFileBody = z.infer<typeof CreateFileBodySchema>;
+
+export const PatchFileBodySchema = z.object({
+  title: z.string().min(1).max(200).nullable().optional(),
+  role: z.enum(FILE_USER_ROLES).optional(),
+  actingFor: z.enum(FILE_PRINCIPALS).nullable().optional(),
+  incotermRule: z.enum(INCOTERM_RULES).nullable().optional(),
+  incotermNamedPlace: z.string().max(200).nullable().optional(),
+  namedPlaceIsSellerPremises: z.boolean().nullable().optional(),
+  fcaOnboardBlRequested: z.boolean().optional(),
+  sellerAddressId: optionalId,
+  buyerAddressId: optionalId,
+  namedPlaceAddressId: optionalId,
+  originAddressId: optionalId,
+  destinationAddressId: optionalId,
+});
+export type PatchFileBody = z.infer<typeof PatchFileBodySchema>;
+
+export const ListFilesQuerySchema = z.object({
+  status: z.enum(FILE_OPS_STATUSES).optional(),
+  role: z.enum(FILE_USER_ROLES).optional(),
+  incoterm: z.enum(INCOTERM_RULES).optional(),
+  q: z.string().max(100).optional(),
+  limit: z.coerce.number().int().min(1).max(200).optional(),
+  offset: z.coerce.number().int().min(0).optional(),
+});
+export type ListFilesQuery = z.infer<typeof ListFilesQuerySchema>;
+
+// ==== 3. SEGMENT AND LINK BODIES ====
+
+export const SegmentCodeSchema = z.enum(SEGMENT_CODES);
+
+export const PatchSegmentBodySchema = z.object({
+  inServiceScope: z.boolean().optional(),
+  /** Null clears the override. */
+  overrideArranges: z.enum(FILE_PRINCIPALS).nullable().optional(),
+  overrideReason: z.string().min(1).max(500).optional(),
+});
+export type PatchSegmentBody = z.infer<typeof PatchSegmentBodySchema>;
+
+const LINK_TARGET_BY_ROLE = {
+  PRIMARY_SHIPMENT: "shipmentId",
+  HOUSE_SHIPMENT: "shipmentId",
+  PURCHASE_ORDER: "purchaseOrderId",
+  BOOKING: "bookingId",
+  AIRWAY_BILL: "airwayBillId",
+  ROAD_CONSIGNMENT: "roadConsignmentId",
+  CUSTOMS_CLEARANCE: "customsClearanceId",
+  COMMERCIAL_CONTRACT: "commercialContractId",
+} as const;
+
+const LINK_TARGET_KEYS = [
+  ...new Set(Object.values(LINK_TARGET_BY_ROLE)),
+] as readonly string[];
+
+export const AddLinkBodySchema = z
+  .object({
+    linkRole: z.enum(FILE_LINK_ROLES),
+    shipmentId: z.string().min(1).optional(),
+    purchaseOrderId: z.string().min(1).optional(),
+    bookingId: z.string().min(1).optional(),
+    airwayBillId: z.string().min(1).optional(),
+    roadConsignmentId: z.string().min(1).optional(),
+    customsClearanceId: z.string().min(1).optional(),
+    commercialContractId: z.string().min(1).optional(),
+  })
+  .superRefine((body, ctx) => {
+    const expected = LINK_TARGET_BY_ROLE[body.linkRole];
+    const record = body as Record<string, unknown>;
+    const wrong = LINK_TARGET_KEYS.filter(
+      (k) => (k === expected) !== (record[k] !== undefined),
+    );
+    if (wrong.length > 0) {
+      ctx.addIssue({
+        code: "custom",
+        message: `link role ${body.linkRole} requires exactly ${expected}`,
+      });
+    }
+  });
+export type AddLinkBody = z.infer<typeof AddLinkBodySchema>;
+
+// ==== 4. MILESTONE BODIES ====
+
+export const AddMilestoneBodySchema = z.object({
+  segmentCode: SegmentCodeSchema,
+  code: z.enum(MILESTONE_CODES),
+  scopeType: z.enum(MILESTONE_SCOPE_TYPES).optional(),
+  scopeRefId: z.string().max(100).optional(),
+  occurrence: z.number().int().min(0).optional(),
+  ownerSide: z.enum(MILESTONE_OWNER_SIDES),
+  isDeadline: z.boolean().optional(),
+  plannedAt: z.coerce.date().nullable().optional(),
+  estimatedAt: z.coerce.date().optional(),
+  actualAt: z.coerce.date().optional(),
+  source: z.enum(MILESTONE_SOURCES).optional(),
+  sourceCode: z.string().max(100).optional(),
+});
+export type AddMilestoneBody = z.infer<typeof AddMilestoneBodySchema>;
+
+export const PatchMilestoneBodySchema = z.object({
+  plannedAt: z.coerce.date().nullable().optional(),
+  estimatedAt: z.coerce.date().optional(),
+  actualAt: z.coerce.date().optional(),
+  source: z.enum(MILESTONE_SOURCES).optional(),
+  sourceCode: z.string().max(100).optional(),
+  correctionReason: z.string().max(500).optional(),
+});
+export type PatchMilestoneBody = z.infer<typeof PatchMilestoneBodySchema>;

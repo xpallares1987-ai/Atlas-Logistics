@@ -43,7 +43,7 @@ export function fileIdForShipment(shipmentId: string): string {
   return shipmentId === "sh_demo_01" ? "file_demo_01" : `file_${shipmentId}`;
 }
 
-function isUniqueViolation(err: unknown): boolean {
+export function isUniqueViolation(err: unknown): boolean {
   const text =
     String((err as { message?: string; cause?: unknown })?.message) +
     String((err as { cause?: { message?: string } })?.cause?.message ?? "");

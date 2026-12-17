@@ -1,0 +1,408 @@
+/**
+ * @file file-milestones.service.ts
+ * @description Milestone writes for the shipment file (ADR 0091): add and patch
+ * milestones with segment-ownership checks, source-trust arbitration, the
+ * append-only estimate history, derived-status recompute and outbox events.
+ * Also hosts the helpers shared with the file service (tenant-scoped load,
+ * actor mapping, event publishing, status recompute).
+ * @module @atlas/modules/shipment-files/file-milestones
+ * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md section 6.7
+ */
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { db } from "../../db/index.js";
+import {
+  shipmentFiles,
+  filePhaseSegments,
+  fileMilestones,
+  fileMilestoneEstimates,
+} from "../../db/schema/index.js";
+import {
+  assertTenantAccess,
+  TenantAccessDeniedError,
+} from "../../lib/tenancy/tenancy-context.js";
+import { outboxBus } from "../../scm/kernel/outbox-bus.js";
+import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
+import type { SecurityActorContext } from "../../scm/kernel/primitives.js";
+import { canEditMilestone } from "../../scm/engines/file-ownership.engine.js";
+import {
+  canOverwriteActual,
+  deriveOpsStatus,
+  trustRankFor,
+} from "../../scm/engines/file-status.engine.js";
+import type { SegmentCode } from "../../scm/engines/shipment-file.vocabulary.js";
+import type { DbTx } from "./file-backfill.service.js";
+import {
+  FileDomainError,
+  type AddMilestoneBody,
+  type FileCaller,
+  type PatchMilestoneBody,
+} from "./shipment-files.schemas.js";
+
+// ==== 1. TYPES ====
+
+export type FileRow = typeof shipmentFiles.$inferSelect;
+export type SegmentRow = typeof filePhaseSegments.$inferSelect;
+export type MilestoneRow = typeof fileMilestones.$inferSelect;
+
+// ==== 2. SHARED HELPERS ====
+
+/** Full security actor for outbox events: the default operator mapped to the caller. */
+export function fileActor(caller: FileCaller): SecurityActorContext {
+  return {
+    ...DEFAULT_OPERATOR_ACTOR,
+    userId: caller.userId,
+    roles: [caller.role],
+    organizationId: caller.companyId,
+  };
+}
+
+/** Publishes a shipment-file outbox event inside the caller's transaction. */
+export async function publishFileEvent(
+  tx: DbTx,
+  caller: FileCaller,
+  eventType:
+    | "file.created"
+    | "file.ownership_changed"
+    | "file.milestone_recorded"
+    | "file.status_changed",
+  file: Pick<FileRow, "id" | "companyId">,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  await outboxBus.publish(
+    {
+      eventType,
+      producerContext: "shipment-files",
+      aggregateType: "shipment_file",
+      aggregateId: file.id,
+      actor: fileActor(caller),
+      payload: { ...payload, companyId: file.companyId, fileId: file.id },
+    },
+    tx,
+  );
+}
+
+/** Throws NOT_FOUND (404) when the caller may not see a file of this company. */
+export function assertFileAccess(file: FileRow, caller: FileCaller): void {
+  try {
+    assertTenantAccess(file.companyId, {
+      organizationId: caller.companyId,
+      userId: caller.userId,
+      role: caller.role,
+      isSuperAdmin: caller.isSuperAdmin,
+    });
+  } catch (err) {
+    if (err instanceof TenantAccessDeniedError) {
+      throw new FileDomainError("NOT_FOUND", 404);
+    }
+    throw err;
+  }
+}
+
+/** Loads a file and enforces tenancy; a foreign or missing file is NOT_FOUND. */
+export async function loadFileForCaller(
+  tx: DbTx,
+  caller: FileCaller,
+  fileId: string,
+): Promise<FileRow> {
+  const [file] = await tx
+    .select()
+    .from(shipmentFiles)
+    .where(eq(shipmentFiles.id, fileId));
+  if (!file) throw new FileDomainError("NOT_FOUND", 404);
+  assertFileAccess(file, caller);
+  return file;
+}
+
+/** Loads a file for a write: also rejects a cancelled file. */
+export async function loadWritableFile(
+  tx: DbTx,
+  caller: FileCaller,
+  fileId: string,
+): Promise<FileRow> {
+  const file = await loadFileForCaller(tx, caller, fileId);
+  if (file.cancelledAt) throw new FileDomainError("FILE_CANCELLED", 409);
+  return file;
+}
+
+// ==== 3. STATUS RECOMPUTE ====
+
+/**
+ * Recomputes `ops_status` and `incoterm_delivered_at` from the file's
+ * milestones, stores them, and emits `file.status_changed` only when the
+ * derived status actually changed.
+ * @returns The (possibly unchanged) derived status.
+ */
+export async function recomputeFileStatus(
+  tx: DbTx,
+  caller: FileCaller,
+  fileId: string,
+): Promise<FileRow["opsStatus"]> {
+  const [file] = await tx
+    .select()
+    .from(shipmentFiles)
+    .where(eq(shipmentFiles.id, fileId));
+  if (!file) throw new FileDomainError("NOT_FOUND", 404);
+  const milestones = await tx
+    .select()
+    .from(fileMilestones)
+    .where(eq(fileMilestones.fileId, fileId));
+
+  const next = deriveOpsStatus(milestones, {
+    cancelledAt: file.cancelledAt,
+    hasEquipment: milestones.some((m) => m.code === "EMPTY_RETURNED"),
+  });
+  const delivered =
+    milestones.find((m) => m.code === "DELIVERED_PER_INCOTERM" && m.actualAt)
+      ?.actualAt ?? null;
+  const deliveredChanged =
+    (delivered?.getTime() ?? null) !==
+    (file.incotermDeliveredAt?.getTime() ?? null);
+
+  if (next === file.opsStatus && !deliveredChanged) return next;
+  await tx
+    .update(shipmentFiles)
+    .set({
+      opsStatus: next,
+      incotermDeliveredAt: delivered,
+      updatedAt: new Date(),
+    })
+    .where(eq(shipmentFiles.id, fileId));
+  if (next !== file.opsStatus) {
+    await publishFileEvent(tx, caller, "file.status_changed", file, {
+      from: file.opsStatus,
+      to: next,
+    });
+  }
+  return next;
+}
+
+// ==== 4. MILESTONE WRITES ====
+
+function canEditRow(
+  file: FileRow,
+  segment: SegmentRow | undefined,
+  ownerSide: MilestoneRow["ownerSide"],
+): boolean {
+  if (!segment) return false;
+  return canEditMilestone({
+    role: file.userRole,
+    actingFor: file.actingFor,
+    segmentOwnership: segment.ownership,
+    segmentCode: segment.segmentCode,
+    ownerSide,
+  });
+}
+
+/**
+ * Applies planned/estimated/actual writes to one milestone row. Rules:
+ * - `plannedAt` needs an editable milestone (FILE_SEGMENT_NOT_OWNED);
+ * - `correctionReason` needs `actualAt` and an editable milestone;
+ * - `actualAt` is arbitrated by source trust rank (LOWER_TRUST_SOURCE);
+ * - `estimatedAt` always updates the value and appends to the history.
+ */
+async function writeMilestone(
+  tx: DbTx,
+  caller: FileCaller,
+  file: FileRow,
+  segment: SegmentRow | undefined,
+  row: MilestoneRow,
+  body: PatchMilestoneBody,
+): Promise<MilestoneRow> {
+  const canEdit = canEditRow(file, segment, row.ownerSide);
+  if (body.plannedAt !== undefined && !canEdit) {
+    throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
+  }
+  const reason = body.correctionReason?.trim();
+  if (body.correctionReason !== undefined) {
+    if (body.actualAt === undefined || !reason) {
+      throw new FileDomainError("CORRECTION_REASON_REQUIRED", 422);
+    }
+    if (!canEdit) throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
+  }
+
+  const source = body.source ?? "MANUAL";
+  const now = new Date();
+  const updates: Partial<typeof fileMilestones.$inferInsert> = {
+    updatedAt: now,
+  };
+  const recorded: Record<string, unknown> = {};
+
+  if (body.plannedAt !== undefined) updates.plannedAt = body.plannedAt;
+
+  if (body.actualAt !== undefined) {
+    const incoming = trustRankFor({
+      source,
+      isCorrection: Boolean(reason),
+      isOwner: canEdit,
+    });
+    const existing = row.actualAt ? row.sourceTrustRank : null;
+    if (!canOverwriteActual(existing, incoming)) {
+      throw new FileDomainError("LOWER_TRUST_SOURCE", 409);
+    }
+    updates.actualAt = body.actualAt;
+    updates.source = source;
+    updates.sourceCode = body.sourceCode ?? null;
+    updates.sourceTrustRank = incoming;
+    recorded.actualAt = body.actualAt.toISOString();
+    recorded.trustRank = incoming;
+    if (row.actualAt) {
+      recorded.previous = {
+        actualAt: row.actualAt.toISOString(),
+        source: row.source,
+        trustRank: row.sourceTrustRank,
+      };
+    }
+    if (reason) recorded.correctionReason = reason;
+  }
+
+  if (body.estimatedAt !== undefined) {
+    updates.estimatedAt = body.estimatedAt;
+    await tx.insert(fileMilestoneEstimates).values({
+      id: `fmest_${randomUUID()}`,
+      milestoneId: row.id,
+      estimatedAt: body.estimatedAt,
+      source,
+      sourceCode: body.sourceCode ?? null,
+    });
+    recorded.estimatedAt = body.estimatedAt.toISOString();
+  }
+
+  await tx
+    .update(fileMilestones)
+    .set(updates)
+    .where(eq(fileMilestones.id, row.id));
+
+  if (Object.keys(recorded).length > 0) {
+    await publishFileEvent(tx, caller, "file.milestone_recorded", file, {
+      milestoneId: row.id,
+      code: row.code,
+      segmentCode: segment?.segmentCode ?? null,
+      source,
+      ...recorded,
+    });
+  }
+  const [updated] = await tx
+    .select()
+    .from(fileMilestones)
+    .where(eq(fileMilestones.id, row.id));
+  return updated;
+}
+
+async function segmentOf(
+  tx: DbTx,
+  fileId: string,
+  segmentId: string | null,
+): Promise<SegmentRow | undefined> {
+  if (!segmentId) return undefined;
+  const [segment] = await tx
+    .select()
+    .from(filePhaseSegments)
+    .where(
+      and(
+        eq(filePhaseSegments.id, segmentId),
+        eq(filePhaseSegments.fileId, fileId),
+      ),
+    );
+  return segment;
+}
+
+/** Adds a non-template milestone to an editable segment. */
+export async function addMilestone(
+  caller: FileCaller,
+  fileId: string,
+  body: AddMilestoneBody,
+): Promise<{ milestone: MilestoneRow; opsStatus: FileRow["opsStatus"] }> {
+  return db.transaction(async (tx) => {
+    const file = await loadWritableFile(tx, caller, fileId);
+    const [segment] = await tx
+      .select()
+      .from(filePhaseSegments)
+      .where(
+        and(
+          eq(filePhaseSegments.fileId, fileId),
+          eq(filePhaseSegments.segmentCode, body.segmentCode as SegmentCode),
+        ),
+      );
+    if (!segment) throw new FileDomainError("NOT_FOUND", 404);
+    if (!canEditRow(file, segment, body.ownerSide)) {
+      throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
+    }
+
+    const [duplicate] = await tx
+      .select({ id: fileMilestones.id })
+      .from(fileMilestones)
+      .where(
+        and(
+          eq(fileMilestones.fileId, fileId),
+          eq(fileMilestones.scopeType, body.scopeType ?? "SEGMENT"),
+          eq(fileMilestones.scopeRefId, body.scopeRefId ?? ""),
+          eq(fileMilestones.code, body.code),
+          eq(fileMilestones.occurrence, body.occurrence ?? 0),
+        ),
+      );
+    if (duplicate) throw new FileDomainError("MILESTONE_ALREADY_EXISTS", 409);
+
+    const id = `fms_${randomUUID()}`;
+    await tx.insert(fileMilestones).values({
+      id,
+      fileId,
+      segmentId: segment.id,
+      scopeType: body.scopeType ?? "SEGMENT",
+      scopeRefId: body.scopeRefId ?? "",
+      code: body.code,
+      occurrence: body.occurrence ?? 0,
+      ownerSide: body.ownerSide,
+      isDeadline: body.isDeadline ?? false,
+      source: "MANUAL",
+      sourceTrustRank: 60,
+    });
+    const [row] = await tx
+      .select()
+      .from(fileMilestones)
+      .where(eq(fileMilestones.id, id));
+    const milestone = await writeMilestone(tx, caller, file, segment, row, {
+      plannedAt: body.plannedAt,
+      estimatedAt: body.estimatedAt,
+      actualAt: body.actualAt,
+      source: body.source,
+      sourceCode: body.sourceCode,
+    });
+    const opsStatus = await recomputeFileStatus(tx, caller, fileId);
+    return { milestone, opsStatus };
+  });
+}
+
+/** Patches planned/estimated/actual values of one milestone. */
+export async function patchMilestone(
+  caller: FileCaller,
+  fileId: string,
+  milestoneId: string,
+  body: PatchMilestoneBody,
+): Promise<{ milestone: MilestoneRow; opsStatus: FileRow["opsStatus"] }> {
+  return db.transaction(async (tx) => {
+    const file = await loadWritableFile(tx, caller, fileId);
+    const [row] = await tx
+      .select()
+      .from(fileMilestones)
+      .where(
+        and(
+          eq(fileMilestones.id, milestoneId),
+          eq(fileMilestones.fileId, fileId),
+        ),
+      );
+    if (!row) throw new FileDomainError("NOT_FOUND", 404);
+    const segment = await segmentOf(tx, fileId, row.segmentId);
+    const milestone = await writeMilestone(
+      tx,
+      caller,
+      file,
+      segment,
+      row,
+      body,
+    );
+    const opsStatus = await recomputeFileStatus(tx, caller, fileId);
+    return { milestone, opsStatus };
+  });
+}
