@@ -18,7 +18,6 @@ These instructions guide GitHub Copilot across the `Atlas-Logistics` monorepo (`
 - **Backend (`src/`)**: Fastify v5 (`src/server.ts`, `src/app.ts`), TypeScript strict mode (**0 explicit `any`** across non-test `src/**/*.ts`), Zod validation, **100% OpenAPI 3.x schema coverage** across all 90 `*.routes.ts` files (`src/routes/openapi.schemas.ts`), native `@prometheus-io/client` telemetry, BullMQ workers (`src/bpm/workers/`).
 - **Database & ORM (`src/db/`)**: SQLite in WAL mode (`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;`) via **Drizzle ORM `1.0.0-rc.5`** (`better-sqlite3` / `@libsql/client`). PostgreSQL, MongoDB, Grafana Cloud SaaS, Codecov, and Camunda 8 are strictly prohibited.
 - **Deployments**:
-  - **Vercel Production SPA**: Built via `vercel.json` (`NODE_ENV=production pnpm --filter @atlas/frontend build`, output `packages/frontend/dist`), with `@vercel/speed-insights/react` (`RouteAwareSpeedInsights` in `packages/frontend/src/App.tsx`).
   - **GitHub Pages SPA**: Deployed via `.github/workflows/pages-deploy.yml` (`actions/deploy-pages@v4` with `VITE_BASE_PATH="/Atlas-Logistics/"`).
   - **Vite 8 (Rolldown) + Module Federation Safety**: `packages/frontend/vite.config.ts` MUST keep `federation-runtime`, `react-core` (`react` + `scheduler`), and `react-dom-core` isolated in `manualChunks` so `__federation_shared_*` chunks never statically import TLA vendor chunks (`recharts-vendor`, `lucide-icons`, etc.), preventing silent circular Top-Level `await` deadlocks in production builds.
 
@@ -61,8 +60,8 @@ pnpm run test:backup-restore     # SQLite VACUUM INTO backup & disaster recovery
 
 ### 3.2 Environment & Secrets Contract (3 Strict Buckets — Never Mix)
 Defined centrally in `src/config/env.ts` (`ENV_CONTRACT_CATALOG` + `envSchema`), mirrored in `.env.example`, and enforced by `tests/env-contract-validation.test.ts`:
-1. **`frontend-public` (`VITE_*`)**: Bundled in plaintext into browser JS (**NEVER** store secrets here). Configure in Vercel SPA / GitHub Pages build (`VITE_API_URL`, optional `VITE_CARTO_API_KEY`, optional `VITE_SPEED_INSIGHTS_DSN`).
-2. **`backend-config` (non-secret)**: `NODE_ENV`, `LOG_LEVEL`, `DATABASE_URL`, `BACKEND_PORT`, `FRONTEND_PORT` (local Vite dev port), `GEMINI_MODEL`. Configure in `.env.local` or Cloud Run env vars — never in Vercel SPA.
+1. **`frontend-public` (`VITE_*`)**: Bundled in plaintext into browser JS (**NEVER** store secrets here). Configure in the GitHub Pages build (`VITE_API_URL`, optional `VITE_CARTO_API_KEY`).
+2. **`backend-config` (non-secret)**: `NODE_ENV`, `LOG_LEVEL`, `DATABASE_URL`, `BACKEND_PORT`, `FRONTEND_PORT` (local Vite dev port), `GEMINI_MODEL`. Configure in `.env.local` or Cloud Run env vars — never in the SPA build.
 3. **`backend-secret` (encrypted)**: `JWT_SECRET` (≥32 chars), `COOKIE_SECRET` (≥32 chars), `DATABASE_AUTH_TOKEN`, `GEMINI_API_KEY`, `REDIS_URL`, `TEAMS_WEBHOOK_ALLOWLIST` (SSRF guard for outbound Teams webhooks). Store exclusively in gitignored `.env.local` or Cloud Run Secret Manager / GitHub Actions Secrets.
 - **Anti-Zombie Rule**: `tests/env-contract-validation.test.ts` fails if any variable in `ENV_CONTRACT_CATALOG` has zero active references in `src/`, `packages/`, or `.github/`. Remove env variables whenever removing a component.
 

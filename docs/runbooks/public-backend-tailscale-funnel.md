@@ -1,6 +1,6 @@
 # Public Backend via Tailscale Funnel (Zero-Cost)
 
-How-to guide for serving the Vercel SPA from a backend that runs on a workstation,
+How-to guide for serving the GitHub Pages SPA from a backend that runs on a workstation,
 published over HTTPS with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel).
 No cloud compute is involved, which keeps the deployment within the zero-cost mandate
 in `AGENTS.md`.
@@ -9,14 +9,14 @@ in `AGENTS.md`.
 
 ```mermaid
 flowchart LR
-  B["Browser"] -->|"HTTPS"| V["Vercel SPA (*.vercel.app)"]
+  B["Browser"] -->|"HTTPS"| V["GitHub Pages SPA (xpallares1987-ai.github.io)"]
   B -->|"HTTPS + WSS (VITE_API_URL)"| F["Tailscale Funnel (<pc>.<tailnet>.ts.net)"]
   F -->|"HTTP on loopback"| A["Fastify backend :3001"]
   A --> D["SQLite WAL (data/prod.db)"]
 ```
 
 - The SPA and the API are on different sites, so the backend runs with
-  `CORS_ORIGIN=<Vercel aliases>` and `SESSION_COOKIE_SAMESITE=none` (always `Secure`;
+  `CORS_ORIGIN=https://xpallares1987-ai.github.io` and `SESSION_COOKIE_SAMESITE=none` (always `Secure`;
   the CSRF origin guard protects writes).
 - Funnel terminates TLS, so the backend runs with `ENFORCE_HTTPS=false` and
   `TRUST_PROXY=loopback`.
@@ -36,8 +36,8 @@ flowchart LR
 
    The last log line prints the public URL, e.g. `https://<pc>.<tailnet>.ts.net`.
 
-4. In the Vercel project, set `VITE_API_URL` to that URL (no `/api` suffix) for
-   Production and Preview, then redeploy (the value is inlined at build time).
+4. Set the `VITE_API_URL` repository secret to that URL (no `/api` suffix),
+   then redeploy GitHub Pages (the value is inlined at build time).
 5. Optional: start everything at logon:
 
    ```powershell
