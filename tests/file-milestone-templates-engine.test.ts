@@ -1,0 +1,206 @@
+/**
+ * @file file-milestone-templates-engine.test.ts
+ * @description Unit tests for the pure milestone template builder of the shipment file.
+ * @module tests/file-milestone-templates-engine
+ * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ */
+import { describe, expect, it } from "vitest";
+import {
+  buildTemplateMilestones,
+  type TemplateMilestone,
+} from "../src/scm/engines/file-milestone-templates.js";
+import { splitForRule } from "../src/scm/engines/incoterm-segments.engine.js";
+import {
+  INCOTERM_RULES,
+  SEGMENT_CODES,
+  type FilePrimaryMode,
+  type IncotermRule,
+  type MilestoneCode,
+  type SegmentCode,
+} from "../src/scm/engines/shipment-file.vocabulary.js";
+
+function build(
+  rule: IncotermRule | null,
+  mode: FilePrimaryMode = "SEA_FCL",
+  extra: {
+    fcaOnboardBlRequested?: boolean;
+    namedPlaceIsSellerPremises?: boolean | null;
+    cargoReadyAt?: Date;
+    plannedArrivalAt?: Date;
+  } = {},
+): TemplateMilestone[] {
+  return buildTemplateMilestones({
+    rule,
+    mode,
+    split: splitForRule(rule, {
+      namedPlaceIsSellerPremises: extra.namedPlaceIsSellerPremises ?? null,
+    }),
+    fcaOnboardBlRequested: extra.fcaOnboardBlRequested ?? false,
+    namedPlaceIsSellerPremises: extra.namedPlaceIsSellerPremises,
+    cargoReadyAt: extra.cargoReadyAt,
+    plannedArrivalAt: extra.plannedArrivalAt,
+  });
+}
+
+function find(list: TemplateMilestone[], code: MilestoneCode) {
+  return list.find((m) => m.code === code);
+}
+
+describe("buildTemplateMilestones", () => {
+  it("falls back to SELLER for segments 1-5 and BUYER for 6-11 when arranges is null", () => {
+    const list = build(null);
+    expect(find(list, "EXPORT_LODGED")?.ownerSide).toBe("SELLER");
+    expect(find(list, "PICKED_UP")?.ownerSide).toBe("SELLER");
+    expect(find(list, "BOOKING_CONFIRMED")?.ownerSide).toBe("BUYER");
+    expect(find(list, "OUT_FOR_DELIVERY")?.ownerSide).toBe("BUYER");
+  });
+
+  it("uses the arranging side of the split", () => {
+    const list = build("EXW");
+    expect(find(list, "EXPORT_LODGED")?.ownerSide).toBe("BUYER");
+    expect(find(build("DDP"), "IMPORT_LODGED")?.ownerSide).toBe("SELLER");
+  });
+
+  it("assigns carrier and authority owners to transit and release events", () => {
+    const list = build("FOB");
+    for (const c of [
+      "DEPARTED",
+      "ARRIVED",
+      "DISCHARGED",
+      "SHIPPED_ON_BOARD",
+    ] as const) {
+      expect(find(list, c)?.ownerSide).toBe("CARRIER");
+    }
+    expect(find(list, "RELEASED_CUSTOMS")?.ownerSide).toBe("AUTHORITY");
+    expect(find(list, "RELEASED_CARRIER")?.ownerSide).toBe("CARRIER");
+  });
+
+  it.each([
+    ["EXW", null, "ORIGIN_LOADING"],
+    ["FCA", true, "ORIGIN_LOADING"],
+    ["FCA", null, "ORIGIN_LOADING"],
+    ["FCA", false, "PRE_CARRIAGE"],
+    ["FAS", null, "PRE_CARRIAGE"],
+    ["CPT", null, "PRE_CARRIAGE"],
+    ["CIP", null, "PRE_CARRIAGE"],
+    ["FOB", null, "MAIN_CARRIAGE"],
+    ["CFR", null, "MAIN_CARRIAGE"],
+    ["CIF", null, "MAIN_CARRIAGE"],
+    ["DAP", null, "ON_CARRIAGE"],
+    ["DDP", null, "ON_CARRIAGE"],
+    ["DPU", null, "FINAL_UNLOADING"],
+  ] as const)(
+    "places DELIVERED_PER_INCOTERM once for %s (seller premises=%s) in %s",
+    (rule, premises, segment) => {
+      const list = build(rule, "SEA_FCL", {
+        namedPlaceIsSellerPremises: premises,
+      });
+      const hits = list.filter((m) => m.code === "DELIVERED_PER_INCOTERM");
+      expect(hits).toHaveLength(1);
+      expect(hits[0]?.segmentCode).toBe(segment);
+      expect(hits[0]?.ownerSide).toBe("SELLER");
+    },
+  );
+
+  it("covers every rule and omits DELIVERED_PER_INCOTERM for a null rule", () => {
+    for (const rule of INCOTERM_RULES) {
+      expect(
+        build(rule).filter((m) => m.code === "DELIVERED_PER_INCOTERM"),
+      ).toHaveLength(1);
+    }
+    expect(find(build(null), "DELIVERED_PER_INCOTERM")).toBeUndefined();
+  });
+
+  it("makes SHIPPED_ON_BOARD buyer-owned for FCA with on-board B/L requested", () => {
+    expect(
+      find(
+        build("FCA", "SEA_FCL", { fcaOnboardBlRequested: true }),
+        "SHIPPED_ON_BOARD",
+      )?.ownerSide,
+    ).toBe("BUYER");
+    expect(find(build("FCA"), "SHIPPED_ON_BOARD")?.ownerSide).toBe("CARRIER");
+    expect(
+      find(
+        build("FOB", "SEA_FCL", { fcaOnboardBlRequested: true }),
+        "SHIPPED_ON_BOARD",
+      )?.ownerSide,
+    ).toBe("CARRIER");
+  });
+
+  it("includes equipment codes only for SEA_FCL and RAIL", () => {
+    const equipment: MilestoneCode[] = [
+      "EMPTY_RELEASED",
+      "EMPTY_PICKED_UP",
+      "STUFFED",
+      "VGM_SUBMITTED",
+      "GATE_IN_FULL",
+      "GATE_OUT_FULL",
+      "EMPTY_RETURNED",
+      "VGM_CUTOFF",
+    ];
+    for (const mode of ["SEA_FCL", "RAIL"] as const) {
+      const codes = build("FOB", mode).map((m) => m.code);
+      for (const c of equipment) expect(codes).toContain(c);
+    }
+    for (const mode of ["SEA_LCL", "AIR", "ROAD", "MULTIMODAL"] as const) {
+      const codes = build("FOB", mode).map((m) => m.code);
+      for (const c of equipment) expect(codes).not.toContain(c);
+    }
+  });
+
+  it("marks cutoffs as deadlines and nothing else", () => {
+    const list = build("FOB");
+    const cutoffs = [
+      "CY_CUTOFF",
+      "SI_CUTOFF",
+      "VGM_CUTOFF",
+      "ENS_CUTOFF",
+      "DOC_CUTOFF",
+    ];
+    for (const m of list) expect(m.isDeadline).toBe(cutoffs.includes(m.code));
+    expect(list.filter((m) => m.isDeadline)).toHaveLength(5);
+  });
+
+  it("excludes manual-only and optional codes", () => {
+    const codes = build("FOB").map((m) => m.code);
+    for (const c of [
+      "TRANSHIPPED",
+      "ORDER_CHANGED",
+      "INSPECTION_DONE",
+      "HEALTH_CLEARED",
+      "CIRCUIT_ASSIGNED",
+    ]) {
+      expect(codes).not.toContain(c);
+    }
+  });
+
+  it("applies cargoReadyAt and plannedArrivalAt only to their milestones", () => {
+    const ready = new Date("2026-01-10T00:00:00Z");
+    const arrival = new Date("2026-02-20T00:00:00Z");
+    const list = build("FOB", "SEA_FCL", {
+      cargoReadyAt: ready,
+      plannedArrivalAt: arrival,
+    });
+    expect(find(list, "CARGO_READY")?.plannedAt).toBe(ready);
+    expect(find(list, "ARRIVED")?.plannedAt).toBe(arrival);
+    expect(list.filter((m) => m.plannedAt !== null)).toHaveLength(2);
+    expect(find(build("FOB"), "CARGO_READY")?.plannedAt).toBeNull();
+    expect(list.every((m) => m.occurrence === 0)).toBe(true);
+  });
+
+  it("orders output by segment order, then table order within a segment", () => {
+    const list = build("FOB");
+    const idx = (s: SegmentCode) => SEGMENT_CODES.indexOf(s);
+    for (let i = 1; i < list.length; i++) {
+      expect(idx(list[i]!.segmentCode)).toBeGreaterThanOrEqual(
+        idx(list[i - 1]!.segmentCode),
+      );
+    }
+    const main = list
+      .filter((m) => m.segmentCode === "MAIN_CARRIAGE")
+      .map((m) => m.code);
+    expect(main.slice(0, 2)).toEqual(["BOOKING_CONFIRMED", "SI_SUBMITTED"]);
+    expect(main.indexOf("DEPARTED")).toBeLessThan(main.indexOf("ARRIVED"));
+    expect(main.indexOf("ARRIVED")).toBeLessThan(main.indexOf("DISCHARGED"));
+  });
+});
