@@ -71,6 +71,17 @@ export function resolveInvalidationQueryKeys(
   const keys: Array<readonly string[]> = [];
   const seen = new Set<string>();
 
+  // ADR 0091: shipment-file events. Return early so that file.* types do not also
+  // fall into the shipment/milestone rules below.
+  if (normalized.startsWith("file.")) {
+    pushUnique(keys, seen, ["/api/files"]);
+    const fileId = (event.aggregateId || "").trim();
+    if (fileId.length > 0) {
+      pushUnique(keys, seen, ["/api/files", fileId]);
+    }
+    return keys;
+  }
+
   if (normalized.includes("quote") || aggregateType.includes("quote")) {
     pushUnique(keys, seen, ["quotes"]);
     pushUnique(keys, seen, ["/api/quotes"]);

@@ -254,3 +254,54 @@ describe("sse-query-invalidation (ADR 0082)", () => {
     expect(invalidateQueries).not.toHaveBeenCalled();
   });
 });
+
+describe("sse-query-invalidation shipment-file events (ADR 0091)", () => {
+  const FILE_ID = "file_demo_01";
+
+  it("invalidates the file list and detail keys for file.created", () => {
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "file.created",
+        aggregateType: "shipment_file",
+        aggregateId: FILE_ID,
+      }),
+    ).toEqual([["/api/files"], ["/api/files", FILE_ID]]);
+  });
+
+  it("invalidates the file list and detail keys for file.status_changed", () => {
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "file.status_changed",
+        aggregateType: "shipment_file",
+        aggregateId: FILE_ID,
+      }),
+    ).toEqual([["/api/files"], ["/api/files", FILE_ID]]);
+  });
+
+  it("invalidates the file list and detail keys for file.ownership_changed", () => {
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "file.ownership_changed",
+        aggregateType: "shipment_file",
+        aggregateId: FILE_ID,
+      }),
+    ).toEqual([["/api/files"], ["/api/files", FILE_ID]]);
+  });
+
+  it("invalidates the file list and detail keys for file.milestone_recorded only", () => {
+    expect(
+      resolveInvalidationQueryKeys({
+        eventType: "file.milestone_recorded",
+        aggregateType: "shipment_file",
+        aggregateId: FILE_ID,
+        shipmentId: "sh_demo_01",
+      }),
+    ).toEqual([["/api/files"], ["/api/files", FILE_ID]]);
+  });
+
+  it("returns only the list key when a file event has no aggregateId", () => {
+    expect(resolveInvalidationQueryKeys({ type: "file.created" })).toEqual([
+      ["/api/files"],
+    ]);
+  });
+});
