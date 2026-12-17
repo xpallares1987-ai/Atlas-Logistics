@@ -24,7 +24,7 @@ Industry research (summarised in the design spec, Appendix A) shows that every a
 
 Introduce a new relational **shipment file** ("expediente") that federates the existing records rather than replacing them. This is approach B in the design spec.
 
-1. **`shipment_files`** is the root. It is scoped to a tenant company and carries:
+1. **`shipment_files`** is the root. There is **one file per tenant company**: when two Atlas tenants take part in the same trade, each keeps its own file, and the two are never shared rows. The file carries:
    - the operating company's **role in this file** (default from `companies.default_file_role`);
    - the principal it acts for;
    - the Incoterm as rule + version + named place.
@@ -57,5 +57,5 @@ Introduce a new relational **shipment file** ("expediente") that federates the e
 
 ### Negative / Risks
 - **"File" and "shipment" coexist.** The UI must label both, and the backfill guarantees that no shipment is left without a file.
-- **Nine Incoterm matrix cells were inferred, not verified.** They must be checked against the ICC Incoterms 2020 A/B articles before the engine is coded, with a per-file override for contract deviations.
+- **The Incoterm matrix follows the ICC text but keeps a contract escape hatch.** The nine inferred cells were checked against the ICC's online edition of the Incoterms® 2020 rules (articles listed in the spec, section 6.3). Cells that the ICC phrases as "unless … under the contract of carriage", together with contract variants such as "DDP VAT unpaid", are handled through a per-file segment override with a required reason.
 - **Three legacy milestone stores remain until phase 3.** Their retirement is scheduled in the design spec, and an amendment to this ADR records it.

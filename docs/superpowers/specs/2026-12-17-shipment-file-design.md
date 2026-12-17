@@ -39,6 +39,8 @@ These were settled in the brainstorming conversation and are not open for the bu
 4. **The user's role is set per file**, with a **default role per company**.
 5. **Own phases** are editable, carry planned-versus-actual dates and generate inbox tasks. **Counterparty phases** are visibility-only.
 6. **Build approach B** (section 5): a new relational file that federates the existing records, delivered in three phases.
+7. **One file per tenant company.** Each company that uses Atlas owns its own copy of a trade's file, with its own role, ownership and milestones. When both the exporter and its forwarder use Atlas, there are two files, one in each tenant. They are never shared rows. Role and ownership are stored once per file, because a file has exactly one viewing company: its `company_id`. Cross-tenant collaboration (sharing milestones between the two copies) is out of scope; when it comes, it will be event exchange between files, not a shared record. `POST /api/files` therefore applies the caller's company default role.
+8. **The Incoterm matrix is verified against the ICC rules before coding.** The nine cells that the research could only infer are checked against the ICC Incoterms® 2020 text, and the result is recorded in 6.3 with its article references.
 
 ---
 
@@ -149,6 +151,7 @@ All tables use `commonAuditFields`, text primary keys and a `company_id` tenant 
 | `named_place_address_id` | FK `addresses`, nullable | Resolved place, with `un_locode`. |
 | `origin_address_id` / `destination_address_id` | FK `addresses`, nullable | Door-to-door ends. |
 | `fca_onboard_bl_requested` | boolean, default false | The FCA A6/B6 option. Only meaningful when the rule is FCA. |
+| `named_place_is_seller_premises` | boolean, nullable | For FCA and EXW: whether the named place is the seller's premises. When null, it is derived as `named_place_address_id = origin_address_id`. It decides FCA origin loading (6.3). |
 | `ops_status` | enum (6.5), default `DRAFT` | **Derived cache**: written only by the status deriver, never by a PATCH. |
 | `financial_status` | enum, default `OPEN` | Reserved; no logic in this project. |
 | `cancelled_at` | timestamp, nullable | Cancellation is only allowed before `HANDED_OVER` (physical handover, 6.5). |
@@ -226,14 +229,25 @@ Uniqueness rule: a `shipments` row can be `PRIMARY_SHIPMENT` of only one file. A
 
 **The matrix must store three columns.** Under C rules, the party that arranges and pays the main carriage (the seller) is not the party that bears its risk (the buyer). The existing `incoterm_rules` table (`src/db/schema/incoterms.ts`) keeps one seller/buyer flag per stage, so it cannot express this. That table stays as display/reference data. A unit test cross-checks the engine matrix against `incoterm_rules` where both express the same fact (the `arranges` side and customs-by party).
 
-**Verification gate before coding the matrix.** Nine cells in the research matrix were inferred from the general A/B structure of the rules and are **not verified cell by cell** (Appendix A, marked †):
+**Verified cells (2026-12-17).** Nine cells in the research matrix had been inferred from the general A/B structure of the rules (Appendix A, marked †). They were checked against the ICC's online edition of the Incoterms® 2020 rules (ICC Knowledge 2 Go library: rules for any mode, rules for sea and inland waterway, and the Introduction). Four adjacent cells were checked as well. The builder copies the article reference into a comment next to each cell.
 
-- EXW, FCA and FAS: origin loading;
-- FCA: pre-carriage;
-- CFR, CIF, CPT and CIP: destination unloading ("buyer unless the contract of carriage says otherwise");
-- DDP: import VAT.
+| Rule · segment | Matrix value | ICC articles | Result |
+|---|---|---|---|
+| EXW · origin loading | **B**. The seller has no duty to load. | A2, B2, A9/B9, Explanatory Note 5 | Confirmed, but softened. The ICC says only that the risk of loading done by the seller "might arguably" lie with the buyer, and says nothing about its cost. The UI shows a hint to agree on it in the contract; the engine does not assert who pays. |
+| FCA · origin loading | **S** when the named place is the seller's premises (loaded onto the buyer's transport). **B** unloads at any other named place (delivered on the seller's transport, ready for unloading). | A2 | Confirmed. The matrix keys this cell on a new derived flag, `named_place_is_seller_premises`. |
+| FCA · pre-carriage | **S** up to delivery at the named place | A2, A3, A9 (not A4, which covers main carriage) | Confirmed |
+| FAS · loading on board | **B** | A2, B4, B9 | Confirmed. Delivery is alongside the ship; by contrast, CFR/CIF A9 give the seller the loading costs. |
+| CFR / CIF · destination unloading | **B**, unless it was for the seller's account under the contract of carriage | A9, B9, Explanatory Notes 8 / 9 | Confirmed. CFR and CIF use identical wording. |
+| CPT / CIP · destination unloading | **B**, same exception | A9(c), B9, Explanatory Notes 7 / 8 | Confirmed. Worded differently from CFR/CIF (no lighterage or wharfage), with the same effect. |
+| DDP · import clearance incl. VAT | **S** for "duties, taxes and any other costs" of import clearance | A7, A9(d), Explanatory Note 7 | **Corrected wording.** The ICC text never names VAT. The matrix stores `S` with the comment "import VAT generally treated as included; 'DDP VAT unpaid' is contract practice, not ICC text". That case uses the segment override. |
+| CPT / CIP · on-carriage | **S** to the named place of destination (or an agreed point at it); **B** beyond it | A4, Explanatory Note 5 | Confirmed |
+| DDP · destination unloading | **B**, unless it was for the seller's account under the contract of carriage | A2, B9, Explanatory Note 6 | Confirmed |
 
-The builder verifies each against the ICC Incoterms 2020 text (articles A1–A10/B1–B10) and records the article reference in a comment next to each cell. Where the rule itself says "unless the contract says otherwise", the matrix holds the default, and the file uses the **segment override** (`override_arranges` + required `override_reason`) for the exception.
+The same check also confirmed three other cells: under CFR, CIF, CPT and CIP the seller pays loading at origin (A9(b)); under FOB the seller loads on board (A2); and under DPU the seller always unloads at destination.
+
+Wherever the ICC text says "unless … under the contract of carriage", the matrix holds the default. The file records the exception through the **segment override** (`override_arranges` + required `override_reason`), and the override UI offers "the contract of carriage covers this" as a preset reason.
+
+*Licensing:* the engine and its comments cite article numbers and paraphrase. They do not copy ICC text beyond short phrases.
 
 **Sea-only rules with containers.** FOB, CFR and CIF are accepted for containerized cargo, with a non-blocking warning that FCA/CPT/CIP fit better. They are never prohibited.
 
@@ -375,7 +389,8 @@ UI rules:
 ### 6.9 Backfill and seeds
 
 - **Migration.** For every `shipments` row, create one `shipment_files` row and one `file_links` row (`PRIMARY_SHIPMENT`) in plain SQL, inside the migration folder:
-  - `company_id` = the shipment's company;
+  - `company_id` = the shipment's `company_id`, the same tenant key that the ADR 0076 guard already applies to `shipments`, so whoever sees the shipment sees its file;
+  - `acting_for` = null and the principal unset; the shipment's customer is shown as a hint, and the UI asks the operator to confirm buyer or seller once;
   - `incoterm_rule` = `shipments.incoterm` when it matches a 2020 rule code, else null;
   - `user_role` = `companies.default_file_role`, or `FORWARDER` if that is null.
 - **Shipments created after the migration** (*my call*). At least 10 runtime paths insert `shipments` (booking routes, LCL, tracking, booking confirmation, the BPM `validate-booking` worker). On a fresh database the SQL backfill also sees zero rows, because migrations run before seeds. G5 forbids touching those insert paths, so coverage comes from one idempotent service, `ensureFilesForShipments()`. It creates the file and link for every shipment that lacks a `PRIMARY_SHIPMENT` link, using the same mapping as the migration. It runs:
@@ -391,7 +406,7 @@ UI rules:
 ### 6.10 Testing
 
 - **Engine unit tests (Vitest):**
-  - All 11 rules × 11 segments for arranges/pays/risk, with each † cell asserting the verified value and its article comment.
+  - All 11 rules × 11 segments for arranges/pays/risk, with each cell verified in 6.3 asserting its value and article comment, including both FCA named-place variants.
   - Ownership for every role × acting-for × scope combination, including the COMMERCIAL_ORDER per-milestone rule and the override path.
   - The status deriver, including the RELEASED AND gate and air files without equipment.
   - The trust-rank precedence.
@@ -484,7 +499,7 @@ These are condensed findings from a multi-source study of how 14 actors run thei
   - Risk transfer and cost transfer are distinct points under C rules.
   - FCA A6/B6 allows an on-board B/L that the buyer's carrier issues to the seller.
   - FOB/CFR/CIF remain in common use for containers despite the ICC recommendation.
-  - Nine matrix cells (listed in 6.3) need verification against the ICC text, which is a paid publication.
+  - Nine matrix cells inferred by the research were later verified against the ICC online edition of the rules (6.3): seven confirmed, the EXW loading wording softened and the DDP VAT wording corrected (the ICC text says "taxes" and never names VAT).
 - **Spain timeline** (for later projects):
   - H1 import declaration in force since 14-10-2025.
   - AES export definitive since 15-12-2025.
