@@ -15,7 +15,7 @@ Structured strictly according to the 4 quadrants of the **Diátaxis Documentatio
 docs/
 ├── README.md                  # Master documentation index and navigation hub
 ├── architecture/              # [Explanation] SCM domain aggregates, outbox runtime, event blueprints
-├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0090; 89 accepted, 0075 reserved)
+├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0091; 89 accepted, 1 proposed, 0075 reserved)
 ├── setup-guides/              # [How-To Guides] Development, container verification, DDL migrations, security
 ├── runbooks/                  # [Runbooks] Operational procedures, branch governance, incident response
 ├── deployment/                # [How-To Guides] Production deployment, Docker Compose, runner matrices
@@ -81,7 +81,7 @@ docs/
 - [**Enterprise Evolution Plan**](architecture/enterprise_evolution_plan.md) — Strategic roadmap for scaling freight forwarding domains and external integrations.
 - [**Comprehensive System Architecture**](architecture/ARCHITECTURE.md) — Monorepo micro-frontends, Fastify backend architecture, and data isolation.
 
-#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0090)
+#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0091)
 
 | ADR | Title | Status | Date | Domain / Bounded Context | Notes / Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -175,6 +175,7 @@ docs/
 | [**0088**](adr/0088-wms-bonded-release-customs-gate-and-3pl-storage-billing.md) | WMS/CFS Bonded Warehouse Release -> ADR 0086 Customs Release Gate & 3PL Storage Billing Accruals | `Accepted` | 2026-12-13 | WMS / CFS / Bonded Warehouse / 3PL Billing / Customs | Zero-DDL regime-aware bonded lot discharge engine (`4071`/`DDA` gated by ADR 0086 Customs/CBAM/Credit-Hold; `3171`/`7171`/`5171` gated by MRN), atomic guarantee credit restoration, AEAT stock ledger & discharge declaration creation, idempotent `WMS_STORAGE`/`CFS_HANDLING` accruals in `costs`, `warehouse.bonded_lot_discharged` outbox/SSE event, and `CustomsWarehouseModule` Bonded Release UI panel |
 | [**0089**](adr/0089-zero-trust-customer-portal-delivery-proof-and-ar-visibility.md) | Zero-Trust Customer Portal Delivery Proof, Customs/CBAM Badge & Live AR Visibility | `Accepted` | 2026-12-13 | Customer Portal / Zero-Trust / e-POD / Customs / AR | Zero-DDL strictly masked customer shipment dossier (`GET /api/portal/customer/shipments/:shipmentId/dossier`) exposing verified e-POD SHA-256 delivery proofs, Customs/CBAM clearance badges, and non-DRAFT AR invoices only (zero AP, costs, margins, or internal notes), ADR 0076 tenant isolation, SSE sync, and `CustomerPortalModule` `ShipmentDossier` panel |
 | [**0090**](adr/0090-cbam-definitive-quarterly-reconciliation-fifo-surrender.md) | EU CBAM Definitive Quarterly Reconciliation, 50 t De Minimis Guard, FIFO Certificate Surrender & NCA Settlement Cohesion | `Accepted` | 2026-12-13 | ESG / EU CBAM / FIFO Inventory / ISO 20022 / Verifier Seal | Zero-DDL Annex I & II quarterly line reconciliation, 50 t/year de minimis exemption guard (disabled for Hydrogen/Electricity), strict FIFO certificate lot allocation with `409 CBAM_CERTIFICATE_SHORTFALL` NCA purchase quote, Art. 8 Verifier SHA-256 non-repudiation surrender seal, `cbam.certificates_surrendered` outbox/SSE event, and `CbamModule` Definitive Settlement tab |
+| [**0091**](adr/0091-role-aware-door-to-door-shipment-file.md) | Role-Aware Door-to-Door Shipment File with Incoterm-Driven Phase Ownership | `Proposed` | 2026-12-17 | Operations / Shipment File / Incoterms 2020 / Milestones | New `shipment_files` root federating shipments, POs, bookings, AWBs and customs records via keyed `file_links`; per-file user role; 11 phase segments with Incoterm `arranges`/`pays`/`risk` and server-enforced `OWN`/`COUNTERPARTY` ownership; single `file_milestones` store (planned/estimated/actual + estimate history) with derived status; phased delivery |
 
 
 
@@ -186,6 +187,7 @@ docs/
 - [**Phase 2 Implementation Plan**](superpowers/plans/2026-11-05-real-data-phase-2-cross-border-blockchain-erp.md)
 - [**Phase 3 Design: FMC Demurrage, DCSA Ocean Bookings & 3D Stowage**](superpowers/specs/2026-11-05-real-data-phase-3-design.md)
 - [**Phase 3 Implementation Plan**](superpowers/plans/2026-11-05-real-data-phase-3-ports-disputes-stowage.md)
+- [**Design: Role-Aware Door-to-Door Shipment File (Expediente)**](superpowers/specs/2026-12-17-shipment-file-design.md)
 - [**Frontend Monoliths Modular Decomposition Plan**](superpowers/plans/2026-11-12-frontend-monoliths-modular-decomposition.md)
 - [**External Data Governance Specification**](superpowers/specs/external-data-governance-spec.md)
 - [**Issue #9 Phase 1: Strict TypeScript ESLint Restoration (SCM Domain)**](superpowers/plans/2026-11-14-issue-9-strict-eslint-restoration-scm.md)
