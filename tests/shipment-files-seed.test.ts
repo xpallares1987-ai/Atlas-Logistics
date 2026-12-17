@@ -7,7 +7,7 @@
  * @module @atlas/tests/shipment-files-seed
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import {
@@ -17,7 +17,12 @@ import {
   fileMilestoneEstimates,
   fileLinks,
 } from "../src/db/schema/index.js";
-import { seedShipmentFiles } from "../src/db/seeds/shipment-files.seed.js";
+import {
+  DEMO_ACTUALS,
+  DEMO_ARRIVED_ESTIMATE,
+  seedShipmentFiles,
+} from "../src/db/seeds/shipment-files.seed.js";
+import { patchMilestone } from "../src/modules/shipment-files/file-milestones.service.js";
 
 async function countWhere(
   query: Promise<Array<{ c: number }>>,
@@ -76,6 +81,16 @@ async function counts() {
   };
 }
 
+let snapshot: typeof fileMilestones.$inferSelect | undefined;
+
+afterAll(async () => {
+  if (snapshot) {
+    const { id, ...rest } = snapshot;
+    await db.update(fileMilestones).set(rest).where(eq(fileMilestones.id, id));
+  }
+  await seedShipmentFiles();
+});
+
 describe("seedShipmentFiles", () => {
   it("builds the canonical demo file deterministically and idempotently", async () => {
     await seedShipmentFiles();
@@ -110,16 +125,101 @@ describe("seedShipmentFiles", () => {
     ]) {
       const m = ms.find((x) => x.code === code);
       expect(m?.actualAt, code).toBeInstanceOf(Date);
-      expect(m!.actualAt!.getUTCFullYear()).toBe(2026);
+      const expected = DEMO_ACTUALS.find((a) => a.code === code)!.at;
+      expect(m!.actualAt!.getTime()).toBe(expected.getTime());
+      expect(m!.actualAt!.toISOString()).toMatch(/^2026-/);
       expect(m!.source).toBe("SYSTEM");
     }
     const arrived = ms.find((x) => x.code === "ARRIVED");
     expect(arrived?.estimatedAt).toBeInstanceOf(Date);
+    expect(arrived!.estimatedAt!.getTime()).toBe(
+      DEMO_ARRIVED_ESTIMATE.getTime(),
+    );
     expect(arrived?.actualAt).toBeNull();
 
     const first = await counts();
     expect(first.primaries).toBe(1);
     await seedShipmentFiles();
     expect(await counts()).toEqual(first);
+  });
+
+  it("rebuilds stale templates and segments when the file was bound to another rule/mode", async () => {
+    await db
+      .update(shipmentFiles)
+      .set({ incotermRule: "CIF", primaryMode: "SEA_LCL" })
+      .where(eq(shipmentFiles.id, "file_demo_01"));
+    await db
+      .delete(fileMilestones)
+      .where(
+        and(
+          eq(fileMilestones.fileId, "file_demo_01"),
+          eq(fileMilestones.code, "GATE_IN_FULL"),
+        ),
+      );
+    await seedShipmentFiles();
+    const [file] = await db
+      .select()
+      .from(shipmentFiles)
+      .where(eq(shipmentFiles.id, "file_demo_01"));
+    expect(file.incotermRule).toBe("FOB");
+    expect(file.primaryMode).toBe("SEA_FCL");
+    expect(file.opsStatus).toBe("IN_TRANSIT");
+    const gate = await db
+      .select()
+      .from(fileMilestones)
+      .where(
+        and(
+          eq(fileMilestones.fileId, "file_demo_01"),
+          eq(fileMilestones.code, "GATE_IN_FULL"),
+        ),
+      );
+    expect(gate).toHaveLength(1);
+    expect(gate[0].actualAt!.getTime()).toBe(
+      DEMO_ACTUALS.find((a) => a.code === "GATE_IN_FULL")!.at.getTime(),
+    );
+    const [main] = await db
+      .select()
+      .from(filePhaseSegments)
+      .where(
+        and(
+          eq(filePhaseSegments.fileId, "file_demo_01"),
+          eq(filePhaseSegments.segmentCode, "MAIN_CARRIAGE"),
+        ),
+      );
+    expect(main.arranges).toBe("BUYER");
+  });
+
+  it("never overwrites a higher-trust actual and does not throw on re-run", async () => {
+    const [original] = await db
+      .select()
+      .from(fileMilestones)
+      .where(
+        and(
+          eq(fileMilestones.fileId, "file_demo_01"),
+          eq(fileMilestones.code, "EXPORT_RELEASED"),
+        ),
+      );
+    snapshot = original;
+    const customsAt = new Date("2026-09-30T07:00:00Z");
+    await patchMilestone(
+      {
+        userId: "test_seed_user",
+        companyId: "c-1",
+        role: "OPERATOR",
+        isSuperAdmin: false,
+      },
+      "file_demo_01",
+      original.id,
+      { actualAt: customsAt },
+      { source: "AEAT" },
+    );
+    await expect(seedShipmentFiles()).resolves.toBeUndefined();
+    const [after] = await db
+      .select()
+      .from(fileMilestones)
+      .where(eq(fileMilestones.id, original.id));
+    expect(after.actualAt!.getTime()).toBe(customsAt.getTime());
+    expect(after.source).toBe("AEAT");
+    expect(after.sourceTrustRank).toBe(90);
   });
 });

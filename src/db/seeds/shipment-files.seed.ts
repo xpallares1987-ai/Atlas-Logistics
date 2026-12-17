@@ -14,7 +14,6 @@ import {
   companies,
   shipments,
   shipmentFiles,
-  filePhaseSegments,
   fileMilestones,
   fileMilestoneEstimates,
   fileLinks,
@@ -29,7 +28,14 @@ import {
   addMilestone,
   patchMilestone,
 } from "../../modules/shipment-files/file-milestones.service.js";
-import type { FileCaller } from "../../modules/shipment-files/shipment-files.schemas.js";
+import {
+  FileDomainError,
+  type AddMilestoneBody,
+  type FileCaller,
+} from "../../modules/shipment-files/shipment-files.schemas.js";
+import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
+import type { DbTx } from "../../modules/shipment-files/file-backfill.service.js";
+import type { MilestoneCode } from "../../scm/engines/shipment-file.vocabulary.js";
 
 // ==== 1. CONSTANTS ====
 
@@ -37,22 +43,28 @@ const COMPANY_ID = "c-1";
 const SHIPMENT_ID = "sh_demo_01";
 const FILE_ID = fileIdForShipment(SHIPMENT_ID); // "file_demo_01"
 const FILE_NUMBER = "FILE-2026-00001";
+/** Trust rank of the SYSTEM source; anything above it must never be overwritten. */
+const SYSTEM_RANK = 50;
 
 /** System caller for company c-1; never the master admin account. */
 const SEED_CALLER: FileCaller = {
-  userId: "usr_ops_coordinator_01",
+  userId: DEFAULT_OPERATOR_ACTOR.userId,
   companyId: COMPANY_ID,
   role: "OPERATOR",
   isSuperAdmin: false,
 };
 
-/** Fixed actuals (UTC) so the seed is byte-stable across runs. */
-const ACTUALS: ReadonlyArray<{
-  code: string;
-  segmentCode: string;
-  ownerSide: "SELLER" | "BUYER" | "CARRIER" | "AUTHORITY";
+const OPTS = { source: "SYSTEM" as const };
+
+interface SeedActual {
+  code: MilestoneCode;
+  segmentCode: AddMilestoneBody["segmentCode"];
+  ownerSide: AddMilestoneBody["ownerSide"];
   at: Date;
-}> = [
+}
+
+/** Fixed actuals (UTC) so the seed is byte-stable across runs. */
+export const DEMO_ACTUALS: readonly SeedActual[] = [
   {
     code: "ORDER_CONFIRMED",
     segmentCode: "COMMERCIAL_ORDER",
@@ -84,9 +96,9 @@ const ACTUALS: ReadonlyArray<{
     at: new Date("2026-10-02T18:00:00Z"),
   },
 ];
-const ARRIVED_ESTIMATE = new Date("2026-10-25T08:00:00Z");
+export const DEMO_ARRIVED_ESTIMATE = new Date("2026-10-25T08:00:00Z");
 
-// ==== 2. PARENTS AND FILE ROW ====
+// ==== 2. PARENTS ====
 
 async function ensureParents(): Promise<void> {
   await db
@@ -106,46 +118,11 @@ async function ensureParents(): Promise<void> {
     .onConflictDoNothing();
 }
 
-/**
- * Removes a backfill-made duplicate file that holds the PRIMARY link of the
- * demo shipment under another id, so `file_demo_01` can own it.
- */
-async function removeDuplicatePrimaryFile(): Promise<void> {
-  const dups = await db
-    .select({ fileId: fileLinks.fileId })
-    .from(fileLinks)
-    .where(
-      and(
-        eq(fileLinks.shipmentId, SHIPMENT_ID),
-        eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
-        ne(fileLinks.fileId, FILE_ID),
-      ),
-    );
-  for (const { fileId } of dups) {
-    console.warn(
-      `[shipment-files seed] removing duplicate demo file ${fileId}`,
-    );
-    const ms = await db
-      .select({ id: fileMilestones.id })
-      .from(fileMilestones)
-      .where(eq(fileMilestones.fileId, fileId));
-    for (const m of ms) {
-      await db
-        .delete(fileMilestoneEstimates)
-        .where(eq(fileMilestoneEstimates.milestoneId, m.id));
-    }
-    await db.delete(fileMilestones).where(eq(fileMilestones.fileId, fileId));
-    await db.delete(fileLinks).where(eq(fileLinks.fileId, fileId));
-    await db
-      .delete(filePhaseSegments)
-      .where(eq(filePhaseSegments.fileId, fileId));
-    await db.delete(shipmentFiles).where(eq(shipmentFiles.id, fileId));
-  }
-}
+// ==== 3. FILE ROW, LINK AND SEGMENTS (ONE TRANSACTION) ====
 
 /** Moves another c-1 file off the canonical number so the demo can claim it. */
-async function freeFileNumber(): Promise<void> {
-  const [clash] = await db
+async function freeFileNumber(tx: DbTx): Promise<void> {
+  const [clash] = await tx
     .select({ id: shipmentFiles.id })
     .from(shipmentFiles)
     .where(
@@ -156,41 +133,52 @@ async function freeFileNumber(): Promise<void> {
       ),
     );
   if (!clash) return;
-  const next = await db.transaction((tx) =>
-    nextFileNumber(tx, COMPANY_ID, 2026),
-  );
-  await db
+  const next = await nextFileNumber(tx, COMPANY_ID, 2026);
+  await tx
     .update(shipmentFiles)
     .set({ fileNumber: next, updatedAt: new Date() })
     .where(eq(shipmentFiles.id, clash.id));
 }
 
 /**
- * A file created earlier by the migration backfill carries template milestones
- * for the legacy (random) Incoterm/mode, e.g. no equipment milestones for LCL.
- * When the GATE_IN_FULL template is missing and every milestone is SYSTEM-sourced
- * (no user data), drop them all so `ensureFileSegments` rebuilds the templates
- * for the canonical rule and mode and the seed rewrites the actuals. A file with
- * any MANUAL/other-source milestone is never touched.
+ * Drops file_demo_01's milestones so `ensureFileSegments` rebuilds the templates
+ * for FOB / SEA_FCL. Runs only when the pre-upsert file was bound to another
+ * Incoterm or mode (e.g. by the migration backfill). Refuses, with a warning,
+ * when any milestone or estimate has a source ranking above SYSTEM.
  */
-async function resetStaleTemplates(): Promise<void> {
-  const ms = await db
+async function resetTemplates(tx: DbTx): Promise<void> {
+  const ms = await tx
     .select()
     .from(fileMilestones)
     .where(eq(fileMilestones.fileId, FILE_ID));
   if (ms.length === 0) return;
-  // Stale means the equipment-only template (FCL gate-in) is missing.
-  if (ms.some((m) => m.code === "GATE_IN_FULL")) return;
-  if (ms.some((m) => m.source !== "SYSTEM")) return;
+  const ests = [];
   for (const m of ms) {
-    await db
+    ests.push(
+      ...(await tx
+        .select()
+        .from(fileMilestoneEstimates)
+        .where(eq(fileMilestoneEstimates.milestoneId, m.id))),
+    );
+  }
+  if (
+    ms.some((m) => m.sourceTrustRank > SYSTEM_RANK) ||
+    ests.some((e) => e.source !== "SYSTEM")
+  ) {
+    console.warn(
+      "[shipment-files seed] file_demo_01 is bound to another rule/mode but holds data above SYSTEM trust; templates left untouched",
+    );
+    return;
+  }
+  for (const m of ms) {
+    await tx
       .delete(fileMilestoneEstimates)
       .where(eq(fileMilestoneEstimates.milestoneId, m.id));
   }
-  await db.delete(fileMilestones).where(eq(fileMilestones.fileId, FILE_ID));
+  await tx.delete(fileMilestones).where(eq(fileMilestones.fileId, FILE_ID));
 }
 
-async function upsertDemoFile(): Promise<void> {
+async function bindDemoFile(): Promise<void> {
   const binding = {
     companyId: COMPANY_ID,
     fileNumber: FILE_NUMBER,
@@ -200,36 +188,63 @@ async function upsertDemoFile(): Promise<void> {
     primaryMode: "SEA_FCL" as const,
     incotermRule: "FOB" as const,
   };
-  await db
-    .insert(shipmentFiles)
-    .values({ id: FILE_ID, ...binding })
-    .onConflictDoUpdate({
-      target: shipmentFiles.id,
-      set: { ...binding, updatedAt: new Date() },
-    });
-  await db
-    .insert(fileLinks)
-    .values({
-      id: `flink_${SHIPMENT_ID}`,
-      fileId: FILE_ID,
-      companyId: COMPANY_ID,
-      linkRole: "PRIMARY_SHIPMENT",
-      shipmentId: SHIPMENT_ID,
-    })
-    .onConflictDoUpdate({
-      target: fileLinks.id,
-      set: {
+  await db.transaction(async (tx) => {
+    const [before] = await tx
+      .select()
+      .from(shipmentFiles)
+      .where(eq(shipmentFiles.id, FILE_ID));
+    const rebound =
+      before !== undefined &&
+      (before.incotermRule !== binding.incotermRule ||
+        before.primaryMode !== binding.primaryMode);
+
+    await freeFileNumber(tx);
+    await tx
+      .insert(shipmentFiles)
+      .values({ id: FILE_ID, ...binding })
+      .onConflictDoUpdate({
+        target: shipmentFiles.id,
+        set: { ...binding, updatedAt: new Date() },
+      });
+
+    // Re-point any backfill-made PRIMARY link of the demo shipment to the
+    // canonical file instead of deleting the other file (it is left link-less).
+    await tx
+      .update(fileLinks)
+      .set({ fileId: FILE_ID, companyId: COMPANY_ID })
+      .where(
+        and(
+          eq(fileLinks.shipmentId, SHIPMENT_ID),
+          eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
+        ),
+      );
+    const [primary] = await tx
+      .select({ id: fileLinks.id })
+      .from(fileLinks)
+      .where(
+        and(
+          eq(fileLinks.fileId, FILE_ID),
+          eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
+        ),
+      );
+    if (!primary) {
+      await tx.insert(fileLinks).values({
+        id: `flink_${SHIPMENT_ID}`,
         fileId: FILE_ID,
         companyId: COMPANY_ID,
         linkRole: "PRIMARY_SHIPMENT",
         shipmentId: SHIPMENT_ID,
-      },
-    });
+      });
+    }
+
+    if (rebound) await resetTemplates(tx);
+    await ensureFileSegments(FILE_ID, tx);
+  });
 }
 
-// ==== 3. MILESTONES ====
+// ==== 4. MILESTONES ====
 
-async function findMilestone(code: string) {
+async function findMilestone(code: MilestoneCode) {
   const [row] = await db
     .select()
     .from(fileMilestones)
@@ -238,10 +253,7 @@ async function findMilestone(code: string) {
         eq(fileMilestones.fileId, FILE_ID),
         eq(fileMilestones.scopeType, "SEGMENT"),
         eq(fileMilestones.scopeRefId, ""),
-        eq(
-          fileMilestones.code,
-          code as (typeof fileMilestones.$inferSelect)["code"],
-        ),
+        eq(fileMilestones.code, code),
         eq(fileMilestones.occurrence, 0),
       ),
     );
@@ -249,60 +261,63 @@ async function findMilestone(code: string) {
 }
 
 async function writeActuals(): Promise<void> {
-  const opts = { source: "SYSTEM" as const };
-  for (const a of ACTUALS) {
+  for (const a of DEMO_ACTUALS) {
     let row = await findMilestone(a.code);
     if (!row) {
       // Not a template milestone for this role/rule: create it, then set the actual.
-      const created = await addMilestone(
+      row = (
+        await addMilestone(
+          SEED_CALLER,
+          FILE_ID,
+          { code: a.code, segmentCode: a.segmentCode, ownerSide: a.ownerSide },
+          OPTS,
+        )
+      ).milestone;
+    }
+    // Same value already recorded (by any source): nothing to do.
+    if (row.actualAt?.getTime() === a.at.getTime()) continue;
+    try {
+      await patchMilestone(
         SEED_CALLER,
         FILE_ID,
-        {
-          code: a.code,
-          segmentCode: a.segmentCode,
-          ownerSide: a.ownerSide,
-        } as never,
-        opts,
+        row.id,
+        { actualAt: a.at },
+        OPTS,
       );
-      row = created.milestone;
+    } catch (err) {
+      if (err instanceof FileDomainError && err.code === "LOWER_TRUST_SOURCE") {
+        console.warn(
+          `[shipment-files seed] ${a.code} keeps its higher-trust actual; seed value skipped`,
+        );
+        continue;
+      }
+      throw err;
     }
-    if (row.actualAt?.getTime() === a.at.getTime() && row.source === "SYSTEM")
-      continue;
-    await patchMilestone(
-      SEED_CALLER,
-      FILE_ID,
-      row.id,
-      { actualAt: a.at },
-      opts,
-    );
   }
 
   let arrived = await findMilestone("ARRIVED");
   if (!arrived) {
-    const created = await addMilestone(
-      SEED_CALLER,
-      FILE_ID,
-      {
-        code: "ARRIVED",
-        segmentCode: "MAIN_CARRIAGE",
-        ownerSide: "CARRIER",
-      } as never,
-      opts,
-    );
-    arrived = created.milestone;
+    arrived = (
+      await addMilestone(
+        SEED_CALLER,
+        FILE_ID,
+        { code: "ARRIVED", segmentCode: "MAIN_CARRIAGE", ownerSide: "CARRIER" },
+        OPTS,
+      )
+    ).milestone;
   }
-  if (arrived.estimatedAt?.getTime() !== ARRIVED_ESTIMATE.getTime()) {
+  if (arrived.estimatedAt?.getTime() !== DEMO_ARRIVED_ESTIMATE.getTime()) {
     await patchMilestone(
       SEED_CALLER,
       FILE_ID,
       arrived.id,
-      { estimatedAt: ARRIVED_ESTIMATE },
-      opts,
+      { estimatedAt: DEMO_ARRIVED_ESTIMATE },
+      OPTS,
     );
   }
 }
 
-// ==== 4. ENTRY POINT ====
+// ==== 5. ENTRY POINT ====
 
 /** Seeds the canonical demo shipment file; safe to run repeatedly. */
 export async function seedShipmentFiles(): Promise<void> {
@@ -310,11 +325,7 @@ export async function seedShipmentFiles(): Promise<void> {
     "📁 [SHIPMENT-FILES] Seeding canonical demo file file_demo_01...",
   );
   await ensureParents();
-  await removeDuplicatePrimaryFile();
-  await freeFileNumber();
-  await resetStaleTemplates();
-  await upsertDemoFile();
-  await ensureFileSegments(FILE_ID);
+  await bindDemoFile();
   await writeActuals();
   await ensureFilesForShipments();
 }

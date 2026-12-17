@@ -1,4 +1,3 @@
-import { ensureFilesForShipments } from "./modules/shipment-files/file-backfill.service.js";
 import fs from "node:fs";
 import dotenv from "dotenv";
 
@@ -24,6 +23,7 @@ import app from "./app.js";
 import { db, databaseUrl } from "./db/index.js";
 import { runMigrations } from "./db/migrate.js";
 import { createAdmin } from "./admin/admin.service.js";
+import { ensureFilesForShipments } from "./modules/shipment-files/file-backfill.service.js";
 import { loadSecrets } from "./config/secrets.js";
 import { logger } from "./config/logger.js";
 import { connectRedis } from "./config/redis.js";
