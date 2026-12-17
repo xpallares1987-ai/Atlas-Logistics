@@ -1,3 +1,4 @@
+import { ensureFilesForShipments } from "./modules/shipment-files/file-backfill.service.js";
 import fs from "node:fs";
 import dotenv from "dotenv";
 
@@ -96,6 +97,21 @@ async function bootstrap() {
         logger.warn(
           { err: adminErr },
           "Admin user creation warning (non-critical):",
+        );
+      }
+      try {
+        const { created, failed } = await ensureFilesForShipments();
+        logger.info({ created, failed }, "Shipment file backfill completed");
+        if (failed > 0) {
+          logger.warn(
+            { failed },
+            "Shipment file backfill had failures (non-critical)",
+          );
+        }
+      } catch (fileErr) {
+        logger.warn(
+          { err: fileErr },
+          "Shipment file backfill warning (non-critical):",
         );
       }
     } catch (migErr) {
