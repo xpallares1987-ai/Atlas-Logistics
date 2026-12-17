@@ -285,6 +285,18 @@ export const envSchema = z
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === "production") {
       if (
+        data.COOKIE_SECRET &&
+        (INSECURE_PLACEHOLDERS.has(data.COOKIE_SECRET) ||
+          data.COOKIE_SECRET === data.JWT_SECRET)
+      ) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["COOKIE_SECRET"],
+          message:
+            "Production COOKIE_SECRET must differ from JWT_SECRET so cookie and JWT signing keys can rotate independently.",
+        });
+      }
+      if (
         INSECURE_PLACEHOLDERS.has(data.JWT_SECRET) ||
         data.JWT_SECRET === "dev-only-jwt-secret-fallback-minimum-32-chars"
       ) {
@@ -317,6 +329,20 @@ export function validateEnv(
     );
   }
   return parsed.data;
+}
+
+/**
+ * Signing secret for `@fastify/cookie`. A provisioned COOKIE_SECRET keeps
+ * cookie signing independent from JWT signing, so either key can rotate
+ * alone. When COOKIE_SECRET is unset this falls back to the JWT secret so
+ * deployments that have not provisioned it yet keep booting; validateEnv
+ * rejects a production COOKIE_SECRET that merely copies JWT_SECRET.
+ */
+export function resolveCookieSecret(
+  rawEnv: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const cookieSecret = rawEnv.COOKIE_SECRET?.trim();
+  return cookieSecret ? cookieSecret : rawEnv.JWT_SECRET;
 }
 
 // ============================================================================

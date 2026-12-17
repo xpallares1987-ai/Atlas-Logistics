@@ -1,5 +1,6 @@
 {
   "name": "atlas-logistics",
+  "private": true,
   "version": "1.0.0",
   "description": "Sovereign Multimodal Freight Forwarding & SCM Super-App ($0 Cloud): Global ocean (DCSA), air (IATA/CASS), rail & road TMS, single-window EU DUA customs, definitive CBAM/FuelEU decarbonization, ISO 20022/MLETR trade finance, and SQLite WAL local-first architecture.",
   "type": "module",

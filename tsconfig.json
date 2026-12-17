@@ -14,10 +14,6 @@
     "src/**/*",
     "tests/**/*",
     "drizzle.config.ts",
-    "vite.config.ts",
-    "vitest.config.ts",
-    "camunda-config/**/*",
-    "drop-schema.ts",
-    "seed_customer.ts"
+    "vitest.config.ts"
   ]
 }
