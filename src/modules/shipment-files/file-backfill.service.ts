@@ -9,6 +9,7 @@
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
+import { logger } from "../../config/logger.js";
 import {
   companies,
   shipments,
@@ -229,6 +230,21 @@ async function createFileFor(
   tx: DbTx,
   s: typeof shipments.$inferSelect,
 ): Promise<boolean> {
+  // A shipment that already has a PRIMARY link keeps its file, whatever its id.
+  const [primary] = await tx
+    .select({ fileId: fileLinks.fileId })
+    .from(fileLinks)
+    .where(
+      and(
+        eq(fileLinks.shipmentId, s.id),
+        eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
+      ),
+    );
+  if (primary) {
+    await ensureSegmentsIn(tx, primary.fileId);
+    return false;
+  }
+
   const fileId = fileIdForShipment(s.id);
   const [existing] = await tx
     .select({ id: shipmentFiles.id })
@@ -240,44 +256,44 @@ async function createFileFor(
       .select({ role: companies.defaultFileRole })
       .from(companies)
       .where(eq(companies.id, s.companyId));
+    // TRADER is rejected only on POST create; backfill falls back to FORWARDER.
+    const role =
+      company?.role && company.role !== "TRADER" ? company.role : "FORWARDER";
     const year = (s.createdAt ?? new Date()).getFullYear();
     await tx.insert(shipmentFiles).values({
       id: fileId,
       companyId: s.companyId,
       fileNumber: await nextFileNumber(tx, s.companyId, year),
-      userRole: company?.role ?? "FORWARDER",
+      userRole: role,
       actingFor: null,
       primaryMode: primaryModeFromServiceType(s.serviceType),
       incotermRule: incotermFromLegacy(s.incoterm),
     });
     created = true;
   }
-  await tx
-    .insert(fileLinks)
-    .values({
-      id: `flink_${s.id}`,
-      fileId,
-      companyId: s.companyId,
-      linkRole: "PRIMARY_SHIPMENT",
-      shipmentId: s.id,
-    })
-    .onConflictDoNothing();
+  await tx.insert(fileLinks).values({
+    id: `flink_${s.id}`,
+    fileId,
+    companyId: s.companyId,
+    linkRole: "PRIMARY_SHIPMENT",
+    shipmentId: s.id,
+  });
   await ensureSegmentsIn(tx, fileId);
   return created;
 }
 
 /**
  * Creates a file plus a PRIMARY_SHIPMENT link for every shipment that has none,
- * then ensures segments for each. One transaction per shipment; a file-number
+ * then ensures segments for each. A failing shipment is logged and counted in `failed`; the rest continue. One transaction per shipment; a file-number
  * collision is retried once. Idempotent.
  */
 export async function ensureFilesForShipments(
   opts: { companyId?: string; shipmentIds?: string[] } = {},
-): Promise<{ created: number }> {
+): Promise<{ created: number; failed: number }> {
   const conditions = [];
   if (opts.companyId) conditions.push(eq(shipments.companyId, opts.companyId));
   if (opts.shipmentIds) {
-    if (opts.shipmentIds.length === 0) return { created: 0 };
+    if (opts.shipmentIds.length === 0) return { created: 0, failed: 0 };
     conditions.push(inArray(shipments.id, opts.shipmentIds));
   }
   const rows = await db
@@ -287,6 +303,7 @@ export async function ensureFilesForShipments(
     .orderBy(asc(shipments.createdAt), asc(shipments.id));
 
   let created = 0;
+  let failed = 0;
   for (const s of rows) {
     let attempt = 0;
     for (;;) {
@@ -298,9 +315,14 @@ export async function ensureFilesForShipments(
           attempt += 1;
           continue;
         }
-        throw err;
+        failed += 1;
+        logger.error(
+          { err, shipmentId: s.id },
+          "shipment file backfill failed for shipment",
+        );
+        break;
       }
     }
   }
-  return { created };
+  return { created, failed };
 }

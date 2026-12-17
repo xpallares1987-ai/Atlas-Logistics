@@ -31,6 +31,14 @@ const shNull = `test_file_sh_null_${suffix}`;
 const shSeq1 = `test_file_sh_seq1_${suffix}`;
 const shSeq2 = `test_file_sh_seq2_${suffix}`;
 const year = 2026;
+const coT = `test_file_co_t_${suffix}`;
+const coP = `test_file_co_p_${suffix}`;
+const shT = `test_file_sh_t_${suffix}`;
+const shOrphan = `test_file_sh_orph_${suffix}`;
+const shBad = `test_file_sh_bad_${suffix}`;
+const shGood = `test_file_sh_good_${suffix}`;
+const preFile = `test_file_pre_${suffix}`;
+const badFile = `test_file_bad_${suffix}`;
 
 async function filesOf(companyId: string) {
   return db
@@ -45,7 +53,15 @@ describe("shipment file backfill", () => {
       { id: coA, name: `Test File Co A ${suffix}` },
       { id: coB, name: `Test File Co B ${suffix}` },
     ]);
+    await db.insert(companies).values([
+      { id: coT, name: `Test File Co T ${suffix}`, defaultFileRole: "TRADER" },
+      { id: coP, name: `Test File Co P ${suffix}` },
+    ]);
     await db.insert(shipments).values([
+      { id: shT, status: "BOOKED", companyId: coT },
+      { id: shOrphan, status: "BOOKED", companyId: coP },
+      { id: shBad, status: "BOOKED", companyId: coP },
+      { id: shGood, status: "BOOKED", companyId: coP },
       {
         id: shFob,
         status: "BOOKED",
@@ -80,9 +96,9 @@ describe("shipment file backfill", () => {
   });
 
   afterAll(async () => {
-    const ids = [shFob, shNull, shSeq1, shSeq2];
-    const cos = [coA, coB];
-    const fileIds = [...ids.map(fileIdForShipment)];
+    const ids = [shFob, shNull, shSeq1, shSeq2, shT, shOrphan, shBad, shGood];
+    const cos = [coA, coB, coT, coP];
+    const fileIds = [...ids.map(fileIdForShipment), preFile, badFile];
     await db.delete(fileLinks).where(inArray(fileLinks.shipmentId, ids));
     await db
       .delete(fileMilestones)
@@ -160,5 +176,63 @@ describe("shipment file backfill", () => {
         .where(eq(fileLinks.fileId, f.id));
       expect(links).toHaveLength(1);
     }
+  });
+
+  it("falls back to FORWARDER for a TRADER-default company", async () => {
+    const r = await ensureFilesForShipments({ shipmentIds: [shT] });
+    expect(r).toEqual({ created: 1, failed: 0 });
+    const [file] = await filesOf(coT);
+    expect(file?.userRole).toBe("FORWARDER");
+  });
+
+  it("does not create an orphan file for a shipment already PRIMARY-linked", async () => {
+    await db.insert(shipmentFiles).values({
+      id: preFile,
+      companyId: coP,
+      fileNumber: `FILE-2026-90001`,
+      userRole: "FORWARDER",
+      primaryMode: "MULTIMODAL",
+    });
+    await db.insert(fileLinks).values({
+      id: `test_file_link_${suffix}`,
+      fileId: preFile,
+      companyId: coP,
+      linkRole: "PRIMARY_SHIPMENT",
+      shipmentId: shOrphan,
+    });
+    const r = await ensureFilesForShipments({ shipmentIds: [shOrphan] });
+    expect(r).toEqual({ created: 0, failed: 0 });
+    const files = await filesOf(coP);
+    expect(files.map((f) => f.id)).toEqual([preFile]);
+    const segs = await db
+      .select()
+      .from(filePhaseSegments)
+      .where(eq(filePhaseSegments.fileId, preFile));
+    expect(segs).toHaveLength(11);
+  });
+
+  it("isolates a failing shipment and continues with the rest", async () => {
+    // A pre-existing TRADER file makes ownership throw for that shipment only.
+    await db.insert(shipmentFiles).values({
+      id: badFile,
+      companyId: coP,
+      fileNumber: `FILE-2026-90002`,
+      userRole: "TRADER",
+      primaryMode: "MULTIMODAL",
+    });
+    await db.insert(fileLinks).values({
+      id: `test_file_link_bad_${suffix}`,
+      fileId: badFile,
+      companyId: coP,
+      linkRole: "PRIMARY_SHIPMENT",
+      shipmentId: shBad,
+    });
+    const r = await ensureFilesForShipments({ shipmentIds: [shBad, shGood] });
+    expect(r).toEqual({ created: 1, failed: 1 });
+    const [good] = await db
+      .select()
+      .from(shipmentFiles)
+      .where(eq(shipmentFiles.id, fileIdForShipment(shGood)));
+    expect(good).toBeDefined();
   });
 });
