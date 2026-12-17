@@ -9,7 +9,11 @@
 import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { validateEnv, ENV_CONTRACT_CATALOG } from "../src/config/env.js";
+import {
+  validateEnv,
+  ENV_CONTRACT_CATALOG,
+  resolveCookieSecret,
+} from "../src/config/env.js";
 
 function collectSourceFiles(dir: string, acc: string[] = []): string[] {
   if (!fs.existsSync(dir)) return acc;
@@ -79,6 +83,29 @@ describe("Centralized Environment Configuration Contract (P2.1)", () => {
     ).toThrow(
       /Production environment requires a strong, non-default JWT_SECRET/,
     );
+  });
+
+  it("resolves the cookie signing secret independently from the JWT secret", () => {
+    const jwt = "jwt-signing-secret-value-at-least-32-chars";
+    const cookie = "cookie-signing-secret-value-at-least-32";
+    expect(
+      resolveCookieSecret({ JWT_SECRET: jwt, COOKIE_SECRET: cookie }),
+    ).toBe(cookie);
+    // Unprovisioned COOKIE_SECRET falls back so existing deployments boot.
+    expect(resolveCookieSecret({ JWT_SECRET: jwt })).toBe(jwt);
+    expect(resolveCookieSecret({})).toBeUndefined();
+  });
+
+  it("rejects a production COOKIE_SECRET that copies JWT_SECRET", () => {
+    const shared = "shared-signing-secret-value-at-least-32";
+    expect(() =>
+      validateEnv({
+        NODE_ENV: "production",
+        DATABASE_URL: "file:./data/prod.db",
+        JWT_SECRET: shared,
+        COOKIE_SECRET: shared,
+      }),
+    ).toThrow(/COOKIE_SECRET must differ from JWT_SECRET/);
   });
 
   it("ensures every active key in .env.example is declared in ENV_CONTRACT_CATALOG", () => {
