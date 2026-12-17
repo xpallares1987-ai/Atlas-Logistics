@@ -2,7 +2,6 @@ import React from "react";
 import {
   BrowserRouter as Router,
   Link,
-  useLocation,
   useNavigate,
 } from "react-router-dom";
 import { useAppStore } from "./store/useAppStore";
