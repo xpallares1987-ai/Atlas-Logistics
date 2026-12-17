@@ -85,11 +85,11 @@ VITE_API_URL=https://api.example.com
 
 ### Zero-Cost Public Exposure via Tailscale Funnel
 
-When exposing the local backend (`BACKEND_PORT=3001`) to a hosted SPA (e.g. Vercel) through **Tailscale Funnel** (`https://<pc>.<tailnet>.ts.net`), `tailscaled` forwards all public requests from `127.0.0.1` with client `X-Forwarded-For` headers. Configure:
+When exposing the local backend (`BACKEND_PORT=3001`) to the GitHub Pages SPA through **Tailscale Funnel** (`https://<pc>.<tailnet>.ts.net`), `tailscaled` forwards all public requests from `127.0.0.1` with client `X-Forwarded-For` headers. Configure:
 
 ```env
 TRUST_PROXY=loopback
-CORS_ORIGIN=https://your-vercel-app.vercel.app
+CORS_ORIGIN=https://xpallares1987-ai.github.io
 SESSION_COOKIE_SAMESITE=none
 ```
 

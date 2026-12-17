@@ -2,11 +2,8 @@ import React from "react";
 import {
   BrowserRouter as Router,
   Link,
-  useLocation,
   useNavigate,
 } from "react-router-dom";
-import { SpeedInsights } from "@vercel/speed-insights/react";
-import { Analytics } from "@vercel/analytics/react";
 import { useAppStore } from "./store/useAppStore";
 import { ApiStatusProvider } from "./contexts/ApiStatusContext";
 import { TopNavbar } from "./components/layout/TopNavbar";
@@ -16,51 +13,6 @@ import { AppRoutes } from "./components/layout/AppRoutes";
 import { AuthProvider } from "./contexts/AuthContext";
 import { useNotificationsWebSocket } from "./hooks/useNotificationsWebSocket";
 import { UiFeedbackHost } from "./components/common/UiFeedbackHost";
-
-const DEFAULT_SPEED_INSIGHTS_DSN = "pVDDrvdEnPaWq0YIX5kHGQVLwpj";
-
-function RouteAwareSpeedInsights() {
-  const location = useLocation();
-  if (!import.meta.env.PROD || typeof window === "undefined") {
-    return null;
-  }
-
-  const host = window.location.hostname;
-  if (host === "localhost" || host === "127.0.0.1") {
-    return null;
-  }
-
-  const isVercelHosted = host.endsWith(".vercel.app");
-  const dsn =
-    import.meta.env.VITE_SPEED_INSIGHTS_DSN || DEFAULT_SPEED_INSIGHTS_DSN;
-
-  return (
-    <SpeedInsights
-      route={location.pathname}
-      dsn={isVercelHosted ? undefined : dsn}
-    />
-  );
-}
-
-function VercelAnalytics() {
-  if (!import.meta.env.PROD || typeof window === "undefined") {
-    return null;
-  }
-
-  const host = window.location.hostname;
-  if (host === "localhost" || host === "127.0.0.1") {
-    return null;
-  }
-
-  // Only render on Vercel deployments where /_vercel/insights routes exist
-  const isVercelHosted =
-    host.endsWith(".vercel.app") || host === "atlas-logistics.vercel.app";
-  if (!isVercelHosted) {
-    return null;
-  }
-
-  return <Analytics />;
-}
 
 function GlobalNavigationListener() {
   const navigate = useNavigate();
@@ -87,8 +39,6 @@ export default function App() {
       <ApiStatusProvider onNotification={addNotification}>
         <Router basename={import.meta.env.BASE_URL}>
           <GlobalNavigationListener />
-          <RouteAwareSpeedInsights />
-          <VercelAnalytics />
           <UiFeedbackHost />
           <div
             className={`flex h-screen font-sans overflow-hidden ${theme === "dark" ? "dark bg-slate-950 text-white" : "bg-slate-50 text-slate-900"}`}

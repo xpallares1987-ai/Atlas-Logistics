@@ -26,7 +26,7 @@ export interface EnvVarDescriptor {
 }
 
 export const ENV_CONTRACT_CATALOG: Record<string, EnvVarDescriptor> = {
-  // --- 1. PUBLIC FRONTEND (VITE_* — Plaintext in browser, Vercel SPA) ---
+  // --- 1. PUBLIC FRONTEND (VITE_* — Plaintext in browser, GitHub Pages SPA) ---
   VITE_API_URL: {
     description: "Public backend API base URL consumed by the frontend SPA",
     type: "url",
@@ -135,7 +135,7 @@ export const ENV_CONTRACT_CATALOG: Record<string, EnvVarDescriptor> = {
     secret: false,
   },
 
-  // --- 3. BACKEND SECRETS (Sensitive — Encrypt in Secret Manager; NEVER Vercel) ---
+  // --- 3. BACKEND SECRETS (Sensitive — Encrypt in Secret Manager; NEVER in the SPA) ---
   DATABASE_AUTH_TOKEN: {
     description:
       "Optional authentication token for remote libSQL/Turso instances",

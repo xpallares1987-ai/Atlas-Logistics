@@ -7,7 +7,7 @@ import {
 /**
  * Resolves the backend origin/base URL without trailing slashes or `/api` suffix.
  * Falls back to `window.location.origin` in browser contexts so MFE and API calls
- * work seamlessly behind proxies and remote Tailscale/Vercel deployments.
+ * work seamlessly behind proxies and remote Tailscale/GitHub Pages deployments.
  */
 export function resolveApiBaseUrl(customBaseUrl?: string): string {
   const configured =

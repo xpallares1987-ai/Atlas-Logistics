@@ -15,7 +15,7 @@ describe("resolveSyncApiBase", () => {
       resolveSyncApiBase(
         { VITE_API_URL: remote },
         undefined,
-        "https://spa.vercel.app",
+        "https://spa.example.com",
       ),
     ).toBe(remote);
   });
@@ -27,8 +27,8 @@ describe("resolveSyncApiBase", () => {
   });
 
   it("uses the page origin when no API URL is configured", () => {
-    expect(resolveSyncApiBase({}, undefined, "https://spa.vercel.app")).toBe(
-      "https://spa.vercel.app/api",
+    expect(resolveSyncApiBase({}, undefined, "https://spa.example.com")).toBe(
+      "https://spa.example.com/api",
     );
   });
 

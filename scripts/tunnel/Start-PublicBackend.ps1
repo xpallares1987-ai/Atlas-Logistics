@@ -1,16 +1,16 @@
 <#
 .SYNOPSIS
     Runs the Atlas-Logistics Fastify backend on this workstation and publishes it
-    over HTTPS with Tailscale Funnel, so the Vercel SPA can reach it at zero cost.
+    over HTTPS with Tailscale Funnel, so the hosted SPA (GitHub Pages) can reach it at zero cost.
 
 .DESCRIPTION
     1. Starts the backend in production mode (`tsx src/server.ts`, port 3001) with the
-       cross-site settings the Vercel SPA needs (CORS_ORIGIN, SESSION_COOKIE_SAMESITE=none,
+       cross-site settings the hosted SPA needs (CORS_ORIGIN, SESSION_COOKIE_SAMESITE=none,
        TRUST_PROXY=loopback, ENFORCE_HTTPS=false behind Funnel's TLS). Secrets keep coming
        from the gitignored `.env.production` / `.env.local`.
     2. Waits for `GET /health`.
     3. Publishes the port with `tailscale funnel --bg` (persisted by tailscaled across reboots).
-    4. Prints the public URL to use as `VITE_API_URL` in Vercel.
+    4. Prints the public URL to use as the `VITE_API_URL` repository secret for the GitHub Pages build.
 
     -Install registers a per-user Scheduled Task that runs this script at logon.
     -Uninstall removes that task. -Stop stops the backend and the Funnel.
@@ -25,8 +25,7 @@ param(
     [string]$RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path,
     [int]$Port = 3001,
     [string[]]$AllowedOrigins = @(
-        "https://atlas-logistics-xpallares1987-ais-projects.vercel.app",
-        "https://atlas-logistics-git-main-xpallares1987-ais-projects.vercel.app"
+        "https://xpallares1987-ai.github.io"
     ),
     [int]$HealthTimeoutSec = 120,
     [Parameter(ParameterSetName = "Install")][switch]$Install,
@@ -128,4 +127,4 @@ if (Test-BackendHealth $healthUrl) {
 $ts = Get-TailscaleExe
 & $ts funnel --bg $Port 2>&1 | ForEach-Object { Write-Log "funnel: $_" }
 $dnsName = ((& $ts status --json | ConvertFrom-Json).Self.DNSName).TrimEnd(".")
-Write-Log "Public backend: https://$dnsName  (VITE_API_URL in Vercel, without /api suffix)"
+Write-Log "Public backend: https://$dnsName  (set as VITE_API_URL repository secret, without /api suffix)"
