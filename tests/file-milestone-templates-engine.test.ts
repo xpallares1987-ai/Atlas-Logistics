@@ -90,7 +90,7 @@ describe("buildTemplateMilestones", () => {
     ["DDP", null, "ON_CARRIAGE"],
     ["DPU", null, "FINAL_UNLOADING"],
   ] as const)(
-    "places DELIVERED_PER_INCOTERM once for %s (seller premises=%s) in %s",
+    "places DELIVERED_PER_INCOTERM once for %s (seller premises=%s) in %s with the arranging side as owner",
     (rule, premises, segment) => {
       const list = build(rule, "SEA_FCL", {
         namedPlaceIsSellerPremises: premises,
@@ -98,9 +98,23 @@ describe("buildTemplateMilestones", () => {
       const hits = list.filter((m) => m.code === "DELIVERED_PER_INCOTERM");
       expect(hits).toHaveLength(1);
       expect(hits[0]?.segmentCode).toBe(segment);
-      expect(hits[0]?.ownerSide).toBe("SELLER");
+      const expected = splitForRule(rule, {
+        namedPlaceIsSellerPremises: premises,
+      }).find((x) => x.code === segment)?.arranges;
+      expect(expected).toBeDefined();
+      expect(hits[0]?.ownerSide).toBe(expected);
     },
   );
+
+  it("owns DELIVERED_PER_INCOTERM by the arranging side of its segment", () => {
+    const owner = (r: IncotermRule) =>
+      find(build(r), "DELIVERED_PER_INCOTERM")?.ownerSide;
+    expect(owner("EXW")).toBe("BUYER");
+    expect(owner("FOB")).toBe("BUYER");
+    expect(owner("CPT")).toBe("SELLER");
+    expect(owner("DAP")).toBe("SELLER");
+    expect(owner("DPU")).toBe("SELLER");
+  });
 
   it("covers every rule and omits DELIVERED_PER_INCOTERM for a null rule", () => {
     for (const rule of INCOTERM_RULES) {

@@ -72,7 +72,7 @@ const TABLE: Record<SegmentCode, Entry[]> = {
     { code: "STUFFED", owner: "ARRANGES", equipmentOnly: true },
     { code: "VGM_SUBMITTED", owner: "ARRANGES", equipmentOnly: true },
     { code: "LOADED_AT_ORIGIN", owner: "ARRANGES" },
-    { code: "DELIVERED_PER_INCOTERM", owner: "SELLER", riskPoint: true },
+    { code: "DELIVERED_PER_INCOTERM", owner: "ARRANGES", riskPoint: true },
   ],
   EXPORT_CLEARANCE: [
     { code: "EXPORT_LODGED", owner: "ARRANGES" },
@@ -82,7 +82,7 @@ const TABLE: Record<SegmentCode, Entry[]> = {
   PRE_CARRIAGE: [
     { code: "PICKED_UP", owner: "ARRANGES" },
     { code: "GATE_IN_FULL", owner: "ARRANGES", equipmentOnly: true },
-    { code: "DELIVERED_PER_INCOTERM", owner: "SELLER", riskPoint: true },
+    { code: "DELIVERED_PER_INCOTERM", owner: "ARRANGES", riskPoint: true },
   ],
   MAIN_CARRIAGE: [
     { code: "BOOKING_CONFIRMED", owner: "ARRANGES" },
@@ -97,7 +97,7 @@ const TABLE: Record<SegmentCode, Entry[]> = {
     },
     { code: "ENS_CUTOFF", owner: "ARRANGES", deadline: true },
     { code: "DOC_CUTOFF", owner: "ARRANGES", deadline: true },
-    { code: "DELIVERED_PER_INCOTERM", owner: "SELLER", riskPoint: true },
+    { code: "DELIVERED_PER_INCOTERM", owner: "ARRANGES", riskPoint: true },
     { code: "SHIPPED_ON_BOARD", owner: "CARRIER" },
     { code: "DEPARTED", owner: "CARRIER" },
     { code: "ARRIVED", owner: "CARRIER" },
@@ -118,13 +118,13 @@ const TABLE: Record<SegmentCode, Entry[]> = {
   ON_CARRIAGE: [
     { code: "GATE_OUT_FULL", owner: "ARRANGES", equipmentOnly: true },
     { code: "OUT_FOR_DELIVERY", owner: "ARRANGES" },
-    { code: "DELIVERED_PER_INCOTERM", owner: "SELLER", riskPoint: true },
+    { code: "DELIVERED_PER_INCOTERM", owner: "ARRANGES", riskPoint: true },
   ],
   FINAL_UNLOADING: [
     { code: "DELIVERED", owner: "ARRANGES" },
     { code: "UNLOADED", owner: "ARRANGES" },
     { code: "EMPTY_RETURNED", owner: "ARRANGES", equipmentOnly: true },
-    { code: "DELIVERED_PER_INCOTERM", owner: "SELLER", riskPoint: true },
+    { code: "DELIVERED_PER_INCOTERM", owner: "ARRANGES", riskPoint: true },
   ],
 };
 
