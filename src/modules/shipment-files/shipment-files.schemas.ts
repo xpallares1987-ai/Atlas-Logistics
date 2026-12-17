@@ -172,17 +172,23 @@ export const AddMilestoneBodySchema = z.object({
   plannedAt: z.coerce.date().nullable().optional(),
   estimatedAt: z.coerce.date().optional(),
   actualAt: z.coerce.date().optional(),
+});
+/**
+ * Source of a milestone report. Never part of a public body (R15): only
+ * integrations and tests pass it, through the services' `opts` argument.
+ */
+export const MilestoneSourceOptsSchema = z.object({
   source: z.enum(MILESTONE_SOURCES).optional(),
   sourceCode: z.string().max(100).optional(),
 });
+export type MilestoneSourceOpts = z.infer<typeof MilestoneSourceOptsSchema>;
+
 export type AddMilestoneBody = z.infer<typeof AddMilestoneBodySchema>;
 
 export const PatchMilestoneBodySchema = z.object({
   plannedAt: z.coerce.date().nullable().optional(),
   estimatedAt: z.coerce.date().optional(),
   actualAt: z.coerce.date().optional(),
-  source: z.enum(MILESTONE_SOURCES).optional(),
-  sourceCode: z.string().max(100).optional(),
   correctionReason: z.string().max(500).optional(),
 });
 export type PatchMilestoneBody = z.infer<typeof PatchMilestoneBodySchema>;

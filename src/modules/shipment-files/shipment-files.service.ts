@@ -33,6 +33,7 @@ import {
   type FileUserRole,
   type SegmentCode,
 } from "../../scm/engines/shipment-file.vocabulary.js";
+import { assertLinkTargetsOwned } from "./file-link-ownership.js";
 import {
   ensureFileSegments,
   ensureFilesForShipments,
@@ -155,8 +156,8 @@ async function emitOwnershipChange(
 
 /**
  * Resets the provider service scope of every segment to the default for the
- * given configuration (used when role, principal or Incoterm change, because
- * the default scope depends on who arranges each segment).
+ * given configuration (used when role or principal change; an Incoterm or
+ * override change keeps a manual scope).
  */
 async function resetServiceScopes(
   tx: DbTx,
@@ -421,12 +422,8 @@ export async function patchFile(
       })
       .where(eq(shipmentFiles.id, id));
 
-    const scopeInputsChanged =
-      roleChanged ||
-      actingFor !== file.actingFor ||
-      incotermRule !== file.incotermRule ||
-      namedPlaceIsSellerPremises !== file.namedPlaceIsSellerPremises;
-    if (scopeInputsChanged) {
+    // A manual scope survives Incoterm changes; only role or principal reset it.
+    if (roleChanged || actingFor !== file.actingFor) {
       await resetServiceScopes(tx, file, {
         userRole,
         actingFor,
@@ -489,16 +486,6 @@ export async function patchSegment(
     }
     if (body.inServiceScope !== undefined) {
       updates.inServiceScope = body.inServiceScope;
-    } else if (
-      body.overrideArranges !== undefined &&
-      isProviderRole(file.userRole)
-    ) {
-      // The default scope follows whoever now arranges the segment.
-      updates.inServiceScope = defaultServiceScope(
-        code,
-        body.overrideArranges ?? segment.arranges,
-        file.actingFor,
-      );
     }
 
     const before = await ownershipMap(tx, id);
@@ -522,15 +509,7 @@ export async function addLink(
 ): Promise<FileAggregate> {
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, id);
-    if (body.shipmentId) {
-      const [shipment] = await tx
-        .select({ companyId: shipments.companyId })
-        .from(shipments)
-        .where(eq(shipments.id, body.shipmentId));
-      if (!shipment || shipment.companyId !== file.companyId) {
-        throw new FileDomainError("NOT_FOUND", 404);
-      }
-    }
+    await assertLinkTargetsOwned(tx, file, body, caller);
     try {
       // The partial unique index idx_file_links_primary_shipment is the real guard.
       await tx.insert(fileLinks).values({

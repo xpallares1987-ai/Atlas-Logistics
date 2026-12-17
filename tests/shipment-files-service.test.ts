@@ -21,6 +21,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import {
   companies,
+  bookings,
   shipments,
   shipmentFiles,
   filePhaseSegments,
@@ -46,7 +47,9 @@ import {
   patchMilestone,
 } from "../src/modules/shipment-files/file-milestones.service.js";
 import {
+  AddMilestoneBodySchema,
   FileDomainError,
+  PatchMilestoneBodySchema,
   type CreateFileBody,
   type FileCaller,
 } from "../src/modules/shipment-files/shipment-files.schemas.js";
@@ -57,6 +60,8 @@ const coB = `test_sfs_co_b_${suffix}`;
 const shPrimary = `test_sfs_sh_primary_${suffix}`;
 const shLegacy = `test_sfs_sh_legacy_${suffix}`;
 const shForeign = `test_sfs_sh_foreign_${suffix}`;
+const bkForeign = `test_sfs_bk_foreign_${suffix}`;
+const bkOwn = `test_sfs_bk_own_${suffix}`;
 
 const callerA: FileCaller = {
   userId: `test_sfs_user_a_${suffix}`,
@@ -151,6 +156,7 @@ describe("shipment file services", () => {
     await db
       .delete(scmOutboxMessages)
       .where(inArray(scmOutboxMessages.aggregateId, fileIds));
+    await db.delete(bookings).where(inArray(bookings.id, [bkForeign, bkOwn]));
     await db
       .delete(shipments)
       .where(inArray(shipments.id, [shPrimary, shLegacy, shForeign]));
@@ -206,16 +212,16 @@ describe("shipment file services", () => {
       const t1 = new Date("2026-05-01T10:00:00Z");
       const t2 = new Date("2026-05-02T10:00:00Z");
 
-      await patchMilestone(callerA, agg.file.id, m.id, {
-        actualAt: t1,
-        source: "DCSA",
-      });
+      await patchMilestone(
+        callerA,
+        agg.file.id,
+        m.id,
+        { actualAt: t1 },
+        { source: "DCSA" },
+      );
 
       await expectDomainError(
-        patchMilestone(callerA, agg.file.id, m.id, {
-          actualAt: t2,
-          source: "MANUAL",
-        }),
+        patchMilestone(callerA, agg.file.id, m.id, { actualAt: t2 }),
         "LOWER_TRUST_SOURCE",
         409,
       );
@@ -233,7 +239,6 @@ describe("shipment file services", () => {
 
       await patchMilestone(callerA, agg.file.id, m.id, {
         actualAt: t2,
-        source: "MANUAL",
         correctionReason: "carrier feed wrong",
       });
       current = milestoneOf(await getFile(callerA, agg.file.id), m.code);
@@ -243,7 +248,6 @@ describe("shipment file services", () => {
       const eta = new Date("2026-06-01T00:00:00Z");
       await patchMilestone(callerA, agg.file.id, m.id, {
         estimatedAt: eta,
-        source: "MANUAL",
       });
       const history = await db
         .select()
@@ -256,10 +260,13 @@ describe("shipment file services", () => {
     it("records DEPARTED with milestone_recorded and one status_changed to IN_TRANSIT", async () => {
       const agg = await make({ role: "SELLER", incotermRule: "CIF" });
       const m = milestoneOf(agg, "DEPARTED");
-      const res = await patchMilestone(callerA, agg.file.id, m.id, {
-        actualAt: new Date("2026-05-03T00:00:00Z"),
-        source: "DCSA",
-      });
+      const res = await patchMilestone(
+        callerA,
+        agg.file.id,
+        m.id,
+        { actualAt: new Date("2026-05-03T00:00:00Z") },
+        { source: "DCSA" },
+      );
       expect(res.opsStatus).toBe("IN_TRANSIT");
       expect(events(agg.file.id, "file.milestone_recorded")).toHaveLength(1);
       const changed = events(agg.file.id, "file.status_changed");
@@ -274,6 +281,23 @@ describe("shipment file services", () => {
         estimatedAt: new Date("2026-05-04T00:00:00Z"),
       });
       expect(events(agg.file.id, "file.status_changed")).toHaveLength(1);
+    });
+
+    it("does not accept a source on the public milestone bodies", () => {
+      const patch = PatchMilestoneBodySchema.parse({
+        actualAt: "2026-05-01T00:00:00Z",
+        source: "AEAT",
+        sourceCode: "x",
+      });
+      expect(patch).not.toHaveProperty("source");
+      expect(patch).not.toHaveProperty("sourceCode");
+      const add = AddMilestoneBodySchema.parse({
+        segmentCode: "MAIN_CARRIAGE",
+        code: "TRANSHIPPED",
+        ownerSide: "CARRIER",
+        source: "AEAT",
+      });
+      expect(add).not.toHaveProperty("source");
     });
 
     it("lets the seller edit its own COMMERCIAL_ORDER milestone, not the buyer's", async () => {
@@ -396,6 +420,38 @@ describe("shipment file services", () => {
       );
     });
 
+    it("keeps a manual service scope across Incoterm changes (R17)", async () => {
+      const agg = await make({
+        role: "FORWARDER",
+        actingFor: "BUYER",
+        incotermRule: "FOB",
+      });
+      const scope = (a: typeof agg, code: string) =>
+        a.segments.find((s) => s.segmentCode === code)!;
+      expect(scope(agg, "MAIN_CARRIAGE").inServiceScope).toBe(true);
+      const narrowed = await patchSegment(
+        callerA,
+        agg.file.id,
+        "MAIN_CARRIAGE",
+        {
+          inServiceScope: false,
+        },
+      );
+      expect(scope(narrowed, "MAIN_CARRIAGE").inServiceScope).toBe(false);
+      expect(scope(narrowed, "MAIN_CARRIAGE").ownership).toBe("OUT_OF_SCOPE");
+
+      const moved = await patchFile(callerA, agg.file.id, {
+        incotermRule: "EXW",
+      });
+      expect(scope(moved, "MAIN_CARRIAGE").inServiceScope).toBe(false);
+      expect(scope(moved, "MAIN_CARRIAGE").ownership).toBe("OUT_OF_SCOPE");
+
+      const reset = await patchFile(callerA, agg.file.id, {
+        actingFor: "SELLER",
+      });
+      expect(scope(reset, "MAIN_CARRIAGE").inServiceScope).toBe(false);
+    });
+
     it("requires actingFor when a patch switches to a provider role", async () => {
       const agg = await make({ role: "BUYER", incotermRule: "FOB" });
       await expectDomainError(
@@ -471,6 +527,41 @@ describe("shipment file services", () => {
         addLink(callerA, agg.file.id, {
           linkRole: "HOUSE_SHIPMENT",
           shipmentId: shForeign,
+        }),
+        "NOT_FOUND",
+        404,
+      );
+    });
+  });
+
+  describe("link target tenancy (R16)", () => {
+    it("rejects a booking owned by another company, accepts an own one", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      await db.insert(bookings).values([
+        { id: bkForeign, customerId: coB, status: "PENDING" },
+        { id: bkOwn, customerId: coA, status: "PENDING" },
+      ]);
+      await expectDomainError(
+        addLink(callerA, agg.file.id, {
+          linkRole: "BOOKING",
+          bookingId: bkForeign,
+        }),
+        "NOT_FOUND",
+        404,
+      );
+      const ok = await addLink(callerA, agg.file.id, {
+        linkRole: "BOOKING",
+        bookingId: bkOwn,
+      });
+      expect(ok.links.map((l) => l.bookingId)).toEqual([bkOwn]);
+    });
+
+    it("fails closed for an airway bill, which has no owner column", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      await expectDomainError(
+        addLink(callerA, agg.file.id, {
+          linkRole: "AIRWAY_BILL",
+          airwayBillId: "test_sfs_awb_missing",
         }),
         "NOT_FOUND",
         404,

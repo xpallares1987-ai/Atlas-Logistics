@@ -37,6 +37,7 @@ import {
   FileDomainError,
   type AddMilestoneBody,
   type FileCaller,
+  type MilestoneSourceOpts,
   type PatchMilestoneBody,
 } from "./shipment-files.schemas.js";
 
@@ -209,6 +210,7 @@ async function writeMilestone(
   segment: SegmentRow | undefined,
   row: MilestoneRow,
   body: PatchMilestoneBody,
+  opts: MilestoneSourceOpts,
 ): Promise<MilestoneRow> {
   const canEdit = canEditRow(file, segment, row.ownerSide);
   if (body.plannedAt !== undefined && !canEdit) {
@@ -222,7 +224,7 @@ async function writeMilestone(
     if (!canEdit) throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
   }
 
-  const source = body.source ?? "MANUAL";
+  const source = opts.source ?? "MANUAL";
   const now = new Date();
   const updates: Partial<typeof fileMilestones.$inferInsert> = {
     updatedAt: now,
@@ -243,7 +245,7 @@ async function writeMilestone(
     }
     updates.actualAt = body.actualAt;
     updates.source = source;
-    updates.sourceCode = body.sourceCode ?? null;
+    updates.sourceCode = opts.sourceCode ?? null;
     updates.sourceTrustRank = incoming;
     recorded.actualAt = body.actualAt.toISOString();
     recorded.trustRank = incoming;
@@ -264,7 +266,7 @@ async function writeMilestone(
       milestoneId: row.id,
       estimatedAt: body.estimatedAt,
       source,
-      sourceCode: body.sourceCode ?? null,
+      sourceCode: opts.sourceCode ?? null,
     });
     recorded.estimatedAt = body.estimatedAt.toISOString();
   }
@@ -313,6 +315,7 @@ export async function addMilestone(
   caller: FileCaller,
   fileId: string,
   body: AddMilestoneBody,
+  opts: MilestoneSourceOpts = {},
 ): Promise<{ milestone: MilestoneRow; opsStatus: FileRow["opsStatus"] }> {
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, fileId);
@@ -362,13 +365,19 @@ export async function addMilestone(
       .select()
       .from(fileMilestones)
       .where(eq(fileMilestones.id, id));
-    const milestone = await writeMilestone(tx, caller, file, segment, row, {
-      plannedAt: body.plannedAt,
-      estimatedAt: body.estimatedAt,
-      actualAt: body.actualAt,
-      source: body.source,
-      sourceCode: body.sourceCode,
-    });
+    const milestone = await writeMilestone(
+      tx,
+      caller,
+      file,
+      segment,
+      row,
+      {
+        plannedAt: body.plannedAt,
+        estimatedAt: body.estimatedAt,
+        actualAt: body.actualAt,
+      },
+      opts,
+    );
     const opsStatus = await recomputeFileStatus(tx, caller, fileId);
     return { milestone, opsStatus };
   });
@@ -380,6 +389,7 @@ export async function patchMilestone(
   fileId: string,
   milestoneId: string,
   body: PatchMilestoneBody,
+  opts: MilestoneSourceOpts = {},
 ): Promise<{ milestone: MilestoneRow; opsStatus: FileRow["opsStatus"] }> {
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, fileId);
@@ -401,6 +411,7 @@ export async function patchMilestone(
       segment,
       row,
       body,
+      opts,
     );
     const opsStatus = await recomputeFileStatus(tx, caller, fileId);
     return { milestone, opsStatus };
