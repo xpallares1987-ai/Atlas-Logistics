@@ -81,16 +81,21 @@ function gateReached(
   return true;
 }
 
-/** Every milestone code that appears in a gate, plus the conditional one. */
-const GATE_CODES: ReadonlySet<MilestoneCode> = new Set<MilestoneCode>([
-  ...STATUS_GATES.flatMap((g) => [...(g.allOf ?? []), ...(g.anyOf ?? [])]),
+/** Single-code and allOf gate milestones (anyOf alternatives excluded), plus the conditional HEALTH_CLEARED. */
+const STRICT_GATE_CODES: ReadonlySet<MilestoneCode> = new Set<MilestoneCode>([
+  ...STATUS_GATES.flatMap((g) => g.allOf ?? []),
   "HEALTH_CLEARED",
 ]);
 
 /**
- * OPS_COMPLETE: DELIVERED has an actual, EMPTY_RETURNED has one when the file
- * has equipment, and every gate milestone present on the file has an actual
- * (HEALTH_CLEARED only counts when it has a `plannedAt`).
+ * OPS_COMPLETE requires all of:
+ * - DELIVERED has an actual;
+ * - EMPTY_RETURNED has an actual when the file has equipment;
+ * - every single-code / allOf gate milestone present on the file has an
+ *   actual (HEALTH_CLEARED only counts when it has a `plannedAt`);
+ * - for each anyOf gate, if at least one member code is present, at least
+ *   one member has an actual (unactualised sibling alternatives do not block).
+ * DELIVERED_PER_INCOTERM is not a status gate and is ignored.
  */
 function isOpsComplete(
   milestones: StatusMilestone[],
@@ -99,9 +104,15 @@ function isOpsComplete(
 ): boolean {
   if (!actuals.has("DELIVERED")) return false;
   if (hasEquipment && !actuals.has("EMPTY_RETURNED")) return false;
-  return milestones.every((m) => {
-    if (!GATE_CODES.has(m.code) || m.actualAt) return true;
+  const strictOk = milestones.every((m) => {
+    if (!STRICT_GATE_CODES.has(m.code) || m.actualAt) return true;
     return m.code === "HEALTH_CLEARED" ? !m.plannedAt : false;
+  });
+  if (!strictOk) return false;
+  return STATUS_GATES.every((g) => {
+    if (!g.anyOf) return true;
+    const present = milestones.some((m) => g.anyOf?.includes(m.code));
+    return !present || g.anyOf.some((c) => actuals.has(c));
   });
 }
 

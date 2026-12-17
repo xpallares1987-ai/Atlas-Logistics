@@ -115,7 +115,7 @@ describe("deriveOpsStatus", () => {
     ).toBe("OPS_COMPLETE");
   });
 
-  it("OPS_COMPLETE is blocked when a present gate milestone lacks an actual", () => {
+  it("OPS_COMPLETE is blocked when a present single-code gate lacks an actual", () => {
     const ms: StatusMilestone[] = [
       ...done("DELIVERED"),
       { code: "EXPORT_RELEASED", plannedAt: T, actualAt: null },
@@ -126,6 +126,38 @@ describe("deriveOpsStatus", () => {
       { code: "EXPORT_RELEASED", plannedAt: T, actualAt: T },
     ];
     expect(deriveOpsStatus(complete, OPEN)).toBe("OPS_COMPLETE");
+  });
+
+  it("an unactualised anyOf sibling does not block OPS_COMPLETE", () => {
+    const ms: StatusMilestone[] = [
+      ...done("DELIVERED", "EMPTY_RETURNED", "GATE_IN_FULL"),
+      { code: "PICKED_UP", plannedAt: T, actualAt: null },
+    ];
+    expect(deriveOpsStatus(ms, { ...OPEN, hasEquipment: true })).toBe(
+      "OPS_COMPLETE",
+    );
+    const planned: StatusMilestone[] = [
+      ...done("DELIVERED", "BOOKING_CONFIRMED"),
+      { code: "PRODUCTION_PLANNED", plannedAt: T, actualAt: null },
+    ];
+    expect(deriveOpsStatus(planned, OPEN)).toBe("OPS_COMPLETE");
+  });
+
+  it("an anyOf group whose present members all lack actuals blocks OPS_COMPLETE", () => {
+    const ms: StatusMilestone[] = [
+      ...done("DELIVERED"),
+      { code: "PICKED_UP", plannedAt: T, actualAt: null },
+      { code: "GATE_IN_FULL", plannedAt: T, actualAt: null },
+    ];
+    expect(deriveOpsStatus(ms, OPEN)).toBe("DELIVERED");
+  });
+
+  it("a planned HEALTH_CLEARED without an actual blocks OPS_COMPLETE", () => {
+    const ms: StatusMilestone[] = [
+      ...done("DELIVERED"),
+      { code: "HEALTH_CLEARED", plannedAt: T, actualAt: null },
+    ];
+    expect(deriveOpsStatus(ms, OPEN)).toBe("DELIVERED");
   });
 
   it("is CANCELLED when cancelledAt is set, regardless of milestones", () => {
