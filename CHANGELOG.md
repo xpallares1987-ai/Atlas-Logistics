@@ -7,7 +7,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
-### 🌟 Added: Role-Aware Door-to-Door Shipment File, Phase 1 (ADR 0091)
+### 🌟 Added: Role-Aware Door-to-Door Shipment File, Phase 1 (ADR 0091, #280)
 - **Shipment file ("expediente") data model & migration (ADR 0091)**:
   - Added the `shipment_files`, `file_phase_segments`, `file_links`, `file_milestones` and `file_milestone_estimates` tables plus `companies.default_file_role` via a folder-based Drizzle migration with an idempotent backfill of existing shipments.
 - **Incoterm segment, ownership and status engines**:
