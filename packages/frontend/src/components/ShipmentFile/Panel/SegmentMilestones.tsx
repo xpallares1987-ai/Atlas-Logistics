@@ -208,13 +208,13 @@ export function SegmentMilestones({
     >
       <h2 className="mb-3 text-sm font-bold text-white">{label}</h2>
       {milestones.length === 0 ? (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-slate-400">
           {t("shipmentFile.noMilestones")}
         </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-left">
-            <thead className="text-[10px] uppercase tracking-widest text-slate-500">
+            <thead className="text-[10px] uppercase tracking-widest text-slate-400">
               <tr>
                 <th scope="col" className="px-3 py-2">
                   {t("shipmentFile.milestone")}

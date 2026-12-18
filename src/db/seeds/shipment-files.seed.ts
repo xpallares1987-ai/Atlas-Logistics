@@ -17,6 +17,7 @@ import {
   fileMilestones,
   fileMilestoneEstimates,
   fileLinks,
+  filePhaseSegments,
 } from "../schema/index.js";
 import {
   ensureFileSegments,
@@ -237,6 +238,14 @@ async function bindDemoFile(): Promise<void> {
       });
     }
 
+    // A startup backfill may have created this file before the seed bound its role
+    // (acting-for unset, so every scope resolved to false). `ensureFileSegments`
+    // keeps a stored scope once `arranges` is known, so clear it to let the
+    // canonical scope be recomputed from the demo binding.
+    await tx
+      .update(filePhaseSegments)
+      .set({ arranges: null })
+      .where(eq(filePhaseSegments.fileId, FILE_ID));
     if (rebound) await resetTemplates(tx);
     await ensureFileSegments(FILE_ID, tx);
   });

@@ -20,11 +20,11 @@ export function OpenFileLink({ shipmentId }: OpenFileLinkProps) {
   if (!data) return null;
   return (
     <Link
-      to={`/files/${encodeURIComponent(data.file.id)}`}
+      to={`/files/${encodeURIComponent(data.id)}`}
       className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-500/40 bg-indigo-500/10 px-3 py-1.5 text-xs font-bold text-indigo-300 hover:bg-indigo-500/20"
     >
       <FolderOpen className="h-3.5 w-3.5" aria-hidden="true" />
-      {t("shipmentFile.openFile")} · {data.file.fileNumber}
+      {t("shipmentFile.openFile")}
     </Link>
   );
 }

@@ -31,9 +31,9 @@ export function useShipmentFile(id: string | undefined) {
   );
 }
 
-/** File resolved from a legacy shipment id (`GET /api/files/by-shipment/:shipmentId`). */
+/** File id resolved from a legacy shipment id (`GET /api/files/by-shipment/:shipmentId` returns `{ id }`). */
 export function useShipmentFileByShipment(shipmentId: string | undefined) {
-  return useApiQuery<FileAggregate>(
+  return useApiQuery<{ id: string }>(
     ["/api/files", "by-shipment", shipmentId],
     shipmentId ? `/files/by-shipment/${encodeURIComponent(shipmentId)}` : "",
   );

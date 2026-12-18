@@ -163,11 +163,11 @@ export default function ShipmentFilesModule() {
           {error.message || t("shipmentFile.error")}
         </p>
       ) : !data || data.length === 0 ? (
-        <p className="text-sm text-slate-500">{t("shipmentFile.empty")}</p>
+        <p className="text-sm text-slate-400">{t("shipmentFile.empty")}</p>
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-slate-800">
           <table className="w-full text-left text-xs">
-            <thead className="bg-slate-900 text-[10px] uppercase tracking-widest text-slate-500">
+            <thead className="bg-slate-900 text-[10px] uppercase tracking-widest text-slate-400">
               <tr>
                 <th scope="col" className="px-3 py-2">
                   {t("shipmentFile.fileNumber")}

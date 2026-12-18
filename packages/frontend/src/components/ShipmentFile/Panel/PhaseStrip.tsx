@@ -13,7 +13,7 @@ const TONE_STYLES: Record<SegmentTone, string> = {
   own: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",
   counterparty: "border-sky-500/40 bg-sky-500/10 text-sky-300",
   provider: "border-violet-500/40 bg-violet-500/10 text-violet-300",
-  out: "border-slate-700 bg-slate-800/60 text-slate-500",
+  out: "border-slate-700 bg-slate-800/60 text-slate-400",
   unknown: "border-amber-500/40 bg-amber-500/10 text-amber-300",
 };
 
@@ -44,6 +44,7 @@ export function PhaseStrip({
             <li key={segment.id}>
               <button
                 type="button"
+                data-testid={`phase-segment-${segment.segmentCode}`}
                 onClick={() => onSelect(segment.segmentCode)}
                 aria-current={isSelected ? "step" : undefined}
                 className={`flex h-full w-full flex-col gap-1.5 rounded-xl border p-3 text-left text-xs transition ${TONE_STYLES[tone]} ${isSelected ? "ring-2 ring-indigo-400" : ""}`}
