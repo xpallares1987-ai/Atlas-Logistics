@@ -51,6 +51,8 @@ export default {
       "Sie handeln als Dienstleister, aber der Auftraggeber (Verkäufer oder Käufer) ist nicht gesetzt. Wählen Sie, für wen Sie handeln.",
     reportMilestone: "Melden",
     changeRole: "Rolle ändern",
+    setIncoterm: "Incoterm festlegen",
+    roleAndIncoterm: "Rolle und Incoterm",
     cancel: "Akte stornieren",
     openFile: "Akte öffnen",
     loading: "Akte wird geladen...",

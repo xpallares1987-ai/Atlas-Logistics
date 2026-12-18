@@ -6,5 +6,6 @@
  */
 
 export { MissingIncoterm } from "./MissingIncoterm";
+export type { MissingIncotermProps } from "./MissingIncoterm";
 export { PrincipalUnset } from "./PrincipalUnset";
 export type { PrincipalUnsetProps } from "./PrincipalUnset";

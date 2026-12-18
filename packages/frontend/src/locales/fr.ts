@@ -51,6 +51,8 @@ export default {
       "Vous agissez en tant que prestataire mais le donneur d'ordre (vendeur ou acheteur) n'est pas défini. Choisissez pour qui vous agissez.",
     reportMilestone: "Déclarer",
     changeRole: "Changer de rôle",
+    setIncoterm: "Renseigner l'Incoterm",
+    roleAndIncoterm: "Rôle et Incoterm",
     cancel: "Annuler le dossier",
     openFile: "Ouvrir le dossier",
     loading: "Chargement du dossier...",

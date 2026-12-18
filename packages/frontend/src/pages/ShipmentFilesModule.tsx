@@ -8,7 +8,10 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useShipmentFiles } from "../components/ShipmentFile/index";
+import {
+  INCOTERM_RULES,
+  useShipmentFiles,
+} from "../components/ShipmentFile/index";
 import type {
   FileListFilters,
   FileOpsStatus,
@@ -40,19 +43,6 @@ const ROLES: readonly FileUserRole[] = [
   "CUSTOMS_BROKER",
   "CARRIER",
   "WAREHOUSE",
-];
-const INCOTERMS: readonly IncotermRule[] = [
-  "EXW",
-  "FCA",
-  "FAS",
-  "FOB",
-  "CFR",
-  "CIF",
-  "CPT",
-  "CIP",
-  "DAP",
-  "DPU",
-  "DDP",
 ];
 
 const field =
@@ -134,7 +124,7 @@ export default function ShipmentFilesModule() {
             onChange={(e) => setIncoterm(e.target.value as IncotermRule | "")}
           >
             <option value="">{t("shipmentFile.all")}</option>
-            {INCOTERMS.map((i) => (
+            {INCOTERM_RULES.map((i) => (
               <option key={i} value={i}>
                 {i}
               </option>

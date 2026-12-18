@@ -30,6 +30,20 @@ export type IncotermRule =
   | "DAP"
   | "DPU"
   | "DDP";
+/** The 11 Incoterms 2020 rules, in the ICC order (mirrors the server vocabulary). */
+export const INCOTERM_RULES: readonly IncotermRule[] = [
+  "EXW",
+  "FCA",
+  "FAS",
+  "FOB",
+  "CFR",
+  "CIF",
+  "CPT",
+  "CIP",
+  "DAP",
+  "DPU",
+  "DDP",
+];
 export type SegmentCode =
   | "COMMERCIAL_ORDER"
   | "PRODUCTION"

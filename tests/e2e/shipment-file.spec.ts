@@ -99,6 +99,16 @@ test.describe.serial("ADR 0091 Shipment File E2E", () => {
     await expect(mainSection.locator("input").first()).toBeVisible();
 
     await assertNoBlockingA11yViolations(page, "Shipment file workspace");
+
+    // The role modal also sets the Incoterm (the missing-Incoterm banner
+    // opens it); the demo file is FOB. Closed without saving.
+    await page.getByRole("button", { name: "Change role" }).click();
+    const dialog = page.getByRole("dialog", { name: "Role and Incoterm" });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel("Incoterm")).toHaveValue("FOB");
+    await assertNoBlockingA11yViolations(page, "Role and Incoterm modal");
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
   });
 
   test("Shipment 360 'Open file' navigates to the file workspace", async ({

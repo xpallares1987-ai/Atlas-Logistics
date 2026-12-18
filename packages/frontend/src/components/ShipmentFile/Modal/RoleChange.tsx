@@ -1,6 +1,6 @@
 /**
  * @file RoleChange.tsx
- * @description Modal for changing the user's role on a file and, for provider roles, who they act for.
+ * @description Modal for changing the user's role on a file, who a provider acts for, and the file's Incoterm rule.
  * @module @atlas/frontend/components/ShipmentFile/Modal/RoleChange
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
@@ -11,9 +11,12 @@ import { useTranslation } from "react-i18next";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { usePatchFile } from "../hooks/index";
 import { isProviderRole } from "../lib/index";
+import { INCOTERM_RULES } from "../types/index";
 import type {
   FilePrincipal,
   FileUserRole,
+  IncotermRule,
+  PatchFileInput,
   ShipmentFileRow,
 } from "../types/index";
 
@@ -41,21 +44,28 @@ export function RoleChange({ file, onClose }: RoleChangeProps) {
   const [actingFor, setActingFor] = useState<FilePrincipal | "">(
     file.actingFor ?? "",
   );
+  const [incoterm, setIncoterm] = useState<IncotermRule | "">(
+    file.incotermRule ?? "",
+  );
   const provider = isProviderRole(role);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    patch.mutate(
-      { role, actingFor: provider && actingFor !== "" ? actingFor : null },
-      {
-        onSuccess: () => {
-          pushToast(t("shipmentFile.saved"), "success");
-          onClose();
-        },
-        onError: (err) =>
-          pushToast(err.message || t("shipmentFile.error"), "error"),
+    const incotermRule = incoterm === "" ? null : incoterm;
+    const body: PatchFileInput = {
+      role,
+      actingFor: provider && actingFor !== "" ? actingFor : null,
+      // Sent only when changed: the server re-derives segments and milestones.
+      ...(incotermRule !== file.incotermRule ? { incotermRule } : {}),
+    };
+    patch.mutate(body, {
+      onSuccess: () => {
+        pushToast(t("shipmentFile.saved"), "success");
+        onClose();
       },
-    );
+      onError: (err) =>
+        pushToast(err.message || t("shipmentFile.error"), "error"),
+    });
   };
 
   const input =
@@ -70,7 +80,7 @@ export function RoleChange({ file, onClose }: RoleChangeProps) {
         className="w-full max-w-md space-y-4 rounded-2xl border border-slate-700 bg-slate-900 p-6"
       >
         <h2 id="role-change-title" className="text-lg font-bold text-white">
-          {t("shipmentFile.changeRole")}
+          {t("shipmentFile.roleAndIncoterm")}
         </h2>
         <div className="space-y-1">
           <label htmlFor="role-change-role" className="text-xs text-slate-300">
@@ -114,6 +124,27 @@ export function RoleChange({ file, onClose }: RoleChangeProps) {
             </select>
           </div>
         )}
+        <div className="space-y-1">
+          <label
+            htmlFor="role-change-incoterm"
+            className="text-xs text-slate-300"
+          >
+            {t("shipmentFile.incoterm")}
+          </label>
+          <select
+            id="role-change-incoterm"
+            className={input}
+            value={incoterm}
+            onChange={(e) => setIncoterm(e.target.value as IncotermRule | "")}
+          >
+            <option value="">{t("shipmentFile.noIncoterm")}</option>
+            {INCOTERM_RULES.map((rule) => (
+              <option key={rule} value={rule}>
+                {rule}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="flex justify-end gap-2">
           <button
             type="button"

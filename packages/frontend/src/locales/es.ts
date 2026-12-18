@@ -89,6 +89,8 @@ export default {
       "Actúas como proveedor pero no se ha indicado el principal (vendedor o comprador). Elige por quién actúas.",
     reportMilestone: "Informar",
     changeRole: "Cambiar rol",
+    setIncoterm: "Indicar Incoterm",
+    roleAndIncoterm: "Rol e Incoterm",
     cancel: "Cancelar expediente",
     openFile: "Abrir expediente",
     loading: "Cargando expediente...",

@@ -88,6 +88,8 @@ export default {
       "You act as a provider but the principal (seller or buyer) is not set. Choose who you act for.",
     reportMilestone: "Report",
     changeRole: "Change role",
+    setIncoterm: "Set Incoterm",
+    roleAndIncoterm: "Role and Incoterm",
     cancel: "Cancel file",
     openFile: "Open file",
     loading: "Loading file...",

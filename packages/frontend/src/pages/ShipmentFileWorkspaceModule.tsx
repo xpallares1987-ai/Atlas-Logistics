@@ -87,7 +87,9 @@ export default function ShipmentFileWorkspaceModule() {
         onCancel={() => void handleCancel()}
         cancelling={cancel.isPending}
       />
-      {file.incotermRule === null && <MissingIncoterm />}
+      {file.incotermRule === null && (
+        <MissingIncoterm onSetIncoterm={() => setRoleOpen(true)} />
+      )}
       {isProviderRole(file.userRole) && file.actingFor === null && (
         <PrincipalUnset onChangeRole={() => setRoleOpen(true)} />
       )}
