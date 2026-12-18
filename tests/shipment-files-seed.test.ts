@@ -81,6 +81,9 @@ async function counts() {
   };
 }
 
+/** The database-wide sweep is out of scope here and would touch other suites' shipments. */
+const NO_BACKFILL = { backfill: false } as const;
+
 let snapshot: typeof fileMilestones.$inferSelect | undefined;
 
 afterAll(async () => {
@@ -88,12 +91,12 @@ afterAll(async () => {
     const { id, ...rest } = snapshot;
     await db.update(fileMilestones).set(rest).where(eq(fileMilestones.id, id));
   }
-  await seedShipmentFiles();
+  await seedShipmentFiles(NO_BACKFILL);
 });
 
 describe("seedShipmentFiles", () => {
   it("builds the canonical demo file deterministically and idempotently", async () => {
-    await seedShipmentFiles();
+    await seedShipmentFiles(NO_BACKFILL);
     const [file] = await db
       .select()
       .from(shipmentFiles)
@@ -139,7 +142,7 @@ describe("seedShipmentFiles", () => {
 
     const first = await counts();
     expect(first.primaries).toBe(1);
-    await seedShipmentFiles();
+    await seedShipmentFiles(NO_BACKFILL);
     expect(await counts()).toEqual(first);
   });
 
@@ -156,7 +159,7 @@ describe("seedShipmentFiles", () => {
           eq(fileMilestones.code, "GATE_IN_FULL"),
         ),
       );
-    await seedShipmentFiles();
+    await seedShipmentFiles(NO_BACKFILL);
     const [file] = await db
       .select()
       .from(shipmentFiles)
@@ -213,7 +216,7 @@ describe("seedShipmentFiles", () => {
       { actualAt: customsAt },
       { source: "AEAT" },
     );
-    await expect(seedShipmentFiles()).resolves.toBeUndefined();
+    await expect(seedShipmentFiles(NO_BACKFILL)).resolves.toBeUndefined();
     const [after] = await db
       .select()
       .from(fileMilestones)

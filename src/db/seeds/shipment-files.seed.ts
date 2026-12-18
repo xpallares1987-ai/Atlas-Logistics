@@ -322,13 +322,23 @@ async function writeActuals(): Promise<void> {
 
 // ==== 5. ENTRY POINT ====
 
-/** Seeds the canonical demo shipment file; safe to run repeatedly. */
-export async function seedShipmentFiles(): Promise<void> {
+/**
+ * Seeds the canonical demo shipment file; safe to run repeatedly.
+ *
+ * @param opts.backfill - When true (the default, used by `db:seed`), finishes
+ *   with the database-wide `ensureFilesForShipments()` sweep (spec section 6.9).
+ *   Tests pass false: the sweep would link shipments that parallel suites are
+ *   still using, and the restrict FK on `file_links` would then block their
+ *   cleanup.
+ */
+export async function seedShipmentFiles(
+  opts: { backfill?: boolean } = {},
+): Promise<void> {
   console.log(
     "📁 [SHIPMENT-FILES] Seeding canonical demo file file_demo_01...",
   );
   await ensureParents();
   await bindDemoFile();
   await writeActuals();
-  await ensureFilesForShipments();
+  if (opts.backfill ?? true) await ensureFilesForShipments();
 }

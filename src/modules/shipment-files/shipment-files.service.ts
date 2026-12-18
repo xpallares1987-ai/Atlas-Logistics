@@ -347,15 +347,16 @@ export async function getFile(
 /**
  * Lists the caller's files (every company for a super admin). Runs the lazy,
  * tenant-scoped ensure first so shipments created at runtime get their file
- * (spec section 6.9, I5).
+ * (spec section 6.9, I5). The ensure stays on the caller's own company even for
+ * a super admin: other tenants' runtime shipments get their file on their own
+ * list, on "Open file" or at the next server start, so a read never sweeps the
+ * whole database.
  */
 export async function listFiles(
   caller: FileCaller,
   q: ListFilesQuery = {},
 ): Promise<FileListItem[]> {
-  await ensureFilesForShipments(
-    caller.isSuperAdmin ? {} : { companyId: caller.companyId },
-  );
+  await ensureFilesForShipments({ companyId: caller.companyId });
   const conditions = [
     scopeByTenant(
       shipmentFiles.companyId,
