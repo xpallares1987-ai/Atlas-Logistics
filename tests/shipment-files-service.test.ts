@@ -603,6 +603,62 @@ describe("shipment file services", () => {
     });
   });
 
+  describe("server-computed milestone flags (C1, I1)", () => {
+    function flagsOf(
+      agg: Awaited<ReturnType<typeof getFile>>,
+      segmentCode: string,
+    ) {
+      const seg = agg.segments.find((s) => s.segmentCode === segmentCode);
+      if (!seg) throw new Error(`segment ${segmentCode} missing`);
+      return agg.milestones
+        .filter((m) => m.segmentId === seg.id)
+        .map((m) => ({ code: m.code, e: m.editable, r: m.reportable }));
+    }
+
+    it("marks PROVIDER_SCOPE milestones editable and OUT_OF_SCOPE ones reportable", async () => {
+      const agg = await make({
+        role: "FORWARDER",
+        actingFor: "SELLER",
+        incotermRule: "FOB",
+        primaryMode: "SEA_FCL",
+      });
+      const exportSeg = agg.segments.find(
+        (s) => s.segmentCode === "EXPORT_CLEARANCE",
+      );
+      expect(exportSeg?.ownership).toBe("PROVIDER_SCOPE");
+      const exportFlags = flagsOf(agg, "EXPORT_CLEARANCE");
+      expect(exportFlags.length).toBeGreaterThan(0);
+      expect(exportFlags.every((f) => f.e && !f.r)).toBe(true);
+      const main = flagsOf(agg, "MAIN_CARRIAGE");
+      expect(main.length).toBeGreaterThan(0);
+      expect(main.every((f) => !f.e && f.r)).toBe(true);
+      // The server agrees: an editable PROVIDER_SCOPE milestone accepts a plan.
+      const lodged = milestoneOf(agg, "EXPORT_LODGED");
+      expect(lodged.editable).toBe(true);
+      await patchMilestone(callerA, agg.file.id, lodged.id, {
+        plannedAt: new Date("2026-05-01T00:00:00Z"),
+      });
+    });
+
+    it("decides COMMERCIAL_ORDER per milestone owner side", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      const order = Object.fromEntries(
+        flagsOf(agg, "COMMERCIAL_ORDER").map((f) => [f.code, f]),
+      );
+      expect(order.ORDER_CONFIRMED).toMatchObject({ e: true, r: false });
+      expect(order.ORDER_PLACED).toMatchObject({ e: false, r: true });
+    });
+
+    it("clears both flags on a cancelled file", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      const res = await cancelFile(callerA, agg.file.id);
+      expect(res.milestones.length).toBeGreaterThan(0);
+      expect(res.milestones.every((m) => !m.editable && !m.reportable)).toBe(
+        true,
+      );
+    });
+  });
+
   describe("tenancy and legacy files", () => {
     it("hides another company's file as 404 and scopes the list", async () => {
       const agg = await make({ role: "SELLER", incotermRule: "FOB" });

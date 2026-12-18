@@ -186,6 +186,10 @@ export interface FileMilestone extends AuditFields {
   sourceTrustRank: number;
   quantity: number | null;
   quantityUnit: string | null;
+  /** Server-computed: the caller may plan, estimate, record and correct it. */
+  editable: boolean;
+  /** Server-computed: the caller may only report what they know (counterparty trust). */
+  reportable: boolean;
 }
 
 export interface FileLink extends AuditFields {

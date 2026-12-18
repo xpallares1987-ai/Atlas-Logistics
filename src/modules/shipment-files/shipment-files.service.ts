@@ -44,9 +44,11 @@ import {
 import {
   loadFileForCaller,
   loadWritableFile,
+  milestoneFlags,
   publishFileEvent,
   recomputeFileStatus,
   type FileRow,
+  type MilestoneFlags,
   type MilestoneRow,
   type SegmentRow,
 } from "./file-milestones.service.js";
@@ -64,10 +66,13 @@ import {
 
 type LinkRow = typeof fileLinks.$inferSelect;
 
+/** A milestone of the read model, with the server-computed UI affordances. */
+export type MilestoneView = MilestoneRow & MilestoneFlags;
+
 export interface FileAggregate {
   file: FileRow;
   segments: SegmentRow[];
-  milestones: MilestoneRow[];
+  milestones: MilestoneView[];
   links: LinkRow[];
   riskTransferPoint: SegmentCode | null;
   costTransferPoint: SegmentCode | null;
@@ -98,13 +103,23 @@ async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
     .from(fileMilestones)
     .where(eq(fileMilestones.fileId, fileId));
   const sequenceOf = new Map(segments.map((s) => [s.id, s.sequence]));
-  const milestones = rows.sort(
-    (a, b) =>
-      (sequenceOf.get(a.segmentId ?? "") ?? 99) -
-        (sequenceOf.get(b.segmentId ?? "") ?? 99) ||
-      a.code.localeCompare(b.code) ||
-      a.occurrence - b.occurrence,
-  );
+  const segmentById = new Map(segments.map((s) => [s.id, s]));
+  const milestones = rows
+    .sort(
+      (a, b) =>
+        (sequenceOf.get(a.segmentId ?? "") ?? 99) -
+          (sequenceOf.get(b.segmentId ?? "") ?? 99) ||
+        a.code.localeCompare(b.code) ||
+        a.occurrence - b.occurrence,
+    )
+    .map((m) => ({
+      ...m,
+      ...milestoneFlags(
+        file,
+        m.segmentId ? segmentById.get(m.segmentId) : undefined,
+        m.ownerSide,
+      ),
+    }));
   const links = await tx
     .select()
     .from(fileLinks)

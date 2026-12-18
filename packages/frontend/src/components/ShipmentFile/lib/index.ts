@@ -5,7 +5,7 @@
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
 
-export { segmentBadge, isSegmentEditable } from "./segment-badge";
+export { segmentBadge } from "./segment-badge";
 export { buildFilesPath } from "./query";
 export {
   groupMilestonesBySegment,

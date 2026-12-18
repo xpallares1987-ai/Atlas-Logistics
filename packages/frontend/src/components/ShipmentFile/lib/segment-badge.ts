@@ -1,6 +1,6 @@
 /**
  * @file segment-badge.ts
- * @description Pure helpers mapping a segment's ownership onto a badge tone and editability.
+ * @description Pure helper mapping a segment's ownership onto a badge label and tone. Editability is not derived here: the server sends per-milestone `editable` / `reportable` flags.
  * @module @atlas/frontend/components/ShipmentFile/lib/segment-badge
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
@@ -24,9 +24,4 @@ export function segmentBadge(ownership: SegmentOwnership | null): {
   return ownership === null
     ? { label: "Unassigned", tone: "unknown" }
     : BADGES[ownership];
-}
-
-/** Only OWN segments are editable; the server answers 403 FILE_SEGMENT_NOT_OWNED otherwise. */
-export function isSegmentEditable(ownership: SegmentOwnership | null): boolean {
-  return ownership === "OWN";
 }

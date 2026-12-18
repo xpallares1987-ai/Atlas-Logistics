@@ -196,6 +196,36 @@ function canEditRow(
   });
 }
 
+/** Server-computed UI affordances of one milestone (spec G4: the UI only mirrors them). */
+export interface MilestoneFlags {
+  /** The caller may plan, estimate, record and correct this milestone. */
+  editable: boolean;
+  /** The caller may only report an actual/estimate at counterparty trust (rank 10). */
+  reportable: boolean;
+}
+
+/**
+ * Mirrors the write rules of {@link writeMilestone} for the read model.
+ * A cancelled file refuses every write (409 FILE_CANCELLED), so both flags are
+ * false. TRADER files are not supported in phase 1 and are never writable.
+ * A milestone without a segment cannot be written at all.
+ * @param file - The file row (role, principal, cancellation).
+ * @param segment - The milestone's segment, when it has one.
+ * @param ownerSide - The milestone's owner side.
+ * @returns The `editable` / `reportable` flags.
+ */
+export function milestoneFlags(
+  file: FileRow,
+  segment: SegmentRow | undefined,
+  ownerSide: MilestoneRow["ownerSide"],
+): MilestoneFlags {
+  if (file.cancelledAt || file.userRole === "TRADER" || !segment) {
+    return { editable: false, reportable: false };
+  }
+  const editable = canEditRow(file, segment, ownerSide);
+  return { editable, reportable: !editable };
+}
+
 /**
  * Applies planned/estimated/actual writes to one milestone row. Rules:
  * - `plannedAt` needs an editable milestone (FILE_SEGMENT_NOT_OWNED);

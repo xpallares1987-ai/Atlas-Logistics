@@ -85,8 +85,18 @@ test.describe.serial("ADR 0091 Shipment File E2E", () => {
     await origin.click();
     const originSection = page.getByRole("region", { name: "Origin loading" });
     await expect(originSection).toBeVisible();
-    await expect(originSection.getByRole("button")).toHaveCount(0);
+    // OUT_OF_SCOPE: no inline editing, but each row can still be reported
+    // (server-computed `reportable` flag).
     await expect(originSection.locator("input")).toHaveCount(0);
+    await expect(
+      originSection.getByRole("button", { name: "Report" }).first(),
+    ).toBeVisible();
+
+    // PROVIDER_SCOPE: the server marks the rows editable, so inputs render.
+    await page.getByTestId("phase-segment-MAIN_CARRIAGE").click();
+    const mainSection = page.getByRole("region", { name: "Main carriage" });
+    await expect(mainSection).toBeVisible();
+    await expect(mainSection.locator("input").first()).toBeVisible();
 
     await assertNoBlockingA11yViolations(page, "Shipment file workspace");
   });

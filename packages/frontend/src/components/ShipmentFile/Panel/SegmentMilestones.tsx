@@ -1,6 +1,6 @@
 /**
  * @file SegmentMilestones.tsx
- * @description Planned / estimated / actual milestone table for one segment. Owned segments get inline editing; counterparty segments get a "Report" action.
+ * @description Planned / estimated / actual milestone table for one segment. Each row follows the server-computed flags: `editable` rows get inline editing, `reportable` rows get a "Report" action, and other rows (for example on a cancelled file) are read-only.
  * @module @atlas/frontend/components/ShipmentFile/Panel/SegmentMilestones
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
@@ -9,11 +9,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { usePatchMilestone } from "../hooks/index";
-import {
-  isSegmentEditable,
-  planMilestoneEdit,
-  toDatetimeLocal,
-} from "../lib/index";
+import { planMilestoneEdit, toDatetimeLocal } from "../lib/index";
 import type { FileMilestone, FileSegment } from "../types/index";
 
 // ==== 1. EDITABLE ROW ====
@@ -198,8 +194,6 @@ export function SegmentMilestones({
   onReport,
 }: SegmentMilestonesProps) {
   const { t } = useTranslation();
-  const editable = isSegmentEditable(segment.ownership);
-  const reportable = segment.ownership === "COUNTERPARTY";
   const label = t(`shipmentFile.segment.${segment.segmentCode}`);
   return (
     <section
@@ -233,13 +227,13 @@ export function SegmentMilestones({
             </thead>
             <tbody>
               {milestones.map((m) =>
-                editable ? (
+                m.editable ? (
                   <EditableRow key={m.id} fileId={fileId} milestone={m} />
                 ) : (
                   <ReadOnlyRow
                     key={m.id}
                     milestone={m}
-                    onReport={reportable ? onReport : undefined}
+                    onReport={m.reportable ? onReport : undefined}
                   />
                 ),
               )}
