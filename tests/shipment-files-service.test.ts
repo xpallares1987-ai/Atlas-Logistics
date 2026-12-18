@@ -31,7 +31,10 @@ import {
 } from "../src/db/schema/index.js";
 import { scmOutboxMessages } from "../src/db/schema/scm_foundation.js";
 import { outboxBus } from "../src/scm/kernel/outbox-bus.js";
-import { fileIdForShipment } from "../src/modules/shipment-files/file-backfill.service.js";
+import {
+  ensureFileSegments,
+  fileIdForShipment,
+} from "../src/modules/shipment-files/file-backfill.service.js";
 import {
   addLink,
   cancelFile,
@@ -41,6 +44,7 @@ import {
   listFiles,
   patchFile,
   patchSegment,
+  removeLink,
 } from "../src/modules/shipment-files/shipment-files.service.js";
 import {
   addMilestone,
@@ -60,6 +64,7 @@ const coB = `test_sfs_co_b_${suffix}`;
 const shPrimary = `test_sfs_sh_primary_${suffix}`;
 const shLegacy = `test_sfs_sh_legacy_${suffix}`;
 const shForeign = `test_sfs_sh_foreign_${suffix}`;
+const shLate = `test_sfs_sh_late_${suffix}`;
 const bkForeign = `test_sfs_bk_foreign_${suffix}`;
 const bkOwn = `test_sfs_bk_own_${suffix}`;
 
@@ -134,6 +139,9 @@ describe("shipment file services", () => {
       ...createdFileIds,
       fileIdForShipment(shLegacy),
       fileIdForShipment(shPrimary),
+      // listFiles runs the lazy ensure (I5), which creates these files.
+      fileIdForShipment(shForeign),
+      fileIdForShipment(shLate),
     ];
     const ms = await db
       .select({ id: fileMilestones.id })
@@ -159,7 +167,7 @@ describe("shipment file services", () => {
     await db.delete(bookings).where(inArray(bookings.id, [bkForeign, bkOwn]));
     await db
       .delete(shipments)
-      .where(inArray(shipments.id, [shPrimary, shLegacy, shForeign]));
+      .where(inArray(shipments.id, [shPrimary, shLegacy, shForeign, shLate]));
     await db.delete(companies).where(inArray(companies.id, [coA, coB]));
   });
 
@@ -714,6 +722,39 @@ describe("shipment file services", () => {
     });
   });
 
+  describe("removeLink (I4)", () => {
+    it("removes a non-primary link and publishes link events", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      const linked = await addLink(callerA, agg.file.id, {
+        linkRole: "HOUSE_SHIPMENT",
+        shipmentId: shLegacy,
+      });
+      expect(events(agg.file.id, "file.link_added")).toHaveLength(1);
+      const res = await removeLink(callerA, agg.file.id, linked.links[0].id);
+      expect(res.links).toHaveLength(0);
+      const removed = events(agg.file.id, "file.link_removed");
+      expect(removed).toHaveLength(1);
+      expect(removed[0][0].payload).toMatchObject({
+        linkId: linked.links[0].id,
+        linkRole: "HOUSE_SHIPMENT",
+      });
+    });
+
+    it("refuses to remove the PRIMARY_SHIPMENT link with 409", async () => {
+      const found = await findFileByShipment(callerA, shLegacy);
+      const agg = await getFile(callerA, found.id);
+      const primary = agg.links.find((l) => l.linkRole === "PRIMARY_SHIPMENT");
+      expect(primary).toBeDefined();
+      await expectDomainError(
+        removeLink(callerA, found.id, primary!.id),
+        "PRIMARY_LINK_REQUIRED",
+        409,
+      );
+      expect((await getFile(callerA, found.id)).links).toHaveLength(1);
+      expect(events(found.id, "file.link_removed")).toHaveLength(0);
+    });
+  });
+
   describe("link target tenancy (R16)", () => {
     it("rejects a booking owned by another company, accepts an own one", async () => {
       const agg = await make({ role: "SELLER", incotermRule: "FOB" });
@@ -857,6 +898,29 @@ describe("shipment file services", () => {
         { q: agg.file.fileNumber },
       );
       expect(admin.map((f) => f.id)).toContain(agg.file.id);
+    });
+
+    it("lists a shipment inserted after startup through the lazy ensure (I5)", async () => {
+      await db
+        .insert(shipments)
+        .values({ id: shLate, status: "BOOKED", companyId: coA });
+      const list = await listFiles(callerA, { q: shLate });
+      const item = list.find((f) => f.primaryShipmentId === shLate);
+      expect(item?.id).toBe(fileIdForShipment(shLate));
+      const agg = await getFile(callerA, item!.id);
+      expect(agg.segments).toHaveLength(11);
+      // A re-ensure with nothing changed does not rewrite the segments.
+      const before = agg.segments.map((s) => s.updatedAt?.getTime() ?? null);
+      await new Promise((r) => setTimeout(r, 1100));
+      await ensureFileSegments(item!.id);
+      await listFiles(callerA, { q: shLate });
+      const again = await getFile(callerA, item!.id);
+      expect(again.segments.map((s) => s.updatedAt?.getTime() ?? null)).toEqual(
+        before,
+      );
+      // Another company's list does not ensure company A's shipments.
+      const listB = await listFiles(callerB, { q: shLate });
+      expect(listB).toHaveLength(0);
     });
 
     it("tolerates a legacy provider file with null acting_for on read", async () => {

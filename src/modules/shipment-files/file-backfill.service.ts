@@ -2,12 +2,12 @@
  * @file file-backfill.service.ts
  * @description Idempotent backfill of shipment files (expedientes) for existing
  * shipments, and the ensure step that materialises a file's 11 phase segments,
- * ownership and first-run template milestones. Safe to run at startup and lazily.
+ * ownership and additive template milestones. Safe to run at startup and lazily.
  * @module @atlas/modules/shipment-files/file-backfill
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, like } from "drizzle-orm";
+import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { logger } from "../../config/logger.js";
 import {
@@ -150,6 +150,12 @@ async function ensureSegmentsIn(tx: DbTx, fileId: string): Promise<void> {
     };
     if (row) {
       segmentIds.set(s.code, row.id);
+      // Skip no-op writes so a lazy ensure leaves unchanged rows (and their
+      // updatedAt) alone (I5).
+      const unchanged = (Object.keys(values) as (keyof typeof values)[]).every(
+        (k) => row[k] === values[k],
+      );
+      if (unchanged) continue;
       await tx
         .update(filePhaseSegments)
         .set({ ...values, updatedAt: now })
@@ -335,8 +341,15 @@ async function createFileFor(
 
 /**
  * Creates a file plus a PRIMARY_SHIPMENT link for every shipment that has none,
- * then ensures segments for each. A failing shipment is logged and counted in `failed`; the rest continue. One transaction per shipment; a file-number
+ * then ensures segments for each. A failing shipment is logged and counted in
+ * `failed`; the rest continue. One transaction per shipment; a file-number
  * collision is retried once. Idempotent.
+ *
+ * Without `shipmentIds` the sweep is cheap (I5): it only visits shipments with
+ * no materialised primary file, that is no PRIMARY_SHIPMENT link, or a link to
+ * a file that has no segments yet (files inserted by the ADR 0091 migration
+ * backfill). With `shipmentIds` every listed shipment is visited, so its file is
+ * re-ensured.
  */
 export async function ensureFilesForShipments(
   opts: { companyId?: string; shipmentIds?: string[] } = {},
@@ -346,6 +359,14 @@ export async function ensureFilesForShipments(
   if (opts.shipmentIds) {
     if (opts.shipmentIds.length === 0) return { created: 0, failed: 0 };
     conditions.push(inArray(shipments.id, opts.shipmentIds));
+  } else {
+    conditions.push(
+      sql`not exists (select 1 from ${fileLinks}
+        where ${fileLinks.shipmentId} = ${shipments.id}
+        and ${fileLinks.linkRole} = 'PRIMARY_SHIPMENT'
+        and exists (select 1 from ${filePhaseSegments}
+          where ${filePhaseSegments.fileId} = ${fileLinks.fileId}))`,
+    );
   }
   const rows = await db
     .select()

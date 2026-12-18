@@ -302,11 +302,18 @@ export async function getFile(
   return loadAggregate(db, file.id);
 }
 
-/** Lists the caller's files (every company for a super admin). */
+/**
+ * Lists the caller's files (every company for a super admin). Runs the lazy,
+ * tenant-scoped ensure first so shipments created at runtime get their file
+ * (spec section 6.9, I5).
+ */
 export async function listFiles(
   caller: FileCaller,
   q: ListFilesQuery = {},
 ): Promise<FileListItem[]> {
+  await ensureFilesForShipments(
+    caller.isSuperAdmin ? {} : { companyId: caller.companyId },
+  );
   const conditions = [
     scopeByTenant(
       shipmentFiles.companyId,
@@ -527,10 +534,11 @@ export async function addLink(
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, id);
     await assertLinkTargetsOwned(tx, file, body, caller);
+    const linkId = `flink_${randomUUID()}`;
     try {
       // The partial unique index idx_file_links_primary_shipment is the real guard.
       await tx.insert(fileLinks).values({
-        id: `flink_${randomUUID()}`,
+        id: linkId,
         fileId: id,
         companyId: file.companyId,
         linkRole: body.linkRole,
@@ -548,6 +556,10 @@ export async function addLink(
       }
       throw err;
     }
+    await publishFileEvent(tx, caller, "file.link_added", file, {
+      linkId,
+      linkRole: body.linkRole,
+    });
     if (body.linkRole === "PRIMARY_SHIPMENT") {
       const before = await ownershipMap(tx, id);
       await ensureFileSegments(id, tx);
@@ -557,20 +569,31 @@ export async function addLink(
   });
 }
 
-/** Removes a link from a file. */
+/**
+ * Removes a link from a file. The PRIMARY_SHIPMENT link is required in Phase 1
+ * (409 PRIMARY_LINK_REQUIRED): removing it would let the lazy ensure restore it
+ * or create a duplicate file for the shipment (I4).
+ */
 export async function removeLink(
   caller: FileCaller,
   id: string,
   linkId: string,
 ): Promise<FileAggregate> {
   return db.transaction(async (tx) => {
-    await loadWritableFile(tx, caller, id);
+    const file = await loadWritableFile(tx, caller, id);
     const [link] = await tx
-      .select({ id: fileLinks.id })
+      .select({ id: fileLinks.id, linkRole: fileLinks.linkRole })
       .from(fileLinks)
       .where(and(eq(fileLinks.id, linkId), eq(fileLinks.fileId, id)));
     if (!link) throw new FileDomainError("NOT_FOUND", 404);
+    if (link.linkRole === "PRIMARY_SHIPMENT") {
+      throw new FileDomainError("PRIMARY_LINK_REQUIRED", 409);
+    }
     await tx.delete(fileLinks).where(eq(fileLinks.id, linkId));
+    await publishFileEvent(tx, caller, "file.link_removed", file, {
+      linkId,
+      linkRole: link.linkRole,
+    });
     return loadAggregate(tx, id);
   });
 }
