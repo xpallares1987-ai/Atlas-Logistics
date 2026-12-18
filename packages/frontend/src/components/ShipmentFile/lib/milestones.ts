@@ -5,7 +5,7 @@
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
 
-import type { FileMilestone } from "../types/index";
+import type { FileMilestone, PatchMilestoneInput } from "../types/index";
 
 // ==== 1. GROUPING ====
 
@@ -40,4 +40,53 @@ export function fromDatetimeLocal(value: string): string | undefined {
   if (!value) return undefined;
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+
+// ==== 3. EDIT PLANNING ====
+
+/** Draft `datetime-local` values of an editable milestone row. */
+export interface MilestoneDraft {
+  planned: string;
+  estimated: string;
+  actual: string;
+}
+
+/** Result of {@link planMilestoneEdit}. */
+export interface MilestoneEditPlan {
+  /** True when at least one field is sendable. */
+  dirty: boolean;
+  /** True when a non-empty actual overwrites an existing actual. */
+  needsReason: boolean;
+  /** PATCH body without `milestoneId`; only changed, sendable fields. */
+  body: Omit<PatchMilestoneInput, "milestoneId">;
+}
+
+/**
+ * Decides which fields of an edited row go into the PATCH.
+ * The server cannot clear `estimatedAt` / `actualAt`, so a cleared value is not sendable;
+ * `plannedAt` accepts null and may be cleared. `correctionReason` is only sent with a changed non-empty actual over an existing one.
+ */
+export function planMilestoneEdit(
+  existing: Pick<FileMilestone, "plannedAt" | "estimatedAt" | "actualAt">,
+  draft: MilestoneDraft,
+  reason: string,
+): MilestoneEditPlan {
+  const body: MilestoneEditPlan["body"] = {};
+  if (draft.planned !== toDatetimeLocal(existing.plannedAt)) {
+    body.plannedAt = fromDatetimeLocal(draft.planned) ?? null;
+  }
+  const estimated = fromDatetimeLocal(draft.estimated);
+  if (estimated && draft.estimated !== toDatetimeLocal(existing.estimatedAt)) {
+    body.estimatedAt = estimated;
+  }
+  const actual = fromDatetimeLocal(draft.actual);
+  const actualChanged =
+    actual !== undefined && draft.actual !== toDatetimeLocal(existing.actualAt);
+  if (actualChanged) body.actualAt = actual;
+  const dirty = Object.keys(body).length > 0;
+  const needsReason = actualChanged && existing.actualAt !== null;
+  if (needsReason && reason.trim() !== "") {
+    body.correctionReason = reason.trim();
+  }
+  return { dirty, needsReason, body };
 }

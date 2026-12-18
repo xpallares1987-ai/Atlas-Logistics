@@ -11,5 +11,8 @@ export {
   groupMilestonesBySegment,
   toDatetimeLocal,
   fromDatetimeLocal,
+  planMilestoneEdit,
+  type MilestoneDraft,
+  type MilestoneEditPlan,
 } from "./milestones";
 export { PROVIDER_ROLES, isProviderRole } from "./roles";

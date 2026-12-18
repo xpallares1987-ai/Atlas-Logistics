@@ -10,15 +10,11 @@ import { useTranslation } from "react-i18next";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { usePatchMilestone } from "../hooks/index";
 import {
-  fromDatetimeLocal,
   isSegmentEditable,
+  planMilestoneEdit,
   toDatetimeLocal,
 } from "../lib/index";
-import type {
-  FileMilestone,
-  FileSegment,
-  PatchMilestoneInput,
-} from "../types/index";
+import type { FileMilestone, FileSegment } from "../types/index";
 
 // ==== 1. EDITABLE ROW ====
 
@@ -38,35 +34,30 @@ function EditableRow({ fileId, milestone }: EditableRowProps) {
   const [actual, setActual] = useState(toDatetimeLocal(milestone.actualAt));
   const [reason, setReason] = useState("");
 
-  const actualChanged = actual !== toDatetimeLocal(milestone.actualAt);
-  const needsReason = actualChanged && milestone.actualAt !== null;
-  const dirty =
-    planned !== toDatetimeLocal(milestone.plannedAt) ||
-    estimated !== toDatetimeLocal(milestone.estimatedAt) ||
-    actualChanged;
+  const plan = planMilestoneEdit(
+    milestone,
+    { planned, estimated, actual },
+    reason,
+  );
+  const { dirty, needsReason } = plan;
 
   const save = () => {
+    if (!dirty) return;
     if (needsReason && reason.trim() === "") {
       pushToast(t("shipmentFile.correctionRequired"), "warning");
       return;
     }
-    const body: PatchMilestoneInput = { milestoneId: milestone.id };
-    if (planned !== toDatetimeLocal(milestone.plannedAt)) {
-      body.plannedAt = fromDatetimeLocal(planned) ?? null;
-    }
-    if (estimated !== toDatetimeLocal(milestone.estimatedAt)) {
-      body.estimatedAt = fromDatetimeLocal(estimated);
-    }
-    if (actualChanged) body.actualAt = fromDatetimeLocal(actual);
-    if (needsReason) body.correctionReason = reason.trim();
-    patch.mutate(body, {
-      onSuccess: () => {
-        setReason("");
-        pushToast(t("shipmentFile.saved"), "success");
+    patch.mutate(
+      { milestoneId: milestone.id, ...plan.body },
+      {
+        onSuccess: () => {
+          setReason("");
+          pushToast(t("shipmentFile.saved"), "success");
+        },
+        onError: (err) =>
+          pushToast(err.message || t("shipmentFile.error"), "error"),
       },
-      onError: (err) =>
-        pushToast(err.message || t("shipmentFile.error"), "error"),
-    });
+    );
   };
 
   const id = `ms-${milestone.id}`;

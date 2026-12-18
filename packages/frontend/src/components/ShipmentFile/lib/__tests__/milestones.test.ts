@@ -10,6 +10,7 @@ import type { FileMilestone } from "../../types/index";
 import {
   fromDatetimeLocal,
   groupMilestonesBySegment,
+  planMilestoneEdit,
   toDatetimeLocal,
 } from "../index";
 
@@ -41,5 +42,58 @@ describe("datetime-local conversion", () => {
   });
   it("returns undefined for an empty value", () => {
     expect(fromDatetimeLocal("")).toBeUndefined();
+  });
+});
+
+describe("planMilestoneEdit", () => {
+  const existing = {
+    plannedAt: "2026-03-01T08:00:00.000Z",
+    estimatedAt: "2026-03-02T08:00:00.000Z",
+    actualAt: "2026-03-03T08:00:00.000Z",
+  };
+  const same = {
+    planned: toDatetimeLocal(existing.plannedAt),
+    estimated: toDatetimeLocal(existing.estimatedAt),
+    actual: toDatetimeLocal(existing.actualAt),
+  };
+
+  it("excludes unchanged fields and is not dirty", () => {
+    const plan = planMilestoneEdit(existing, same, "");
+    expect(plan).toEqual({ dirty: false, needsReason: false, body: {} });
+  });
+  it("treats a cleared estimated as not dirty with no key", () => {
+    const plan = planMilestoneEdit(existing, { ...same, estimated: "" }, "");
+    expect(plan.dirty).toBe(false);
+    expect("estimatedAt" in plan.body).toBe(false);
+  });
+  it("treats a cleared actual as not dirty, no reason, no correctionReason", () => {
+    const plan = planMilestoneEdit(existing, { ...same, actual: "" }, "why");
+    expect(plan.dirty).toBe(false);
+    expect(plan.needsReason).toBe(false);
+    expect("actualAt" in plan.body).toBe(false);
+    expect("correctionReason" in plan.body).toBe(false);
+  });
+  it("requires a reason when a non-empty actual overwrites an existing one", () => {
+    const actual = toDatetimeLocal("2026-03-04T08:00:00.000Z");
+    const plan = planMilestoneEdit(existing, { ...same, actual }, " fix ");
+    expect(plan.dirty).toBe(true);
+    expect(plan.needsReason).toBe(true);
+    expect(plan.body.actualAt).toBe(fromDatetimeLocal(actual));
+    expect(plan.body.correctionReason).toBe("fix");
+  });
+  it("does not require a reason for a first actual", () => {
+    const actual = toDatetimeLocal("2026-03-04T08:00:00.000Z");
+    const plan = planMilestoneEdit(
+      { ...existing, actualAt: null },
+      { ...same, actual },
+      "",
+    );
+    expect(plan.needsReason).toBe(false);
+    expect(plan.body.actualAt).toBeDefined();
+  });
+  it("still clears planned with null", () => {
+    const plan = planMilestoneEdit(existing, { ...same, planned: "" }, "");
+    expect(plan.dirty).toBe(true);
+    expect(plan.body.plannedAt).toBeNull();
   });
 });
