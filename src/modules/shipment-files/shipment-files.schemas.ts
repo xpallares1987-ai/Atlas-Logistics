@@ -196,8 +196,11 @@ export type AddMilestoneBody = z.infer<typeof AddMilestoneBodySchema>;
 
 export const PatchMilestoneBodySchema = z.object({
   plannedAt: z.coerce.date().nullable().optional(),
-  estimatedAt: z.coerce.date().optional(),
-  actualAt: z.coerce.date().optional(),
+  // null clears the value (I7). `nullable()` short-circuits null before the
+  // coercion, so null never becomes the epoch.
+  estimatedAt: z.coerce.date().nullable().optional(),
+  // Clearing the actual is a correction: it needs `correctionReason`.
+  actualAt: z.coerce.date().nullable().optional(),
   correctionReason: z.string().max(500).optional(),
 });
 export type PatchMilestoneBody = z.infer<typeof PatchMilestoneBodySchema>;

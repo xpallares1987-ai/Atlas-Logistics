@@ -55,7 +55,7 @@ export interface MilestoneDraft {
 export interface MilestoneEditPlan {
   /** True when at least one field is sendable. */
   dirty: boolean;
-  /** True when a non-empty actual overwrites an existing actual. */
+  /** True when an existing actual is overwritten or cleared (a correction). */
   needsReason: boolean;
   /** PATCH body without `milestoneId`; only changed, sendable fields. */
   body: Omit<PatchMilestoneInput, "milestoneId">;
@@ -63,8 +63,10 @@ export interface MilestoneEditPlan {
 
 /**
  * Decides which fields of an edited row go into the PATCH.
- * The server cannot clear `estimatedAt` / `actualAt`, so a cleared value is not sendable;
- * `plannedAt` accepts null and may be cleared. `correctionReason` is only sent with a changed non-empty actual over an existing one.
+ * A cleared field is sent as null when it had a value: `plannedAt` and
+ * `estimatedAt` clear freely; clearing or overwriting an existing `actualAt`
+ * is a correction, so it needs a reason (`needsReason`), sent as
+ * `correctionReason`.
  */
 export function planMilestoneEdit(
   existing: Pick<FileMilestone, "plannedAt" | "estimatedAt" | "actualAt">,
@@ -76,13 +78,23 @@ export function planMilestoneEdit(
     body.plannedAt = fromDatetimeLocal(draft.planned) ?? null;
   }
   const estimated = fromDatetimeLocal(draft.estimated);
-  if (estimated && draft.estimated !== toDatetimeLocal(existing.estimatedAt)) {
-    body.estimatedAt = estimated;
+  if (draft.estimated !== toDatetimeLocal(existing.estimatedAt)) {
+    if (estimated) body.estimatedAt = estimated;
+    else if (draft.estimated === "" && existing.estimatedAt !== null) {
+      body.estimatedAt = null;
+    }
   }
   const actual = fromDatetimeLocal(draft.actual);
-  const actualChanged =
-    actual !== undefined && draft.actual !== toDatetimeLocal(existing.actualAt);
-  if (actualChanged) body.actualAt = actual;
+  let actualChanged = false;
+  if (draft.actual !== toDatetimeLocal(existing.actualAt)) {
+    if (actual !== undefined) {
+      body.actualAt = actual;
+      actualChanged = true;
+    } else if (draft.actual === "" && existing.actualAt !== null) {
+      body.actualAt = null;
+      actualChanged = true;
+    }
+  }
   const dirty = Object.keys(body).length > 0;
   const needsReason = actualChanged && existing.actualAt !== null;
   if (needsReason && reason.trim() !== "") {

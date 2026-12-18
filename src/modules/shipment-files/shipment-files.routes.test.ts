@@ -149,6 +149,44 @@ describe("Shipment file routes", () => {
     expect(res.json().error).toBe("MILESTONE_CODE_NOT_IN_SEGMENT");
   });
 
+  it("clears an actual only with a correction reason (I7)", async () => {
+    const created = await createSeller();
+    const body = created.json() as {
+      file: { id: string };
+      milestones: Array<{ id: string; code: string }>;
+    };
+    const m = body.milestones.find((x) => x.code === "CARGO_READY")!;
+    const url = `/api/files/${body.file.id}/milestones/${m.id}`;
+    const set = await app.inject({
+      method: "PATCH",
+      url,
+      payload: { actualAt: "2026-05-01T00:00:00Z" },
+    });
+    expect(set.statusCode).toBe(200);
+    const refused = await app.inject({
+      method: "PATCH",
+      url,
+      payload: { actualAt: null },
+    });
+    expect(refused.statusCode).toBe(422);
+    expect(refused.json().error).toBe("CORRECTION_REASON_REQUIRED");
+    const cleared = await app.inject({
+      method: "PATCH",
+      url,
+      payload: {
+        actualAt: null,
+        correctionReason: "entered on the wrong file",
+      },
+    });
+    expect(cleared.statusCode).toBe(200);
+    const [row] = await db
+      .select()
+      .from(fileMilestones)
+      .where(eq(fileMilestones.id, m.id));
+    expect(row.actualAt).toBeNull();
+    expect(row.sourceTrustRank).toBe(100);
+  });
+
   it("cancels a file and then refuses a second cancel with 409", async () => {
     const created = await createSeller();
     const id = created.json().file.id as string;

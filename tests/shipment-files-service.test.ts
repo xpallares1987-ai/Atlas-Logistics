@@ -397,6 +397,118 @@ describe("shipment file services", () => {
     });
   });
 
+  describe("clearing actual and estimate (I7)", () => {
+    it("parses null without coercing it to the epoch", () => {
+      const body = PatchMilestoneBodySchema.parse({
+        actualAt: null,
+        estimatedAt: null,
+        correctionReason: "typo",
+      });
+      expect(body.actualAt).toBeNull();
+      expect(body.estimatedAt).toBeNull();
+    });
+
+    it("clears DEPARTED as a correction and moves the status back", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "CIF" });
+      const m = milestoneOf(agg, "DEPARTED");
+      const at = new Date("2026-05-03T00:00:00Z");
+      const set = await patchMilestone(
+        callerA,
+        agg.file.id,
+        m.id,
+        { actualAt: at },
+        { source: "DCSA" },
+      );
+      expect(set.opsStatus).toBe("IN_TRANSIT");
+
+      await expectDomainError(
+        patchMilestone(callerA, agg.file.id, m.id, { actualAt: null }),
+        "CORRECTION_REASON_REQUIRED",
+        422,
+      );
+      await expectDomainError(
+        patchMilestone(callerA, agg.file.id, m.id, {
+          actualAt: null,
+          correctionReason: "   ",
+        }),
+        "CORRECTION_REASON_REQUIRED",
+        422,
+      );
+
+      publishSpy.mockClear();
+      const res = await patchMilestone(callerA, agg.file.id, m.id, {
+        actualAt: null,
+        correctionReason: "wrong vessel",
+      });
+      expect(res.milestone.actualAt).toBeNull();
+      expect(res.milestone.sourceTrustRank).toBe(100);
+      expect(res.milestone.source).toBe("MANUAL");
+      expect(res.opsStatus).toBe("DRAFT");
+      const recorded = events(agg.file.id, "file.milestone_recorded");
+      expect(recorded).toHaveLength(1);
+      expect(recorded[0][0].payload).toMatchObject({
+        actualAt: null,
+        cleared: true,
+        trustRank: 100,
+        correctionReason: "wrong vessel",
+        previous: {
+          actualAt: at.toISOString(),
+          source: "DCSA",
+          trustRank: 80,
+        },
+      });
+      expect(
+        events(agg.file.id, "file.status_changed")[0][0].payload,
+      ).toMatchObject({ from: "IN_TRANSIT", to: "DRAFT" });
+
+      // A later report is accepted again: the cleared row holds no actual.
+      const again = await patchMilestone(
+        callerA,
+        agg.file.id,
+        m.id,
+        { actualAt: at },
+        { source: "EDI" },
+      );
+      expect(again.milestone.actualAt?.getTime()).toBe(at.getTime());
+    });
+
+    it("refuses a clear on a milestone the caller does not own", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      const m = milestoneOf(agg, "DEPARTED");
+      expect(m.editable).toBe(false);
+      await expectDomainError(
+        patchMilestone(callerA, agg.file.id, m.id, {
+          actualAt: null,
+          correctionReason: "not mine",
+        }),
+        "FILE_SEGMENT_NOT_OWNED",
+        403,
+      );
+    });
+
+    it("clears an estimate without a history row", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "CIF" });
+      const m = milestoneOf(agg, "ARRIVED");
+      await patchMilestone(callerA, agg.file.id, m.id, {
+        estimatedAt: new Date("2026-06-01T00:00:00Z"),
+      });
+      const res = await patchMilestone(callerA, agg.file.id, m.id, {
+        estimatedAt: null,
+      });
+      expect(res.milestone.estimatedAt).toBeNull();
+      const history = await db
+        .select()
+        .from(fileMilestoneEstimates)
+        .where(eq(fileMilestoneEstimates.milestoneId, m.id));
+      expect(history).toHaveLength(1);
+      const recorded = events(agg.file.id, "file.milestone_recorded");
+      expect(recorded.at(-1)?.[0].payload).toMatchObject({
+        estimatedAt: null,
+        estimateCleared: true,
+      });
+    });
+  });
+
   describe("addMilestone validation (I2)", () => {
     it("rejects a code that does not belong to the segment", async () => {
       const agg = await make({ role: "SELLER", incotermRule: "CIF" });

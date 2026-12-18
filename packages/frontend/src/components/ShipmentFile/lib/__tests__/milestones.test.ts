@@ -61,17 +61,31 @@ describe("planMilestoneEdit", () => {
     const plan = planMilestoneEdit(existing, same, "");
     expect(plan).toEqual({ dirty: false, needsReason: false, body: {} });
   });
-  it("treats a cleared estimated as not dirty with no key", () => {
+  it("sends a cleared estimate as null without needing a reason", () => {
     const plan = planMilestoneEdit(existing, { ...same, estimated: "" }, "");
-    expect(plan.dirty).toBe(false);
-    expect("estimatedAt" in plan.body).toBe(false);
-  });
-  it("treats a cleared actual as not dirty, no reason, no correctionReason", () => {
-    const plan = planMilestoneEdit(existing, { ...same, actual: "" }, "why");
-    expect(plan.dirty).toBe(false);
+    expect(plan.dirty).toBe(true);
     expect(plan.needsReason).toBe(false);
-    expect("actualAt" in plan.body).toBe(false);
+    expect(plan.body).toEqual({ estimatedAt: null });
+  });
+  it("sends a cleared actual as null and requires a reason (I7)", () => {
+    const plan = planMilestoneEdit(existing, { ...same, actual: "" }, " typo ");
+    expect(plan.dirty).toBe(true);
+    expect(plan.needsReason).toBe(true);
+    expect(plan.body).toEqual({ actualAt: null, correctionReason: "typo" });
+  });
+  it("flags a cleared actual without a reason so the row can block the save", () => {
+    const plan = planMilestoneEdit(existing, { ...same, actual: "" }, "  ");
+    expect(plan.needsReason).toBe(true);
     expect("correctionReason" in plan.body).toBe(false);
+  });
+  it("does not send a clear for fields that were already empty", () => {
+    const empty = { plannedAt: null, estimatedAt: null, actualAt: null };
+    const plan = planMilestoneEdit(
+      empty,
+      { planned: "", estimated: "", actual: "" },
+      "",
+    );
+    expect(plan).toEqual({ dirty: false, needsReason: false, body: {} });
   });
   it("requires a reason when a non-empty actual overwrites an existing one", () => {
     const actual = toDatetimeLocal("2026-03-04T08:00:00.000Z");

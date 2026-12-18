@@ -238,7 +238,12 @@ export function milestoneFlags(
  * - `plannedAt` needs an editable milestone (FILE_SEGMENT_NOT_OWNED);
  * - `correctionReason` needs `actualAt` and an editable milestone;
  * - `actualAt` is arbitrated by source trust rank (LOWER_TRUST_SOURCE);
- * - `estimatedAt` always updates the value and appends to the history.
+ * - `actualAt: null` clears the actual; it is a correction (rank 100), so it
+ *   needs a `correctionReason` (CORRECTION_REASON_REQUIRED) and an editable
+ *   milestone, and the event carries the previous value and source (R18);
+ * - `estimatedAt` always updates the value and appends to the history;
+ *   `estimatedAt: null` clears the value without a history row (the history
+ *   column is NOT NULL and append-only).
  */
 async function writeMilestone(
   tx: DbTx,
@@ -254,6 +259,9 @@ async function writeMilestone(
     throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
   }
   const reason = body.correctionReason?.trim();
+  if (body.actualAt === null && !reason) {
+    throw new FileDomainError("CORRECTION_REASON_REQUIRED", 422);
+  }
   if (body.correctionReason !== undefined) {
     if (body.actualAt === undefined || !reason) {
       throw new FileDomainError("CORRECTION_REASON_REQUIRED", 422);
@@ -284,7 +292,8 @@ async function writeMilestone(
     updates.source = source;
     updates.sourceCode = opts.sourceCode ?? null;
     updates.sourceTrustRank = incoming;
-    recorded.actualAt = body.actualAt.toISOString();
+    recorded.actualAt = body.actualAt ? body.actualAt.toISOString() : null;
+    if (body.actualAt === null) recorded.cleared = true;
     recorded.trustRank = incoming;
     if (row.actualAt) {
       recorded.previous = {
@@ -296,7 +305,11 @@ async function writeMilestone(
     if (reason) recorded.correctionReason = reason;
   }
 
-  if (body.estimatedAt !== undefined) {
+  if (body.estimatedAt === null) {
+    updates.estimatedAt = null;
+    recorded.estimatedAt = null;
+    recorded.estimateCleared = true;
+  } else if (body.estimatedAt !== undefined) {
     updates.estimatedAt = body.estimatedAt;
     await tx.insert(fileMilestoneEstimates).values({
       id: `fmest_${randomUUID()}`,

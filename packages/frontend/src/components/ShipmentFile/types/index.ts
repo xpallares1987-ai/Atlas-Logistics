@@ -294,8 +294,10 @@ export interface AddMilestoneInput {
 export interface PatchMilestoneInput {
   milestoneId: string;
   plannedAt?: string | null;
-  estimatedAt?: string;
-  actualAt?: string;
+  /** Null clears the estimate (no history row). */
+  estimatedAt?: string | null;
+  /** Null clears the actual; the server requires `correctionReason` for it. */
+  actualAt?: string | null;
   correctionReason?: string;
 }
 
