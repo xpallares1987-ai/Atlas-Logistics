@@ -1,6 +1,6 @@
 # ADR 0091: Role-Aware Door-to-Door Shipment File with Incoterm-Driven Phase Ownership
 
-- **Status**: Proposed
+- **Status**: Accepted
 - **Date**: 2026-12-17
 - **Deciders**: Atlas Logistics Operations & Platform Engineering
 - **Supersedes**: None

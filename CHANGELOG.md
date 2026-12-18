@@ -7,6 +7,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 🌟 Added: Role-Aware Door-to-Door Shipment File, Phase 1 (ADR 0091)
+- **Shipment file ("expediente") data model & migration (ADR 0091)**:
+  - Added the `shipment_files`, `file_phase_segments`, `file_links`, `file_milestones` and `file_milestone_estimates` tables plus `companies.default_file_role` via a folder-based Drizzle migration with an idempotent backfill of existing shipments.
+- **Incoterm segment, ownership and status engines**:
+  - Added pure engines (`incoterm-segments`, `file-ownership`, `file-status`) that split the 11 phase segments by Incoterms 2020 rule, resolve `OWN`/`COUNTERPARTY` ownership per user role, and derive the operational status from milestones with source trust ranking.
+- **`/api/files` REST API (11 routes)**:
+  - Added file create/read/list/patch, segment patch, milestone add/patch, link and cancel routes with tenant isolation, OpenAPI schemas, outbox events (`file.created`, `file.ownership_changed`, `file.milestone_recorded`, `file.status_changed`) and typed error codes (e.g. `409 LOWER_TRUST_SOURCE`, `403 FILE_SEGMENT_NOT_OWNED`).
+- **Startup backfill & demo seed**:
+  - Added `ensureFilesForShipments()` at startup (idempotent, dense `FILE-YYYY-NNNNN` numbering per company) and the deterministic demo file `FILE-2026-00001` (`file_demo_01`) linked to `sh_demo_01`.
+- **SSE invalidation & workspace UI**:
+  - Added SSE query invalidation for file events, the `/files` list and `/files/:id` workspace pages (phase strip, milestones, ownership banners, modals) and an "Open file" link in Shipment 360.
+- **Test coverage**:
+  - Added engine, service, route and backfill Vitest suites, plus Playwright E2E and `@axe-core/playwright` WCAG 2.1 AA coverage for the shipment file pages.
+
 ### 🌟 Added & Operational Cohesion (ADRs 0082–0090)
 - **EU CBAM Definitive Quarterly Reconciliation, 50 t De Minimis Guard & FIFO Surrender (ADR 0090, PR #257)**:
   - Implemented pure Annex I/II quarterly reconciliation engine (`src/scm/engines/cbam-definitive-settlement.engine.ts`), 50 t/year de minimis guard (automatically disqualifying Hydrogen & Electricity), strict FIFO lot allocation (`409 CBAM_CERTIFICATE_SHORTFALL` + NCA purchase quote), Art. 8 Verifier SHA-256 non-repudiation surrender seal, `/api/cbam/definitive-settlement/*` routes, and `CbamModule` Definitive Settlement tab.

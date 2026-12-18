@@ -1,7 +1,7 @@
 # Design: Role-Aware Door-to-Door Shipment File ("Expediente")
 
 - **Date**: 2026-12-17
-- **Status**: Draft (awaiting product-owner approval)
+- **Status**: Approved
 - **Decision record**: [ADR 0091](../../adr/0091-role-aware-door-to-door-shipment-file.md)
 - **Scope**: SQLite/Drizzle schema (`src/db/schema/`), pure engines (`src/scm/engines/`), Fastify routes (`src/modules/`), React frontend (`packages/frontend/`), seeds (`src/db/seeds/`)
 
@@ -194,7 +194,7 @@ Segment codes, in order. The first two are always present, because the file alwa
 | `file_id` | FK `shipment_files`, cascade | Always set; denormalized for tenant scoping and queries. |
 | `segment_id` | FK `file_phase_segments`, nullable | Null only for file-level milestones. |
 | `scope_type` | enum `FILE`/`SEGMENT`/`LEG`/`DOCUMENT`/`EQUIPMENT` | `LEG`, `DOCUMENT` and `EQUIPMENT` are used from phase 2. |
-| `scope_ref_id` | text, nullable | The leg, document or equipment id (phase 2). |
+| `scope_ref_id` | text, `NOT NULL DEFAULT ''` | The leg, document or equipment id (phase 2). Empty string for file and segment scope (decision log D1). |
 | `code` | enum (milestone taxonomy, Appendix B) | For example `CARGO_READY`, `EXPORT_RELEASED`, `DEPARTED`. |
 | `owner_side` | enum `SELLER`/`BUYER`/`CARRIER`/`AUTHORITY`/`PROVIDER` | Who is expected to make it happen. |
 | `planned_at` | timestamp, nullable | Set by the owner side, editable only when the segment is OWN/PROVIDER_SCOPE. |
@@ -477,6 +477,19 @@ UI rules:
 - **Code layout:** the split of route handlers and services; the React component breakdown, within the naming rules.
 - **Template offsets:** the default offsets per mode (sensible industry values, documented in the constant).
 - **Wording:** the copy of the warnings (sea-only rules with containers, missing Incoterm).
+
+---
+
+## 9. Decision log
+
+Deviations from this design decided during phase 1 implementation and approved by the product owner (2026-12-17).
+
+1. **D1. `file_milestones.scope_ref_id` is `text NOT NULL DEFAULT ''`, not nullable.**
+   - The table also gains `occurrence integer NOT NULL DEFAULT 0`, which is part of the unique key `(file_id, scope_type, scope_ref_id, code, occurrence)`.
+   - *Why:* SQLite treats NULLs as distinct in unique indexes, so a nullable `scope_ref_id` would not prevent duplicate milestones. The empty string and the occurrence counter make the uniqueness index effective. Repeatable milestones such as `TRANSHIPPED` use `occurrence` 0, 1, 2 and so on.
+2. **D2. For CPT and CIP, the risk transfer point is `PRE_CARRIAGE`.**
+   - Risk passes when the goods are handed to the first carrier, per ICC Incoterms 2020 (A2/B2 under CPT and CIP). CFR and CIF stay at `MAIN_CARRIAGE`, because risk passes on board the vessel.
+   - *Why:* the earlier note "C rules → `MAIN_CARRIAGE`" in Appendix B is correct only for the sea C rules. The cost transfer point for CPT/CIP is unchanged.
 
 ---
 
