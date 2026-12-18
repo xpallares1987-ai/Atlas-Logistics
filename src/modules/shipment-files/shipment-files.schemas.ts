@@ -90,6 +90,7 @@ export const PatchFileBodySchema = z.object({
   title: z.string().min(1).max(200).nullable().optional(),
   role: z.enum(FILE_USER_ROLES).optional(),
   actingFor: z.enum(FILE_PRINCIPALS).nullable().optional(),
+  primaryMode: z.enum(FILE_PRIMARY_MODES).optional(),
   incotermRule: z.enum(INCOTERM_RULES).nullable().optional(),
   incotermNamedPlace: z.string().max(200).nullable().optional(),
   namedPlaceIsSellerPremises: z.boolean().nullable().optional(),

@@ -560,6 +560,95 @@ describe("shipment file services", () => {
     });
   });
 
+  describe("additive template milestones (I3)", () => {
+    function segmentCodeOf(
+      agg: Awaited<ReturnType<typeof getFile>>,
+      code: string,
+    ) {
+      const m = milestoneOf(agg, code);
+      return agg.segments.find((s) => s.id === m.segmentId)?.segmentCode;
+    }
+
+    it("adds DELIVERED_PER_INCOTERM when the Incoterm goes from null to FOB", async () => {
+      const agg = await make({ role: "SELLER", primaryMode: "SEA_FCL" });
+      expect(
+        agg.milestones.some((m) => m.code === "DELIVERED_PER_INCOTERM"),
+      ).toBe(false);
+      const res = await patchFile(callerA, agg.file.id, {
+        incotermRule: "FOB",
+      });
+      expect(segmentCodeOf(res, "DELIVERED_PER_INCOTERM")).toBe(
+        "MAIN_CARRIAGE",
+      );
+    });
+
+    it("adds the equipment rows when the mode goes from LCL to FCL", async () => {
+      const agg = await make({
+        role: "SELLER",
+        incotermRule: "FOB",
+        primaryMode: "SEA_LCL",
+      });
+      expect(agg.milestones.some((m) => m.code === "STUFFED")).toBe(false);
+      const res = await patchFile(callerA, agg.file.id, {
+        primaryMode: "SEA_FCL",
+      });
+      expect(res.file.primaryMode).toBe("SEA_FCL");
+      for (const code of ["EMPTY_RELEASED", "STUFFED", "VGM_CUTOFF"]) {
+        expect(res.milestones.some((m) => m.code === code)).toBe(true);
+      }
+      // Idempotent: a second ensure adds nothing.
+      const again = await patchFile(callerA, agg.file.id, { title: "again" });
+      expect(again.milestones).toHaveLength(res.milestones.length);
+    });
+
+    it("refreshes the owner side of unactualised SYSTEM rows on FOB -> CIF", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      expect(milestoneOf(agg, "BOOKING_CONFIRMED").ownerSide).toBe("BUYER");
+      const res = await patchFile(callerA, agg.file.id, {
+        incotermRule: "CIF",
+      });
+      expect(milestoneOf(res, "BOOKING_CONFIRMED").ownerSide).toBe("SELLER");
+      expect(milestoneOf(res, "BOOKING_CONFIRMED").id).toBe(
+        milestoneOf(agg, "BOOKING_CONFIRMED").id,
+      );
+    });
+
+    it("relocates an unactualised DELIVERED_PER_INCOTERM on FOB -> DAP", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      const before = milestoneOf(agg, "DELIVERED_PER_INCOTERM");
+      expect(segmentCodeOf(agg, "DELIVERED_PER_INCOTERM")).toBe(
+        "MAIN_CARRIAGE",
+      );
+      const res = await patchFile(callerA, agg.file.id, {
+        incotermRule: "DAP",
+      });
+      expect(segmentCodeOf(res, "DELIVERED_PER_INCOTERM")).toBe("ON_CARRIAGE");
+      expect(milestoneOf(res, "DELIVERED_PER_INCOTERM").id).toBe(before.id);
+      expect(
+        res.milestones.filter((m) => m.code === "DELIVERED_PER_INCOTERM"),
+      ).toHaveLength(1);
+    });
+
+    it("never moves or re-owns a row that has an actual", async () => {
+      const agg = await make({ role: "BUYER", incotermRule: "FOB" });
+      const dpi = milestoneOf(agg, "DELIVERED_PER_INCOTERM");
+      await patchMilestone(callerA, agg.file.id, dpi.id, {
+        actualAt: new Date("2026-05-10T00:00:00Z"),
+      });
+      const booking = milestoneOf(agg, "BOOKING_CONFIRMED");
+      await patchMilestone(callerA, agg.file.id, booking.id, {
+        actualAt: new Date("2026-05-01T00:00:00Z"),
+      });
+      const res = await patchFile(callerA, agg.file.id, {
+        incotermRule: "DAP",
+      });
+      expect(segmentCodeOf(res, "DELIVERED_PER_INCOTERM")).toBe(
+        "MAIN_CARRIAGE",
+      );
+      expect(milestoneOf(res, "BOOKING_CONFIRMED").ownerSide).toBe("BUYER");
+    });
+  });
+
   describe("patchSegment overrides", () => {
     it("requires a reason, writes only override columns and survives ensure", async () => {
       const agg = await make({ role: "BUYER", incotermRule: "DAP" });

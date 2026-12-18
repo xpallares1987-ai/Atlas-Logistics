@@ -421,6 +421,7 @@ export async function patchFile(
       .set({
         ...stripUndefined({
           title: body.title,
+          primaryMode: body.primaryMode,
           incotermNamedPlace: body.incotermNamedPlace,
           fcaOnboardBlRequested: body.fcaOnboardBlRequested,
           sellerAddressId: body.sellerAddressId,
@@ -446,7 +447,8 @@ export async function patchFile(
         namedPlaceIsSellerPremises,
       });
     }
-    // Recomputes the base columns and ownership; milestones are never re-added.
+    // Recomputes the base columns and ownership, and re-ensures the template
+    // milestones for the new rule, mode, FCA flag or role (additive, I3).
     await ensureFileSegments(id, tx);
 
     const updated = await loadFileForCaller(tx, caller, id);

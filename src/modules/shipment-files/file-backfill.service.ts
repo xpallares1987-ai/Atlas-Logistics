@@ -7,7 +7,7 @@
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, like } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { logger } from "../../config/logger.js";
 import {
@@ -170,6 +170,33 @@ async function ensureSegmentsIn(tx: DbTx, fileId: string): Promise<void> {
   await ensureTemplateMilestones(tx, file, split, segmentIds, rule);
 }
 
+/** Trust rank of the SYSTEM source (template rows). */
+const SYSTEM_TRUST_RANK = 50;
+
+/**
+ * Whether ensure may still reshape a template row: a SYSTEM row with no actual
+ * and no higher-trust source. Rows a user or an integration has touched with
+ * an actual are never moved or re-owned.
+ */
+function isRefreshableTemplateRow(
+  row: typeof fileMilestones.$inferSelect,
+): boolean {
+  return (
+    row.actualAt === null &&
+    row.source === "SYSTEM" &&
+    row.sourceTrustRank <= SYSTEM_TRUST_RANK
+  );
+}
+
+/**
+ * Additive, idempotent template generation. Missing template rows are
+ * inserted (the unique key makes the insert a no-op when the row exists), so a
+ * rule set later, a mode with equipment or a different risk point all add
+ * their rows. Existing refreshable rows (see {@link isRefreshableTemplateRow})
+ * get the template's current owner side and segment, which relocates an
+ * unactualised DELIVERED_PER_INCOTERM to the new risk transfer point. Rows the
+ * template no longer lists are kept.
+ */
 async function ensureTemplateMilestones(
   tx: DbTx,
   file: typeof shipmentFiles.$inferSelect,
@@ -177,12 +204,6 @@ async function ensureTemplateMilestones(
   segmentIds: Map<string, string>,
   rule: (typeof shipmentFiles.$inferSelect)["incotermRule"],
 ): Promise<void> {
-  const [{ count }] = await tx
-    .select({ count: sql<number>`count(*)` })
-    .from(fileMilestones)
-    .where(eq(fileMilestones.fileId, file.id));
-  if (Number(count) > 0) return;
-
   const templates = buildTemplateMilestones({
     rule,
     mode: file.primaryMode,
@@ -190,31 +211,61 @@ async function ensureTemplateMilestones(
     fcaOnboardBlRequested: file.fcaOnboardBlRequested,
     namedPlaceIsSellerPremises: file.namedPlaceIsSellerPremises,
   });
+  const existing = await tx
+    .select()
+    .from(fileMilestones)
+    .where(
+      and(
+        eq(fileMilestones.fileId, file.id),
+        eq(fileMilestones.scopeType, "SEGMENT"),
+        eq(fileMilestones.scopeRefId, ""),
+        eq(fileMilestones.occurrence, 0),
+      ),
+    );
+  const byCode = new Map(existing.map((m) => [m.code, m]));
+  const now = new Date();
+
   for (const m of templates) {
+    const segmentId = segmentIds.get(m.segmentCode) ?? null;
+    const row = byCode.get(m.code);
+    if (!row) {
+      await tx
+        .insert(fileMilestones)
+        .values({
+          id: `fms_${randomUUID()}`,
+          fileId: file.id,
+          segmentId,
+          scopeType: "SEGMENT",
+          scopeRefId: "",
+          code: m.code,
+          occurrence: m.occurrence,
+          ownerSide: m.ownerSide,
+          isDeadline: m.isDeadline,
+          plannedAt: m.plannedAt,
+          source: "SYSTEM",
+          sourceTrustRank: SYSTEM_TRUST_RANK,
+        })
+        .onConflictDoNothing();
+      continue;
+    }
+    if (!isRefreshableTemplateRow(row)) continue;
+    const changes = {
+      ...(row.ownerSide !== m.ownerSide ? { ownerSide: m.ownerSide } : {}),
+      ...(row.segmentId !== segmentId ? { segmentId } : {}),
+    };
+    if (Object.keys(changes).length === 0) continue;
     await tx
-      .insert(fileMilestones)
-      .values({
-        id: `fms_${randomUUID()}`,
-        fileId: file.id,
-        segmentId: segmentIds.get(m.segmentCode) ?? null,
-        scopeType: "SEGMENT",
-        scopeRefId: "",
-        code: m.code,
-        occurrence: m.occurrence,
-        ownerSide: m.ownerSide,
-        isDeadline: m.isDeadline,
-        plannedAt: m.plannedAt,
-        source: "SYSTEM",
-        sourceTrustRank: 50,
-      })
-      .onConflictDoNothing();
+      .update(fileMilestones)
+      .set({ ...changes, updatedAt: now })
+      .where(eq(fileMilestones.id, row.id));
   }
 }
 
 /**
  * Inserts any missing segments, fills `incoterm_rule` from the legacy shipment
- * text while it is null, recomputes ownership, and inserts template milestones
- * on the first run only (a file with no milestones). A null `acting_for` is valid.
+ * text while it is null, recomputes ownership, and ensures the template
+ * milestones additively (missing rows are added; unactualised SYSTEM rows are
+ * re-owned and relocated). A null `acting_for` is valid.
  */
 export async function ensureFileSegments(
   fileId: string,

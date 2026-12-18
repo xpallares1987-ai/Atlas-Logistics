@@ -242,6 +242,8 @@ export interface PatchFileInput {
   title?: string | null;
   role?: FileUserRole;
   actingFor?: FilePrincipal | null;
+  /** Changing the mode re-ensures the template milestones (for example equipment rows). */
+  primaryMode?: FilePrimaryMode;
   incotermRule?: IncotermRule | null;
   incotermNamedPlace?: string | null;
   namedPlaceIsSellerPremises?: boolean | null;
