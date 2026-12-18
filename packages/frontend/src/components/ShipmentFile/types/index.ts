@@ -261,14 +261,15 @@ export interface PatchSegmentInput {
   overrideReason?: string;
 }
 
+/**
+ * Manual milestone add. The server derives owner side, deadline flag and scope
+ * from its templates table and validates code, segment and occurrence.
+ */
 export interface AddMilestoneInput {
   segmentCode: SegmentCode;
   code: MilestoneCode;
-  scopeType?: MilestoneScopeType;
-  scopeRefId?: string;
+  /** Above 0 only for repeatable codes (TRANSHIPPED), at most 20. */
   occurrence?: number;
-  ownerSide: MilestoneOwnerSide;
-  isDeadline?: boolean;
   plannedAt?: string | null;
   estimatedAt?: string;
   actualAt?: string;

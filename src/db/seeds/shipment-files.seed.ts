@@ -60,7 +60,6 @@ const OPTS = { source: "SYSTEM" as const };
 interface SeedActual {
   code: MilestoneCode;
   segmentCode: AddMilestoneBody["segmentCode"];
-  ownerSide: AddMilestoneBody["ownerSide"];
   at: Date;
 }
 
@@ -69,31 +68,26 @@ export const DEMO_ACTUALS: readonly SeedActual[] = [
   {
     code: "ORDER_CONFIRMED",
     segmentCode: "COMMERCIAL_ORDER",
-    ownerSide: "SELLER",
     at: new Date("2026-09-01T09:00:00Z"),
   },
   {
     code: "CARGO_READY",
     segmentCode: "PRODUCTION",
-    ownerSide: "SELLER",
     at: new Date("2026-09-20T12:00:00Z"),
   },
   {
     code: "GATE_IN_FULL",
     segmentCode: "PRE_CARRIAGE",
-    ownerSide: "SELLER",
     at: new Date("2026-09-28T08:30:00Z"),
   },
   {
     code: "EXPORT_RELEASED",
     segmentCode: "EXPORT_CLEARANCE",
-    ownerSide: "SELLER",
     at: new Date("2026-09-29T10:00:00Z"),
   },
   {
     code: "DEPARTED",
     segmentCode: "MAIN_CARRIAGE",
-    ownerSide: "CARRIER",
     at: new Date("2026-10-02T18:00:00Z"),
   },
 ];
@@ -278,7 +272,7 @@ async function writeActuals(): Promise<void> {
         await addMilestone(
           SEED_CALLER,
           FILE_ID,
-          { code: a.code, segmentCode: a.segmentCode, ownerSide: a.ownerSide },
+          { code: a.code, segmentCode: a.segmentCode },
           OPTS,
         )
       ).milestone;
@@ -310,7 +304,7 @@ async function writeActuals(): Promise<void> {
       await addMilestone(
         SEED_CALLER,
         FILE_ID,
-        { code: "ARRIVED", segmentCode: "MAIN_CARRIAGE", ownerSide: "CARRIER" },
+        { code: "ARRIVED", segmentCode: "MAIN_CARRIAGE" },
         OPTS,
       )
     ).milestone;

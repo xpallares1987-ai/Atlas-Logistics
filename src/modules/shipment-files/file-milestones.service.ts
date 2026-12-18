@@ -32,7 +32,12 @@ import {
   trustRankFor,
 } from "../../scm/engines/file-status.engine.js";
 import type { SegmentCode } from "../../scm/engines/shipment-file.vocabulary.js";
-import type { DbTx } from "./file-backfill.service.js";
+import {
+  defaultMilestoneShape,
+  isMilestoneCodeAllowed,
+  isOccurrenceAllowed,
+} from "../../scm/engines/file-milestone-templates.js";
+import { isUniqueViolation, type DbTx } from "./file-backfill.service.js";
 import {
   FileDomainError,
   type AddMilestoneBody,
@@ -340,7 +345,15 @@ async function segmentOf(
   return segment;
 }
 
-/** Adds a non-template milestone to an editable segment. */
+/**
+ * Adds a non-template milestone to a segment. The server decides what may be
+ * created (spec G4): the code must belong to the segment (422
+ * MILESTONE_CODE_NOT_IN_SEGMENT), `occurrence > 0` is only accepted for
+ * repeatable codes up to a cap (422 MILESTONE_OCCURRENCE_NOT_ALLOWED), the
+ * owner side and deadline flag come from the templates table, and phase 1
+ * milestones are always SEGMENT-scoped. Editability is then checked against
+ * the derived owner side.
+ */
 export async function addMilestone(
   caller: FileCaller,
   fileId: string,
@@ -349,17 +362,39 @@ export async function addMilestone(
 ): Promise<{ milestone: MilestoneRow; opsStatus: FileRow["opsStatus"] }> {
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, fileId);
+    const segmentCode = body.segmentCode as SegmentCode;
     const [segment] = await tx
       .select()
       .from(filePhaseSegments)
       .where(
         and(
           eq(filePhaseSegments.fileId, fileId),
-          eq(filePhaseSegments.segmentCode, body.segmentCode as SegmentCode),
+          eq(filePhaseSegments.segmentCode, segmentCode),
         ),
       );
     if (!segment) throw new FileDomainError("NOT_FOUND", 404);
-    if (!canEditRow(file, segment, body.ownerSide)) {
+
+    const shape = defaultMilestoneShape({
+      segmentCode,
+      code: body.code,
+      arranges: segment.arranges,
+      rule: file.incotermRule,
+      fcaOnboardBlRequested: file.fcaOnboardBlRequested,
+    });
+    const allowed = isMilestoneCodeAllowed({
+      segmentCode,
+      code: body.code,
+      rule: file.incotermRule,
+      namedPlaceIsSellerPremises: file.namedPlaceIsSellerPremises,
+    });
+    if (!shape || !allowed) {
+      throw new FileDomainError("MILESTONE_CODE_NOT_IN_SEGMENT", 422);
+    }
+    const occurrence = body.occurrence ?? 0;
+    if (!isOccurrenceAllowed(body.code, occurrence)) {
+      throw new FileDomainError("MILESTONE_OCCURRENCE_NOT_ALLOWED", 422);
+    }
+    if (!canEditRow(file, segment, shape.ownerSide)) {
       throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
     }
 
@@ -369,28 +404,36 @@ export async function addMilestone(
       .where(
         and(
           eq(fileMilestones.fileId, fileId),
-          eq(fileMilestones.scopeType, body.scopeType ?? "SEGMENT"),
-          eq(fileMilestones.scopeRefId, body.scopeRefId ?? ""),
+          eq(fileMilestones.scopeType, "SEGMENT"),
+          eq(fileMilestones.scopeRefId, ""),
           eq(fileMilestones.code, body.code),
-          eq(fileMilestones.occurrence, body.occurrence ?? 0),
+          eq(fileMilestones.occurrence, occurrence),
         ),
       );
     if (duplicate) throw new FileDomainError("MILESTONE_ALREADY_EXISTS", 409);
 
     const id = `fms_${randomUUID()}`;
-    await tx.insert(fileMilestones).values({
-      id,
-      fileId,
-      segmentId: segment.id,
-      scopeType: body.scopeType ?? "SEGMENT",
-      scopeRefId: body.scopeRefId ?? "",
-      code: body.code,
-      occurrence: body.occurrence ?? 0,
-      ownerSide: body.ownerSide,
-      isDeadline: body.isDeadline ?? false,
-      source: "MANUAL",
-      sourceTrustRank: 60,
-    });
+    try {
+      await tx.insert(fileMilestones).values({
+        id,
+        fileId,
+        segmentId: segment.id,
+        scopeType: "SEGMENT",
+        scopeRefId: "",
+        code: body.code,
+        occurrence,
+        ownerSide: shape.ownerSide,
+        isDeadline: shape.isDeadline,
+        source: "MANUAL",
+        sourceTrustRank: 60,
+      });
+    } catch (err: unknown) {
+      // A concurrent add of the same key won the race past the pre-check.
+      if (isUniqueViolation(err)) {
+        throw new FileDomainError("MILESTONE_ALREADY_EXISTS", 409);
+      }
+      throw err;
+    }
     const [row] = await tx
       .select()
       .from(fileMilestones)

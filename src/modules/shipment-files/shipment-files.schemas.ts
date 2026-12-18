@@ -15,15 +15,17 @@ import {
   FILE_USER_ROLES,
   INCOTERM_RULES,
   MILESTONE_CODES,
-  MILESTONE_OWNER_SIDES,
-  MILESTONE_SCOPE_TYPES,
   MILESTONE_SOURCES,
   SEGMENT_CODES,
 } from "../../scm/engines/shipment-file.vocabulary.js";
 
 // ==== 1. ERRORS ====
 
-/** Error codes of spec 6.7, plus NOT_FOUND (also cross-tenant) and MILESTONE_ALREADY_EXISTS (duplicate add). */
+/**
+ * Error codes of spec 6.7, plus NOT_FOUND (also cross-tenant),
+ * MILESTONE_ALREADY_EXISTS (duplicate add), the manual-add validation codes,
+ * PRIMARY_LINK_REQUIRED (phase 1 keeps the primary link) and ADDRESS_NOT_FOUND.
+ */
 export const FILE_ERROR_CODES = [
   "ROLE_NOT_YET_SUPPORTED",
   "ACTING_FOR_REQUIRED",
@@ -36,6 +38,10 @@ export const FILE_ERROR_CODES = [
   "FILE_ALREADY_HANDED_OVER",
   "NOT_FOUND",
   "MILESTONE_ALREADY_EXISTS",
+  "MILESTONE_CODE_NOT_IN_SEGMENT",
+  "MILESTONE_OCCURRENCE_NOT_ALLOWED",
+  "PRIMARY_LINK_REQUIRED",
+  "ADDRESS_NOT_FOUND",
 ] as const;
 export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 
@@ -161,14 +167,16 @@ export type AddLinkBody = z.infer<typeof AddLinkBodySchema>;
 
 // ==== 4. MILESTONE BODIES ====
 
+/**
+ * Body of a manual milestone add. Owner side, deadline flag and scope are not
+ * accepted from the client (spec G4): the service derives them from the
+ * templates table, and phase 1 milestones are always SEGMENT-scoped. Unknown
+ * keys are stripped by Zod.
+ */
 export const AddMilestoneBodySchema = z.object({
   segmentCode: SegmentCodeSchema,
   code: z.enum(MILESTONE_CODES),
-  scopeType: z.enum(MILESTONE_SCOPE_TYPES).optional(),
-  scopeRefId: z.string().max(100).optional(),
   occurrence: z.number().int().min(0).optional(),
-  ownerSide: z.enum(MILESTONE_OWNER_SIDES),
-  isDeadline: z.boolean().optional(),
   plannedAt: z.coerce.date().nullable().optional(),
   estimatedAt: z.coerce.date().optional(),
   actualAt: z.coerce.date().optional(),

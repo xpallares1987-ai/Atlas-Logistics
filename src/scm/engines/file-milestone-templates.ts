@@ -3,7 +3,9 @@
  * @description Pure builder of the planned milestones seeded into a new shipment
  * file, per segment, transport mode and Incoterm rule (spec Appendix B). The
  * DELIVERED_PER_INCOTERM gate is placed in the segment returned by the Incoterm
- * engine's `riskTransferPoint`. Manual-only and optional codes are excluded.
+ * engine's `riskTransferPoint`. Manual-only and optional codes are not seeded,
+ * but the module also exports the per-segment allow-list, the repeatable codes
+ * and the default owner side that `addMilestone` enforces server-side.
  * @module @atlas/scm/engines/file-milestone-templates
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md Appendix B
@@ -128,9 +130,146 @@ const TABLE: Record<SegmentCode, Entry[]> = {
   ],
 };
 
+/**
+ * Manual-only codes: never seeded by the template, but a user may add them in
+ * this segment. Owners follow spec Appendix B: ORDER_CHANGED is the buyer's;
+ * INSPECTION_DONE is "whoever commissions it", defaulted to the seller who
+ * produces the goods; TRANSHIPPED is the carrier's; the import circuit and
+ * health checks are the authority's.
+ */
+const MANUAL_ONLY: Partial<Record<SegmentCode, Entry[]>> = {
+  COMMERCIAL_ORDER: [{ code: "ORDER_CHANGED", owner: "BUYER" }],
+  PRODUCTION: [{ code: "INSPECTION_DONE", owner: "SELLER" }],
+  MAIN_CARRIAGE: [{ code: "TRANSHIPPED", owner: "CARRIER" }],
+  IMPORT_CLEARANCE: [
+    { code: "CIRCUIT_ASSIGNED", owner: "AUTHORITY" },
+    { code: "HEALTH_CLEARED", owner: "AUTHORITY" },
+  ],
+};
+
 const EQUIPMENT_MODES: readonly FilePrimaryMode[] = ["SEA_FCL", "RAIL"];
 
+/**
+ * Codes that may occur more than once on a file (`occurrence > 0`). Chosen
+ * conservatively for phase 1: only transhipments repeat. Partial deliveries
+ * wait for the phase 2 quantity model.
+ */
+export const REPEATABLE_MILESTONE_CODES: readonly MilestoneCode[] = [
+  "TRANSHIPPED",
+];
+
+/** Highest occurrence index accepted for a repeatable code. */
+export const MAX_MILESTONE_OCCURRENCE = 20;
+
+/**
+ * Codes a segment may hold, template and manual-only, regardless of mode.
+ * DELIVERED_PER_INCOTERM is listed in every segment that can be a risk
+ * transfer point; {@link isMilestoneCodeAllowed} narrows it to the rule's one.
+ */
+export const SEGMENT_ALLOWED_CODES: Readonly<
+  Record<SegmentCode, readonly MilestoneCode[]>
+> = Object.fromEntries(
+  SEGMENT_CODES.map((code) => [
+    code,
+    [...TABLE[code], ...(MANUAL_ONLY[code] ?? [])].map((e) => e.code),
+  ]),
+) as unknown as Record<SegmentCode, readonly MilestoneCode[]>;
+
 // ==== 3. PUBLIC API ====
+
+/** Default arranging side of a segment whose Incoterm split is unknown. */
+function fallbackArranges(segmentCode: SegmentCode): "SELLER" | "BUYER" {
+  return SEGMENT_CODES.indexOf(segmentCode) < 5 ? "SELLER" : "BUYER";
+}
+
+/** Resolves the owner side of one table entry (shared by templates and manual adds). */
+function resolveOwner(
+  entry: Entry,
+  arranges: MilestoneOwnerSide,
+  rule: IncotermRule | null,
+  fcaOnboardBlRequested: boolean,
+): MilestoneOwnerSide {
+  if (
+    entry.code === "SHIPPED_ON_BOARD" &&
+    rule === "FCA" &&
+    fcaOnboardBlRequested
+  ) {
+    return "BUYER";
+  }
+  return entry.owner === "ARRANGES" ? arranges : entry.owner;
+}
+
+function findEntry(
+  segmentCode: SegmentCode,
+  code: MilestoneCode,
+): Entry | undefined {
+  return [...TABLE[segmentCode], ...(MANUAL_ONLY[segmentCode] ?? [])].find(
+    (e) => e.code === code,
+  );
+}
+
+/**
+ * Whether a milestone code may be added to a segment of a file with this rule.
+ * DELIVERED_PER_INCOTERM is only allowed in the rule's risk transfer point.
+ */
+export function isMilestoneCodeAllowed(input: {
+  segmentCode: SegmentCode;
+  code: MilestoneCode;
+  rule: IncotermRule | null;
+  namedPlaceIsSellerPremises?: boolean | null;
+}): boolean {
+  const entry = findEntry(input.segmentCode, input.code);
+  if (!entry) return false;
+  if (!entry.riskPoint) return true;
+  return (
+    riskTransferPoint(input.rule, {
+      namedPlaceIsSellerPremises: input.namedPlaceIsSellerPremises ?? null,
+    }) === input.segmentCode
+  );
+}
+
+/**
+ * Whether an occurrence index is accepted for a code: 0 always; 1..MAX only
+ * for {@link REPEATABLE_MILESTONE_CODES}.
+ */
+export function isOccurrenceAllowed(
+  code: MilestoneCode,
+  occurrence: number,
+): boolean {
+  if (occurrence === 0) return true;
+  return (
+    REPEATABLE_MILESTONE_CODES.includes(code) &&
+    occurrence > 0 &&
+    occurrence <= MAX_MILESTONE_OCCURRENCE
+  );
+}
+
+/**
+ * Server-side owner side and deadline flag of a milestone code in a segment,
+ * as the template would set them. Returns null for a code the segment does not
+ * allow.
+ * @param input.arranges - Rule-derived arranging side of the segment; null
+ *   falls back to the seller for the first five segments, else the buyer.
+ */
+export function defaultMilestoneShape(input: {
+  segmentCode: SegmentCode;
+  code: MilestoneCode;
+  arranges: MilestoneOwnerSide | null;
+  rule: IncotermRule | null;
+  fcaOnboardBlRequested: boolean;
+}): { ownerSide: MilestoneOwnerSide; isDeadline: boolean } | null {
+  const entry = findEntry(input.segmentCode, input.code);
+  if (!entry) return null;
+  return {
+    ownerSide: resolveOwner(
+      entry,
+      input.arranges ?? fallbackArranges(input.segmentCode),
+      input.rule,
+      input.fcaOnboardBlRequested,
+    ),
+    isDeadline: entry.deadline === true,
+  };
+}
 
 /**
  * Builds the template milestones of a file.
@@ -145,22 +284,19 @@ export function buildTemplateMilestones(
     namedPlaceIsSellerPremises: input.namedPlaceIsSellerPremises ?? null,
   });
   const out: TemplateMilestone[] = [];
-  SEGMENT_CODES.forEach((segmentCode, index) => {
+  SEGMENT_CODES.forEach((segmentCode) => {
     const arranges =
       input.split.find((s) => s.code === segmentCode)?.arranges ??
-      (index < 5 ? "SELLER" : "BUYER");
+      fallbackArranges(segmentCode);
     for (const entry of TABLE[segmentCode]) {
       if (entry.equipmentOnly && !hasEquipment) continue;
       if (entry.riskPoint && segmentCode !== riskSegment) continue;
-      let ownerSide: MilestoneOwnerSide =
-        entry.owner === "ARRANGES" ? arranges : entry.owner;
-      if (
-        entry.code === "SHIPPED_ON_BOARD" &&
-        input.rule === "FCA" &&
-        input.fcaOnboardBlRequested
-      ) {
-        ownerSide = "BUYER";
-      }
+      const ownerSide = resolveOwner(
+        entry,
+        arranges,
+        input.rule,
+        input.fcaOnboardBlRequested,
+      );
       let plannedAt: Date | null = null;
       if (entry.code === "CARGO_READY") plannedAt = input.cargoReadyAt ?? null;
       if (entry.code === "ARRIVED") plannedAt = input.plannedArrivalAt ?? null;

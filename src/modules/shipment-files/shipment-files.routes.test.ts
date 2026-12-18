@@ -115,11 +115,9 @@ describe("Shipment file routes", () => {
       method: "POST",
       url: `/api/files/${fileId}/milestones`,
       payload: {
-        segmentCode: "COMMERCIAL_ORDER",
-        code: "ORDER_PLACED",
-        ownerSide: "SELLER",
-        // Template milestones already hold occurrence 0.
-        occurrence: 7,
+        // Manual-only code in a segment the FOB seller owns.
+        segmentCode: "PRODUCTION",
+        code: "INSPECTION_DONE",
         actualAt: new Date().toISOString(),
         source: "AEAT",
         sourceCode: "AEAT-1",
@@ -132,11 +130,23 @@ describe("Shipment file routes", () => {
       .where(
         and(
           eq(fileMilestones.fileId, fileId),
-          eq(fileMilestones.occurrence, 7),
+          eq(fileMilestones.code, "INSPECTION_DONE"),
         ),
       );
     expect(row?.source).toBe("MANUAL");
     expect(row?.sourceCode ?? null).not.toBe("AEAT-1");
+  });
+
+  it("answers 422 for a milestone code outside its segment (I2)", async () => {
+    const created = await createSeller();
+    const fileId = created.json().file.id as string;
+    const res = await app.inject({
+      method: "POST",
+      url: `/api/files/${fileId}/milestones`,
+      payload: { segmentCode: "PRODUCTION", code: "DEPARTED" },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error).toBe("MILESTONE_CODE_NOT_IN_SEGMENT");
   });
 
   it("cancels a file and then refuses a second cancel with 409", async () => {

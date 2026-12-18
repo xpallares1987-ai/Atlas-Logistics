@@ -295,9 +295,16 @@ describe("shipment file services", () => {
         segmentCode: "MAIN_CARRIAGE",
         code: "TRANSHIPPED",
         ownerSide: "CARRIER",
+        scopeType: "CONTAINER",
+        scopeRefId: "x",
+        isDeadline: true,
         source: "AEAT",
       });
       expect(add).not.toHaveProperty("source");
+      expect(add).not.toHaveProperty("ownerSide");
+      expect(add).not.toHaveProperty("scopeType");
+      expect(add).not.toHaveProperty("scopeRefId");
+      expect(add).not.toHaveProperty("isDeadline");
     });
 
     it("lets the seller edit its own COMMERCIAL_ORDER milestone, not the buyer's", async () => {
@@ -354,30 +361,114 @@ describe("shipment file services", () => {
       const added = await addMilestone(callerA, agg.file.id, {
         segmentCode: "MAIN_CARRIAGE",
         code: "TRANSHIPPED",
-        ownerSide: "CARRIER",
         occurrence: 0,
       });
       expect(added.milestone.code).toBe("TRANSHIPPED");
+      // Owner side comes from the templates table, not from the client.
+      expect(added.milestone.ownerSide).toBe("CARRIER");
+      expect(added.milestone.scopeType).toBe("SEGMENT");
+      expect(added.milestone.scopeRefId).toBe("");
       await expectDomainError(
         addMilestone(callerA, agg.file.id, {
           segmentCode: "MAIN_CARRIAGE",
           code: "TRANSHIPPED",
-          ownerSide: "CARRIER",
           occurrence: 0,
         }),
         "MILESTONE_ALREADY_EXISTS",
         409,
       );
+      // CIF: the buyer arranges destination unloading, so the seller cannot add there.
       await expectDomainError(
         addMilestone(callerA, agg.file.id, {
-          segmentCode: "DEST_UNLOADING",
-          code: "UNLOADED_AT_ARRIVAL",
-          ownerSide: "BUYER",
-          occurrence: 1,
+          segmentCode: "IMPORT_CLEARANCE",
+          code: "HEALTH_CLEARED",
         }),
         "FILE_SEGMENT_NOT_OWNED",
         403,
       );
+    });
+  });
+
+  describe("addMilestone validation (I2)", () => {
+    it("rejects a code that does not belong to the segment", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "CIF" });
+      await expectDomainError(
+        addMilestone(callerA, agg.file.id, {
+          segmentCode: "PRODUCTION",
+          code: "DEPARTED",
+        }),
+        "MILESTONE_CODE_NOT_IN_SEGMENT",
+        422,
+      );
+    });
+
+    it("accepts DELIVERED_PER_INCOTERM only in the rule's risk transfer point", async () => {
+      const agg = await make({
+        role: "SELLER",
+        incotermRule: "CIF",
+        primaryMode: "SEA_FCL",
+      });
+      expect(agg.riskTransferPoint).toBe("MAIN_CARRIAGE");
+      await expectDomainError(
+        addMilestone(callerA, agg.file.id, {
+          segmentCode: "PRE_CARRIAGE",
+          code: "DELIVERED_PER_INCOTERM",
+        }),
+        "MILESTONE_CODE_NOT_IN_SEGMENT",
+        422,
+      );
+    });
+
+    it("allows repeat occurrences only for repeatable codes, up to the cap", async () => {
+      const agg = await make({ role: "SELLER", incotermRule: "CIF" });
+      const second = await addMilestone(callerA, agg.file.id, {
+        segmentCode: "MAIN_CARRIAGE",
+        code: "TRANSHIPPED",
+        occurrence: 1,
+      });
+      expect(second.milestone.occurrence).toBe(1);
+      await expectDomainError(
+        addMilestone(callerA, agg.file.id, {
+          segmentCode: "MAIN_CARRIAGE",
+          code: "TRANSHIPPED",
+          occurrence: 21,
+        }),
+        "MILESTONE_OCCURRENCE_NOT_ALLOWED",
+        422,
+      );
+      await expectDomainError(
+        addMilestone(callerA, agg.file.id, {
+          segmentCode: "MAIN_CARRIAGE",
+          code: "DEPARTED",
+          occurrence: 1,
+        }),
+        "MILESTONE_OCCURRENCE_NOT_ALLOWED",
+        422,
+      );
+    });
+
+    it("derives the COMMERCIAL_ORDER owner side so a buyer cannot add the seller's milestone", async () => {
+      const agg = await make({ role: "BUYER", incotermRule: "FOB" });
+      // Before the fix, a body ownerSide "BUYER" let the buyer write ORDER_CONFIRMED.
+      await expectDomainError(
+        addMilestone(
+          callerA,
+          agg.file.id,
+          AddMilestoneBodySchema.parse({
+            segmentCode: "COMMERCIAL_ORDER",
+            code: "ORDER_CONFIRMED",
+            ownerSide: "BUYER",
+            occurrence: 0,
+          }),
+        ),
+        "FILE_SEGMENT_NOT_OWNED",
+        403,
+      );
+      const changed = await addMilestone(callerA, agg.file.id, {
+        segmentCode: "COMMERCIAL_ORDER",
+        code: "ORDER_CHANGED",
+      });
+      expect(changed.milestone.ownerSide).toBe("BUYER");
     });
   });
 

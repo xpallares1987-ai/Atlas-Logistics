@@ -1,12 +1,18 @@
 /**
  * @file file-milestone-templates-engine.test.ts
- * @description Unit tests for the pure milestone template builder of the shipment file.
+ * @description Unit tests for the pure milestone template builder of the shipment file and its manual-add helpers (allow-list, repeatable codes, default owner side).
  * @module tests/file-milestone-templates-engine
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
 import { describe, expect, it } from "vitest";
 import {
+  MAX_MILESTONE_OCCURRENCE,
+  REPEATABLE_MILESTONE_CODES,
+  SEGMENT_ALLOWED_CODES,
   buildTemplateMilestones,
+  defaultMilestoneShape,
+  isMilestoneCodeAllowed,
+  isOccurrenceAllowed,
   type TemplateMilestone,
 } from "../src/scm/engines/file-milestone-templates.js";
 import { splitForRule } from "../src/scm/engines/incoterm-segments.engine.js";
@@ -216,5 +222,88 @@ describe("buildTemplateMilestones", () => {
     expect(main.slice(0, 2)).toEqual(["BOOKING_CONFIRMED", "SI_SUBMITTED"]);
     expect(main.indexOf("DEPARTED")).toBeLessThan(main.indexOf("ARRIVED"));
     expect(main.indexOf("ARRIVED")).toBeLessThan(main.indexOf("DISCHARGED"));
+  });
+});
+
+describe("manual-add helpers (I2)", () => {
+  it("allows every template code in its own segment plus the manual-only codes", () => {
+    for (const m of build("FOB")) {
+      expect(SEGMENT_ALLOWED_CODES[m.segmentCode]).toContain(m.code);
+    }
+    expect(SEGMENT_ALLOWED_CODES.COMMERCIAL_ORDER).toContain("ORDER_CHANGED");
+    expect(SEGMENT_ALLOWED_CODES.PRODUCTION).toContain("INSPECTION_DONE");
+    expect(SEGMENT_ALLOWED_CODES.MAIN_CARRIAGE).toContain("TRANSHIPPED");
+    expect(SEGMENT_ALLOWED_CODES.IMPORT_CLEARANCE).toEqual(
+      expect.arrayContaining(["CIRCUIT_ASSIGNED", "HEALTH_CLEARED"]),
+    );
+    expect(SEGMENT_ALLOWED_CODES.PRODUCTION).not.toContain("DEPARTED");
+  });
+
+  it("narrows DELIVERED_PER_INCOTERM to the rule's risk transfer point", () => {
+    const allowed = (segmentCode: SegmentCode, rule: IncotermRule | null) =>
+      isMilestoneCodeAllowed({
+        segmentCode,
+        code: "DELIVERED_PER_INCOTERM",
+        rule,
+      });
+    expect(allowed("MAIN_CARRIAGE", "FOB")).toBe(true);
+    expect(allowed("PRE_CARRIAGE", "FOB")).toBe(false);
+    expect(allowed("FINAL_UNLOADING", "DPU")).toBe(true);
+    expect(allowed("MAIN_CARRIAGE", null)).toBe(false);
+    expect(
+      isMilestoneCodeAllowed({
+        segmentCode: "PRODUCTION",
+        code: "DEPARTED",
+        rule: "FOB",
+      }),
+    ).toBe(false);
+  });
+
+  it("repeats only TRANSHIPPED, capped at MAX_MILESTONE_OCCURRENCE", () => {
+    expect(REPEATABLE_MILESTONE_CODES).toEqual(["TRANSHIPPED"]);
+    expect(isOccurrenceAllowed("DEPARTED", 0)).toBe(true);
+    expect(isOccurrenceAllowed("DEPARTED", 1)).toBe(false);
+    expect(isOccurrenceAllowed("TRANSHIPPED", MAX_MILESTONE_OCCURRENCE)).toBe(
+      true,
+    );
+    expect(
+      isOccurrenceAllowed("TRANSHIPPED", MAX_MILESTONE_OCCURRENCE + 1),
+    ).toBe(false);
+  });
+
+  it("derives the same owner side and deadline flag as the template", () => {
+    const list = build("FCA", "SEA_FCL", { fcaOnboardBlRequested: true });
+    const split = splitForRule("FCA", { namedPlaceIsSellerPremises: null });
+    for (const m of list) {
+      const shape = defaultMilestoneShape({
+        segmentCode: m.segmentCode,
+        code: m.code,
+        arranges: split.find((s) => s.code === m.segmentCode)?.arranges ?? null,
+        rule: "FCA",
+        fcaOnboardBlRequested: true,
+      });
+      expect(shape).toEqual({
+        ownerSide: m.ownerSide,
+        isDeadline: m.isDeadline,
+      });
+    }
+    expect(
+      defaultMilestoneShape({
+        segmentCode: "COMMERCIAL_ORDER",
+        code: "ORDER_CHANGED",
+        arranges: "BUYER",
+        rule: "FOB",
+        fcaOnboardBlRequested: false,
+      })?.ownerSide,
+    ).toBe("BUYER");
+    expect(
+      defaultMilestoneShape({
+        segmentCode: "PRODUCTION",
+        code: "DEPARTED",
+        arranges: "SELLER",
+        rule: "FOB",
+        fcaOnboardBlRequested: false,
+      }),
+    ).toBeNull();
   });
 });
