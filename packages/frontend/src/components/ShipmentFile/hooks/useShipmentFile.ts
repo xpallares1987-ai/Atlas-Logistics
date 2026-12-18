@@ -15,6 +15,7 @@ import {
 import type {
   AddMilestoneInput,
   FileAggregate,
+  MilestoneMutationResult,
   PatchFileInput,
   PatchMilestoneInput,
   PatchSegmentInput,
@@ -74,7 +75,7 @@ export function usePatchSegment(id: string) {
 
 export function useAddMilestone(id: string) {
   const invalidate = useInvalidateFile(id);
-  return useApiMutation<FileAggregate, AddMilestoneInput>(
+  return useApiMutation<MilestoneMutationResult, AddMilestoneInput>(
     `/files/${encodeURIComponent(id)}/milestones`,
     "POST",
     { onSuccess: invalidate },
@@ -84,9 +85,9 @@ export function useAddMilestone(id: string) {
 /** `PATCH /files/:id/milestones/:milestoneId`; the milestone id travels in the variables, not the body. */
 export function usePatchMilestone(id: string) {
   const invalidate = useInvalidateFile(id);
-  return useMutation<FileAggregate, Error, PatchMilestoneInput>({
+  return useMutation<MilestoneMutationResult, Error, PatchMilestoneInput>({
     mutationFn: ({ milestoneId, ...body }) =>
-      apiFetch<FileAggregate>(
+      apiFetch<MilestoneMutationResult>(
         `/files/${encodeURIComponent(id)}/milestones/${encodeURIComponent(milestoneId)}`,
         { method: "PATCH", body: JSON.stringify(body) },
       ),

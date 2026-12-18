@@ -213,6 +213,12 @@ export interface FileAggregate {
   isCRule: boolean;
 }
 
+/** Response of POST/PATCH `/api/files/:id/milestones[/:milestoneId]`. */
+export interface MilestoneMutationResult {
+  milestone: FileMilestone;
+  opsStatus: FileOpsStatus;
+}
+
 /** `GET /api/files` list row. */
 export type FileListItem = ShipmentFileRow & {
   primaryShipmentId: string | null;
