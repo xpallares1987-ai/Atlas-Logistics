@@ -12,6 +12,7 @@ import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
+  addresses,
   shipments,
   shipmentFiles,
   filePhaseSegments,
@@ -85,6 +86,46 @@ export type FileListItem = FileRow & { primaryShipmentId: string | null };
 
 function isProviderRole(role: FileUserRole): boolean {
   return role !== "SELLER" && role !== "BUYER";
+}
+
+/** The party and place address references a file body may carry. */
+interface FileAddressRefs {
+  sellerAddressId?: string | null;
+  buyerAddressId?: string | null;
+  namedPlaceAddressId?: string | null;
+  originAddressId?: string | null;
+  destinationAddressId?: string | null;
+}
+
+/**
+ * Refuses unknown address ids with 422 ADDRESS_NOT_FOUND (m3) instead of
+ * letting the foreign key fail as a 500. Existence only: `addresses` is the
+ * shared partner registry, so a counterparty's address legitimately belongs
+ * to another company and is not tenant-filtered here.
+ */
+async function assertAddressesExist(
+  tx: DbTx,
+  refs: FileAddressRefs,
+): Promise<void> {
+  const ids = [
+    ...new Set(
+      [
+        refs.sellerAddressId,
+        refs.buyerAddressId,
+        refs.namedPlaceAddressId,
+        refs.originAddressId,
+        refs.destinationAddressId,
+      ].filter((id): id is string => typeof id === "string" && id !== ""),
+    ),
+  ];
+  if (ids.length === 0) return;
+  const found = await tx
+    .select({ id: addresses.id })
+    .from(addresses)
+    .where(inArray(addresses.id, ids));
+  if (found.length !== ids.length) {
+    throw new FileDomainError("ADDRESS_NOT_FOUND", 422);
+  }
 }
 
 async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
@@ -222,6 +263,7 @@ export async function createFile(
   }
 
   return db.transaction(async (tx) => {
+    await assertAddressesExist(tx, body);
     if (body.primaryShipmentId) {
       const [shipment] = await tx
         .select({ companyId: shipments.companyId })
@@ -406,6 +448,7 @@ export async function patchFile(
   }
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, id);
+    await assertAddressesExist(tx, body);
 
     const userRole = body.role ?? file.userRole;
     const roleChanged = userRole !== file.userRole;

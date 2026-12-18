@@ -20,6 +20,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import {
+  addresses,
   companies,
   bookings,
   shipments,
@@ -210,6 +211,42 @@ describe("shipment file services", () => {
         organizationId: coA,
       });
       expect(evt.actor?.teamIds.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe("address references (m3)", () => {
+    it("refuses an unknown address on create with 422", async () => {
+      await expectDomainError(
+        createFile(callerA, {
+          role: "SELLER",
+          buyerAddressId: "test_missing_address",
+        }),
+        "ADDRESS_NOT_FOUND",
+        422,
+      );
+    });
+
+    it("refuses an unknown address on patch and keeps a known one", async () => {
+      const [known] = await db
+        .select({ id: addresses.id })
+        .from(addresses)
+        .limit(1);
+      expect(known).toBeDefined();
+      const agg = await make({ role: "SELLER", incotermRule: "FOB" });
+      await expectDomainError(
+        patchFile(callerA, agg.file.id, {
+          originAddressId: "test_missing_address",
+        }),
+        "ADDRESS_NOT_FOUND",
+        422,
+      );
+      const patched = await patchFile(callerA, agg.file.id, {
+        originAddressId: known.id,
+        sellerAddressId: known.id,
+        destinationAddressId: null,
+      });
+      expect(patched.file.originAddressId).toBe(known.id);
+      expect(patched.file.sellerAddressId).toBe(known.id);
     });
   });
 

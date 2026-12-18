@@ -2,18 +2,37 @@
  * @file shipment-files.routes.test.ts
  * @description Route tests for /api/files (ADR 0091). The caller is operator
  * staff (ADMIN, c-1). Reads the canonical `file_demo_01` and deletes only the
- * files it created.
+ * files it created. The auth mock drops the user id when the request carries
+ * `x-test-anonymous` (m2), and `getFile("test_boom")` throws a raw error (m1).
  * @module @atlas/modules/shipment-files/routes.test
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 vi.mock("../../middleware/auth.js", () => ({
-  authMiddleware: vi.fn(async (req: { user?: unknown }) => {
-    req.user = { id: "test-admin", role: "ADMIN", companyId: "c-1" };
-  }),
+  authMiddleware: vi.fn(
+    async (req: { user?: unknown; headers: Record<string, unknown> }) => {
+      req.user = req.headers["x-test-anonymous"]
+        ? { role: "ADMIN", companyId: "c-1" }
+        : { id: "test-admin", role: "ADMIN", companyId: "c-1" };
+    },
+  ),
   requireRole: vi.fn(() => async () => {}),
 }));
+
+vi.mock("./shipment-files.service.js", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("./shipment-files.service.js")>();
+  return {
+    ...actual,
+    getFile: vi.fn(async (...args: Parameters<typeof actual.getFile>) => {
+      if (args[1] === "test_boom") {
+        throw new Error("SQLITE_CONSTRAINT: internal table detail");
+      }
+      return actual.getFile(...args);
+    }),
+  };
+});
 
 import { and, eq, inArray } from "drizzle-orm";
 import app from "../../app.js";
@@ -185,6 +204,50 @@ describe("Shipment file routes", () => {
       .where(eq(fileMilestones.id, m.id));
     expect(row.actualAt).toBeNull();
     expect(row.sourceTrustRank).toBe(100);
+  });
+
+  it("answers a generic 500 without the raw error text (m1)", async () => {
+    const res = await app.inject({
+      method: "GET",
+      url: "/api/files/test_boom",
+    });
+    expect(res.statusCode).toBe(500);
+    expect(res.json()).toEqual({
+      error: "INTERNAL_ERROR",
+      message: "Internal server error",
+    });
+    expect(res.body).not.toContain("SQLITE_CONSTRAINT");
+  });
+
+  it("answers 401 when the authenticated request has no user id (m2)", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/files",
+      headers: { "x-test-anonymous": "1" },
+      payload: { role: "SELLER", incotermRule: "FOB", title: "test_anon" },
+    });
+    expect(res.statusCode).toBe(401);
+    expect(res.json().error).toBe("UNAUTHORIZED");
+    const [row] = await db
+      .select({ id: shipmentFiles.id })
+      .from(shipmentFiles)
+      .where(eq(shipmentFiles.title, "test_anon"));
+    expect(row).toBeUndefined();
+  });
+
+  it("answers 422 for an unknown address id (m3)", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/files",
+      payload: {
+        role: "SELLER",
+        incotermRule: "FOB",
+        title: "test_route_file",
+        sellerAddressId: "test_missing_address",
+      },
+    });
+    expect(res.statusCode).toBe(422);
+    expect(res.json().error).toBe("ADDRESS_NOT_FOUND");
   });
 
   it("cancels a file and then refuses a second cancel with 409", async () => {

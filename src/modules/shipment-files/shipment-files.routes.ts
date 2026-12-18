@@ -50,11 +50,16 @@ const FILES_TAG = ["Shipment Files"] as const;
 const ERRORS = buildErrorResponses([400, 401, 403, 404, 409, 422, 500]);
 const ID_PARAMS = buildParamsSchema({ id: "Shipment file id." });
 
-/** Builds the service caller from the authenticated user, as other tenant routes do. */
-function callerOf(request: FastifyRequest): FileCaller {
+/**
+ * Builds the service caller from the authenticated user, as other tenant
+ * routes do. Null when the request carries no user id (m2): the outbox actor
+ * must never be built with an empty id.
+ */
+function callerOf(request: FastifyRequest): FileCaller | null {
   const tenant = resolveTenantFromRequest(request);
+  if (!tenant.userId) return null;
   return {
-    userId: tenant.userId ?? "",
+    userId: tenant.userId,
     companyId: tenant.organizationId,
     role: tenant.role ?? "USER",
     isSuperAdmin: Boolean(tenant.isSuperAdmin),
@@ -77,25 +82,35 @@ function parseOrReply<S extends z.ZodType>(
   return undefined;
 }
 
-/** Runs a service call and maps FileDomainError to its status and code. */
+/**
+ * Resolves the caller (401 without a user id), runs a service call and maps
+ * FileDomainError to its status and code. Any other error is logged and
+ * answered with a generic 500 that never echoes the raw error text (m1).
+ */
 async function respond<T>(
   request: FastifyRequest,
   reply: FastifyReply,
   status: 200 | 201,
-  run: () => Promise<T>,
+  run: (caller: FileCaller) => Promise<T>,
 ): Promise<FastifyReply> {
+  const caller = callerOf(request);
+  if (!caller) {
+    return reply
+      .code(401)
+      .send({ error: "UNAUTHORIZED", message: "Authentication required" });
+  }
   try {
-    return reply.code(status).send(await run());
+    return reply.code(status).send(await run(caller));
   } catch (err: unknown) {
     if (err instanceof FileDomainError) {
       return reply
         .code(err.status)
         .send({ error: err.code, message: getErrorMessage(err) });
     }
-    request.log.error(err);
+    request.log.error({ err }, "shipment file request failed");
     return reply
       .code(500)
-      .send({ error: "INTERNAL_ERROR", message: getErrorMessage(err) });
+      .send({ error: "INTERNAL_ERROR", message: "Internal server error" });
   }
 }
 
@@ -123,9 +138,7 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const query = parseOrReply(ListFilesQuerySchema, request.query, reply);
       if (!query) return reply;
-      return respond(request, reply, 200, () =>
-        listFiles(callerOf(request), query),
-      );
+      return respond(request, reply, 200, (caller) => listFiles(caller, query));
     },
   );
 
@@ -143,9 +156,7 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const body = parseOrReply(CreateFileBodySchema, request.body, reply);
       if (!body) return reply;
-      return respond(request, reply, 201, () =>
-        createFile(callerOf(request), body),
-      );
+      return respond(request, reply, 201, (caller) => createFile(caller, body));
     },
   );
 
@@ -163,8 +174,8 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { shipmentId } = request.params as { shipmentId: string };
-      return respond(request, reply, 200, () =>
-        findFileByShipment(callerOf(request), shipmentId),
+      return respond(request, reply, 200, (caller) =>
+        findFileByShipment(caller, shipmentId),
       );
     },
   );
@@ -182,7 +193,7 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      return respond(request, reply, 200, () => getFile(callerOf(request), id));
+      return respond(request, reply, 200, (caller) => getFile(caller, id));
     },
   );
 
@@ -202,8 +213,8 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = request.params as { id: string };
       const body = parseOrReply(PatchFileBodySchema, request.body, reply);
       if (!body) return reply;
-      return respond(request, reply, 200, () =>
-        patchFile(callerOf(request), id, body),
+      return respond(request, reply, 200, (caller) =>
+        patchFile(caller, id, body),
       );
     },
   );
@@ -229,8 +240,8 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
       if (!code) return reply;
       const body = parseOrReply(PatchSegmentBodySchema, request.body, reply);
       if (!body) return reply;
-      return respond(request, reply, 200, () =>
-        patchSegment(callerOf(request), params.id, code, body),
+      return respond(request, reply, 200, (caller) =>
+        patchSegment(caller, params.id, code, body),
       );
     },
   );
@@ -252,8 +263,8 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
       const body = parseOrReply(AddMilestoneBodySchema, request.body, reply);
       if (!body) return reply;
       // No opts: the service defaults the source to MANUAL (R15).
-      return respond(request, reply, 201, () =>
-        addMilestone(callerOf(request), id, body),
+      return respond(request, reply, 201, (caller) =>
+        addMilestone(caller, id, body),
       );
     },
   );
@@ -278,8 +289,8 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
       const params = request.params as { id: string; milestoneId: string };
       const body = parseOrReply(PatchMilestoneBodySchema, request.body, reply);
       if (!body) return reply;
-      return respond(request, reply, 200, () =>
-        patchMilestone(callerOf(request), params.id, params.milestoneId, body),
+      return respond(request, reply, 200, (caller) =>
+        patchMilestone(caller, params.id, params.milestoneId, body),
       );
     },
   );
@@ -300,8 +311,8 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
       const { id } = request.params as { id: string };
       const body = parseOrReply(AddLinkBodySchema, request.body, reply);
       if (!body) return reply;
-      return respond(request, reply, 201, () =>
-        addLink(callerOf(request), id, body),
+      return respond(request, reply, 201, (caller) =>
+        addLink(caller, id, body),
       );
     },
   );
@@ -322,8 +333,8 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const params = request.params as { id: string; linkId: string };
-      return respond(request, reply, 200, () =>
-        removeLink(callerOf(request), params.id, params.linkId),
+      return respond(request, reply, 200, (caller) =>
+        removeLink(caller, params.id, params.linkId),
       );
     },
   );
@@ -341,9 +352,7 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
     },
     async (request, reply) => {
       const { id } = request.params as { id: string };
-      return respond(request, reply, 200, () =>
-        cancelFile(callerOf(request), id),
-      );
+      return respond(request, reply, 200, (caller) => cancelFile(caller, id));
     },
   );
 };
