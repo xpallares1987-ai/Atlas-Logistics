@@ -23,6 +23,12 @@ export const OperationsCockpitModule = React.lazy(
 export const ShipmentWorkspace360Module = React.lazy(
   () => import("../../../pages/ShipmentWorkspace360Module"),
 );
+export const ShipmentFilesModule = React.lazy(
+  () => import("../../../pages/ShipmentFilesModule"),
+);
+export const ShipmentFileWorkspaceModule = React.lazy(
+  () => import("../../../pages/ShipmentFileWorkspaceModule"),
+);
 export const ExceptionCenterModule = React.lazy(
   () => import("../../../pages/ExceptionCenterModule"),
 );

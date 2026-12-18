@@ -7,3 +7,9 @@
 
 export { segmentBadge, isSegmentEditable } from "./segment-badge";
 export { buildFilesPath } from "./query";
+export {
+  groupMilestonesBySegment,
+  toDatetimeLocal,
+  fromDatetimeLocal,
+} from "./milestones";
+export { PROVIDER_ROLES, isProviderRole } from "./roles";

@@ -1,0 +1,15 @@
+/**
+ * @file index.ts
+ * @description Barrel for ShipmentFile panels.
+ * @module @atlas/frontend/components/ShipmentFile/Panel
+ * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ */
+
+export { Header } from "./Header";
+export type { HeaderProps } from "./Header";
+export { PhaseStrip } from "./PhaseStrip";
+export type { PhaseStripProps } from "./PhaseStrip";
+export { SegmentMilestones } from "./SegmentMilestones";
+export type { SegmentMilestonesProps } from "./SegmentMilestones";
+export { OpenFileLink } from "./OpenFileLink";
+export type { OpenFileLinkProps } from "./OpenFileLink";

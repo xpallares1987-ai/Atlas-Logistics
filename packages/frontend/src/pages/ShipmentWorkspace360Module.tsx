@@ -48,6 +48,7 @@ import {
   JobPnlClosurePanel,
   LifecycleStepper,
 } from "../components/Lifecycle";
+import { OpenFileLink } from "../components/ShipmentFile/index";
 
 export default function ShipmentWorkspace360Module() {
   const {
@@ -238,6 +239,9 @@ export default function ShipmentWorkspace360Module() {
                 shipmentDetail={shipmentDetail}
                 healthBadge={getHealthBadge(shipmentDetail.health)}
               />
+
+              {/* Link to the role-aware shipment file (ADR 0091); hidden when none exists */}
+              <OpenFileLink shipmentId={selectedShipmentId} />
 
               {/* Unified End-to-End Lifecycle Chain (ADR 0082) */}
               <LifecycleStepper
