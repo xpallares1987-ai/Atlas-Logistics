@@ -1,6 +1,6 @@
 # 0024. GitHub Pages SPA Continuous Deployment and Pull Request Previews
 
-- **Status**: Accepted (amended 2026-12-16: PR previews retired, see Amendment)
+- **Status**: Accepted (amended 2026-12-16: PR previews retired; amended 2026-12-19: `gh-pages` branch mirror retired, see Amendments)
 - **Date**: 2026-11-15
 - **Context**: Atlas Logistics DevOps, Infrastructure, and Frontend Architecture Teams
 - **Quadrant**: Explanation & Architectural Decisions (`docs/adr/`)
@@ -116,7 +116,9 @@ flowchart TD
 
 ---
 
-## Amendment (2026-12-16): PR Previews Retired
+## Amendments
+
+### Amendment (2026-12-16): PR Previews Retired
 
 `.github/workflows/pr-preview.yml` has been removed. The production pipeline described above is unchanged.
 
@@ -125,3 +127,13 @@ flowchart TD
 - **Coverage retained**: every pull request is still validated by the required `Lint, Type Check, Build & Test` and `End-to-End Playwright Tests` checks plus the E2E smoke test against the production build artifact.
 
 The flowchart's "Pull Request Pipeline" subgraph and the "Isolated PR Previews" driver are kept for historical context only. If PR previews are needed again, prefer a hosting target with native preview deployments rather than re-enabling pushes to `gh-pages`.
+
+### Amendment (2026-12-19): `gh-pages` Branch Mirror Retired
+
+The `Deploy to gh-pages branch (Dual Hosting)` step (`peaceiris/actions-gh-pages`, `keep_files: true`) has been removed from `.github/workflows/pages-deploy.yml`, and the `gh-pages` branch has been deleted. Production is published only through `actions/upload-pages-artifact` + `actions/deploy-pages`.
+
+- **Always rejected**: the same `~ALL` rulesets blocked every `github-actions[bot]` push to `gh-pages` (`pull_request`, `required_status_checks` and `code_scanning` rules), logging a failed rule suite on each production deploy. The step only passed because of `continue-on-error: true`.
+- **Nothing to serve**: with PR previews retired and Pages on `build_type=workflow`, the branch had no consumer.
+- **Least privilege**: the deploy job now runs with `contents: read` and checks out with `persist-credentials: false`; only `pages: write` and `id-token: write` remain elevated.
+
+Option 3's "Dual-Hosting" description and the `PushGhPages` node in the flowchart are kept for historical context only.
