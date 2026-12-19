@@ -28,6 +28,7 @@ import {
   splitForRule,
 } from "../../scm/engines/incoterm-segments.engine.js";
 import {
+  NON_SCOPE_SEGMENTS,
   defaultServiceScope,
   isInTraderRiskWindow,
   segmentParty,
@@ -699,6 +700,16 @@ export async function patchSegment(
         ),
       );
     if (!segment) throw new FileDomainError("NOT_FOUND", 404);
+
+    // Only providers toggle scope, and never on the commercial phases.
+    if (body.inServiceScope !== undefined) {
+      if (!isProviderRole(file.userRole)) {
+        throw new FileDomainError("SERVICE_SCOPE_PROVIDER_ONLY", 422);
+      }
+      if (NON_SCOPE_SEGMENTS.includes(code)) {
+        throw new FileDomainError("SEGMENT_NOT_SCOPABLE", 422);
+      }
+    }
 
     const setsOverride =
       body.overrideArranges !== undefined && body.overrideArranges !== null;
