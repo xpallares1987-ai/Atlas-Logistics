@@ -165,7 +165,7 @@ These were settled in conversation on 2026-12-19 and are not open for the builde
 | `new_source` | text, MILESTONE_SOURCES, nullable | ACTUAL only |
 | `new_trust_rank` | integer, nullable | ACTUAL only |
 | `reason` | text, nullable | the correction reason when one was given |
-| `user_id` | text, FK `users.id`, nullable | null for system writes |
+| `user_id` | text, nullable, no foreign key | null for system writes; no FK so the id survives user deletion and so seed and test callers that are not rows of `users` can write |
 | `created_at` | integer timestamp NOT NULL | |
 
 - Index on `(milestone_id, created_at)`.
@@ -278,12 +278,12 @@ The first time a value is set (from null) is **not** logged. The milestone row i
 - `reason` is the trimmed `correctionReason` when present.
 - Template inserts and refreshes in `ensureTemplateMilestones` do not write history. They only create rows or move unreported SYSTEM rows, and never change a reported value.
 - `writeMilestone` is the only function that changes milestone dates outside template maintenance. Today its only callers are `addMilestone` and `patchMilestone`, used by the routes and the seed. The plan must confirm this with a search, and route any other writer found through it.
-- The seed's caller must use a user id that exists in `users`, or null, because of the new foreign key.
+- System writes (the seed) store a null `user_id`: `FileCaller` gains an optional `isSystem` flag, set on the seed caller.
 
 **Read endpoint.** `GET /api/files/:id/milestones/:milestoneId/history`, with the same read access as `GET /api/files/:id`.
 - Returns `{ corrections: [...], estimates: [...] }`, newest first.
 - `estimates` comes from the existing append-only `file_milestone_estimates`.
-- Each correction includes the user's display name when the user still exists (a left join on `users`); otherwise only the id, or null for system writes.
+- Each correction includes `userEmail` when the user still exists (a left join on `users`, which has no name column); otherwise only the id, or null for system writes.
 - A milestone of another file returns `404 NOT_FOUND`, as the other file routes do.
 
 **UI.**
