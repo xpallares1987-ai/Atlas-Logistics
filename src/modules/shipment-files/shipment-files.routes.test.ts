@@ -37,6 +37,7 @@ vi.mock("./shipment-files.service.js", async (importOriginal) => {
 import { and, eq, inArray } from "drizzle-orm";
 import app from "../../app.js";
 import { db } from "../../db/index.js";
+import { deleteTestShipmentFiles } from "../../../tests/helpers/shipment-file-cleanup.js";
 import { shipmentFiles, fileMilestones } from "../../db/schema/index.js";
 
 const createdFileIds: string[] = [];
@@ -47,11 +48,7 @@ describe("Shipment file routes", () => {
   }, 60_000);
 
   afterAll(async () => {
-    if (createdFileIds.length > 0) {
-      await db
-        .delete(shipmentFiles)
-        .where(inArray(shipmentFiles.id, createdFileIds));
-    }
+    await deleteTestShipmentFiles(createdFileIds);
     await app.close();
   });
 

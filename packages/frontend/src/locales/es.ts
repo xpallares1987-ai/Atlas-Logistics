@@ -102,6 +102,7 @@ export default {
     all: "Todos",
     search: "Buscar",
     searchPlaceholder: "Número o título del expediente",
+    fileTitle: "Título",
     milestone: "Hito",
     planned: "Planificado",
     estimated: "Estimado",

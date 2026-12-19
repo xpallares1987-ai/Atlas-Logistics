@@ -29,7 +29,7 @@ export function MissingIncoterm({ onSetIncoterm }: MissingIncotermProps) {
       <button
         type="button"
         onClick={onSetIncoterm}
-        className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-500"
+        className="rounded-lg bg-amber-400 px-3 py-1.5 font-bold text-slate-950 hover:bg-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-200"
       >
         {t("shipmentFile.setIncoterm")}
       </button>

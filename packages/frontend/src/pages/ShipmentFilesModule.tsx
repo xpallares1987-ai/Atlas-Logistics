@@ -163,7 +163,7 @@ export default function ShipmentFilesModule() {
                   {t("shipmentFile.fileNumber")}
                 </th>
                 <th scope="col" className="px-3 py-2">
-                  {t("shipmentFile.title")}
+                  {t("shipmentFile.fileTitle")}
                 </th>
                 <th scope="col" className="px-3 py-2">
                   {t("shipmentFile.role")}
@@ -190,7 +190,15 @@ export default function ShipmentFilesModule() {
                       {f.fileNumber}
                     </Link>
                   </th>
-                  <td className="px-3 py-2 text-slate-300">{f.title ?? "—"}</td>
+                  <td className="px-3 py-2 text-slate-300">
+                    {f.title ?? (
+                      // Lazily created files have no title yet: show the
+                      // primary shipment so the row is still recognisable.
+                      <span className="font-mono text-slate-400">
+                        {f.primaryShipmentId ?? "—"}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-2 text-slate-300">
                     {t(`shipmentFile.roles.${f.userRole}`)}
                   </td>
