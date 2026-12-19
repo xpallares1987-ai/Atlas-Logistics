@@ -11,6 +11,7 @@ on:
       - 'LICENSE'
       - '.github/workflows/wiki-sync.yml'
       - '.github/workflows/cache-clean.yml'
+      - '.github/workflows/pr-cache-cleanup.yml'
       - '.github/workflows/dependency-review.yml'
       - '.github/workflows/scorecard.yml'
       - '.github/workflows/stale.yml'
