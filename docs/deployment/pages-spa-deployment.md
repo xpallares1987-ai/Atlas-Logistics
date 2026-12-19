@@ -31,13 +31,14 @@ flowchart LR
 ### Key Workflow Characteristics:
 - **Strict CI Gating**: The workflow triggers on `workflow_run` when `CI/CD Pipeline` finishes on the `main` branch. It executes only when `github.event.workflow_run.conclusion == 'success'`, preventing broken code from reaching production.
 - **Manual Trigger**: Supports `workflow_dispatch` for emergency redeployments.
-- **Dual-Hosting Deployment**:
-  1. Deploys static build artifacts to the `gh-pages` branch using `peaceiris/actions-gh-pages@v4` with `keep_files: true` (preserving active `/pr-preview/` directories).
-  2. Uploads and deploys the GitHub Pages artifact using `actions/upload-pages-artifact@v3` and `actions/deploy-pages@v4`.
+- **Artifact-Only Deployment**: Uploads and deploys the GitHub Pages artifact using `actions/upload-pages-artifact` and `actions/deploy-pages` (Pages source: GitHub Actions). There is no `gh-pages` branch: the former dual-hosting mirror was retired on 2026-12-19 because repository rulesets reject bot pushes to it (see the [ADR 0024 amendments](../adr/0024-github-pages-spa-continuous-deployment.md#amendments)).
+- **Least Privilege**: The job runs with `contents: read`, `pages: write` and `id-token: write`, and checks out with `persist-credentials: false`.
 
 ---
 
-## 3. Pull Request Preview Workflow (`pr-preview.yml`)
+## 3. Pull Request Preview Workflow (`pr-preview.yml`) — Retired
+
+> **Retired on 2026-12-16.** `pr-preview.yml` has been removed (see the [ADR 0024 amendments](../adr/0024-github-pages-spa-continuous-deployment.md#amendments)). The description below is kept for historical context only; pull requests are validated by the required CI and E2E checks instead.
 
 Every pull request opened against the repository automatically receives an ephemeral, isolated preview environment hosted under a dedicated subdirectory:
 
