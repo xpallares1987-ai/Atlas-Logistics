@@ -7,6 +7,7 @@
  * @module @atlas/modules/shipment-files/service
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md section 6.7
+ * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.3
  */
 import { randomUUID } from "node:crypto";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
@@ -26,13 +27,19 @@ import {
   riskTransferPoint,
   splitForRule,
 } from "../../scm/engines/incoterm-segments.engine.js";
-import { defaultServiceScope } from "../../scm/engines/file-ownership.engine.js";
+import {
+  defaultServiceScope,
+  isInTraderRiskWindow,
+  segmentParty,
+} from "../../scm/engines/file-ownership.engine.js";
 import { deriveOpsStatus } from "../../scm/engines/file-status.engine.js";
 import {
   FILE_OPS_STATUSES,
   SEGMENT_CODES,
+  type FilePrincipal,
   type FileUserRole,
   type SegmentCode,
+  type TraderParty,
 } from "../../scm/engines/shipment-file.vocabulary.js";
 import { assertLinkTargetsOwned } from "./file-link-ownership.js";
 import {
@@ -70,12 +77,22 @@ type LinkRow = typeof fileLinks.$inferSelect;
 /** A milestone of the read model, with the server-computed UI affordances. */
 export type MilestoneView = MilestoneRow & MilestoneFlags;
 
+/** A segment of the read model, with the trader party and risk-window flag. */
+export type SegmentView = SegmentRow & {
+  /** Who arranges the phase on a TRADER file; null on other roles or when unknown. */
+  party: TraderParty | null;
+  /** True while the trader bears risk in this phase (bought on buyer's risk, sold on seller's). */
+  inTraderRiskWindow: boolean;
+};
+
 export interface FileAggregate {
   file: FileRow;
-  segments: SegmentRow[];
+  segments: SegmentView[];
   milestones: MilestoneView[];
   links: LinkRow[];
   riskTransferPoint: SegmentCode | null;
+  /** Segment where risk passes under the purchase Incoterm; TRADER files only. */
+  purchaseRiskTransferPoint: SegmentCode | null;
   costTransferPoint: SegmentCode | null;
   isCRule: boolean;
 }
@@ -85,7 +102,62 @@ export type FileListItem = FileRow & { primaryShipmentId: string | null };
 // ==== 2. HELPERS ====
 
 function isProviderRole(role: FileUserRole): boolean {
-  return role !== "SELLER" && role !== "BUYER";
+  return role !== "SELLER" && role !== "BUYER" && role !== "TRADER";
+}
+
+/** The purchase-contract fields a create or patch body may carry. */
+interface PurchaseFields {
+  purchaseIncotermRule?: FileRow["purchaseIncotermRule"];
+  purchaseIncotermNamedPlace?: string | null;
+  purchaseNamedPlaceIsSellerPremises?: boolean | null;
+}
+
+/**
+ * Refuses a non-null purchase value on a file that is not (or will not be) a
+ * TRADER file (422). Explicit nulls pass: the modal may send cleared fields.
+ * @param role - The role the file will have after the write.
+ * @param body - The create or patch body.
+ */
+function assertPurchaseAllowed(role: FileUserRole, body: PurchaseFields): void {
+  if (role === "TRADER") return;
+  const sent =
+    (body.purchaseIncotermRule ?? null) !== null ||
+    (body.purchaseIncotermNamedPlace ?? null) !== null ||
+    (body.purchaseNamedPlaceIsSellerPremises ?? null) !== null;
+  if (sent) throw new FileDomainError("PURCHASE_INCOTERM_TRADER_ONLY", 422);
+}
+
+/** One side of the Incoterms payload of `file.incoterms_changed`. */
+interface IncotermContract {
+  rule: string | null;
+  version: string | null;
+  namedPlace: string | null;
+}
+
+function contractsOf(file: FileRow): {
+  sale: IncotermContract;
+  purchase: IncotermContract;
+} {
+  return {
+    sale: {
+      rule: file.incotermRule,
+      version: file.incotermRule === null ? null : file.incotermVersion,
+      namedPlace: file.incotermNamedPlace,
+    },
+    purchase: {
+      rule: file.purchaseIncotermRule,
+      version: file.purchaseIncotermVersion,
+      namedPlace: file.purchaseIncotermNamedPlace,
+    },
+  };
+}
+
+function sameContract(a: IncotermContract, b: IncotermContract): boolean {
+  return (
+    a.rule === b.rule &&
+    a.version === b.version &&
+    a.namedPlace === b.namedPlace
+  );
 }
 
 /** The party and place address references a file body may carry. */
@@ -167,12 +239,46 @@ async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
     .where(eq(fileLinks.fileId, fileId))
     .orderBy(asc(fileLinks.createdAt), asc(fileLinks.id));
   const opts = { namedPlaceIsSellerPremises: file.namedPlaceIsSellerPremises };
+  const purchaseOpts = {
+    namedPlaceIsSellerPremises:
+      file.purchaseNamedPlaceIsSellerPremises ?? false,
+  };
+  const isTrader = file.userRole === "TRADER";
+  const purchaseRiskByCode = new Map<SegmentCode, FilePrincipal | null>(
+    isTrader
+      ? splitForRule(file.purchaseIncotermRule, purchaseOpts).map((s) => [
+          s.code,
+          s.risk,
+        ])
+      : [],
+  );
+  const segmentViews: SegmentView[] = segments.map((seg) => ({
+    ...seg,
+    party: isTrader
+      ? segmentParty(
+          seg.segmentCode,
+          seg.purchaseArranges,
+          seg.overrideArranges ?? seg.arranges,
+        )
+      : null,
+    inTraderRiskWindow:
+      isTrader &&
+      isInTraderRiskWindow(
+        file.purchaseIncotermRule === null
+          ? null
+          : (purchaseRiskByCode.get(seg.segmentCode) ?? null),
+        seg.risk,
+      ),
+  }));
   return {
     file,
-    segments,
+    segments: segmentViews,
     milestones,
     links,
     riskTransferPoint: riskTransferPoint(file.incotermRule, opts),
+    purchaseRiskTransferPoint: isTrader
+      ? riskTransferPoint(file.purchaseIncotermRule, purchaseOpts)
+      : null,
     costTransferPoint: costTransferPoint(file.incotermRule, opts),
     isCRule: isCRule(file.incotermRule),
   };
@@ -250,14 +356,30 @@ async function resetServiceScopes(
 
 // ==== 3. CREATE / READ / LIST ====
 
+/**
+ * The four purchase columns for a file of the given role: the body's values on
+ * a TRADER file (version "2020" whenever a rule is set), all null otherwise.
+ */
+function purchaseColumns(role: FileUserRole, body: PurchaseFields) {
+  const rule = role === "TRADER" ? (body.purchaseIncotermRule ?? null) : null;
+  return {
+    purchaseIncotermRule: rule,
+    purchaseIncotermVersion: rule === null ? null : "2020",
+    purchaseIncotermNamedPlace:
+      role === "TRADER" ? (body.purchaseIncotermNamedPlace ?? null) : null,
+    purchaseNamedPlaceIsSellerPremises:
+      role === "TRADER"
+        ? (body.purchaseNamedPlaceIsSellerPremises ?? null)
+        : null,
+  };
+}
+
 /** Creates a file with its 11 segments and template milestones in one transaction. */
 export async function createFile(
   caller: FileCaller,
   body: CreateFileBody,
 ): Promise<FileAggregate> {
-  if (body.role === "TRADER") {
-    throw new FileDomainError("ROLE_NOT_YET_SUPPORTED", 422);
-  }
+  assertPurchaseAllowed(body.role, body);
   if (isProviderRole(body.role) && !body.actingFor) {
     throw new FileDomainError("ACTING_FOR_REQUIRED", 422);
   }
@@ -292,6 +414,7 @@ export async function createFile(
           incotermNamedPlace: body.incotermNamedPlace ?? null,
           namedPlaceIsSellerPremises: body.namedPlaceIsSellerPremises ?? null,
           fcaOnboardBlRequested: body.fcaOnboardBlRequested ?? false,
+          ...purchaseColumns(body.role, body),
           sellerAddressId: body.sellerAddressId ?? null,
           buyerAddressId: body.buyerAddressId ?? null,
           namedPlaceAddressId: body.namedPlaceAddressId ?? null,
@@ -330,6 +453,8 @@ export async function createFile(
       role: file.userRole,
       actingFor: file.actingFor,
       incotermRule: file.incotermRule,
+      purchaseIncotermRule: file.purchaseIncotermRule,
+      purchaseIncotermNamedPlace: file.purchaseIncotermNamedPlace,
     });
     return loadAggregate(tx, fileId);
   });
@@ -444,14 +569,12 @@ export async function patchFile(
   id: string,
   body: PatchFileBody,
 ): Promise<FileAggregate> {
-  if (body.role === "TRADER") {
-    throw new FileDomainError("ROLE_NOT_YET_SUPPORTED", 422);
-  }
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, id);
     await assertAddressesExist(tx, body);
 
     const userRole = body.role ?? file.userRole;
+    assertPurchaseAllowed(userRole, body);
     const roleChanged = userRole !== file.userRole;
     let actingFor =
       body.actingFor !== undefined ? body.actingFor : file.actingFor;
@@ -466,7 +589,25 @@ export async function patchFile(
         ? body.namedPlaceIsSellerPremises
         : file.namedPlaceIsSellerPremises;
 
+    // Purchase contract: merge the body over the stored values on a TRADER file;
+    // any other resulting role stores nulls (the DB CHECK requires it).
+    const purchase = purchaseColumns(userRole, {
+      purchaseIncotermRule:
+        body.purchaseIncotermRule !== undefined
+          ? body.purchaseIncotermRule
+          : file.purchaseIncotermRule,
+      purchaseIncotermNamedPlace:
+        body.purchaseIncotermNamedPlace !== undefined
+          ? body.purchaseIncotermNamedPlace
+          : file.purchaseIncotermNamedPlace,
+      purchaseNamedPlaceIsSellerPremises:
+        body.purchaseNamedPlaceIsSellerPremises !== undefined
+          ? body.purchaseNamedPlaceIsSellerPremises
+          : file.purchaseNamedPlaceIsSellerPremises,
+    });
+
     const before = await ownershipMap(tx, id);
+    const previousContracts = contractsOf(file);
     await tx
       .update(shipmentFiles)
       .set({
@@ -485,6 +626,7 @@ export async function patchFile(
         actingFor,
         incotermRule,
         namedPlaceIsSellerPremises,
+        ...purchase,
         updatedAt: new Date(),
       })
       .where(eq(shipmentFiles.id, id));
@@ -498,11 +640,31 @@ export async function patchFile(
         namedPlaceIsSellerPremises,
       });
     }
+    const updated = await loadFileForCaller(tx, caller, id);
+    const nextContracts = contractsOf(updated);
+    const incotermsChanged =
+      !sameContract(previousContracts.sale, nextContracts.sale) ||
+      !sameContract(previousContracts.purchase, nextContracts.purchase);
+    const needsEnsure =
+      incotermsChanged ||
+      roleChanged ||
+      actingFor !== file.actingFor ||
+      updated.primaryMode !== file.primaryMode ||
+      updated.fcaOnboardBlRequested !== file.fcaOnboardBlRequested ||
+      updated.namedPlaceIsSellerPremises !== file.namedPlaceIsSellerPremises ||
+      updated.purchaseNamedPlaceIsSellerPremises !==
+        file.purchaseNamedPlaceIsSellerPremises;
     // Recomputes the base columns and ownership, and re-ensures the template
     // milestones for the new rule, mode, FCA flag or role (additive, I3).
-    await ensureFileSegments(id, tx);
+    // A PATCH that changes none of those inputs leaves the segments alone.
+    if (needsEnsure) await ensureFileSegments(id, tx);
 
-    const updated = await loadFileForCaller(tx, caller, id);
+    if (incotermsChanged) {
+      await publishFileEvent(tx, caller, "file.incoterms_changed", updated, {
+        previous: previousContracts,
+        next: nextContracts,
+      });
+    }
     await emitOwnershipChange(tx, caller, updated, before, "file_updated");
     return loadAggregate(tx, id);
   });

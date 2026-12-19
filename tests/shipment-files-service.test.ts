@@ -153,14 +153,6 @@ describe("shipment file services", () => {
   });
 
   describe("createFile", () => {
-    it("rejects the TRADER role with 422", async () => {
-      await expectDomainError(
-        createFile(callerA, { role: "TRADER" }),
-        "ROLE_NOT_YET_SUPPORTED",
-        422,
-      );
-    });
-
     it("requires actingFor for a provider role", async () => {
       await expectDomainError(
         createFile(callerA, { role: "FORWARDER" }),

@@ -8,6 +8,7 @@
  * @module @atlas/modules/shipment-files/file-milestones
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md section 6.7
+ * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.3
  */
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
@@ -71,6 +72,7 @@ export async function publishFileEvent(
   eventType:
     | "file.created"
     | "file.ownership_changed"
+    | "file.incoterms_changed"
     | "file.milestone_recorded"
     | "file.status_changed"
     | "file.link_added"
@@ -214,7 +216,7 @@ export interface MilestoneFlags {
 /**
  * Mirrors the write rules of {@link writeMilestone} for the read model.
  * A cancelled file refuses every write (409 FILE_CANCELLED), so both flags are
- * false. TRADER files are not supported in phase 1 and are never writable.
+ * false.
  * A milestone without a segment cannot be written at all.
  * @param file - The file row (role, principal, cancellation).
  * @param segment - The milestone's segment, when it has one.
@@ -226,7 +228,7 @@ export function milestoneFlags(
   segment: SegmentRow | undefined,
   ownerSide: MilestoneRow["ownerSide"],
 ): MilestoneFlags {
-  if (file.cancelledAt || file.userRole === "TRADER" || !segment) {
+  if (file.cancelledAt || !segment) {
     return { editable: false, reportable: false };
   }
   const editable = canEditRow(file, segment, ownerSide);

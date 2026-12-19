@@ -5,6 +5,7 @@
  * ownership and additive template milestones. Safe to run at startup and lazily.
  * @module @atlas/modules/shipment-files/file-backfill
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.3
  */
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, like, sql } from "drizzle-orm";
@@ -27,6 +28,8 @@ import { computeOwnership } from "../../scm/engines/file-ownership.engine.js";
 import { buildTemplateMilestones } from "../../scm/engines/file-milestone-templates.js";
 import {
   SEGMENT_CODES,
+  type FilePrincipal,
+  type SegmentCode,
   incotermFromLegacy,
   primaryModeFromServiceType,
 } from "../../scm/engines/shipment-file.vocabulary.js";
@@ -113,6 +116,17 @@ async function ensureSegmentsIn(tx: DbTx, fileId: string): Promise<void> {
   const split = splitForRule(rule, {
     namedPlaceIsSellerPremises: file.namedPlaceIsSellerPremises,
   });
+  // Purchase side (TRADER files only). A null purchase rule leaves every
+  // segment's purchase arranger null, including PRODUCTION (spec 6.3).
+  const purchaseByCode = new Map<SegmentCode, FilePrincipal | null>();
+  if (file.userRole === "TRADER" && file.purchaseIncotermRule !== null) {
+    for (const s of splitForRule(file.purchaseIncotermRule, {
+      namedPlaceIsSellerPremises:
+        file.purchaseNamedPlaceIsSellerPremises ?? false,
+    })) {
+      purchaseByCode.set(s.code, s.arranges);
+    }
+  }
   const existing = await tx
     .select()
     .from(filePhaseSegments)
@@ -128,8 +142,7 @@ async function ensureSegmentsIn(tx: DbTx, fileId: string): Promise<void> {
         code: s.code,
         arranges: s.arranges,
         overrideArranges: row?.overrideArranges ?? null,
-        // Task 3 wires the purchase-side arranger for TRADER files.
-        purchaseArranges: null,
+        purchaseArranges: purchaseByCode.get(s.code) ?? null,
         // Keep an explicit scope only once the segment's arranger was known.
         inServiceScope:
           row && row.arranges !== null ? row.inServiceScope : null,
@@ -147,6 +160,7 @@ async function ensureSegmentsIn(tx: DbTx, fileId: string): Promise<void> {
       arranges: s.arranges,
       pays: s.pays,
       risk: s.risk,
+      purchaseArranges: purchaseByCode.get(s.code) ?? null,
       ownership: own.ownership,
       inServiceScope: own.inServiceScope,
     };
@@ -315,7 +329,8 @@ async function createFileFor(
       .select({ role: companies.defaultFileRole })
       .from(companies)
       .where(eq(companies.id, s.companyId));
-    // TRADER is rejected only on POST create; backfill falls back to FORWARDER.
+    // A backfilled file has no purchase Incoterm to work with, so a TRADER
+    // company default still falls back to FORWARDER (spec 6.3).
     const role =
       company?.role && company.role !== "TRADER" ? company.role : "FORWARDER";
     const year = (s.createdAt ?? new Date()).getFullYear();

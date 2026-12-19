@@ -66,14 +66,30 @@ describe("Shipment file routes", () => {
     return res;
   }
 
-  it("rejects TRADER with 422 ROLE_NOT_YET_SUPPORTED", async () => {
+  it("creates a TRADER file with 201", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/files",
-      payload: { role: "TRADER" },
+      payload: {
+        role: "TRADER",
+        incotermRule: "DAP",
+        purchaseIncotermRule: "FOB",
+        title: "test_route_trader",
+      },
+    });
+    if (res.statusCode === 201) createdFileIds.push(res.json().file.id);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().file.userRole).toBe("TRADER");
+  });
+
+  it("rejects a purchase Incoterm on a SELLER with 422", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/files",
+      payload: { role: "SELLER", purchaseIncotermRule: "FOB" },
     });
     expect(res.statusCode).toBe(422);
-    expect(res.json().error).toBe("ROLE_NOT_YET_SUPPORTED");
+    expect(res.json().error).toBe("PURCHASE_INCOTERM_TRADER_ONLY");
   });
 
   it("rejects an invalid body with 400", async () => {
