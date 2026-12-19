@@ -47,6 +47,7 @@ These were settled in conversation on 2026-12-19 and are not open for the builde
    - A database CHECK allows the purchase columns to be filled only when `user_role = 'TRADER'`.
    - Each phase segment also stores who arranges it under the purchase contract.
 4. **Numbering** (`FILE-YYYY-NNNNN`, per company and year) already shipped in phase 1 and stays untouched.
+5. **A provider can take on phases its principal does not arrange.** A forwarder or agent working for one party can put into its service a phase the other party arranges. Example: a buyer's forwarder on a FOB file that also clears export customs for the seller. Today the engine forbids it (see 6.4).
 
 ---
 
@@ -57,7 +58,7 @@ These were settled in conversation on 2026-12-19 and are not open for the builde
 1. `TRADER` files can be created, switched to and worked, with a purchase Incoterm and a sale Incoterm.
 2. Each phase on a trader file shows its party (Supplier, Trader, Customer, or a clash warning), and only Trader phases are editable.
 3. The trader's risk window is visible: the phases where the trader carries the risk.
-4. Providers can take a phase out of their service, or put it back, from the workspace, and can override who arranges a phase with a mandatory reason.
+4. Providers can take a phase out of their service, or put it back, from the workspace, including phases the other party arranges. They can also override who arranges a phase, with a mandatory reason.
 5. Every change to a milestone's planned or actual date that replaces or clears an existing value is stored permanently: previous and new value, source, trust rank, reason, user and time.
 6. The workspace shows all links of a file, lets the user add one by searching their company's records, and remove any except the primary shipment.
 
@@ -239,10 +240,27 @@ These were settled in conversation on 2026-12-19 and are not open for the builde
   - the **"In my service" toggle** appears only on provider files (FORWARDER, CUSTOMS_BROKER, CARRIER, WAREHOUSE). The server enforces it: `inServiceScope` on a SELLER, BUYER or TRADER file returns `422 SERVICE_SCOPE_PROVIDER_ONLY`;
   - the **"Change who arranges this phase"** override is available on every role, as the server allows today. It exists to correct an Incoterm cell that does not match the real contract, and any party may notice that.
 - **Placement**: in the selected-phase panel (`SegmentMilestones`), above the milestone list, for phases other than COMMERCIAL_ORDER and PRODUCTION (`NON_SCOPE_SEGMENTS`).
-- **"In my service" toggle**: calls `usePatchSegment` with `{ inServiceScope }`.
+- **"In my service" toggle**: calls `usePatchSegment` with `{ inServiceScope }`. It is offered on **every** scopable phase, whichever party arranges it (decision 5).
   - When off, the phase shows as out of scope in the phase strip, and its milestones turn read-only.
-  - Milestone data is kept, and turning the toggle back on restores editing.
-  - The server already switches ownership between PROVIDER_SCOPE and OUT_OF_SCOPE.
+  - When on, the phase is the provider's to edit (PROVIDER_SCOPE).
+  - Milestone data is kept either way, so turning the toggle back on restores editing.
+  - A phase in scope that the other party arranges shows a small "for the seller" or "for the buyer" note, so the provider can see it is outside the principal's contract.
+
+**Engine change (decision 5).** Today `computeOwnership` makes a provider phase PROVIDER_SCOPE only when it is in scope **and** its effective arranges equals `actingFor`. Turning the toggle on for a phase the other party arranges therefore does nothing. The rule becomes:
+
+| Phase | Effective arranges | In service scope | Ownership |
+|---|---|---|---|
+| COMMERCIAL_ORDER, PRODUCTION | any | — | OUT_OF_SCOPE, always |
+| any other | null (Incoterm unknown) | any | null, as in phase 1 |
+| any other | SELLER or BUYER | yes | PROVIDER_SCOPE |
+| any other | SELLER or BUYER | no | OUT_OF_SCOPE |
+
+- **Default scope stays as in phase 1**: the phases the principal arranges. Other parties' phases start out of scope and are added by hand. `defaultServiceScope` does not change.
+- **A manual scope survives Incoterm and override changes**, as today. Changing the role or the principal still resets every phase to the default (`resetServiceScopes`), extra phases included (my call: a new principal means a new contract).
+- **A null `actingFor`** (legacy backfill) still defaults every phase to out of scope, but a manual "on" now counts.
+- **COMMERCIAL_ORDER and PRODUCTION are never in a provider's service (my call).** The engine forces them to OUT_OF_SCOPE, and the server rejects `inServiceScope` on them with `422 SEGMENT_NOT_SCOPABLE`. Phase 1 let a manual scope through on these two when the principal arranged them; nothing in the UI could set it. The provider branch for COMMERCIAL_ORDER in `canEditMilestone` becomes unreachable and is removed.
+- **Milestone editing** on other segments keeps following ownership only (`isEditableOwnership`), so no change is needed there.
+- **Trust**: a provider's reports on an extra phase carry the same owner trust as on its principal's phases. The provider is doing that work, whoever hired it for it.
 - **"Change who arranges this phase"**: a small form with SELLER/BUYER and a mandatory reason (the server returns `OVERRIDE_REASON_REQUIRED`). It is sent through the same hook and endpoint.
   - The phase shows "manual override" with the reason in a tooltip.
   - "Reset to Incoterm" clears the override (`overrideArranges: null`).
@@ -347,7 +365,8 @@ Phase 2 is recorded as an amendment section at the end of ADR 0091 (my call). Th
   - **Create and switch**: create a TRADER file with both Incoterms; `422 PURCHASE_INCOTERM_TRADER_ONLY`; switch SELLER → TRADER → FORWARDER and assert the purchase columns end up null.
   - **Trader editing**: a TRADER cannot edit a SUPPLIER phase milestone (`403 FILE_SEGMENT_NOT_OWNED`) and can edit a TRADER phase.
   - **History**: a correction, a clear and a planned-date change each write exactly one row; a first report writes none; the history endpoint returns corrections and estimates newest first and 404s across files.
-  - **Service scope**: toggling it off makes milestones read-only and back on restores editing.
+  - **Service scope**: toggling it off makes milestones read-only and back on restores editing; a buyer's forwarder on FOB can put EXPORT_CLEARANCE in scope and edit its milestones; `inServiceScope` on PRODUCTION returns `422 SEGMENT_NOT_SCOPABLE`; a role or principal change resets the extra phase to out of scope.
+  - **Engine**: `computeOwnership` for providers covers the four rows of the table in 6.4, plus null `actingFor` with a manual scope.
   - **Link candidates**:
     - tenant isolation, with two companies and records owned by each;
     - for each type, every candidate returned can be linked (shared predicate);
@@ -398,3 +417,4 @@ Phase 2 is recorded as an amendment section at the end of ADR 0091 (my call). Th
 14. A new `file.incoterms_changed` event (6.3).
 15. The service-scope toggle is provider-only and enforced by the server; the override is open to every role (6.4).
 16. Link candidates are filtered by the file's company for every caller, super admins included, except AWB (6.6).
+17. For decision 5: default scope unchanged; a role or principal change resets extra phases; COMMERCIAL_ORDER and PRODUCTION never in a provider's scope; extra phases carry owner trust (6.4).
