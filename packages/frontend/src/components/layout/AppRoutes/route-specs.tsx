@@ -12,6 +12,8 @@ import {
   DashboardModule,
   OperationsCockpitModule,
   ShipmentWorkspace360Module,
+  ShipmentFilesModule,
+  ShipmentFileWorkspaceModule,
   ExceptionCenterModule,
   ControlPlaneModule,
   RateComparerContainer,
@@ -161,6 +163,16 @@ export const APP_ROUTE_SPECS: readonly AppRouteSpec[] = [
   {
     path: "/shipment-360",
     Component: ShipmentWorkspace360Module,
+    allowedRoles: ROLE_CORE_STAFF,
+  },
+  {
+    path: "/files",
+    Component: ShipmentFilesModule,
+    allowedRoles: ROLE_CORE_STAFF,
+  },
+  {
+    path: "/files/:id",
+    Component: ShipmentFileWorkspaceModule,
     allowedRoles: ROLE_CORE_STAFF,
   },
   {

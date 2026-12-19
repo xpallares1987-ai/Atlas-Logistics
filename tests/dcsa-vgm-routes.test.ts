@@ -16,6 +16,8 @@ import {
   containers,
   containerVgm,
   dcsaEventsLog,
+  fileLinks,
+  shipmentFiles,
 } from "../src/db/schema/index.js";
 import { eq, inArray } from "drizzle-orm";
 
@@ -25,6 +27,27 @@ describe("DCSA v3.0 & SOLAS VGM REST Routes (ADR 0038)", () => {
   const testShipmentId = "sh_test_vgm_shipment_01";
   const testContainerId = "cnt_test_vgm_container_01";
   const testContainerNum = "CSQU3054383";
+
+  /**
+   * Deletes the test shipment. A server start or a seed backfill may have given
+   * it a shipment file (ADR 0091), whose link restricts the delete, so that file
+   * goes first; its links cascade with it.
+   */
+  async function removeTestShipment(): Promise<void> {
+    const linked = await db
+      .select({ fileId: fileLinks.fileId })
+      .from(fileLinks)
+      .where(eq(fileLinks.shipmentId, testShipmentId));
+    if (linked.length > 0) {
+      await db.delete(shipmentFiles).where(
+        inArray(
+          shipmentFiles.id,
+          linked.map((l) => l.fileId),
+        ),
+      );
+    }
+    await db.delete(shipments).where(eq(shipments.id, testShipmentId));
+  }
 
   beforeAll(async () => {
     const now = new Date();
@@ -48,7 +71,7 @@ describe("DCSA v3.0 & SOLAS VGM REST Routes (ADR 0038)", () => {
 
     await db.delete(containers).where(eq(containers.id, testContainerId));
 
-    await db.delete(shipments).where(eq(shipments.id, testShipmentId));
+    await removeTestShipment();
 
     // 3. Seed Shipment
     await db.insert(shipments).values({
@@ -84,6 +107,11 @@ describe("DCSA v3.0 & SOLAS VGM REST Routes (ADR 0038)", () => {
     if (app) {
       await app.close();
     }
+    await db
+      .delete(containerVgm)
+      .where(eq(containerVgm.containerNumber, testContainerNum));
+    await db.delete(containers).where(eq(containers.id, testContainerId));
+    await removeTestShipment();
   });
 
   it("POST /api/dcsa/v3/vgm/declare declares Method 1 VGM and returns EDIFACT VERMAS", async () => {

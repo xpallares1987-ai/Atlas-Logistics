@@ -48,6 +48,7 @@ export * from "./address-identifiers.seed.js";
 export * from "./organization.seed.js";
 export * from "./po.seed.js";
 export * from "./banking.seed.js";
+export * from "./shipment-files.seed.js";
 
 import { seedCore } from "./core.seed.js";
 import { seedOperations } from "./operations.seed.js";
@@ -76,6 +77,7 @@ import { seedTelemetry } from "./telemetry.seed.js";
 import { seedEdi } from "./edi.seed.js";
 import { seedDocuments } from "./documents.seed.js";
 import { seedControlTower } from "./control_tower.seed.js";
+import { seedShipmentFiles } from "./shipment-files.seed.js";
 import { seedAddressesAndBookings } from "./addresses.seed.js";
 import { seedAddressIdentifiers } from "./address-identifiers.seed.js";
 import { seedOrganization } from "./organization.seed.js";
@@ -253,6 +255,7 @@ export async function seedPhase5(ctx?: Partial<SeedContext>): Promise<void> {
   await seedExternalGovernance(ctx);
   await seedDatabaseRemediation();
   await seedEngineEvaluations();
+  await seedShipmentFiles();
   console.log(
     "✅ [PHASE 5] Disputas FMC, Reservas DCSA y Estiba 3D completadas con éxito.",
   );

@@ -23,6 +23,7 @@ import app from "./app.js";
 import { db, databaseUrl } from "./db/index.js";
 import { runMigrations } from "./db/migrate.js";
 import { createAdmin } from "./admin/admin.service.js";
+import { ensureFilesForShipments } from "./modules/shipment-files/file-backfill.service.js";
 import { loadSecrets } from "./config/secrets.js";
 import { logger } from "./config/logger.js";
 import { connectRedis } from "./config/redis.js";
@@ -96,6 +97,21 @@ async function bootstrap() {
         logger.warn(
           { err: adminErr },
           "Admin user creation warning (non-critical):",
+        );
+      }
+      try {
+        const { created, failed } = await ensureFilesForShipments();
+        logger.info({ created, failed }, "Shipment file backfill completed");
+        if (failed > 0) {
+          logger.warn(
+            { failed },
+            "Shipment file backfill had failures (non-critical)",
+          );
+        }
+      } catch (fileErr) {
+        logger.warn(
+          { err: fileErr },
+          "Shipment file backfill warning (non-critical):",
         );
       }
     } catch (migErr) {

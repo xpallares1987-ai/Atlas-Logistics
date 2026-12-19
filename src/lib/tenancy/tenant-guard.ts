@@ -17,6 +17,7 @@ import { quotes } from "../../db/schema/pricing.js";
 import { invoices } from "../../db/schema/finance.js";
 import { documents } from "../../db/schema/support.js";
 import { cargoClaims } from "../../db/schema/claims.js";
+import { shipmentFiles } from "../../db/schema/shipment-files.js";
 import { scmLogicalShipments } from "../../db/schema/scm_entities_sqlite.js";
 import {
   getCurrentTenant,
@@ -31,7 +32,7 @@ import {
 
 /** Tenant-owned resource kinds the guard knows how to resolve. */
 export type TenantResourceKind =
-  "shipment" | "booking" | "quote" | "invoice" | "document" | "claim";
+  "shipment" | "booking" | "quote" | "invoice" | "document" | "claim" | "file";
 
 /**
  * Owner lookup result: `undefined` when the record does not exist (the route
@@ -119,6 +120,14 @@ export const TENANT_RESOURCE_OWNERS: Record<TenantResourceKind, OwnerLookup> = {
       .limit(1);
     return rows[0] ? ownerViaShipment(rows[0].shipmentId) : undefined;
   },
+  file: async (id) => {
+    const rows = await db
+      .select({ owner: shipmentFiles.companyId })
+      .from(shipmentFiles)
+      .where(eq(shipmentFiles.id, id))
+      .limit(1);
+    return rows[0] ? rows[0].owner : undefined;
+  },
 };
 
 /**
@@ -140,6 +149,8 @@ export const TENANT_REFERENCE_FIELDS: Readonly<
   document_id: "document",
   claimId: "claim",
   claim_id: "claim",
+  fileId: "file",
+  file_id: "file",
 };
 
 /**
@@ -159,6 +170,7 @@ export const TENANT_ID_ROUTE_PREFIXES: ReadonlyArray<
   ["/api/invoices/:id", "invoice"],
   ["/api/documents/:id", "document"],
   ["/api/claims/:id", "claim"],
+  ["/api/files/:id", "file"],
 ];
 
 // ============================================================================

@@ -1,0 +1,17 @@
+/**
+ * @file index.ts
+ * @description Barrel for the ShipmentFile query hooks.
+ * @module @atlas/frontend/components/ShipmentFile/hooks
+ * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ */
+
+export { useShipmentFiles } from "./useShipmentFiles";
+export {
+  useShipmentFile,
+  useShipmentFileByShipment,
+  usePatchFile,
+  usePatchSegment,
+  useAddMilestone,
+  usePatchMilestone,
+  useCancelFile,
+} from "./useShipmentFile";

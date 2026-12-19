@@ -3,311 +3,310 @@ import * as schema from "../schema/index.js";
 import { faker } from "@faker-js/faker";
 import { sql } from "drizzle-orm";
 
+/** Official ICC Incoterms® 2020 rule rows (reference data; also cross-checked by engine tests). */
+export const INCOTERM_RULE_SEED_ROWS = [
+  {
+    code: "EXW",
+    name: "Ex Works / En Fábrica",
+    transportCategory: "ANY_MODE",
+    riskTransferPoint:
+      "En las instalaciones del vendedor (fábrica/almacén) antes de la carga.",
+    costTransferPoint: "En las instalaciones del vendedor antes de la carga.",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: ["PACKAGING"],
+    buyerResponsibilities: [
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+      "INSURANCE",
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    customsExportBy: "BUYER",
+    customsImportBy: "BUYER",
+    description:
+      "Obligación mínima del vendedor. El comprador asume todos los costes, riesgos de carga, trámites de exportación, flete e importación.",
+  },
+  {
+    code: "FCA",
+    name: "Free Carrier / Franco Porteador",
+    transportCategory: "ANY_MODE",
+    riskTransferPoint:
+      "Al entregar la mercancía al transportista designado por el comprador.",
+    costTransferPoint:
+      "Al entregar la mercancía al transportista designado (despachada de exportación).",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: ["PACKAGING", "LOADING_ORIGIN", "EXPORT_CUSTOMS"],
+    buyerResponsibilities: [
+      "PRE_CARRIAGE",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+      "INSURANCE",
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "El vendedor carga la mercancía en el transporte del comprador o la entrega en terminal despachada de exportación. Regla predilecta para contenedores multimodal.",
+  },
+  {
+    code: "CPT",
+    name: "Carriage Paid To / Transporte Pagado Hasta",
+    transportCategory: "ANY_MODE",
+    riskTransferPoint:
+      "Al entregar la mercancía al primer porteador en origen.",
+    costTransferPoint:
+      "En el lugar de destino convenido (flete principal pagado por el vendedor).",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+    ],
+    buyerResponsibilities: [
+      "INSURANCE",
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "El vendedor contrata y paga el flete hasta destino, pero el riesgo se transfiere al comprador en el momento de entrega al primer transportista.",
+  },
+  {
+    code: "CIP",
+    name: "Carriage and Insurance Paid to / Transporte y Seguro Pagados Hasta",
+    transportCategory: "ANY_MODE",
+    riskTransferPoint:
+      "Al entregar la mercancía al primer porteador en origen.",
+    costTransferPoint:
+      "En el lugar de destino convenido (flete + seguro All Risks pagados por el vendedor).",
+    insuranceRequirement: "MANDATORY_CLAUSE_A",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+      "INSURANCE",
+    ],
+    buyerResponsibilities: [
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "Similar a CPT pero el vendedor está obligado a contratar cobertura de seguro máxima Institute Cargo Clauses (A) por un mínimo del 110% del valor contractual.",
+  },
+  {
+    code: "DAP",
+    name: "Delivered at Place / Entregado en Lugar",
+    transportCategory: "ANY_MODE",
+    riskTransferPoint:
+      "En el lugar de destino convenido, sobre el medio de transporte listo para ser descargado.",
+    costTransferPoint: "En el lugar de destino convenido (sin descargar).",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+      "DEST_TERMINAL",
+      "ON_CARRIAGE",
+    ],
+    buyerResponsibilities: ["IMPORT_CUSTOMS", "UNLOADING_DEST"],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "El vendedor asume todos los costes y riesgos hasta poner la mercancía a disposición del comprador en destino, sin descargar. El comprador realiza el despacho de importación.",
+  },
+  {
+    code: "DPU",
+    name: "Delivered at Place Unloaded / Entregado en Lugar Descargado",
+    transportCategory: "ANY_MODE",
+    riskTransferPoint:
+      "En el lugar/terminal de destino convenido, una vez descargada la mercancía.",
+    costTransferPoint:
+      "En el lugar/terminal de destino convenido, tras la descarga.",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+      "DEST_TERMINAL",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    buyerResponsibilities: ["IMPORT_CUSTOMS"],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "Única regla Incoterms donde el vendedor asume la obligación y el riesgo de descargar la mercancía en destino.",
+  },
+  {
+    code: "DDP",
+    name: "Delivered Duty Paid / Entregado Derechos Pagados",
+    transportCategory: "ANY_MODE",
+    riskTransferPoint:
+      "En las instalaciones del comprador despachada para la importación y lista para descargar.",
+    costTransferPoint:
+      "En las instalaciones del comprador con aranceles e impuestos pagados.",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+    ],
+    buyerResponsibilities: ["UNLOADING_DEST"],
+    customsExportBy: "SELLER",
+    customsImportBy: "SELLER",
+    description:
+      "Máxima obligación del vendedor. Asume todos los fletes, seguro, despacho de importación, pago de aranceles (TARIC) e IVA de importación.",
+  },
+  {
+    code: "FAS",
+    name: "Free Alongside Ship / Franco al Costado del Buque",
+    transportCategory: "MARITIME_ONLY",
+    riskTransferPoint:
+      "Al costado del buque (ej. en el muelle o en barcaza) en el puerto de embarque designado.",
+    costTransferPoint:
+      "Al costado del buque en el puerto de embarque designado.",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+    ],
+    buyerResponsibilities: [
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+      "INSURANCE",
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "Uso exclusivo marítimo para carga a granel o no contenedorizada. La entrega se realiza al situar la carga junto al buque.",
+  },
+  {
+    code: "FOB",
+    name: "Free on Board / Franco a Bordo",
+    transportCategory: "MARITIME_ONLY",
+    riskTransferPoint: "A bordo del buque en el puerto de embarque designado.",
+    costTransferPoint: "A bordo del buque en el puerto de embarque designado.",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+    ],
+    buyerResponsibilities: [
+      "MAIN_CARRIAGE",
+      "INSURANCE",
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "Clásica regla marítima. El vendedor entrega cuando la mercancía está estibada a bordo del buque. Para contenedores la ICC recomienda FCA.",
+  },
+  {
+    code: "CFR",
+    name: "Cost and Freight / Coste y Flete",
+    transportCategory: "MARITIME_ONLY",
+    riskTransferPoint: "A bordo del buque en el puerto de embarque en origen.",
+    costTransferPoint:
+      "En el puerto de destino convenido (flete marítimo pagado por el vendedor).",
+    insuranceRequirement: "NONE",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+    ],
+    buyerResponsibilities: [
+      "INSURANCE",
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "El vendedor asume el coste del flete marítimo hasta destino, pero el riesgo se transfiere al comprador en cuanto la carga cruza la borda en origen.",
+  },
+  {
+    code: "CIF",
+    name: "Cost, Insurance and Freight / Coste, Seguro y Flete",
+    transportCategory: "MARITIME_ONLY",
+    riskTransferPoint: "A bordo del buque en el puerto de embarque en origen.",
+    costTransferPoint:
+      "En el puerto de destino convenido (flete + seguro marítimo básico pagados por el vendedor).",
+    insuranceRequirement: "MANDATORY_CLAUSE_C",
+    sellerResponsibilities: [
+      "PACKAGING",
+      "LOADING_ORIGIN",
+      "PRE_CARRIAGE",
+      "EXPORT_CUSTOMS",
+      "ORIGIN_TERMINAL",
+      "MAIN_CARRIAGE",
+      "INSURANCE",
+    ],
+    buyerResponsibilities: [
+      "DEST_TERMINAL",
+      "IMPORT_CUSTOMS",
+      "ON_CARRIAGE",
+      "UNLOADING_DEST",
+    ],
+    customsExportBy: "SELLER",
+    customsImportBy: "BUYER",
+    description:
+      "El vendedor paga el flete marítimo y un seguro con cobertura mínima Institute Cargo Clauses (C). Riesgo transferido a bordo en origen.",
+  },
+];
+
 export async function seedIncoterms(): Promise<void> {
   // 15. INCOTERMS® 2020 RULES & COMMERCIAL FREIGHT CONTRACTS
-  const incotermData = [
-    {
-      code: "EXW",
-      name: "Ex Works / En Fábrica",
-      transportCategory: "ANY_MODE",
-      riskTransferPoint:
-        "En las instalaciones del vendedor (fábrica/almacén) antes de la carga.",
-      costTransferPoint: "En las instalaciones del vendedor antes de la carga.",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: ["PACKAGING"],
-      buyerResponsibilities: [
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-        "INSURANCE",
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      customsExportBy: "BUYER",
-      customsImportBy: "BUYER",
-      description:
-        "Obligación mínima del vendedor. El comprador asume todos los costes, riesgos de carga, trámites de exportación, flete e importación.",
-    },
-    {
-      code: "FCA",
-      name: "Free Carrier / Franco Porteador",
-      transportCategory: "ANY_MODE",
-      riskTransferPoint:
-        "Al entregar la mercancía al transportista designado por el comprador.",
-      costTransferPoint:
-        "Al entregar la mercancía al transportista designado (despachada de exportación).",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: ["PACKAGING", "LOADING_ORIGIN", "EXPORT_CUSTOMS"],
-      buyerResponsibilities: [
-        "PRE_CARRIAGE",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-        "INSURANCE",
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "El vendedor carga la mercancía en el transporte del comprador o la entrega en terminal despachada de exportación. Regla predilecta para contenedores multimodal.",
-    },
-    {
-      code: "CPT",
-      name: "Carriage Paid To / Transporte Pagado Hasta",
-      transportCategory: "ANY_MODE",
-      riskTransferPoint:
-        "Al entregar la mercancía al primer porteador en origen.",
-      costTransferPoint:
-        "En el lugar de destino convenido (flete principal pagado por el vendedor).",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-      ],
-      buyerResponsibilities: [
-        "INSURANCE",
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "El vendedor contrata y paga el flete hasta destino, pero el riesgo se transfiere al comprador en el momento de entrega al primer transportista.",
-    },
-    {
-      code: "CIP",
-      name: "Carriage and Insurance Paid to / Transporte y Seguro Pagados Hasta",
-      transportCategory: "ANY_MODE",
-      riskTransferPoint:
-        "Al entregar la mercancía al primer porteador en origen.",
-      costTransferPoint:
-        "En el lugar de destino convenido (flete + seguro All Risks pagados por el vendedor).",
-      insuranceRequirement: "MANDATORY_CLAUSE_A",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-        "INSURANCE",
-      ],
-      buyerResponsibilities: [
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "Similar a CPT pero el vendedor está obligado a contratar cobertura de seguro máxima Institute Cargo Clauses (A) por un mínimo del 110% del valor contractual.",
-    },
-    {
-      code: "DAP",
-      name: "Delivered at Place / Entregado en Lugar",
-      transportCategory: "ANY_MODE",
-      riskTransferPoint:
-        "En el lugar de destino convenido, sobre el medio de transporte listo para ser descargado.",
-      costTransferPoint: "En el lugar de destino convenido (sin descargar).",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-        "DEST_TERMINAL",
-        "ON_CARRIAGE",
-      ],
-      buyerResponsibilities: ["IMPORT_CUSTOMS", "UNLOADING_DEST"],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "El vendedor asume todos los costes y riesgos hasta poner la mercancía a disposición del comprador en destino, sin descargar. El comprador realiza el despacho de importación.",
-    },
-    {
-      code: "DPU",
-      name: "Delivered at Place Unloaded / Entregado en Lugar Descargado",
-      transportCategory: "ANY_MODE",
-      riskTransferPoint:
-        "En el lugar/terminal de destino convenido, una vez descargada la mercancía.",
-      costTransferPoint:
-        "En el lugar/terminal de destino convenido, tras la descarga.",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-        "DEST_TERMINAL",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      buyerResponsibilities: ["IMPORT_CUSTOMS"],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "Única regla Incoterms donde el vendedor asume la obligación y el riesgo de descargar la mercancía en destino.",
-    },
-    {
-      code: "DDP",
-      name: "Delivered Duty Paid / Entregado Derechos Pagados",
-      transportCategory: "ANY_MODE",
-      riskTransferPoint:
-        "En las instalaciones del comprador despachada para la importación y lista para descargar.",
-      costTransferPoint:
-        "En las instalaciones del comprador con aranceles e impuestos pagados.",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-      ],
-      buyerResponsibilities: ["UNLOADING_DEST"],
-      customsExportBy: "SELLER",
-      customsImportBy: "SELLER",
-      description:
-        "Máxima obligación del vendedor. Asume todos los fletes, seguro, despacho de importación, pago de aranceles (TARIC) e IVA de importación.",
-    },
-    {
-      code: "FAS",
-      name: "Free Alongside Ship / Franco al Costado del Buque",
-      transportCategory: "MARITIME_ONLY",
-      riskTransferPoint:
-        "Al costado del buque (ej. en el muelle o en barcaza) en el puerto de embarque designado.",
-      costTransferPoint:
-        "Al costado del buque en el puerto de embarque designado.",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-      ],
-      buyerResponsibilities: [
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-        "INSURANCE",
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "Uso exclusivo marítimo para carga a granel o no contenedorizada. La entrega se realiza al situar la carga junto al buque.",
-    },
-    {
-      code: "FOB",
-      name: "Free on Board / Franco a Bordo",
-      transportCategory: "MARITIME_ONLY",
-      riskTransferPoint:
-        "A bordo del buque en el puerto de embarque designado.",
-      costTransferPoint:
-        "A bordo del buque en el puerto de embarque designado.",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-      ],
-      buyerResponsibilities: [
-        "MAIN_CARRIAGE",
-        "INSURANCE",
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "Clásica regla marítima. El vendedor entrega cuando la mercancía está estibada a bordo del buque. Para contenedores la ICC recomienda FCA.",
-    },
-    {
-      code: "CFR",
-      name: "Cost and Freight / Coste y Flete",
-      transportCategory: "MARITIME_ONLY",
-      riskTransferPoint:
-        "A bordo del buque en el puerto de embarque en origen.",
-      costTransferPoint:
-        "En el puerto de destino convenido (flete marítimo pagado por el vendedor).",
-      insuranceRequirement: "NONE",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-      ],
-      buyerResponsibilities: [
-        "INSURANCE",
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "El vendedor asume el coste del flete marítimo hasta destino, pero el riesgo se transfiere al comprador en cuanto la carga cruza la borda en origen.",
-    },
-    {
-      code: "CIF",
-      name: "Cost, Insurance and Freight / Coste, Seguro y Flete",
-      transportCategory: "MARITIME_ONLY",
-      riskTransferPoint:
-        "A bordo del buque en el puerto de embarque en origen.",
-      costTransferPoint:
-        "En el puerto de destino convenido (flete + seguro marítimo básico pagados por el vendedor).",
-      insuranceRequirement: "MANDATORY_CLAUSE_C",
-      sellerResponsibilities: [
-        "PACKAGING",
-        "LOADING_ORIGIN",
-        "PRE_CARRIAGE",
-        "EXPORT_CUSTOMS",
-        "ORIGIN_TERMINAL",
-        "MAIN_CARRIAGE",
-        "INSURANCE",
-      ],
-      buyerResponsibilities: [
-        "DEST_TERMINAL",
-        "IMPORT_CUSTOMS",
-        "ON_CARRIAGE",
-        "UNLOADING_DEST",
-      ],
-      customsExportBy: "SELLER",
-      customsImportBy: "BUYER",
-      description:
-        "El vendedor paga el flete marítimo y un seguro con cobertura mínima Institute Cargo Clauses (C). Riesgo transferido a bordo en origen.",
-    },
-  ];
+  const incotermData = INCOTERM_RULE_SEED_ROWS;
 
   for (const rule of incotermData) {
     await db.insert(schema.incotermRules).values(rule).onConflictDoNothing();

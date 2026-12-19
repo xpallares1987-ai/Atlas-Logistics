@@ -106,6 +106,7 @@ import { cimSmgsRoutes } from "../modules/rail/cim-smgs.routes.js";
 import { dryPortAllocatorRoutes } from "../modules/intermodal/dry-port-allocator.routes.js";
 import { engineEvaluationsRoutes } from "./engine-evaluations.routes.js";
 import { mobilityPackageRoutes } from "../modules/road-freight/mobility-package.routes.js";
+import { shipmentFilesRoutes } from "../modules/shipment-files/shipment-files.routes.js";
 import { epodClosureRoutes } from "../modules/road-freight/epod-closure.routes.js";
 import { bondedReleaseRoutes } from "../modules/warehouse/bonded-release.routes.js";
 import { customerDossierRoutes } from "../modules/portal/customer-dossier.routes.js";
@@ -441,6 +442,7 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(mobilityPackageRoutes, {
     prefix: "/api/road-freight/mobility",
   });
+  await fastify.register(shipmentFilesRoutes, { prefix: "/api/files" });
 };
 
 export default registerAllRoutes;

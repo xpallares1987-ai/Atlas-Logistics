@@ -29,6 +29,7 @@ import {
   Database,
   ClipboardList,
   Barcode,
+  FolderOpen,
 } from "lucide-react";
 import { NavLink } from "../../../NavLink";
 import type { PersonaPanelProps } from "../types";
@@ -66,6 +67,9 @@ export const OperationsPanel = ({
               badge="360°"
             >
               Shipment 360
+            </NavLink>
+            <NavLink onClick={closeMobile} to="/files" icon={FolderOpen}>
+              {t("sidebar.files")}
             </NavLink>
             <NavLink
               onClick={closeMobile}
