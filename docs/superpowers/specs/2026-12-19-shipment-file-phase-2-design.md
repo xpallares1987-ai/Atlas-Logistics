@@ -198,6 +198,10 @@ These were settled in conversation on 2026-12-19 and are not open for the builde
 
 **Overrides.** The existing segment override (`override_arranges`, `override_reason`) applies to the sale side on trader files. No purchase-side override in this phase.
 
+**Reporting on other parties' phases (my call).** A trader may still *report* on SUPPLIER, CUSTOMER and CONFLICT phases, exactly as a seller or buyer reports on counterparty phases in phase 1. `milestoneFlags` keeps marking non-editable milestones as `reportable`, and such reports carry counterparty trust. "Edit" in decision 2 means planned dates and corrections. A trader therefore records what they hear from the supplier or the customer, but cannot override them.
+
+**Missing Incoterms and COMMERCIAL_ORDER (my call).** COMMERCIAL_ORDER is OWN on every trader file, even when one or both Incoterms are missing. In the engine, the COMMERCIAL_ORDER branch runs before the null check. Every other phase is null (read-only) while either Incoterm is missing.
+
 **Trader is not a provider.** `isProviderRole` in `shipment-files.service.ts` treats every role other than SELLER and BUYER as a provider, which wrongly includes `TRADER`. It changes so `TRADER` counts as a principal-like role:
 - `actingFor` is always null on a trader file;
 - `in_service_scope` and `resetServiceScopes` do not apply to trader files;
@@ -205,23 +209,35 @@ These were settled in conversation on 2026-12-19 and are not open for the builde
 
 ### 6.3 Server changes for the trader
 
-- **`POST /api/files`** (`CreateFileBodySchema`) accepts `purchaseIncotermRule`, `purchaseIncotermVersion`, `purchaseIncotermNamedPlace` and `purchaseNamedPlaceIsSellerPremises`, all optional.
+- **`POST /api/files`** (`CreateFileBodySchema`) accepts `purchaseIncotermRule`, `purchaseIncotermNamedPlace` and `purchaseNamedPlaceIsSellerPremises`, all optional (see "Body fields" below).
   - Sending any of them with a role other than `TRADER` returns `422 PURCHASE_INCOTERM_TRADER_ONLY`.
   - The `422` refusal of `TRADER` at the start of `createFile` is removed.
-- **`PATCH /api/files/:id`** (`PatchFileBodySchema`) accepts the same four fields, with the same 422.
-  - **Switching to TRADER** keeps the existing Incoterm as the sale Incoterm and accepts the purchase fields in the same request.
+- **`PATCH /api/files/:id`** (`PatchFileBodySchema`) accepts the same three fields, with the same 422.
+  - **Switching to TRADER**: the server stores exactly what the request sends and moves nothing on its own. The existing `incoterm_*` values stay where they are, as the sale Incoterm, unless the request changes them.
+  - **The role-change modal pre-fills both contracts from the previous role (my call):**
+    - **from SELLER**: the existing Incoterm is the user's sale contract, so it pre-fills the sale fields, and the purchase fields start empty;
+    - **from BUYER**: the existing Incoterm is the user's purchase contract, so it pre-fills the purchase fields, and the sale fields start empty. The modal sends both, so the purchase values move to the purchase columns and the sale columns are cleared;
+    - **from a provider role**: it pre-fills the sale fields.
+    - The user sees and confirms both before saving.
   - **Switching away from TRADER** sets the four purchase columns to null in the same update (the CHECK requires it). The segments' `purchase_arranges` are nulled by `ensureFileSegments`.
   - **Any change to the purchase Incoterm** re-runs `ensureFileSegments` and `emitOwnershipChange("file_updated")`, as a sale Incoterm change does today.
-- **A trader file with no purchase Incoterm is valid.** Every phase party and ownership is null (read-only), and the UI shows a "Purchase Incoterm missing" banner, as phase 1 does for a missing sale Incoterm.
+  - **Body fields**: neither body schema accepts `incotermVersion` today; the sale version always takes the column default `"2020"`. The purchase side mirrors that. `purchaseIncotermVersion` is stored as `"2020"` whenever a purchase rule is set, and is not accepted in the body in this phase. That leaves three purchase fields in the body: `purchaseIncotermRule`, `purchaseIncotermNamedPlace` and `purchaseNamedPlaceIsSellerPremises` (my call).
+- **A trader file with no purchase Incoterm is valid.** Every phase party and ownership is null (read-only) except COMMERCIAL_ORDER (6.2), and the UI shows a "Purchase Incoterm missing" banner, as phase 1 does for a missing sale Incoterm.
 - **Backfill** (`ensureSegmentsIn`): a null sale rule is still filled from the legacy shipment's `incoterm`. The purchase rule is never inferred.
-- **Events**: `file.created` and `file.updated` payloads include the purchase Incoterm fields when present. No new event types.
+- **Events (my call)**:
+  - the `file.created` payload includes the purchase Incoterm fields when present;
+  - one new event type, `file.incoterms_changed`, is emitted by `patchFile` whenever the rule, version or named place of either contract changes. Its payload holds the previous and new values of both contracts;
+  - `file.ownership_changed` keeps its current rule: it is emitted only when ownership differs.
+  - Today `patchFile` emits nothing for an Incoterm change that leaves ownership the same, so outbox consumers would never learn of it.
 - **`FileAggregate`** gains:
   - `purchaseRiskTransferPoint`;
   - per segment, `party` (TRADER files only, else null) and `inTraderRiskWindow` (boolean).
 
 ### 6.4 Service scope UI (providers only)
 
-- **Visibility**: the controls appear only when the file's role is a provider role (FORWARDER, CUSTOMS_BROKER, CARRIER, WAREHOUSE). They are hidden for SELLER, BUYER and TRADER.
+- **Visibility (my call)**:
+  - the **"In my service" toggle** appears only on provider files (FORWARDER, CUSTOMS_BROKER, CARRIER, WAREHOUSE). The server enforces it: `inServiceScope` on a SELLER, BUYER or TRADER file returns `422 SERVICE_SCOPE_PROVIDER_ONLY`;
+  - the **"Change who arranges this phase"** override is available on every role, as the server allows today. It exists to correct an Incoterm cell that does not match the real contract, and any party may notice that.
 - **Placement**: in the selected-phase panel (`SegmentMilestones`), above the milestone list, for phases other than COMMERCIAL_ORDER and PRODUCTION (`NON_SCOPE_SEGMENTS`).
 - **"In my service" toggle**: calls `usePatchSegment` with `{ inServiceScope }`.
   - When off, the phase shows as out of scope in the phase strip, and its milestones turn read-only.
@@ -243,7 +259,8 @@ The first time a value is set (from null) is **not** logged. The milestone row i
 - `user_id` is the caller's user id. System writes have no user, so it is null.
 - `reason` is the trimmed `correctionReason` when present.
 - Template inserts and refreshes in `ensureTemplateMilestones` do not write history. They only create rows or move unreported SYSTEM rows, and never change a reported value.
-- `writeMilestone` is the only function that changes milestone dates outside template maintenance. The plan must confirm this with a search, and route any other writer found through it.
+- `writeMilestone` is the only function that changes milestone dates outside template maintenance. Today its only callers are `addMilestone` and `patchMilestone`, used by the routes and the seed. The plan must confirm this with a search, and route any other writer found through it.
+- The seed's caller must use a user id that exists in `users`, or null, because of the new foreign key.
 
 **Read endpoint.** `GET /api/files/:id/milestones/:milestoneId/history`, with the same read access as `GET /api/files/:id`.
 - Returns `{ corrections: [...], estimates: [...] }`, newest first.
@@ -301,11 +318,12 @@ The first time a value is set (from null) is **not** logged. The milestone row i
   - only super admins get AWB candidates;
   - other callers get `403 LINK_TYPE_OPERATOR_ONLY`, and the UI hides the AWB type for them.
   - Giving AWBs an owner belongs with the transport-documents design, which links `airway_bills` as house/master documents.
-- Super admins search across tenants, as everywhere else.
+- **Super admins (my call)**: candidates are filtered by the **file's** company for every caller, super admins included, except AWB. That is the scope `assertLinkTargetsOwned` already checks against (`file.companyId`), so the search and the check stay identical. The shared predicate builder takes `(fileCompanyId, isSuperAdmin)`, and only AWB reads `isSuperAdmin`.
+- **AWB in the UI**: the frontend has no super-admin flag, so the AWB type is always listed. A `403 LINK_TYPE_OPERATOR_ONLY` answer shows "Only operator staff can link air waybills" in the search panel (my call).
 
 ### 6.7 Trader UI
 
-- **Role-change modal** (`Modal/RoleChange.tsx`): when TRADER is selected, it shows the **sale** Incoterm fields (the existing ones, relabelled "Sale Incoterm (you → customer)") and the **purchase** Incoterm fields ("Purchase Incoterm (supplier → you)"): rule, version, named place, and "named place is the seller's premises".
+- **Role-change modal** (`Modal/RoleChange.tsx`): when TRADER is selected, it shows the **sale** Incoterm fields (the existing rule field, relabelled "Sale Incoterm (you → customer)") and the **purchase** Incoterm fields ("Purchase Incoterm (supplier → you)"). For each contract it shows the rule, the named place and "named place is the seller's premises". The modal gains the named-place fields, which it lacks today. It pre-fills as described in 6.3.
 - **Header**: on a trader file it shows both Incoterms, for example "Buy FOB Shanghai · Sell DAP Madrid".
 - **Phase strip**:
   - On trader files, each phase shows its party (Supplier, You, Customer) instead of Seller/Buyer, with the same tone system: own phases in the "own" tone, others in the counterparty tone.
@@ -347,7 +365,7 @@ Phase 2 is recorded as an amendment section at the end of ADR 0091 (my call). Th
    - The API docs (OpenAPI descriptions) and UI labels say "sale Incoterm" on trader files.
    - The CHECK prevents purchase values from lingering on other roles.
 2. **Clash cases confuse traders.** CONFLICT phases are read-only and explained in a tooltip. The banner area can later grow a "contracts disagree on N phases" summary if users ask for it (not in scope).
-3. **History gaps from an unknown writer.** The plan's first server task searches for every write to `file_milestones.actual_at` and `planned_at`, and routes them through `writeMilestone`. A test asserts that the patch endpoint and the event path both write history.
+3. **History gaps from an unknown writer.** The plan's first server task searches for every write to `file_milestones.actual_at` and `planned_at`, and routes them through `writeMilestone`. A test asserts that both `addMilestone` and `patchMilestone` write history.
 4. **Moving the ownership rules could change behaviour.** The refactor of `file-link-ownership.ts` keeps its existing tests green before the candidates endpoint is added on top.
 
 ---
@@ -374,3 +392,9 @@ Phase 2 is recorded as an amendment section at the end of ADR 0091 (my call). Th
 8. AWB linking stays super-admin only; AWB ownership moves to the transport-documents design (6.6).
 9. One shared ownership predicate per link target, used by both the search and the link check (6.6).
 10. Phase 2 is an amendment to ADR 0091, not a new ADR (6.8).
+11. A trader may report on other parties' phases with counterparty trust (6.2).
+12. COMMERCIAL_ORDER is OWN for traders even with missing Incoterms (6.2).
+13. The role-change modal pre-fills the contracts from the previous role (BUYER → purchase, SELLER or provider → sale), and the server moves nothing on its own (6.3).
+14. A new `file.incoterms_changed` event (6.3).
+15. The service-scope toggle is provider-only and enforced by the server; the override is open to every role (6.4).
+16. Link candidates are filtered by the file's company for every caller, super admins included, except AWB (6.6).
