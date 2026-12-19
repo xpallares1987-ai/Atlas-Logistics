@@ -74,9 +74,7 @@ async function waitForPageToSettle(page: Page): Promise<void> {
         );
       await Promise.race([
         Promise.all(
-          running.map((animation) =>
-            animation.finished.catch(() => undefined),
-          ),
+          running.map((animation) => animation.finished.catch(() => undefined)),
         ),
         new Promise((resolve) => setTimeout(resolve, 5000)),
       ]);
@@ -205,7 +203,14 @@ async function assertRouteRendersCleanly(
   }
 
   const axeResults = isPreview
-    ? { violations: [] as Array<{ id: string; impact: string | null; help: string; nodes: Array<{ target: string[]; failureSummary?: string }> }> }
+    ? {
+        violations: [] as Array<{
+          id: string;
+          impact: string | null;
+          help: string;
+          nodes: Array<{ target: string[]; failureSummary?: string }>;
+        }>,
+      }
     : await new AxeBuilder({ page })
         .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"])
         .analyze();
@@ -224,6 +229,11 @@ async function assertRouteRendersCleanly(
 }
 
 test.describe("Frontend Routes Smoke Suite (P5 — Unvisited AppRoutes)", () => {
+  // Each group logs in on its own page and only reads, so the groups are
+  // independent. With the global `fullyParallel: false` they would otherwise
+  // run back to back on a single worker (~2m45s in CI).
+  test.describe.configure({ mode: "parallel" });
+
   for (const group of ROUTE_GROUPS) {
     test(`renders ${group.name} without errors`, async ({ page }) => {
       test.setTimeout(180000);

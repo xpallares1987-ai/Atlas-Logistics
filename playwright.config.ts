@@ -38,7 +38,9 @@ export default defineConfig({
 
   webServer: [
     {
-      command: "npx cross-env PORT=3001 tsx src/server.ts",
+      // `pnpm exec`, not `npx`: npm would warn about the pnpm-only keys in
+      // .npmrc (enable-pre-post-scripts, pm-on-fail) on every run.
+      command: "pnpm exec cross-env PORT=3001 tsx src/server.ts",
       url: "http://127.0.0.1:3001/api/health",
       reuseExistingServer: true,
       timeout: 120000,
@@ -48,7 +50,7 @@ export default defineConfig({
       ? []
       : [
           {
-            command: "npx vite packages/frontend",
+            command: "pnpm exec vite packages/frontend",
             url: "http://127.0.0.1:3100",
             reuseExistingServer: true,
             timeout: 120000,
