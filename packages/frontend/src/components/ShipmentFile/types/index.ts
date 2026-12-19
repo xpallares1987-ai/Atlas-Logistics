@@ -231,7 +231,10 @@ export interface FileAggregate {
   isCRule: boolean;
 }
 
-/** Response of POST/PATCH `/api/files/:id/milestones[/:milestoneId]`. */
+/**
+ * Response of `POST /api/files/:id/milestones` and
+ * `PATCH /api/files/:id/milestones/:milestoneId`.
+ */
 export interface MilestoneMutationResult {
   milestone: FileMilestone;
   opsStatus: FileOpsStatus;
