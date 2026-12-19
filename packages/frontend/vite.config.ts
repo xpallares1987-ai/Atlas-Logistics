@@ -12,6 +12,7 @@ import path from "path";
 import federation from "@originjs/vite-plugin-federation";
 import { VitePWA } from "vite-plugin-pwa";
 import devtoolsJson from "vite-plugin-devtools-json";
+import { createProxyQuietLogger } from "./vite.proxy-logger";
 
 // Micro-frontend remote URLs. Single source of truth for the host: the same
 // VITE_MFE_*_URL variables that mfe-config.ts reads at runtime (see ADR 0081).
@@ -37,6 +38,8 @@ const base = process.env.VITE_BASE_PATH || "/";
 
 export default defineConfig(({ mode }) => ({
   base,
+  // Drops ECONNRESET/EPIPE "ws proxy" noise when clients close /ws abruptly.
+  customLogger: createProxyQuietLogger(),
   define: {
     "import.meta.env.VITE_CARTO_API_KEY": JSON.stringify(
       process.env.CARTO_API_KEY || process.env.VITE_CARTO_API_KEY || "",
