@@ -49,7 +49,7 @@ docs/
 - [**Security, Backup & Leak Prevention Policy**](setup-guides/security-backup-policy.md) — Pre-commit leak scanning, secrets rotation, and SQLite online backup routines.
 - [**Production Deployment Handbook**](deployment/DEPLOYMENT_HANDBOOK.md) — Production Compose rollout, load testing, and operational verification.
 - [**GitHub Pages SPA Continuous Deployment Guide**](deployment/pages-spa-deployment.md) — Gated production deployment, ephemeral PR preview environments, and SPA client routing 404 fallback.
-- [**Public Backend via Tailscale Funnel**](runbooks/public-backend-tailscale-funnel.md) — Zero-cost HTTPS exposure of the workstation backend for the Vercel SPA (Funnel, CORS, cross-site session cookie, logon task).
+- [**Public Backend via Tailscale Funnel**](runbooks/public-backend-tailscale-funnel.md) — Zero-cost HTTPS exposure of the workstation backend for the GitHub Pages SPA (Funnel, CORS, cross-site session cookie, logon task).
 - [**SQLite WAL Disaster Recovery & Rollback Runbook**](runbooks/DISASTER_RECOVERY.md) — Online `VACUUM INTO` snapshot recovery, corruption remediation, and emergency rollback procedures.
 - [**GitHub Secrets & CI/CD Pipeline Setup Guide**](setup-guides/GITHUB_SETUP.md) — Encrypted repository secrets, container registries, and workflow configuration.
 
@@ -108,7 +108,7 @@ docs/
 | [**0021**](adr/0021-external-data-governance-and-licensing.md) | External Data Governance & Licensing | `Accepted` | 2026-11-13 | Data Governance / UNLOCODE| Lean 3-table model, memory Trie cache & document GC |
 | [**0022**](adr/0022-enterprise-freight-forwarding-organization-schema-and-governance.md) | Forwarding Organization Schema & Governance | `Accepted` | 2026-11-13 | Master Data / Organization| Forwarding station hierarchy, station RBAC & active context |
 | [**0023**](adr/0023-native-web-crypto-session-migration.md) | Native Web Crypto Session & Scrypt Auth | `Accepted` | 2026-11-15 | Security / Authentication | Native Web Crypto session engine replacing deprecated Lucia/Oslo |
-| [**0024**](adr/0024-github-pages-spa-continuous-deployment.md) | GitHub Pages SPA Continuous Deployment & PR Previews | `Accepted` | 2026-11-15 | CI/CD & Deployment | Gated deployment, ephemeral PR previews & SPA 404 fallback |
+| [**0024**](adr/0024-github-pages-spa-continuous-deployment.md) | GitHub Pages SPA Continuous Deployment & PR Previews | `Accepted (amended)` | 2026-11-15 | CI/CD & Deployment | Gated deployment & SPA 404 fallback; PR previews retired 2026-12-16 |
 | [**0025**](adr/0025-commercial-pricing-tariff-engine-and-gl-sync.md) | Commercial Pricing, Tariff Engine & GL Sync | `Accepted` | 2026-11-18 | Commercial / Finance | Dynamic formula surcharges, penny-perfect CW prorating & SAP/NetSuite GL outbox sync |
 | [**0026**](adr/0026-equipment-control-and-demurrage-engine.md) | Equipment Control & Demurrage Engine | `Accepted` | 2026-11-18 | Equipment / Operations | Decoupled equipment lifecycle state machine, D&D clock engine, idempotent daily accruals & SOLAS VGM |
 | [**0027**](adr/0027-carrier-integrations-ocean-schedules-ebl-lifecycle.md) | Carrier Integrations, Ocean Schedules & eBL Lifecycle | `Accepted` | 2026-11-19 | Carrier Integration / Gateways | Master carrier schedules & rotations, outbox EDI 301/DCSA dispatch, M365 DLQ alert & UNCITRAL MLETR eBL ledger |

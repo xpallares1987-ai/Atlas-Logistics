@@ -48,6 +48,7 @@ import { redactUrlSecrets } from "./lib/redact-url.js";
 import { Span, SpanStatusCode } from "@opentelemetry/api";
 import {
   buildRateLimitOptions,
+  resolveCookieSecret,
   resolveTrustProxyConfig,
 } from "./config/env.js";
 
@@ -353,7 +354,9 @@ if (!isProduction || process.env.ENABLE_API_DOCS === "true") {
 }
 
 app.register(fastifyCookie, {
-  secret: getJWTConfig().secret,
+  // Cookie signing uses COOKIE_SECRET when provisioned (see resolveCookieSecret);
+  // the JWT secret is only the fallback for deployments without it yet.
+  secret: resolveCookieSecret() ?? getJWTConfig().secret,
   parseOptions: {
     sameSite: isProduction ? "strict" : "lax",
     secure: isProduction,
