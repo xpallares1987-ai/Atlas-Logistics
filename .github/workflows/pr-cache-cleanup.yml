@@ -1,0 +1,57 @@
+# Deletes the Actions caches scoped to a pull request once it is closed.
+#
+# Caches saved by a PR run are scoped to `refs/pull/<number>/merge`: only that
+# PR can restore them, so after it is merged or closed they are dead weight
+# until GitHub evicts them (7 days without access), pushing the repository over
+# its 10 GB cache quota. The weekly `cache-clean.yml` only prunes BuildKit and
+# CodeQL blobs by age; this workflow covers the per-PR caches.
+#
+# No checkout and no third-party actions: it only calls the REST API through
+# the preinstalled `gh` CLI, so it never runs code from the pull request.
+name: PR Cache Cleanup
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  cleanup:
+    name: Delete caches of closed PR
+    # Fork PRs get a read-only token and cannot delete caches; theirs expire
+    # through GitHub's normal eviction.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Delete caches for refs/pull/${{ github.event.pull_request.number }}/merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_REF: refs/pull/${{ github.event.pull_request.number }}/merge
+        run: |
+          set -euo pipefail
+
+          mapfile -t ids < <(
+            gh api --paginate "repos/${REPO}/actions/caches?ref=${PR_REF}&per_page=100" \
+              --jq '.actions_caches[].id'
+          )
+          echo "Found ${#ids[@]} cache(s) for ${PR_REF}"
+
+          failed=0
+          for id in "${ids[@]}"; do
+            # A cache can be evicted between listing and deleting; that is not
+            # an error worth failing the run for, so only warn.
+            if gh api --method DELETE "repos/${REPO}/actions/caches/${id}" --silent; then
+              echo "Deleted cache ${id}"
+            else
+              echo "::warning::Could not delete cache ${id}"
+              failed=$((failed + 1))
+            fi
+          done
+
+          echo "### PR cache cleanup" >> "$GITHUB_STEP_SUMMARY"
+          echo "Deleted $(( ${#ids[@]} - failed )) of ${#ids[@]} cache(s) for \`${PR_REF}\`." >> "$GITHUB_STEP_SUMMARY"
