@@ -278,4 +278,23 @@ describe("Shipment file routes", () => {
     expect(second.statusCode).toBe(409);
     expect(second.json().error).toBe("FILE_CANCELLED");
   });
+
+  it("reads a milestone's corrections and estimates history", async () => {
+    const created = await createSeller();
+    const body = created.json();
+    const m = body.milestones[0] as { id: string };
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/files/${body.file.id}/milestones/${m.id}/history`,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(Array.isArray(res.json().corrections)).toBe(true);
+    expect(Array.isArray(res.json().estimates)).toBe(true);
+    const missing = await app.inject({
+      method: "GET",
+      url: `/api/files/${body.file.id}/milestones/test_m/history`,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().error).toBe("NOT_FOUND");
+  });
 });

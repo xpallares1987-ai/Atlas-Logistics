@@ -8,13 +8,14 @@
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
 import { afterAll, describe, expect, it } from "vitest";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import {
   shipmentFiles,
   filePhaseSegments,
   fileMilestones,
   fileMilestoneEstimates,
+  fileMilestoneCorrections,
   fileLinks,
 } from "../src/db/schema/index.js";
 import {
@@ -87,6 +88,10 @@ const NO_BACKFILL = { backfill: false } as const;
 let snapshot: typeof fileMilestones.$inferSelect | undefined;
 
 afterAll(async () => {
+  // Scoped: only the rows this suite's own caller wrote.
+  await db
+    .delete(fileMilestoneCorrections)
+    .where(eq(fileMilestoneCorrections.userId, "test_seed_user"));
   if (snapshot) {
     const { id, ...rest } = snapshot;
     await db.update(fileMilestones).set(rest).where(eq(fileMilestones.id, id));
@@ -224,5 +229,50 @@ describe("seedShipmentFiles", () => {
     expect(after.actualAt!.getTime()).toBe(customsAt.getTime());
     expect(after.source).toBe("AEAT");
     expect(after.sourceTrustRank).toBe(90);
+  });
+
+  it("writes seed corrections as system writes with a null user", async () => {
+    const [first] = await db
+      .select()
+      .from(fileMilestones)
+      .where(
+        and(
+          eq(fileMilestones.fileId, "file_demo_01"),
+          eq(fileMilestones.code, "EXPORT_RELEASED"),
+        ),
+      );
+    const seedAt = first.actualAt;
+    // Force the seed to overwrite a SYSTEM actual with a different value.
+    await db
+      .update(fileMilestones)
+      .set({
+        actualAt: new Date("2026-01-01T00:00:00Z"),
+        source: "SYSTEM",
+        sourceTrustRank: 10,
+      })
+      .where(eq(fileMilestones.id, first.id));
+    snapshot ??= first;
+    await seedShipmentFiles(NO_BACKFILL);
+    const foreign = await db
+      .select()
+      .from(fileMilestoneCorrections)
+      .where(
+        and(
+          eq(fileMilestoneCorrections.fileId, "file_demo_01"),
+          ne(fileMilestoneCorrections.userId, "test_seed_user"),
+        ),
+      );
+    expect(foreign).toHaveLength(0);
+    const overwrite = await db
+      .select()
+      .from(fileMilestoneCorrections)
+      .where(eq(fileMilestoneCorrections.milestoneId, first.id));
+    expect(overwrite.length).toBeGreaterThan(0);
+    expect(
+      overwrite.every(
+        (r) => r.userId === null || r.userId === "test_seed_user",
+      ),
+    ).toBe(true);
+    expect(seedAt).not.toBeNull();
   });
 });

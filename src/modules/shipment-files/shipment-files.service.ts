@@ -10,7 +10,7 @@
  * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.3
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   addresses,
@@ -18,6 +18,7 @@ import {
   shipmentFiles,
   filePhaseSegments,
   fileMilestones,
+  fileMilestoneCorrections,
   fileLinks,
 } from "../../db/schema/index.js";
 import { scopeByTenant } from "../../lib/tenancy/tenancy-context.js";
@@ -76,7 +77,11 @@ import {
 type LinkRow = typeof fileLinks.$inferSelect;
 
 /** A milestone of the read model, with the server-computed UI affordances. */
-export type MilestoneView = MilestoneRow & MilestoneFlags;
+export type MilestoneView = MilestoneRow &
+  MilestoneFlags & {
+    /** Number of audit rows in the milestone's corrections history. */
+    correctionCount: number;
+  };
 
 /** A segment of the read model, with the trader party and risk-window flag. */
 export type SegmentView = SegmentRow & {
@@ -216,6 +221,15 @@ async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
     .select()
     .from(fileMilestones)
     .where(eq(fileMilestones.fileId, fileId));
+  const countRows = await tx
+    .select({
+      milestoneId: fileMilestoneCorrections.milestoneId,
+      n: count(),
+    })
+    .from(fileMilestoneCorrections)
+    .where(eq(fileMilestoneCorrections.fileId, fileId))
+    .groupBy(fileMilestoneCorrections.milestoneId);
+  const correctionCounts = new Map(countRows.map((r) => [r.milestoneId, r.n]));
   const sequenceOf = new Map(segments.map((s) => [s.id, s.sequence]));
   const segmentById = new Map(segments.map((s) => [s.id, s]));
   const milestones = rows
@@ -233,6 +247,7 @@ async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
         m.segmentId ? segmentById.get(m.segmentId) : undefined,
         m.ownerSide,
       ),
+      correctionCount: correctionCounts.get(m.id) ?? 0,
     }));
   const links = await tx
     .select()

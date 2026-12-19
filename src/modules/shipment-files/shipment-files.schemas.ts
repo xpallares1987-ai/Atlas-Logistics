@@ -65,6 +65,8 @@ export interface FileCaller {
   companyId: string;
   role: string;
   isSuperAdmin: boolean;
+  /** System writer (seed, feeds): history rows store a null user id. */
+  isSystem?: boolean;
 }
 
 // ==== 2. FILE BODIES ====
