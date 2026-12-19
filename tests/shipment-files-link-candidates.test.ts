@@ -129,7 +129,9 @@ describe("shipment file link candidates", () => {
     `test_sfp2_bkg_x_${sfx}`,
     `test_sfp2_bkg_us_${sfx}`,
     `test_sfp2_bkg_ux_${sfx}`,
+    `test_sfp2_bkg_al_${sfx}`,
   ];
+  const orphanRoadId = `test_sfp2_road_orphan_${sfx}`;
   const bulkBookingIds: string[] = [];
 
   beforeAll(async () => {
@@ -229,7 +231,7 @@ describe("shipment file link candidates", () => {
       awbNumber: num("awb", "a"),
     });
     // A c-1 PO where c-1 is only the supplier (owned by rule), and a
-    // consignment without a shipment (never owned).
+    // consignment without a shipment is inserted separately (orphanRoadId).
     await db.insert(purchaseOrders).values({
       id: `test_sfp2_po_sup_${sfx}`,
       tenantId: `test_sfp2_tenant_${sfx}`,
@@ -238,6 +240,34 @@ describe("shipment file link candidates", () => {
       poNumber: num("po-sup", "a"),
       incoterm: "FOB",
       expectedCargoReadyDate: "2026-12-31",
+    });
+
+    // A consignment with a NULL shipment id (never owned by anyone).
+    await db.insert(roadConsignments).values({
+      id: orphanRoadId,
+      consignmentNumber: num("road-orphan", "a"),
+      shipmentId: null,
+      consignmentType: "INTERNATIONAL_CMR",
+      senderName: "S",
+      senderAddress: "S",
+      senderCountry: "ES",
+      consigneeName: "C",
+      consigneeAddress: "C",
+      consigneeCountry: "FR",
+      carrierName: "K",
+      carrierVat: "V",
+      tractorPlate: "T",
+      trailerPlate: "R",
+      driverName: "D",
+      driverLicense: "L",
+      originCity: "Valencia",
+      destinationCity: "Lyon",
+      totalDistanceKm: 1,
+      estimatedDrivingHours: 1,
+      pickupDate: new Date(),
+      totalGrossWeightKg: 1,
+      trailerFloorUtilizationPct: 1,
+      goodsDescription: "test goods",
     });
 
     // LIKE wildcard fixtures (Review Focus 3).
@@ -278,7 +308,7 @@ describe("shipment file link candidates", () => {
     const both = (kind: string) => [id(kind, "a"), id(kind, "b")];
     await db
       .delete(roadConsignments)
-      .where(inArray(roadConsignments.id, both("road")));
+      .where(inArray(roadConsignments.id, [...both("road"), orphanRoadId]));
     await db
       .delete(customsClearances)
       .where(inArray(customsClearances.id, both("cc")));
@@ -347,6 +377,52 @@ describe("shipment file link candidates", () => {
     });
   });
 
+  describe("super admin stays scoped to the file's company", () => {
+    for (const type of TYPES) {
+      it(`${type}: candidates exclude the other company's record`, async () => {
+        const { items } = await listLinkCandidates(
+          fileId,
+          query({ type }),
+          superCaller,
+        );
+        const ids = items.map((i) => i.id);
+        expect(ids).toContain(recordId(type, "a"));
+        expect(ids).not.toContain(recordId(type, "b"));
+      });
+
+      it(`${type}: addLink of the other company's record is 404`, async () => {
+        await expectDomainError(
+          addLink(superCaller, fileId, BODY_BY_TYPE[type](recordId(type, "b"))),
+          "NOT_FOUND",
+          404,
+        );
+      });
+    }
+  });
+
+  describe("unlinked road consignment", () => {
+    it("never appears in candidates, for a tenant or a super admin", async () => {
+      for (const c of [caller, superCaller]) {
+        const { items } = await listLinkCandidates(
+          fileId,
+          query({ type: "ROAD_CONSIGNMENT" }),
+          c,
+        );
+        expect(items.map((i) => i.id)).not.toContain(orphanRoadId);
+      }
+    });
+
+    it("cannot be linked (404), even by a super admin", async () => {
+      for (const c of [caller, superCaller]) {
+        await expectDomainError(
+          addLink(c, fileId, BODY_BY_TYPE.ROAD_CONSIGNMENT(orphanRoadId)),
+          "NOT_FOUND",
+          404,
+        );
+      }
+    });
+  });
+
   describe("candidates and links agree", () => {
     for (const type of TYPES) {
       it(`${type}: the first candidate can be linked`, async () => {
@@ -392,13 +468,29 @@ describe("shipment file link candidates", () => {
 
   describe("alreadyLinked", () => {
     it("flags a linked booking and only that one", async () => {
-      const { items } = await listLinkCandidates(
+      const bid = `test_sfp2_bkg_al_${sfx}`;
+      await db.insert(bookings).values({
+        id: bid,
+        referenceNumber: `SFP2-al-${sfx}`,
+        customerId: A,
+      });
+      const before = await listLinkCandidates(
         fileId,
-        query({ type: "BOOKING", q: `sfp2-bkg-a-${sfx}` }),
+        query({ type: "BOOKING", q: `sfp2-al-${sfx}` }),
         caller,
       );
-      expect(items).toHaveLength(1);
-      expect(items[0].alreadyLinked).toBe(true);
+      expect(before.items.map((i) => [i.id, i.alreadyLinked])).toEqual([
+        [bid, false],
+      ]);
+      await addLink(caller, fileId, { linkRole: "BOOKING", bookingId: bid });
+      const after = await listLinkCandidates(
+        fileId,
+        query({ type: "BOOKING", q: `sfp2-al-${sfx}` }),
+        caller,
+      );
+      expect(after.items.map((i) => [i.id, i.alreadyLinked])).toEqual([
+        [bid, true],
+      ]);
       const all = await listLinkCandidates(
         fileId,
         query({ type: "BOOKING", q: undefined }),
