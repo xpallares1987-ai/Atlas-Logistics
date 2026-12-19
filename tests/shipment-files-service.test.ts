@@ -16,6 +16,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { deleteTestShipmentFiles } from "./helpers/shipment-file-cleanup.js";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db/index.js";
@@ -143,27 +144,7 @@ describe("shipment file services", () => {
       fileIdForShipment(shForeign),
       fileIdForShipment(shLate),
     ];
-    const ms = await db
-      .select({ id: fileMilestones.id })
-      .from(fileMilestones)
-      .where(inArray(fileMilestones.fileId, fileIds));
-    const msIds = ms.map((m) => m.id);
-    if (msIds.length > 0) {
-      await db
-        .delete(fileMilestoneEstimates)
-        .where(inArray(fileMilestoneEstimates.milestoneId, msIds));
-    }
-    await db
-      .delete(fileMilestones)
-      .where(inArray(fileMilestones.fileId, fileIds));
-    await db
-      .delete(filePhaseSegments)
-      .where(inArray(filePhaseSegments.fileId, fileIds));
-    await db.delete(fileLinks).where(inArray(fileLinks.fileId, fileIds));
-    await db.delete(shipmentFiles).where(inArray(shipmentFiles.id, fileIds));
-    await db
-      .delete(scmOutboxMessages)
-      .where(inArray(scmOutboxMessages.aggregateId, fileIds));
+    await deleteTestShipmentFiles(fileIds);
     await db.delete(bookings).where(inArray(bookings.id, [bkForeign, bkOwn]));
     await db
       .delete(shipments)

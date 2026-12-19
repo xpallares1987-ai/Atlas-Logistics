@@ -64,6 +64,7 @@ export default {
     all: "Tous",
     search: "Recherche",
     searchPlaceholder: "Numéro ou titre du dossier",
+    fileTitle: "Titre",
     milestone: "Jalon",
     planned: "Planifié",
     estimated: "Estimé",

@@ -101,6 +101,7 @@ export default {
     all: "All",
     search: "Search",
     searchPlaceholder: "File number or title",
+    fileTitle: "Title",
     milestone: "Milestone",
     planned: "Planned",
     estimated: "Estimated",

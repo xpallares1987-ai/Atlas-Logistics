@@ -17,6 +17,7 @@ import {
   it,
   vi,
 } from "vitest";
+import { deleteTestShipmentFiles } from "./helpers/shipment-file-cleanup.js";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db/index.js";
@@ -110,30 +111,7 @@ describe("shipment file review fixes", () => {
 
   afterAll(async () => {
     publishSpy.mockRestore();
-    const fileIds = [...createdFileIds];
-    if (fileIds.length > 0) {
-      const ms = await db
-        .select({ id: fileMilestones.id })
-        .from(fileMilestones)
-        .where(inArray(fileMilestones.fileId, fileIds));
-      const msIds = ms.map((m) => m.id);
-      if (msIds.length > 0) {
-        await db
-          .delete(fileMilestoneEstimates)
-          .where(inArray(fileMilestoneEstimates.milestoneId, msIds));
-      }
-      await db
-        .delete(fileMilestones)
-        .where(inArray(fileMilestones.fileId, fileIds));
-      await db
-        .delete(filePhaseSegments)
-        .where(inArray(filePhaseSegments.fileId, fileIds));
-      await db.delete(fileLinks).where(inArray(fileLinks.fileId, fileIds));
-      await db.delete(shipmentFiles).where(inArray(shipmentFiles.id, fileIds));
-      await db
-        .delete(scmOutboxMessages)
-        .where(inArray(scmOutboxMessages.aggregateId, fileIds));
-    }
+    await deleteTestShipmentFiles(createdFileIds);
     await db.delete(companies).where(eq(companies.id, coA));
   });
 

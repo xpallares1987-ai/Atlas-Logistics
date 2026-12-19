@@ -25,6 +25,9 @@ import {
   openApiArray,
   openApiObject,
 } from "./openapi.schemas.js";
+import { resolveTenantFromRequest } from "../lib/tenancy/tenancy-context.js";
+import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
+import { deleteFilesForShipment } from "../modules/shipment-files/file-shipment-cascade.service.js";
 
 const SHIPMENT_RECORD_PROPERTIES = {
   id: { type: "string" },
@@ -259,7 +262,18 @@ const shipmentsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
 
         assertTenantAccess(existing[0].companyId);
 
-        await db.delete(shipments).where(eq(shipments.id, id));
+        // ADR 0091 phase 1.1: the shipment file goes with its shipment.
+        const tenant = resolveTenantFromRequest(request);
+        const actor = {
+          ...DEFAULT_OPERATOR_ACTOR,
+          ...(tenant.userId ? { userId: tenant.userId } : {}),
+          ...(tenant.role ? { roles: [tenant.role] } : {}),
+          organizationId: tenant.organizationId,
+        };
+        await db.transaction(async (tx) => {
+          await deleteFilesForShipment(tx, id, actor);
+          await tx.delete(shipments).where(eq(shipments.id, id));
+        });
         return { success: true };
       } catch (error: unknown) {
         if (error instanceof TenantAccessDeniedError) {

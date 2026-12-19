@@ -64,6 +64,7 @@ export default {
     all: "Alle",
     search: "Suche",
     searchPlaceholder: "Aktennummer oder Titel",
+    fileTitle: "Titel",
     milestone: "Meilenstein",
     planned: "Geplant",
     estimated: "Geschätzt",
