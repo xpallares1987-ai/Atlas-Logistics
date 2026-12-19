@@ -14,4 +14,8 @@ export {
   useAddMilestone,
   usePatchMilestone,
   useCancelFile,
+  useMilestoneHistory,
+  useLinkCandidates,
+  useAddLink,
+  useRemoveLink,
 } from "./useShipmentFile";
