@@ -128,6 +128,8 @@ async function ensureSegmentsIn(tx: DbTx, fileId: string): Promise<void> {
         code: s.code,
         arranges: s.arranges,
         overrideArranges: row?.overrideArranges ?? null,
+        // Task 3 wires the purchase-side arranger for TRADER files.
+        purchaseArranges: null,
         // Keep an explicit scope only once the segment's arranger was known.
         inServiceScope:
           row && row.arranges !== null ? row.inServiceScope : null,

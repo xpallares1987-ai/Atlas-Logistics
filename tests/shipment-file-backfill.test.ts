@@ -6,9 +6,9 @@
  * @module @atlas/tests/shipment-file-backfill
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import {
   companies,
@@ -212,22 +212,31 @@ describe("shipment file backfill", () => {
   });
 
   it("isolates a failing shipment and continues with the rest", async () => {
-    // A pre-existing TRADER file makes ownership throw for that shipment only.
-    await db.insert(shipmentFiles).values({
-      id: badFile,
-      companyId: coP,
-      fileNumber: `FILE-2026-90002`,
-      userRole: "TRADER",
-      primaryMode: "MULTIMODAL",
-    });
-    await db.insert(fileLinks).values({
-      id: `test_file_link_bad_${suffix}`,
-      fileId: badFile,
-      companyId: coP,
-      linkRole: "PRIMARY_SHIPMENT",
-      shipmentId: shBad,
-    });
-    const r = await ensureFilesForShipments({ shipmentIds: [shBad, shGood] });
+    // Force the transaction of the shBad shipment to fail; the other must still
+    // be processed. Rows are processed in (createdAt, id) order.
+    const order = await db
+      .select({ id: shipments.id })
+      .from(shipments)
+      .where(inArray(shipments.id, [shBad, shGood]))
+      .orderBy(asc(shipments.createdAt), asc(shipments.id));
+    const badIndex = order.findIndex((r) => r.id === shBad);
+    const original = db.transaction.bind(db);
+    let call = 0;
+    const spy = vi.spyOn(db, "transaction").mockImplementation(((
+      ...args: Parameters<typeof original>
+    ) => {
+      const index = call++;
+      if (index === badIndex) {
+        return Promise.reject(new Error("forced backfill failure"));
+      }
+      return original(...args);
+    }) as typeof db.transaction);
+    let r: Awaited<ReturnType<typeof ensureFilesForShipments>>;
+    try {
+      r = await ensureFilesForShipments({ shipmentIds: [shBad, shGood] });
+    } finally {
+      spy.mockRestore();
+    }
     expect(r).toEqual({ created: 1, failed: 1 });
     const [good] = await db
       .select()
