@@ -297,4 +297,32 @@ describe("Shipment file routes", () => {
     expect(missing.statusCode).toBe(404);
     expect(missing.json().error).toBe("NOT_FOUND");
   });
+
+  it("searches link candidates, caps the limit and rejects the primary type", async () => {
+    const created = await createSeller();
+    const fileId = created.json().file.id as string;
+
+    const ok = await app.inject({
+      method: "GET",
+      url: `/api/files/${fileId}/link-candidates?type=BOOKING&limit=500`,
+    });
+    expect(ok.statusCode).toBe(200);
+    const body = ok.json() as {
+      items: { id: string; alreadyLinked: boolean }[];
+    };
+    expect(Array.isArray(body.items)).toBe(true);
+    expect(body.items.length).toBeLessThanOrEqual(50);
+
+    const primary = await app.inject({
+      method: "GET",
+      url: `/api/files/${fileId}/link-candidates?type=PRIMARY_SHIPMENT`,
+    });
+    expect(primary.statusCode).toBe(400);
+
+    const missing = await app.inject({
+      method: "GET",
+      url: "/api/files/test_missing_file/link-candidates?type=BOOKING",
+    });
+    expect(missing.statusCode).toBe(404);
+  });
 });

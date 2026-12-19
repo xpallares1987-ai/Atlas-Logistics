@@ -31,6 +31,7 @@ export const FILE_ERROR_CODES = [
   "PURCHASE_INCOTERM_TRADER_ONLY",
   "SERVICE_SCOPE_PROVIDER_ONLY",
   "SEGMENT_NOT_SCOPABLE",
+  "LINK_TYPE_OPERATOR_ONLY",
   "ACTING_FOR_REQUIRED",
   "FILE_CANCELLED",
   "OVERRIDE_REASON_REQUIRED",
@@ -176,6 +177,27 @@ export const AddLinkBodySchema = z
     }
   });
 export type AddLinkBody = z.infer<typeof AddLinkBodySchema>;
+
+// ==== 3b. LINK CANDIDATES QUERY ====
+
+/** Link roles a candidates search accepts: every role but the primary shipment. */
+export const LINK_CANDIDATE_TYPES = FILE_LINK_ROLES.filter(
+  (r) => r !== "PRIMARY_SHIPMENT",
+) as [
+  Exclude<(typeof FILE_LINK_ROLES)[number], "PRIMARY_SHIPMENT">,
+  ...Exclude<(typeof FILE_LINK_ROLES)[number], "PRIMARY_SHIPMENT">[],
+];
+
+/**
+ * Query of `GET /api/files/:id/link-candidates`. The schema accepts any
+ * positive `limit`; the service caps it at 50 (ruling 4).
+ */
+export const LinkCandidatesQuerySchema = z.object({
+  type: z.enum(LINK_CANDIDATE_TYPES),
+  q: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).default(20),
+});
+export type LinkCandidatesQuery = z.infer<typeof LinkCandidatesQuerySchema>;
 
 // ==== 4. MILESTONE BODIES ====
 

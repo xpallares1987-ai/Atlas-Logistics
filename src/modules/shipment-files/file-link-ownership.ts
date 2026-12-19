@@ -1,20 +1,27 @@
 /**
  * @file file-link-ownership.ts
- * @description Tenant ownership check for every record a shipment file can
- * link to (spec 6.7: all file routes are tenant-scoped). A target owned by
- * another company, or one whose owner cannot be established, is NOT_FOUND.
+ * @description Tenant ownership rules for every record a shipment file can
+ * link to (spec 6.6, 6.7). One predicate descriptor per target type, shared by
+ * the link check (`assertLinkTargetsOwned`) and the candidates search, so the
+ * two cannot drift. A target owned by another company, or one whose owner
+ * cannot be established, is NOT_FOUND on a link and absent from a search.
  * @module @atlas/modules/shipment-files/file-link-ownership
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.6
  */
-import { eq } from "drizzle-orm";
+import { and, eq, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import {
+  airwayBills,
   bookings,
   commercialContracts,
   customsClearances,
+  fileLinks,
   purchaseOrders,
   roadConsignments,
   shipments,
 } from "../../db/schema/index.js";
+import type { FileLinkRole } from "../../scm/engines/shipment-file.vocabulary.js";
 import type { DbTx } from "./file-backfill.service.js";
 import type { FileRow } from "./file-milestones.service.js";
 import {
@@ -23,16 +30,181 @@ import {
   type FileCaller,
 } from "./shipment-files.schemas.js";
 
+// ==== 1. PREDICATE DESCRIPTORS ====
+
+/** Both shipment roles share the shipment predicate. */
+export type LinkTargetType =
+  Exclude<FileLinkRole, "PRIMARY_SHIPMENT" | "HOUSE_SHIPMENT"> | "SHIPMENT";
+
+/**
+ * Describes one linkable table: where to read it, which columns identify and
+ * display it, and the ownership filter. `where` is undefined only for the
+ * operator-only AWB type (no owner column).
+ */
+export interface LinkTargetQuery {
+  table: SQLiteTable;
+  idColumn: AnyColumn;
+  /** Display number (spec 6.6 table). */
+  label: SQL<string>;
+  /** One short line: route or status. */
+  sublabel: SQL<string | null>;
+  createdAtColumn: AnyColumn;
+  /** The `file_links` column that references this table. */
+  linkColumn: AnyColumn;
+  /** Ownership filter for the file's company; undefined = no filter. */
+  where: SQL | undefined;
+}
+
+const SEP = " -> ";
+
+/** `a -> b` when both ends are known, else the fallback. */
+function route(
+  a: AnyColumn,
+  b: AnyColumn,
+  fallback: AnyColumn,
+): SQL<string | null> {
+  return sql<
+    string | null
+  >`CASE WHEN ${a} IS NOT NULL AND ${b} IS NOT NULL THEN ${a} || ${SEP} || ${b} ELSE ${fallback} END`;
+}
+
+/**
+ * Builds the descriptor for a target type.
+ * - shipment: `company_id`; booking: `customer_id`; PO: buyer or supplier;
+ * - customs clearance: importer company; contract: seller or buyer company;
+ * - road consignment: through its shipment (an unlinked consignment is denied);
+ * - airway bill: no owner column, so only a super admin gets a descriptor.
+ * @param type - Target type.
+ * @param fileCompanyId - Company of the file (every caller is scoped to it).
+ * @param isSuperAdmin - Read by the AWB type only.
+ * @returns The descriptor, or null when the type is denied to the caller.
+ */
+export function linkTargetPredicate(
+  type: LinkTargetType,
+  fileCompanyId: string,
+  isSuperAdmin: boolean,
+): LinkTargetQuery | null {
+  const company = fileCompanyId;
+  switch (type) {
+    case "SHIPMENT":
+      return {
+        table: shipments,
+        idColumn: shipments.id,
+        label: sql<string>`coalesce(${shipments.trackingNumber}, ${shipments.id})`,
+        sublabel: route(
+          shipments.origin,
+          shipments.destination,
+          shipments.status,
+        ),
+        createdAtColumn: shipments.createdAt,
+        linkColumn: fileLinks.shipmentId,
+        where: eq(shipments.companyId, company),
+      };
+    case "BOOKING":
+      return {
+        table: bookings,
+        idColumn: bookings.id,
+        label: sql<string>`coalesce(${bookings.referenceNumber}, ${bookings.id})`,
+        sublabel: route(bookings.origin, bookings.destination, bookings.status),
+        createdAtColumn: bookings.createdAt,
+        linkColumn: fileLinks.bookingId,
+        where: eq(bookings.customerId, company),
+      };
+    case "PURCHASE_ORDER":
+      return {
+        table: purchaseOrders,
+        idColumn: purchaseOrders.id,
+        label: sql<string>`${purchaseOrders.poNumber}`,
+        sublabel: sql<string | null>`${purchaseOrders.status}`,
+        createdAtColumn: purchaseOrders.createdAt,
+        linkColumn: fileLinks.purchaseOrderId,
+        where: or(
+          eq(purchaseOrders.buyerId, company),
+          eq(purchaseOrders.supplierId, company),
+        ),
+      };
+    case "CUSTOMS_CLEARANCE":
+      return {
+        table: customsClearances,
+        idColumn: customsClearances.id,
+        label: sql<string>`${customsClearances.clearanceNumber}`,
+        sublabel: sql<string | null>`${customsClearances.procedureType}`,
+        createdAtColumn: customsClearances.createdAt,
+        linkColumn: fileLinks.customsClearanceId,
+        where: eq(customsClearances.importerCompanyId, company),
+      };
+    case "COMMERCIAL_CONTRACT":
+      return {
+        table: commercialContracts,
+        idColumn: commercialContracts.id,
+        label: sql<string>`${commercialContracts.contractNumber}`,
+        sublabel: sql<string | null>`${commercialContracts.title}`,
+        createdAtColumn: commercialContracts.createdAt,
+        linkColumn: fileLinks.commercialContractId,
+        where: or(
+          eq(commercialContracts.sellerCompanyId, company),
+          eq(commercialContracts.buyerCompanyId, company),
+        ),
+      };
+    case "ROAD_CONSIGNMENT":
+      return {
+        table: roadConsignments,
+        idColumn: roadConsignments.id,
+        label: sql<string>`${roadConsignments.consignmentNumber}`,
+        sublabel: route(
+          roadConsignments.originCity,
+          roadConsignments.destinationCity,
+          roadConsignments.status,
+        ),
+        createdAtColumn: roadConsignments.createdAt,
+        linkColumn: fileLinks.roadConsignmentId,
+        // Through the shipment: a consignment without one is never owned.
+        where: sql`EXISTS (SELECT 1 FROM ${shipments} WHERE ${shipments.id} = ${roadConsignments.shipmentId} AND ${shipments.companyId} = ${company})`,
+      };
+    case "AIRWAY_BILL":
+      if (!isSuperAdmin) return null;
+      return {
+        table: airwayBills,
+        idColumn: airwayBills.id,
+        label: sql<string>`${airwayBills.awbNumber}`,
+        sublabel: route(
+          airwayBills.originAirport,
+          airwayBills.destinationAirport,
+          airwayBills.status,
+        ),
+        createdAtColumn: airwayBills.createdAt,
+        linkColumn: fileLinks.airwayBillId,
+        where: undefined,
+      };
+  }
+}
+
+// ==== 2. LINK CHECK ====
+
 function deny(): never {
   throw new FileDomainError("NOT_FOUND", 404);
 }
 
+/** Asserts one target id is owned; NOT_FOUND when missing, foreign or denied. */
+async function assertOwned(
+  tx: DbTx,
+  type: LinkTargetType,
+  id: string,
+  file: FileRow,
+  caller: FileCaller,
+): Promise<void> {
+  const target = linkTargetPredicate(type, file.companyId, caller.isSuperAdmin);
+  if (!target) deny();
+  const [row] = await tx
+    .select({ id: sql<string>`${target.idColumn}` })
+    .from(target.table)
+    .where(and(eq(target.idColumn, id), target.where));
+  if (!row) deny();
+}
+
 /**
- * Asserts that each target set on the link body belongs to the file's company.
- * - shipment: `company_id`; booking: `customer_id`; PO: buyer or supplier;
- * - customs clearance: importer company; contract: seller or buyer company;
- * - road consignment: through its shipment (an unlinked consignment is denied);
- * - airway bill: the table has no owner column, so only a super admin may link it.
+ * Asserts that each target set on the link body belongs to the file's company
+ * (same predicates as the candidates search).
  * @throws FileDomainError NOT_FOUND (404) on any mismatch.
  */
 export async function assertLinkTargetsOwned(
@@ -41,56 +213,16 @@ export async function assertLinkTargetsOwned(
   body: AddLinkBody,
   caller: FileCaller,
 ): Promise<void> {
-  const company = file.companyId;
-
-  if (body.shipmentId) {
-    const [row] = await tx
-      .select({ owner: shipments.companyId })
-      .from(shipments)
-      .where(eq(shipments.id, body.shipmentId));
-    if (!row || row.owner !== company) deny();
+  const checks: [LinkTargetType, string | undefined][] = [
+    ["SHIPMENT", body.shipmentId],
+    ["BOOKING", body.bookingId],
+    ["PURCHASE_ORDER", body.purchaseOrderId],
+    ["CUSTOMS_CLEARANCE", body.customsClearanceId],
+    ["COMMERCIAL_CONTRACT", body.commercialContractId],
+    ["ROAD_CONSIGNMENT", body.roadConsignmentId],
+    ["AIRWAY_BILL", body.airwayBillId],
+  ];
+  for (const [type, id] of checks) {
+    if (id) await assertOwned(tx, type, id, file, caller);
   }
-  if (body.bookingId) {
-    const [row] = await tx
-      .select({ owner: bookings.customerId })
-      .from(bookings)
-      .where(eq(bookings.id, body.bookingId));
-    if (!row || row.owner !== company) deny();
-  }
-  if (body.purchaseOrderId) {
-    const [row] = await tx
-      .select({
-        buyer: purchaseOrders.buyerId,
-        supplier: purchaseOrders.supplierId,
-      })
-      .from(purchaseOrders)
-      .where(eq(purchaseOrders.id, body.purchaseOrderId));
-    if (!row || (row.buyer !== company && row.supplier !== company)) deny();
-  }
-  if (body.customsClearanceId) {
-    const [row] = await tx
-      .select({ owner: customsClearances.importerCompanyId })
-      .from(customsClearances)
-      .where(eq(customsClearances.id, body.customsClearanceId));
-    if (!row || row.owner !== company) deny();
-  }
-  if (body.commercialContractId) {
-    const [row] = await tx
-      .select({
-        seller: commercialContracts.sellerCompanyId,
-        buyer: commercialContracts.buyerCompanyId,
-      })
-      .from(commercialContracts)
-      .where(eq(commercialContracts.id, body.commercialContractId));
-    if (!row || (row.seller !== company && row.buyer !== company)) deny();
-  }
-  if (body.roadConsignmentId) {
-    const [row] = await tx
-      .select({ owner: shipments.companyId })
-      .from(roadConsignments)
-      .innerJoin(shipments, eq(shipments.id, roadConsignments.shipmentId))
-      .where(eq(roadConsignments.id, body.roadConsignmentId));
-    if (!row || row.owner !== company) deny();
-  }
-  if (body.airwayBillId && !caller.isSuperAdmin) deny();
 }
