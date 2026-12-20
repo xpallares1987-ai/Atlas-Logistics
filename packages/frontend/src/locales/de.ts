@@ -112,6 +112,30 @@ export default {
           "Für die Änderung, wer diese Phase organisiert, ist ein Grund erforderlich.",
       },
     },
+    party: {
+      supplier: "Lieferant",
+      trader: "Sie",
+      customer: "Kunde",
+      conflict: "Konflikt",
+      unknown: "Nicht zugewiesen",
+      conflictHint:
+        "Konflikt: Der Einkaufsvertrag weist diese Phase dem Lieferanten zu, der Verkaufsvertrag dagegen dem Kunden.",
+    },
+    trader: {
+      buy: "Einkauf",
+      sell: "Verkauf",
+      yourRisk: "Ihr Risiko",
+      saleIncoterm: "Verkaufs-Incoterm (Sie → Kunde)",
+      purchaseIncoterm: "Einkaufs-Incoterm (Lieferant → Sie)",
+      sellerPremises: "Benannter Ort ist das Gelände des Verkäufers",
+      missingPurchaseIncoterm:
+        "Diese Trader-Akte hat keinen Einkaufs-Incoterm, daher können die meisten Phasen nicht zugeordnet werden. Legen Sie den Einkaufs-Incoterm fest, um fortzufahren.",
+      setPurchaseIncoterm: "Einkaufs-Incoterm festlegen",
+      errors: {
+        PURCHASE_INCOTERM_TRADER_ONLY:
+          "Felder des Einkaufs-Incoterms sind nur bei Trader-Akten erlaubt.",
+      },
+    },
     ownership: {
       own: "Ihr Bereich",
       counterparty: "Gegenpartei",

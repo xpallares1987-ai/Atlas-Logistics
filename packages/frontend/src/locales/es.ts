@@ -149,6 +149,30 @@ export default {
           "Se requiere un motivo para cambiar quién organiza esta fase.",
       },
     },
+    party: {
+      supplier: "Proveedor",
+      trader: "Usted",
+      customer: "Cliente",
+      conflict: "Conflicto",
+      unknown: "Sin asignar",
+      conflictHint:
+        "Conflicto: el contrato de compra asigna esta fase al proveedor, mientras que el contrato de venta la asigna al cliente.",
+    },
+    trader: {
+      buy: "Compra",
+      sell: "Venta",
+      yourRisk: "Su riesgo",
+      saleIncoterm: "Incoterm de venta (usted → cliente)",
+      purchaseIncoterm: "Incoterm de compra (proveedor → usted)",
+      sellerPremises: "El lugar designado son las instalaciones del vendedor",
+      missingPurchaseIncoterm:
+        "Este expediente de trader no tiene Incoterm de compra, por lo que la mayoría de las fases no se pueden asignar. Defina el Incoterm de compra para continuar.",
+      setPurchaseIncoterm: "Definir Incoterm de compra",
+      errors: {
+        PURCHASE_INCOTERM_TRADER_ONLY:
+          "Los campos del Incoterm de compra solo se permiten en expedientes de trader.",
+      },
+    },
     ownership: {
       own: "Tuyo",
       counterparty: "Contraparte",

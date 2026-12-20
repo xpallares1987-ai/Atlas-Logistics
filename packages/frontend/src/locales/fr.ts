@@ -111,6 +111,30 @@ export default {
           "Un motif est requis pour changer qui organise cette phase.",
       },
     },
+    party: {
+      supplier: "Fournisseur",
+      trader: "Vous",
+      customer: "Client",
+      conflict: "Conflit",
+      unknown: "Non attribué",
+      conflictHint:
+        "Conflit : le contrat d'achat attribue cette phase au fournisseur, tandis que le contrat de vente l'attribue au client.",
+    },
+    trader: {
+      buy: "Achat",
+      sell: "Vente",
+      yourRisk: "Votre risque",
+      saleIncoterm: "Incoterm de vente (vous → client)",
+      purchaseIncoterm: "Incoterm d'achat (fournisseur → vous)",
+      sellerPremises: "Le lieu désigné est les locaux du vendeur",
+      missingPurchaseIncoterm:
+        "Ce dossier de trader n'a pas d'Incoterm d'achat, la plupart des phases ne peuvent donc pas être attribuées. Définissez l'Incoterm d'achat pour continuer.",
+      setPurchaseIncoterm: "Définir l'Incoterm d'achat",
+      errors: {
+        PURCHASE_INCOTERM_TRADER_ONLY:
+          "Les champs de l'Incoterm d'achat ne sont autorisés que sur les dossiers de trader.",
+      },
+    },
     ownership: {
       own: "Le vôtre",
       counterparty: "Contrepartie",

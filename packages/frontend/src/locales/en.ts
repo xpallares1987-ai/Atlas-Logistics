@@ -145,6 +145,30 @@ export default {
           "A reason is required to change who arranges this phase.",
       },
     },
+    party: {
+      supplier: "Supplier",
+      trader: "You",
+      customer: "Customer",
+      conflict: "Conflict",
+      unknown: "Unassigned",
+      conflictHint:
+        "Conflict: the purchase contract gives this phase to the supplier, while the sale contract gives it to the customer.",
+    },
+    trader: {
+      buy: "Buy",
+      sell: "Sell",
+      yourRisk: "Your risk",
+      saleIncoterm: "Sale Incoterm (you → customer)",
+      purchaseIncoterm: "Purchase Incoterm (supplier → you)",
+      sellerPremises: "Named place is the seller's premises",
+      missingPurchaseIncoterm:
+        "This trader file has no purchase Incoterm, so most phases cannot be assigned. Set the purchase Incoterm to continue.",
+      setPurchaseIncoterm: "Set purchase Incoterm",
+      errors: {
+        PURCHASE_INCOTERM_TRADER_ONLY:
+          "Purchase Incoterm fields are only allowed on trader files.",
+      },
+    },
     ownership: {
       own: "Yours",
       counterparty: "Counterparty",

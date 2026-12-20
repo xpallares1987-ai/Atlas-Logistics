@@ -32,3 +32,4 @@ export {
   showScopeToggle,
   scopeNotePrincipal,
 } from "./scope";
+export { formatTraderContracts, type TraderContractLabels } from "./trader";
