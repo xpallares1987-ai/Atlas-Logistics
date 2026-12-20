@@ -7,8 +7,8 @@
  * @module @atlas/tests/shipment-files-seed
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
-import { afterAll, describe, expect, it } from "vitest";
-import { and, eq, ne, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import {
   shipmentFiles,
@@ -86,12 +86,31 @@ async function counts() {
 const NO_BACKFILL = { backfill: false } as const;
 
 let snapshot: typeof fileMilestones.$inferSelect | undefined;
+/** Correction ids of the demo file that existed before this suite ran. */
+let preexistingCorrectionIds: string[] = [];
+
+beforeAll(async () => {
+  const rows = await db
+    .select({ id: fileMilestoneCorrections.id })
+    .from(fileMilestoneCorrections)
+    .where(eq(fileMilestoneCorrections.fileId, "file_demo_01"));
+  preexistingCorrectionIds = rows.map((r) => r.id);
+});
 
 afterAll(async () => {
-  // Scoped: only the rows this suite's own caller wrote.
-  await db
-    .delete(fileMilestoneCorrections)
-    .where(eq(fileMilestoneCorrections.userId, "test_seed_user"));
+  // Scoped: only correction rows of the demo file that this suite created
+  // (user or system writes), never the ones that existed before.
+  const after = await db
+    .select({ id: fileMilestoneCorrections.id })
+    .from(fileMilestoneCorrections)
+    .where(eq(fileMilestoneCorrections.fileId, "file_demo_01"));
+  const known = new Set(preexistingCorrectionIds);
+  const created = after.map((r) => r.id).filter((id) => !known.has(id));
+  if (created.length > 0) {
+    await db
+      .delete(fileMilestoneCorrections)
+      .where(inArray(fileMilestoneCorrections.id, created));
+  }
   if (snapshot) {
     const { id, ...rest } = snapshot;
     await db.update(fileMilestones).set(rest).where(eq(fileMilestones.id, id));

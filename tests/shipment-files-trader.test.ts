@@ -153,6 +153,33 @@ describe("trader shipment files", () => {
     );
   });
 
+  it("refuses a purchase named place or premises flag on a non-TRADER file", async () => {
+    for (const extra of [
+      { purchaseIncotermNamedPlace: "Ningbo" },
+      { purchaseNamedPlaceIsSellerPremises: true },
+      { purchaseNamedPlaceIsSellerPremises: false },
+    ] satisfies Partial<CreateFileBody>[]) {
+      await expectDomainError(
+        createFile(caller, { role: "SELLER", incotermRule: "FOB", ...extra }),
+        "PURCHASE_INCOTERM_TRADER_ONLY",
+        422,
+      );
+    }
+    const agg = await make({ role: "BUYER", incotermRule: "FOB" });
+    await expectDomainError(
+      patchFile(caller, agg.file.id, { purchaseIncotermNamedPlace: "Ningbo" }),
+      "PURCHASE_INCOTERM_TRADER_ONLY",
+      422,
+    );
+    await expectDomainError(
+      patchFile(caller, agg.file.id, {
+        purchaseNamedPlaceIsSellerPremises: false,
+      }),
+      "PURCHASE_INCOTERM_TRADER_ONLY",
+      422,
+    );
+  });
+
   it("accepts explicit null purchase fields on a seller file", async () => {
     const agg = await make({
       role: "SELLER",

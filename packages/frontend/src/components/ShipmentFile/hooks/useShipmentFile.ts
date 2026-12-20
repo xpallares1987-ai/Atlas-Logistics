@@ -67,6 +67,9 @@ export function useLinkCandidates(
   return useApiQuery<{ items: LinkCandidate[] }>(
     ["/api/files", fileId, "link-candidates", type, q.trim()],
     `/files/${encodeURIComponent(fileId)}/link-candidates?${params.toString()}`,
+    // The API error carries no status: never retry, so a 4xx (e.g. the AWB
+    // 403) shows immediately instead of after the default retries.
+    { retry: false },
   );
 }
 

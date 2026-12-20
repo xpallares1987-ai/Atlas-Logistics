@@ -87,20 +87,21 @@ Phase 2 extends this decision; it does not change the direction. The root, the 1
 - The service answers `422 PURCHASE_INCOTERM_TRADER_ONLY` for non-null purchase values on a non-trader file, so the CHECK is never what rejects a request. Explicit nulls are accepted. Switching away from TRADER nulls all four columns.
 - The migration is the folder `drizzle/20261219174752_shipment_file_phase_2/`.
 
-### A3. Provider scope table
-- A forwarder or customs broker (`actingFor` set) performs services in phases that the other party organises. The contracted scope is a per-segment flag (`in_service_scope`), changed with the segment PATCH (`inServiceScope`).
+### A3. Provider service scope
+- A forwarder or customs broker (`actingFor` set) performs services in phases that the other party organises. The contracted scope is a per-segment flag, `in_service_scope`: the existing phase-1 column on `file_phase_segments` (no new table), changed with the segment PATCH (`inServiceScope`).
 - Provider ownership: `COMMERCIAL_ORDER` and `PRODUCTION` are always `OUT_OF_SCOPE` (`NON_SCOPE_SEGMENTS`); a null effective `arranges` gives null; an in-scope segment is `PROVIDER_SCOPE`; otherwise `OUT_OF_SCOPE`. A manual scope counts even when `actingFor` is null.
 - `422 SERVICE_SCOPE_PROVIDER_ONLY` is returned for a SELLER, BUYER or TRADER file; `422 SEGMENT_NOT_SCOPABLE` for `COMMERCIAL_ORDER` and `PRODUCTION`. A role or principal change resets the extra scope.
 
 ### A4. Corrections history
-- New append-only table `file_milestone_corrections`: field (planned or actual), previous and new value, previous and new source and trust rank, reason, user and time. `writeMilestone` writes the row in the same transaction as the update. A first report writes no row, and a refused write leaves none.
+- New append-only table `file_milestone_corrections`: field (planned or actual), previous and new value, previous and new source and trust rank, reason, user and time.
+- **PLANNED semantics.** Source and trust rank describe the actual date only, so a PLANNED row stores null `previous_source`, `previous_trust_rank`, `new_source` and `new_trust_rank`; ACTUAL rows fill them. The caller's reason, when one is sent with the PATCH, is kept on both rows. `new_source` and `new_trust_rank` were NOT NULL in the phase 2 migration; the follow-up migration `drizzle/20261220185428_shipment_file_corrections_nullable_new/` rebuilds the table with both nullable (data, index and foreign keys kept). The phase 2 migration is not edited, because the runner tracks applied migrations by name. `writeMilestone` writes the row in the same transaction as the update. A first report writes no row, and a refused write leaves none.
 - **`user_id` has no foreign key (ruling).** The seed caller and the test auth mocks are not rows of `users`, and the id must survive user deletion. An FK would break seeds. `FileCaller.isSystem` marks system writes, which store a null user. The API labels the row with `userEmail` from a left join, null for system writes or deleted users.
 - `GET /api/files/:id/milestones/:milestoneId/history` returns `{ corrections, estimates }` merged newest first. It uses `loadFileForCaller`, so a cancelled file is still readable.
 
 ### A5. Shared link predicates
 - `file-link-ownership.ts` exposes `linkTargetPredicate` per link target type. The link check and the new `GET /api/files/:id/link-candidates` search both use it, so every candidate returned can be linked. Search text is matched literally (`LIKE` with escaped `%`, `_`).
-- AWB candidates and links stay operator-only: `403 LINK_TYPE_OPERATOR_ONLY`.
-- `attachLinkLabels` adds a `label` (the record number, using the same label expression as the candidates search) to each link in the file aggregate. It runs one `inArray` query per target type and returns a null label when the record is gone.
+- AWB candidates and links stay operator-only: a tenant caller gets `403 LINK_TYPE_OPERATOR_ONLY` on both the candidates search and adding an AWB link (a super admin is unchanged; a missing AWB is still `404`).
+- `attachLinkLabels` adds a `label` (the record number, using the same label expression as the candidates search) to each link in the file aggregate. It runs one `inArray` query per target type with the same ownership filter as the link check (the file's company and the real caller), and returns a null label when the record is gone, was reassigned to another company, or is an AWB seen by a tenant.
 
 ### A6. Events and error codes
 - New event `file.incoterms_changed`, payload `{ previous: { sale, purchase }, next: { sale, purchase } }`. It is not emitted when a PATCH resends identical values.
