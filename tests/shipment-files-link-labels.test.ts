@@ -9,16 +9,24 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db/index.js";
-import { bookings, shipments } from "../src/db/schema/index.js";
+import {
+  airwayBills,
+  bookings,
+  companies,
+  shipments,
+} from "../src/db/schema/index.js";
 import { deleteTestShipmentFiles } from "./helpers/shipment-file-cleanup.js";
 import {
   addLink,
   createFile,
   getFile,
 } from "../src/modules/shipment-files/shipment-files.service.js";
-import type { FileCaller } from "../src/modules/shipment-files/shipment-files.schemas.js";
+import {
+  FileDomainError,
+  type FileCaller,
+} from "../src/modules/shipment-files/shipment-files.schemas.js";
 
 // ==== 1. FIXTURES ====
 
@@ -29,6 +37,10 @@ const caller: FileCaller = {
   role: "OPERATOR",
   isSuperAdmin: false,
 };
+const superCaller: FileCaller = { ...caller, isSuperAdmin: true };
+const otherCompany = `test_sfll_co_${sfx}`;
+const awbId = `test_sfll_awb_${sfx}`;
+const awbNumber = `SFLL-AWB-${sfx}`;
 const shipWithNumber = `test_sfll_ship_a_${sfx}`;
 const shipNoNumber = `test_sfll_ship_b_${sfx}`;
 const bookingId = `test_sfll_bkg_${sfx}`;
@@ -41,6 +53,9 @@ let fileId = "";
 
 describe("file aggregate link labels", () => {
   beforeAll(async () => {
+    await db
+      .insert(companies)
+      .values({ id: otherCompany, name: `Test SFLL Co ${sfx}` });
     await db.insert(shipments).values([
       {
         id: shipWithNumber,
@@ -80,6 +95,8 @@ describe("file aggregate link labels", () => {
     await db
       .delete(shipments)
       .where(inArray(shipments.id, [shipWithNumber, shipNoNumber]));
+    await db.delete(airwayBills).where(eq(airwayBills.id, awbId));
+    await db.delete(companies).where(eq(companies.id, otherCompany));
   });
 
   it("labels a linked shipment with its tracking number", async () => {
@@ -103,5 +120,72 @@ describe("file aggregate link labels", () => {
   it("gives every link a string label", async () => {
     const agg = await getFile(caller, fileId);
     expect(agg.links.every((l) => typeof l.label === "string")).toBe(true);
+  });
+  it("returns a null label once the target belongs to another company", async () => {
+    const own = await createFile(caller, {
+      role: "SELLER",
+      incotermRule: "FOB",
+      title: "test_sfll_reassign",
+    });
+    fileIds.push(own.file.id);
+    await addLink(caller, own.file.id, {
+      linkRole: "BOOKING",
+      bookingId,
+    });
+    const before = await getFile(caller, own.file.id);
+    expect(before.links[0]?.label).toBe(referenceNumber);
+    await db
+      .update(bookings)
+      .set({ customerId: otherCompany })
+      .where(eq(bookings.id, bookingId));
+    try {
+      const after = await getFile(caller, own.file.id);
+      expect(after.links[0]?.label).toBeNull();
+    } finally {
+      await db
+        .update(bookings)
+        .set({ customerId: "c-1" })
+        .where(eq(bookings.id, bookingId));
+    }
+  });
+
+  describe("air waybills", () => {
+    let awbFileId = "";
+
+    beforeAll(async () => {
+      await db.insert(airwayBills).values({ id: awbId, awbNumber });
+      const agg = await createFile(caller, {
+        role: "SELLER",
+        incotermRule: "FOB",
+        title: "test_sfll_awb",
+      });
+      awbFileId = agg.file.id;
+      fileIds.push(awbFileId);
+      await addLink(superCaller, awbFileId, {
+        linkRole: "AIRWAY_BILL",
+        airwayBillId: awbId,
+      });
+    });
+
+    it("shows the AWB number to a super admin only", async () => {
+      const asAdmin = await getFile(superCaller, awbFileId);
+      expect(asAdmin.links[0]?.label).toBe(awbNumber);
+      const asTenant = await getFile(caller, awbFileId);
+      expect(asTenant.links).toHaveLength(1);
+      expect(asTenant.links[0]?.label).toBeNull();
+    });
+
+    it("refuses a tenant AWB link with 403 LINK_TYPE_OPERATOR_ONLY", async () => {
+      const err = await addLink(caller, awbFileId, {
+        linkRole: "AIRWAY_BILL",
+        airwayBillId: awbId,
+      }).then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(err).toBeInstanceOf(FileDomainError);
+      expect((err as FileDomainError).code).toBe("LINK_TYPE_OPERATOR_ONLY");
+      expect((err as FileDomainError).status).toBe(403);
+    });
   });
 });

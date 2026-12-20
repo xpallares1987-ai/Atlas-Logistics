@@ -578,10 +578,18 @@ describe("shipment file services", () => {
       expect(ok.links.map((l) => l.bookingId)).toEqual([bkOwn]);
     });
 
-    it("fails closed for an airway bill, which has no owner column", async () => {
+    it("fails closed for an airway bill, which has no owner column (403 for a tenant, 404 for a super admin on a missing one)", async () => {
       const agg = await make({ role: "SELLER", incotermRule: "FOB" });
       await expectDomainError(
         addLink(callerA, agg.file.id, {
+          linkRole: "AIRWAY_BILL",
+          airwayBillId: "test_sfs_awb_missing",
+        }),
+        "LINK_TYPE_OPERATOR_ONLY",
+        403,
+      );
+      await expectDomainError(
+        addLink({ ...callerA, isSuperAdmin: true }, agg.file.id, {
           linkRole: "AIRWAY_BILL",
           airwayBillId: "test_sfs_awb_missing",
         }),

@@ -213,15 +213,22 @@ function linkTarget(
 
 /**
  * Adds `label` (the same display number the candidates search shows) to each
- * link. One query per target type present, never one per link. Ownership is
- * not re-checked: the links already belong to the file.
+ * link. One query per target type present, never one per link. The same
+ * ownership filter as the link check applies (file company + real caller), so
+ * a record reassigned to another company, or an AWB for a tenant caller, gets
+ * no label.
  * @param tx - Database handle.
  * @param links - The file's link rows.
- * @returns The links in the same order; `label` is null when the record is gone.
+ * @param fileCompanyId - Company of the file.
+ * @param isSuperAdmin - Whether the caller is a super admin (AWB labels).
+ * @returns The links in the same order; `label` is null when the record is
+ * gone or not visible to the caller.
  */
 export async function attachLinkLabels(
   tx: DbTx,
   links: LinkRow[],
+  fileCompanyId: string,
+  isSuperAdmin: boolean,
 ): Promise<LabeledLink[]> {
   const idsByType = new Map<LinkTargetType, Set<string>>();
   for (const link of links) {
@@ -233,13 +240,12 @@ export async function attachLinkLabels(
   }
   const labels = new Map<string, string | null>();
   for (const [type, ids] of idsByType) {
-    // isSuperAdmin = true only to obtain the AWB descriptor; no `where` is applied.
-    const target = linkTargetPredicate(type, "", true);
+    const target = linkTargetPredicate(type, fileCompanyId, isSuperAdmin);
     if (!target) continue;
     const rows = await tx
       .select({ id: sql<string>`${target.idColumn}`, label: target.label })
       .from(target.table)
-      .where(inArray(target.idColumn, [...ids]));
+      .where(and(inArray(target.idColumn, [...ids]), target.where));
     for (const row of rows) labels.set(`${type}:${row.id}`, row.label);
   }
   return links.map((link) => {
@@ -268,7 +274,9 @@ async function assertOwned(
   caller: FileCaller,
 ): Promise<void> {
   const target = linkTargetPredicate(type, file.companyId, caller.isSuperAdmin);
-  if (!target) deny();
+  // Only the AWB type has no descriptor for a tenant: say so, like the
+  // candidates search (ADR 0091 A5).
+  if (!target) throw new FileDomainError("LINK_TYPE_OPERATOR_ONLY", 403);
   const [row] = await tx
     .select({ id: sql<string>`${target.idColumn}` })
     .from(target.table)
@@ -279,7 +287,7 @@ async function assertOwned(
 /**
  * Asserts that each target set on the link body belongs to the file's company
  * (same predicates as the candidates search).
- * @throws FileDomainError NOT_FOUND (404) on any mismatch.
+ * @throws FileDomainError NOT_FOUND (404) on any mismatch; LINK_TYPE_OPERATOR_ONLY (403) for an AWB and a tenant caller.
  */
 export async function assertLinkTargetsOwned(
   tx: DbTx,

@@ -209,7 +209,11 @@ async function assertAddressesExist(
   }
 }
 
-async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
+async function loadAggregate(
+  tx: DbTx,
+  fileId: string,
+  caller: FileCaller,
+): Promise<FileAggregate> {
   const [file] = await tx
     .select()
     .from(shipmentFiles)
@@ -292,7 +296,12 @@ async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
     file,
     segments: segmentViews,
     milestones,
-    links: await attachLinkLabels(tx, links),
+    links: await attachLinkLabels(
+      tx,
+      links,
+      file.companyId,
+      caller.isSuperAdmin,
+    ),
     riskTransferPoint: riskTransferPoint(file.incotermRule, opts),
     purchaseRiskTransferPoint: isTrader
       ? riskTransferPoint(file.purchaseIncotermRule, purchaseOpts)
@@ -474,7 +483,7 @@ export async function createFile(
       purchaseIncotermRule: file.purchaseIncotermRule,
       purchaseIncotermNamedPlace: file.purchaseIncotermNamedPlace,
     });
-    return loadAggregate(tx, fileId);
+    return loadAggregate(tx, fileId, caller);
   });
 }
 
@@ -484,7 +493,7 @@ export async function getFile(
   id: string,
 ): Promise<FileAggregate> {
   const file = await loadFileForCaller(db, caller, id);
-  return loadAggregate(db, file.id);
+  return loadAggregate(db, file.id, caller);
 }
 
 /**
@@ -684,7 +693,7 @@ export async function patchFile(
       });
     }
     await emitOwnershipChange(tx, caller, updated, before, "file_updated");
-    return loadAggregate(tx, id);
+    return loadAggregate(tx, id, caller);
   });
 }
 
@@ -753,7 +762,7 @@ export async function patchSegment(
       .where(eq(filePhaseSegments.id, segment.id));
     await ensureFileSegments(id, tx);
     await emitOwnershipChange(tx, caller, file, before, `segment_${code}`);
-    return loadAggregate(tx, id);
+    return loadAggregate(tx, id, caller);
   });
 }
 
@@ -799,7 +808,7 @@ export async function addLink(
       await ensureFileSegments(id, tx);
       await emitOwnershipChange(tx, caller, file, before, "primary_linked");
     }
-    return loadAggregate(tx, id);
+    return loadAggregate(tx, id, caller);
   });
 }
 
@@ -828,7 +837,7 @@ export async function removeLink(
       linkId,
       linkRole: link.linkRole,
     });
-    return loadAggregate(tx, id);
+    return loadAggregate(tx, id, caller);
   });
 }
 
@@ -867,6 +876,6 @@ export async function cancelFile(
       .set({ cancelledAt: now, updatedAt: now })
       .where(eq(shipmentFiles.id, id));
     await recomputeFileStatus(tx, caller, id);
-    return loadAggregate(tx, id);
+    return loadAggregate(tx, id, caller);
   });
 }
