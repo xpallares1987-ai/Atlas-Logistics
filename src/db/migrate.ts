@@ -1,3 +1,7 @@
+// NOTE: this runner MUST stay non-transactional. Table-rebuild migrations
+// (DROP TABLE + RENAME) rely on `PRAGMA foreign_keys=OFF` taking effect, and
+// SQLite ignores that pragma inside a transaction; wrapping the loop in one
+// would cascade-delete child rows (pinned by tests/db-reproducibility-and-integrity.test.ts).
 import { existsSync } from "fs";
 import type { Client } from "@libsql/client";
 import { readMigrationFiles } from "drizzle-orm/migrator";

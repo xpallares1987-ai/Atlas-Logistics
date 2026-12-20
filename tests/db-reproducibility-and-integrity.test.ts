@@ -16,10 +16,11 @@ import path from "node:path";
 describe("Database Integrity, DDL Parity & Migration Reproducibility Contract", () => {
   const scratchDbPath = "./data/test-scratch-reproducibility.db";
   const upgradeDbPath = "./data/test-scratch-upgrade.db";
+  const rebuildDbPath = "./data/test-scratch-rebuild.db";
 
   afterAll(async () => {
     // Clean up temporary test databases and WAL files
-    for (const p of [scratchDbPath, upgradeDbPath]) {
+    for (const p of [scratchDbPath, upgradeDbPath, rebuildDbPath]) {
       try {
         if (fs.existsSync(p)) fs.unlinkSync(p);
         if (fs.existsSync(`${p}-wal`)) fs.unlinkSync(`${p}-wal`);
@@ -272,5 +273,111 @@ describe("Database Integrity, DDL Parity & Migration Reproducibility Contract", 
       "SELECT count(*) as c FROM __drizzle_migrations;",
     );
     expect(Number((migCount.rows[0] as any).c)).toBe(migrations.length);
+  }, 45000);
+  it("keeps populated shipment-file children through the phase 2 shipment_files rebuild (ADR 0091)", async () => {
+    if (fs.existsSync(rebuildDbPath)) fs.unlinkSync(rebuildDbPath);
+    const rebuildClient = createClient({ url: `file:${rebuildDbPath}` });
+    await rebuildClient.execute("PRAGMA journal_mode = WAL;");
+    await rebuildClient.execute("PRAGMA foreign_keys = ON;");
+    await rebuildClient.execute("PRAGMA busy_timeout = 5000;");
+    await rebuildClient.execute(`
+      CREATE TABLE IF NOT EXISTS "__drizzle_migrations" (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hash text NOT NULL,
+        created_at numeric,
+        name text,
+        applied_at TEXT
+      );
+    `);
+
+    // 1. Apply every migration before the phase 2 one (local helper: the
+    // production runner has no "stop at" option).
+    const migrations = readMigrationFiles({ migrationsFolder: "./drizzle" });
+    const phase2Index = migrations.findIndex((m) =>
+      m.name.endsWith("_shipment_file_phase_2"),
+    );
+    expect(phase2Index).toBeGreaterThan(0);
+    for (const m of migrations.slice(0, phase2Index)) {
+      for (const rawStmt of m.sql) {
+        const stmt = rawStmt.trim();
+        if (stmt) await rebuildClient.execute(stmt);
+      }
+      await rebuildClient.execute({
+        sql: `INSERT INTO "__drizzle_migrations" ("hash", "created_at", "name", "applied_at") VALUES (?, ?, ?, ?)`,
+        args: [m.hash, m.folderMillis, m.name, new Date().toISOString()],
+      });
+    }
+
+    // 2. A populated file: parents first, then one row in every child table.
+    const t = Math.floor(Date.now() / 1000);
+    const inserts: Array<[string, unknown[]]> = [
+      [
+        `INSERT INTO companies (id, name, created_at) VALUES ('test_rb_co', 'Test Rebuild Co', ?)`,
+        [t],
+      ],
+      [
+        `INSERT INTO purchase_orders (id, buyer_id, supplier_id, po_number, incoterm, expected_cargo_ready_date) VALUES ('test_rb_po', 'test_rb_co', 'test_rb_co', 'PO-RB-1', 'FOB', '2026-12-01')`,
+        [],
+      ],
+      [
+        `INSERT INTO shipment_files (id, company_id, file_number, user_role, primary_mode) VALUES ('test_rb_file', 'test_rb_co', 'FILE-RB-1', 'SELLER', 'SEA')`,
+        [],
+      ],
+      [
+        `INSERT INTO file_phase_segments (id, file_id, segment_code, sequence) VALUES ('test_rb_seg1', 'test_rb_file', 'ORIGIN_LOADING', 1), ('test_rb_seg2', 'test_rb_file', 'MAIN_CARRIAGE', 2)`,
+        [],
+      ],
+      [
+        `INSERT INTO file_milestones (id, file_id, segment_id, scope_type, code, owner_side) VALUES ('test_rb_ms1', 'test_rb_file', 'test_rb_seg1', 'SEGMENT', 'LOADED', 'SELLER'), ('test_rb_ms2', 'test_rb_file', 'test_rb_seg2', 'SEGMENT', 'DEPARTED', 'SELLER')`,
+        [],
+      ],
+      [
+        `INSERT INTO file_milestone_estimates (id, milestone_id, estimated_at, source) VALUES ('test_rb_est1', 'test_rb_ms1', ?, 'MANUAL')`,
+        [t],
+      ],
+      [
+        `INSERT INTO file_links (id, file_id, company_id, link_role, purchase_order_id) VALUES ('test_rb_link1', 'test_rb_file', 'test_rb_co', 'PURCHASE_ORDER', 'test_rb_po')`,
+        [],
+      ],
+    ];
+    for (const [sql, args] of inserts) {
+      await rebuildClient.execute({ sql, args: args as number[] });
+    }
+    const children = [
+      "file_phase_segments",
+      "file_milestones",
+      "file_milestone_estimates",
+      "file_links",
+    ];
+    const countOf = async (table: string) =>
+      Number(
+        (
+          await rebuildClient.execute(
+            `SELECT count(*) AS c FROM ${table} WHERE ${table === "file_milestone_estimates" ? "milestone_id IN (SELECT id FROM file_milestones WHERE file_id = 'test_rb_file')" : "file_id = 'test_rb_file'"}`,
+          )
+        ).rows[0]!.c,
+      );
+    const before: Record<string, number> = {};
+    for (const table of children) before[table] = await countOf(table);
+    expect(before).toEqual({
+      file_phase_segments: 2,
+      file_milestones: 2,
+      file_milestone_estimates: 1,
+      file_links: 1,
+    });
+
+    // 3. Apply the remaining migrations (phase 2 rebuilds shipment_files).
+    await runMigrations(rebuildClient, `file:${rebuildDbPath}`);
+
+    // 4. Children survive the rebuild's DROP TABLE (no ON DELETE CASCADE fired).
+    for (const table of children) {
+      expect(await countOf(table), table).toBe(before[table]);
+    }
+    const fileRes = await rebuildClient.execute(
+      "SELECT id FROM shipment_files WHERE id = 'test_rb_file'",
+    );
+    expect(fileRes.rows.length).toBe(1);
+    const fkRes = await rebuildClient.execute("PRAGMA foreign_key_check;");
+    expect(fkRes.rows.length).toBe(0);
   }, 45000);
 });
