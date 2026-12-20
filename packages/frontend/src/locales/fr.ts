@@ -120,6 +120,47 @@ export default {
       conflictHint:
         "Conflit : le contrat d'achat attribue cette phase au fournisseur, tandis que le contrat de vente l'attribue au client.",
     },
+    links: {
+      title: "Liens",
+      add: "Lier un enregistrement",
+      empty: "Aucun enregistrement lié pour l’instant.",
+      open: "Ouvrir le module",
+      remove: "Retirer",
+      removeLabel: "Retirer le lien {{id}}",
+      confirmRemove: "Retirer ?",
+      confirm: "Confirmer",
+      cancel: "Annuler",
+      removed: "Lien retiré.",
+      added: "Enregistrement lié.",
+      searchTitle: "Lier un enregistrement",
+      type: "Type d’enregistrement",
+      search: "Rechercher par numéro",
+      searchPlaceholder: "Saisissez un numéro…",
+      loading: "Recherche en cours…",
+      none: "Aucun enregistrement correspondant.",
+      alreadyLinked: "déjà lié",
+      close: "Fermer",
+      roles: {
+        PRIMARY_SHIPMENT: "Expédition principale",
+        HOUSE_SHIPMENT: "Expéditions house",
+        PURCHASE_ORDER: "Commandes d’achat",
+        BOOKING: "Réservations",
+        AIRWAY_BILL: "Lettres de transport aérien",
+        ROAD_CONSIGNMENT: "Lettres de voiture routières",
+        CUSTOMS_CLEARANCE: "Dédouanements",
+        COMMERCIAL_CONTRACT: "Contrats",
+      },
+      errors: {
+        LINK_TYPE_OPERATOR_ONLY:
+          "Seul le personnel opérateur peut lier des lettres de transport aérien",
+        SHIPMENT_ALREADY_PRIMARY:
+          "Cette expédition est déjà l’expédition principale d’un autre dossier.",
+        PRIMARY_LINK_REQUIRED:
+          "Le lien de l’expédition principale ne peut pas être retiré.",
+        NOT_FOUND: "Cet enregistrement n’existe plus.",
+        generic: "Impossible de terminer l’action. Veuillez réessayer.",
+      },
+    },
     history: {
       title: "Historique des corrections : {{code}}",
       close: "Fermer",

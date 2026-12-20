@@ -13,6 +13,7 @@ import {
   MissingPurchaseIncoterm,
   PrincipalUnset,
   Header,
+  Links,
   PhaseStrip,
   SegmentMilestones,
   ReportMilestone,
@@ -113,6 +114,7 @@ export default function ShipmentFileWorkspaceModule() {
           onReport={setReporting}
         />
       )}
+      <Links fileId={file.id} links={data.links} />
       {roleOpen && (
         <RoleChange file={file} onClose={() => setRoleOpen(false)} />
       )}

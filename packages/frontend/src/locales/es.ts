@@ -158,6 +158,47 @@ export default {
       conflictHint:
         "Conflicto: el contrato de compra asigna esta fase al proveedor, mientras que el contrato de venta la asigna al cliente.",
     },
+    links: {
+      title: "Vínculos",
+      add: "Vincular un registro",
+      empty: "Aún no hay registros vinculados.",
+      open: "Abrir módulo",
+      remove: "Quitar",
+      removeLabel: "Quitar el vínculo {{id}}",
+      confirmRemove: "¿Quitar?",
+      confirm: "Confirmar",
+      cancel: "Cancelar",
+      removed: "Vínculo quitado.",
+      added: "Registro vinculado.",
+      searchTitle: "Vincular un registro",
+      type: "Tipo de registro",
+      search: "Buscar por número",
+      searchPlaceholder: "Escribe un número…",
+      loading: "Buscando…",
+      none: "No hay registros coincidentes.",
+      alreadyLinked: "ya vinculado",
+      close: "Cerrar",
+      roles: {
+        PRIMARY_SHIPMENT: "Envío principal",
+        HOUSE_SHIPMENT: "Envíos house",
+        PURCHASE_ORDER: "Órdenes de compra",
+        BOOKING: "Reservas",
+        AIRWAY_BILL: "Guías aéreas",
+        ROAD_CONSIGNMENT: "Cartas de porte por carretera",
+        CUSTOMS_CLEARANCE: "Despachos de aduana",
+        COMMERCIAL_CONTRACT: "Contratos",
+      },
+      errors: {
+        LINK_TYPE_OPERATOR_ONLY:
+          "Solo el personal de operaciones puede vincular guías aéreas",
+        SHIPMENT_ALREADY_PRIMARY:
+          "Este envío ya es el envío principal de otro expediente.",
+        PRIMARY_LINK_REQUIRED:
+          "No se puede quitar el vínculo del envío principal.",
+        NOT_FOUND: "Este registro ya no existe.",
+        generic: "No se pudo completar la acción. Inténtalo de nuevo.",
+      },
+    },
     history: {
       title: "Historial de correcciones: {{code}}",
       close: "Cerrar",

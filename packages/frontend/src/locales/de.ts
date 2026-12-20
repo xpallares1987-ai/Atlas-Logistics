@@ -121,6 +121,48 @@ export default {
       conflictHint:
         "Konflikt: Der Einkaufsvertrag weist diese Phase dem Lieferanten zu, der Verkaufsvertrag dagegen dem Kunden.",
     },
+    links: {
+      title: "Verknüpfungen",
+      add: "Datensatz verknüpfen",
+      empty: "Noch keine verknüpften Datensätze.",
+      open: "Modul öffnen",
+      remove: "Entfernen",
+      removeLabel: "Verknüpfung {{id}} entfernen",
+      confirmRemove: "Entfernen?",
+      confirm: "Bestätigen",
+      cancel: "Abbrechen",
+      removed: "Verknüpfung entfernt.",
+      added: "Datensatz verknüpft.",
+      searchTitle: "Datensatz verknüpfen",
+      type: "Datensatztyp",
+      search: "Nach Nummer suchen",
+      searchPlaceholder: "Nummer eingeben…",
+      loading: "Suche läuft…",
+      none: "Keine passenden Datensätze.",
+      alreadyLinked: "bereits verknüpft",
+      close: "Schließen",
+      roles: {
+        PRIMARY_SHIPMENT: "Hauptsendung",
+        HOUSE_SHIPMENT: "House-Sendungen",
+        PURCHASE_ORDER: "Bestellungen",
+        BOOKING: "Buchungen",
+        AIRWAY_BILL: "Luftfrachtbriefe",
+        ROAD_CONSIGNMENT: "Straßenfrachtbriefe",
+        CUSTOMS_CLEARANCE: "Zollabfertigungen",
+        COMMERCIAL_CONTRACT: "Verträge",
+      },
+      errors: {
+        LINK_TYPE_OPERATOR_ONLY:
+          "Nur Operator-Mitarbeiter können Luftfrachtbriefe verknüpfen",
+        SHIPMENT_ALREADY_PRIMARY:
+          "Diese Sendung ist bereits die Hauptsendung einer anderen Akte.",
+        PRIMARY_LINK_REQUIRED:
+          "Die Verknüpfung der Hauptsendung kann nicht entfernt werden.",
+        NOT_FOUND: "Dieser Datensatz existiert nicht mehr.",
+        generic:
+          "Die Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      },
+    },
     history: {
       title: "Korrekturverlauf: {{code}}",
       close: "Schließen",
