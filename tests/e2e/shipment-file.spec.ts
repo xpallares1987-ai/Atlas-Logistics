@@ -85,9 +85,17 @@ test.describe.serial("ADR 0091 Shipment File E2E", () => {
     await origin.click();
     const originSection = page.getByRole("region", { name: "Origin loading" });
     await expect(originSection).toBeVisible();
-    // OUT_OF_SCOPE: no inline editing, but each row can still be reported
-    // (server-computed `reportable` flag).
-    await expect(originSection.locator("input")).toHaveCount(0);
+    // Phase 2: the scope controls render on every segment, including
+    // OUT_OF_SCOPE ones, so the arranger can be overridden from here.
+    await expect(
+      originSection.getByRole("group", {
+        name: "Change who arranges this phase",
+      }),
+    ).toBeVisible();
+    // OUT_OF_SCOPE: no inline milestone editing, but each row can still be
+    // reported (server-computed `reportable` flag). Count only inputs in the
+    // milestones table; the scope controls above it have their own input.
+    await expect(originSection.locator("table input")).toHaveCount(0);
     await expect(
       originSection.getByRole("button", { name: "Report" }).first(),
     ).toBeVisible();
@@ -96,7 +104,7 @@ test.describe.serial("ADR 0091 Shipment File E2E", () => {
     await page.getByTestId("phase-segment-MAIN_CARRIAGE").click();
     const mainSection = page.getByRole("region", { name: "Main carriage" });
     await expect(mainSection).toBeVisible();
-    await expect(mainSection.locator("input").first()).toBeVisible();
+    await expect(mainSection.locator("table input").first()).toBeVisible();
 
     await assertNoBlockingA11yViolations(page, "Shipment file workspace");
 
