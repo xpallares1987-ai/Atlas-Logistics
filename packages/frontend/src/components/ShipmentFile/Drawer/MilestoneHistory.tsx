@@ -8,7 +8,12 @@
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useMilestoneHistory } from "../hooks/index";
-import { historyActor, historyValue, mergeHistory } from "../lib/index";
+import {
+  historyActor,
+  historyValue,
+  mergeHistory,
+  trapTarget,
+} from "../lib/index";
 import type { HistoryEntry } from "../lib/index";
 import type { FileMilestone } from "../types/index";
 
@@ -93,31 +98,32 @@ export function MilestoneHistoryDrawer({
     return () => opener?.focus();
   }, []);
 
+  const onCloseRef = useRef(onClose);
   useEffect(() => {
-    const panel = panelRef.current;
-    if (!panel) return;
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.stopPropagation();
-        onClose();
+        onCloseRef.current();
         return;
       }
-      if (e.key !== "Tab") return;
-      const items = panel.querySelectorAll<HTMLElement>(FOCUSABLE);
-      if (!items || items.length === 0) return;
-      const first = items[0];
-      const last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && document.activeElement === last) {
-        e.preventDefault();
-        first.focus();
-      }
+      const panel = panelRef.current;
+      if (e.key !== "Tab" || !panel) return;
+      const items = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE));
+      const active = document.activeElement;
+      const activeIndex =
+        active instanceof HTMLElement ? items.indexOf(active) : -1;
+      const target = trapTarget(items.length, activeIndex, e.shiftKey);
+      if (target === null) return;
+      e.preventDefault();
+      items[target].focus();
     };
-    panel.addEventListener("keydown", onKeyDown);
-    return () => panel.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const entries = data ? mergeHistory(data) : [];
   const errorText = error

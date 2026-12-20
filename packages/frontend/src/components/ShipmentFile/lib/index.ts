@@ -44,3 +44,4 @@ export {
   type ContractDraft,
   type RoleChangeState,
 } from "./roleChange";
+export { trapTarget } from "./focusTrap";
