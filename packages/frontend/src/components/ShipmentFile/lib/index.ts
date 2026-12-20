@@ -33,3 +33,13 @@ export {
   scopeNotePrincipal,
 } from "./scope";
 export { formatTraderContracts, type TraderContractLabels } from "./trader";
+export {
+  buildRoleChangeBody,
+  contractDiff,
+  fileContract,
+  filePurchaseContract,
+  reseedDrafts,
+  toDraft,
+  type ContractDraft,
+  type RoleChangeState,
+} from "./roleChange";

@@ -10,14 +10,20 @@ import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { usePatchFile } from "../hooks/index";
-import { isProviderRole, prefillContracts } from "../lib/index";
-import type { ContractFields } from "../lib/index";
+import {
+  buildRoleChangeBody,
+  fileContract,
+  filePurchaseContract,
+  isProviderRole,
+  reseedDrafts,
+  toDraft,
+} from "../lib/index";
+import type { ContractDraft } from "../lib/index";
 import { INCOTERM_RULES } from "../types/index";
 import type {
   FilePrincipal,
   FileUserRole,
   IncotermRule,
-  PatchFileInput,
   ShipmentFileRow,
 } from "../types/index";
 
@@ -32,61 +38,7 @@ const SELECTABLE_ROLES: readonly FileUserRole[] = [
 ];
 const PRINCIPALS: readonly FilePrincipal[] = ["SELLER", "BUYER"];
 
-// ==== 1. CONTRACT FORM STATE ====
-
-/** Form state of one contract: empty strings stand for "not set". */
-interface ContractDraft {
-  rule: IncotermRule | "";
-  place: string;
-  premises: boolean;
-}
-
-function toDraft(c: ContractFields): ContractDraft {
-  return {
-    rule: c.rule ?? "",
-    place: c.namedPlace ?? "",
-    premises: c.namedPlaceIsSellerPremises ?? false,
-  };
-}
-
-/** Fields of the file's own (sale-side) contract. */
-function fileContract(file: ShipmentFileRow): ContractFields {
-  return {
-    rule: file.incotermRule,
-    namedPlace: file.incotermNamedPlace,
-    namedPlaceIsSellerPremises: file.namedPlaceIsSellerPremises,
-  };
-}
-
-function filePurchaseContract(file: ShipmentFileRow): ContractFields {
-  return {
-    rule: file.purchaseIncotermRule,
-    namedPlace: file.purchaseIncotermNamedPlace,
-    namedPlaceIsSellerPremises: file.purchaseNamedPlaceIsSellerPremises,
-  };
-}
-
-/** Body fields that differ from the stored contract; empty text is sent as null. */
-function contractDiff(
-  draft: ContractDraft,
-  current: ContractFields,
-): {
-  rule?: IncotermRule | null;
-  place?: string | null;
-  premises?: boolean;
-} {
-  const rule = draft.rule === "" ? null : draft.rule;
-  const place = draft.place.trim() === "" ? null : draft.place.trim();
-  return {
-    ...(rule !== current.rule ? { rule } : {}),
-    ...(place !== current.namedPlace ? { place } : {}),
-    ...(draft.premises !== (current.namedPlaceIsSellerPremises ?? false)
-      ? { premises: draft.premises }
-      : {}),
-  };
-}
-
-// ==== 2. CONTRACT FIELDS ====
+// ==== 1. CONTRACT FIELDS ====
 
 interface ContractFieldsetProps {
   idPrefix: string;
@@ -158,7 +110,7 @@ function ContractFieldset({
   );
 }
 
-// ==== 3. MODAL ====
+// ==== 2. MODAL ====
 
 export interface RoleChangeProps {
   file: ShipmentFileRow;
@@ -184,49 +136,15 @@ export function RoleChange({ file, onClose }: RoleChangeProps) {
   /** Picking a role re-seeds the contracts: TRADER pre-fills from the previous role. */
   const pickRole = (next: FileUserRole) => {
     setRole(next);
-    if (next === "TRADER" && file.userRole !== "TRADER") {
-      const pre = prefillContracts(file.userRole, file);
-      setSale(toDraft(pre.sale));
-      setPurchase(toDraft(pre.purchase));
-    } else if (next !== "TRADER" && file.userRole !== "TRADER") {
-      setSale(toDraft(fileContract(file)));
-    }
+    const seeded = reseedDrafts(next, file);
+    if (!seeded) return;
+    setSale(seeded.sale);
+    if (seeded.purchase) setPurchase(seeded.purchase);
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const saleDiff = contractDiff(sale, fileContract(file));
-    const purchaseDiff = contractDiff(purchase, filePurchaseContract(file));
-    const body: PatchFileInput = {
-      role,
-      actingFor: provider && actingFor !== "" ? actingFor : null,
-      // Sent only when changed: the server re-derives segments and milestones.
-      ...("rule" in saleDiff ? { incotermRule: saleDiff.rule } : {}),
-      ...("place" in saleDiff ? { incotermNamedPlace: saleDiff.place } : {}),
-      ...("premises" in saleDiff
-        ? { namedPlaceIsSellerPremises: saleDiff.premises }
-        : {}),
-      ...(trader
-        ? {
-            ...("rule" in purchaseDiff
-              ? { purchaseIncotermRule: purchaseDiff.rule }
-              : {}),
-            ...("place" in purchaseDiff
-              ? { purchaseIncotermNamedPlace: purchaseDiff.place }
-              : {}),
-            ...("premises" in purchaseDiff
-              ? { purchaseNamedPlaceIsSellerPremises: purchaseDiff.premises }
-              : {}),
-          }
-        : file.userRole === "TRADER"
-          ? {
-              // Leaving TRADER clears the purchase contract in the same update.
-              purchaseIncotermRule: null,
-              purchaseIncotermNamedPlace: null,
-              purchaseNamedPlaceIsSellerPremises: null,
-            }
-          : {}),
-    };
+    const body = buildRoleChangeBody(file, { role, actingFor, sale, purchase });
     setError(null);
     patch.mutate(body, {
       onSuccess: () => {
