@@ -75,6 +75,8 @@ describe("buildRoleChangeBody", () => {
       incotermNamedPlace: null,
       purchaseIncotermRule: "FOB",
       purchaseIncotermNamedPlace: "Shanghai",
+      // the moved contract keeps its explicit "not seller premises" flag
+      purchaseNamedPlaceIsSellerPremises: false,
     });
   });
 
@@ -133,4 +135,56 @@ describe("reseedDrafts", () => {
     expect(reseedDrafts("BUYER", makeFile({}))).toEqual({
       sale: { rule: "FOB", place: "Shanghai", premises: false },
     }));
+});
+
+describe("null premises flag (review fix: null means the seller's premises)", () => {
+  it("toDraft shows a null flag as checked", () => {
+    expect(
+      toDraft({
+        rule: "FCA",
+        namedPlace: "Ningbo",
+        namedPlaceIsSellerPremises: null,
+      }).premises,
+    ).toBe(true);
+    expect(
+      toDraft({
+        rule: "FCA",
+        namedPlace: "Ningbo",
+        namedPlaceIsSellerPremises: false,
+      }).premises,
+    ).toBe(false);
+  });
+
+  it("an untouched draft of a null-flag contract produces no diff", () => {
+    const file = makeFile({
+      userRole: "TRADER",
+      incotermRule: "FCA",
+      namedPlaceIsSellerPremises: null,
+      purchaseIncotermRule: "FCA",
+      purchaseIncotermNamedPlace: "Ningbo",
+      purchaseNamedPlaceIsSellerPremises: null,
+    });
+    const state = picked(file, "TRADER");
+    expect(state.sale.premises).toBe(true);
+    expect(state.purchase.premises).toBe(true);
+    expect(buildRoleChangeBody(file, state)).toEqual({
+      role: "TRADER",
+      actingFor: null,
+    });
+  });
+
+  it("sends an explicit boolean when an EXW/FCA contract with a null flag changes", () => {
+    const file = makeFile({
+      userRole: "TRADER",
+      purchaseIncotermRule: "FCA",
+      purchaseIncotermNamedPlace: "Ningbo",
+      purchaseNamedPlaceIsSellerPremises: null,
+    });
+    const state = picked(file, "TRADER");
+    state.purchase = { ...state.purchase, place: "Shanghai" };
+    expect(buildRoleChangeBody(file, state)).toMatchObject({
+      purchaseIncotermNamedPlace: "Shanghai",
+      purchaseNamedPlaceIsSellerPremises: true,
+    });
+  });
 });

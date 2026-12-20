@@ -121,8 +121,7 @@ async function ensureSegmentsIn(tx: DbTx, fileId: string): Promise<void> {
   const purchaseByCode = new Map<SegmentCode, FilePrincipal | null>();
   if (file.userRole === "TRADER" && file.purchaseIncotermRule !== null) {
     for (const s of splitForRule(file.purchaseIncotermRule, {
-      namedPlaceIsSellerPremises:
-        file.purchaseNamedPlaceIsSellerPremises ?? false,
+      namedPlaceIsSellerPremises: file.purchaseNamedPlaceIsSellerPremises,
     })) {
       purchaseByCode.set(s.code, s.arranges);
     }

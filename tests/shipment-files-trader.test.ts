@@ -302,4 +302,37 @@ describe("trader shipment files", () => {
     )!;
     expect(own.editable).toBe(true);
   });
+  it("treats a null purchase premises flag as the seller's premises (review fix)", async () => {
+    const base: CreateFileBody = {
+      role: "TRADER",
+      incotermRule: "DAP",
+      incotermNamedPlace: "Madrid",
+      purchaseIncotermRule: "FCA",
+      purchaseIncotermNamedPlace: "Ningbo",
+    };
+    const nullFlag = await make({ ...base });
+    const sellerPremises = await make({
+      ...base,
+      purchaseNamedPlaceIsSellerPremises: true,
+    });
+    const elsewhere = await make({
+      ...base,
+      purchaseNamedPlaceIsSellerPremises: false,
+    });
+    expect(nullFlag.file.purchaseNamedPlaceIsSellerPremises).toBeNull();
+    const view = (agg: Awaited<ReturnType<typeof getFile>>) => ({
+      loading: partyOf(agg, "ORIGIN_LOADING").party,
+      preCarriage: partyOf(agg, "PRE_CARRIAGE").party,
+      risk: agg.purchaseRiskTransferPoint,
+      window: agg.segments.map((s) => s.inTraderRiskWindow),
+    });
+    expect(view(nullFlag)).toEqual(view(sellerPremises));
+    expect(view(nullFlag)).not.toEqual(view(elsewhere));
+    // Seller's premises (SSBBBBBBB): the supplier loads, the buyer (trader)
+    // arranges the pre-carriage; the elsewhere split (BSSBBBBBB) swaps both.
+    expect(view(nullFlag).loading).toBe("SUPPLIER");
+    expect(view(nullFlag).preCarriage).toBe("TRADER");
+    expect(view(elsewhere).loading).toBe("TRADER");
+    expect(view(elsewhere).preCarriage).toBe("SUPPLIER");
+  });
 });

@@ -29,7 +29,8 @@ export function toDraft(c: ContractFields): ContractDraft {
   return {
     rule: c.rule ?? "",
     place: c.namedPlace ?? "",
-    premises: c.namedPlaceIsSellerPremises ?? false,
+    // null means the seller's premises (engine default), so show it checked.
+    premises: c.namedPlaceIsSellerPremises ?? true,
   };
 }
 
@@ -62,12 +63,23 @@ export function contractDiff(
 } {
   const rule = draft.rule === "" ? null : draft.rule;
   const place = draft.place.trim() === "" ? null : draft.place.trim();
+  const changedRule = rule !== current.rule;
+  const changedPlace = place !== current.namedPlace;
+  // Same default as toDraft: a stored null reads as the seller's premises.
+  // The flag is meaningless for a contract with neither rule nor place.
+  const changedPremises =
+    (rule !== null || place !== null) &&
+    draft.premises !== (current.namedPlaceIsSellerPremises ?? true);
+  // EXW/FCA depend on the flag: once the user edits the contract, persist an
+  // explicit boolean instead of leaving the stored null.
+  const explicitFlag =
+    (rule === "EXW" || rule === "FCA") &&
+    (changedRule || changedPlace) &&
+    current.namedPlaceIsSellerPremises === null;
   return {
-    ...(rule !== current.rule ? { rule } : {}),
-    ...(place !== current.namedPlace ? { place } : {}),
-    ...(draft.premises !== (current.namedPlaceIsSellerPremises ?? false)
-      ? { premises: draft.premises }
-      : {}),
+    ...(changedRule ? { rule } : {}),
+    ...(changedPlace ? { place } : {}),
+    ...(changedPremises || explicitFlag ? { premises: draft.premises } : {}),
   };
 }
 

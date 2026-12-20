@@ -259,8 +259,7 @@ async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
     .orderBy(asc(fileLinks.createdAt), asc(fileLinks.id));
   const opts = { namedPlaceIsSellerPremises: file.namedPlaceIsSellerPremises };
   const purchaseOpts = {
-    namedPlaceIsSellerPremises:
-      file.purchaseNamedPlaceIsSellerPremises ?? false,
+    namedPlaceIsSellerPremises: file.purchaseNamedPlaceIsSellerPremises,
   };
   const isTrader = file.userRole === "TRADER";
   const purchaseRiskByCode = new Map<SegmentCode, FilePrincipal | null>(
