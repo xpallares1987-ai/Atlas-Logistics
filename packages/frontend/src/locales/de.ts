@@ -84,6 +84,34 @@ export default {
     noIncoterm: "Kein Incoterm",
     phases: "Door-to-Door-Phasen",
     shipmentsLink: "Verknüpfte Sendung",
+    scope: {
+      title: "Wer diese Phase übernimmt",
+      inService: "In meinem Leistungsumfang",
+      inServiceHelp:
+        "Aktivieren, um diese Phase in Ihren Leistungsumfang zu übernehmen, unabhängig davon, wer sie organisiert. Die Meilensteindaten bleiben in beiden Fällen erhalten.",
+      forSeller: "Für den Verkäufer",
+      forBuyer: "Für den Käufer",
+      arrangesTitle: "Ändern, wer diese Phase organisiert",
+      arranger: "Organisiert von",
+      seller: "Verkäufer",
+      buyer: "Käufer",
+      reason: "Grund",
+      reasonRequired:
+        "Für die Änderung, wer diese Phase organisiert, ist ein Grund erforderlich.",
+      apply: "Änderung anwenden",
+      reset: "Auf Incoterm zurücksetzen",
+      override: "Manuelle Änderung",
+      overrideReason: "Manuelle Änderung: {{reason}}",
+      incotermValue: "Laut Incoterm: {{party}}",
+      errors: {
+        SERVICE_SCOPE_PROVIDER_ONLY:
+          "Nur Dienstleister können den Leistungsumfang ändern.",
+        SEGMENT_NOT_SCOPABLE:
+          "Diese Phase kann nie Teil einer Dienstleistung sein.",
+        OVERRIDE_REASON_REQUIRED:
+          "Für die Änderung, wer diese Phase organisiert, ist ein Grund erforderlich.",
+      },
+    },
     ownership: {
       own: "Ihr Bereich",
       counterparty: "Gegenpartei",

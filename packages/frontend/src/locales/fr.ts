@@ -83,6 +83,34 @@ export default {
     noIncoterm: "Sans Incoterm",
     phases: "Phases porte à porte",
     shipmentsLink: "Expédition liée",
+    scope: {
+      title: "Qui gère cette phase",
+      inService: "Dans mon service",
+      inServiceHelp:
+        "Activez pour intégrer cette phase à votre service, quel que soit celui qui l’organise. Les données de jalons sont conservées dans les deux cas.",
+      forSeller: "Pour le vendeur",
+      forBuyer: "Pour l’acheteur",
+      arrangesTitle: "Changer qui organise cette phase",
+      arranger: "Organisée par",
+      seller: "Vendeur",
+      buyer: "Acheteur",
+      reason: "Motif",
+      reasonRequired:
+        "Un motif est requis pour changer qui organise cette phase.",
+      apply: "Appliquer le changement",
+      reset: "Rétablir selon l’Incoterm",
+      override: "Modification manuelle",
+      overrideReason: "Modification manuelle : {{reason}}",
+      incotermValue: "Selon l’Incoterm : {{party}}",
+      errors: {
+        SERVICE_SCOPE_PROVIDER_ONLY:
+          "Seuls les prestataires peuvent modifier le périmètre de service.",
+        SEGMENT_NOT_SCOPABLE:
+          "Cette phase ne peut jamais faire partie d’un service.",
+        OVERRIDE_REASON_REQUIRED:
+          "Un motif est requis pour changer qui organise cette phase.",
+      },
+    },
     ownership: {
       own: "Le vôtre",
       counterparty: "Contrepartie",

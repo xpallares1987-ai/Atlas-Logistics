@@ -6,7 +6,7 @@
  */
 
 import { useTranslation } from "react-i18next";
-import { segmentBadge } from "../lib/index";
+import { hasOverride, segmentBadge } from "../lib/index";
 import type { FileSegment, SegmentCode, SegmentTone } from "../types/index";
 
 const TONE_STYLES: Record<SegmentTone, string> = {
@@ -56,6 +56,21 @@ export function PhaseStrip({
                 <span className="opacity-80">
                   {t(`shipmentFile.ownership.${tone}`)}
                 </span>
+                {hasOverride(segment) && (
+                  <span
+                    data-testid={`phase-override-${segment.segmentCode}`}
+                    title={segment.overrideReason ?? undefined}
+                    className="w-fit rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                  >
+                    {t("shipmentFile.scope.override")}
+                    {segment.overrideReason && (
+                      <span className="sr-only">
+                        {": "}
+                        {segment.overrideReason}
+                      </span>
+                    )}
+                  </span>
+                )}
                 {isCRule && riskTransferPoint === segment.segmentCode && (
                   <span className="w-fit rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
                     {t("shipmentFile.riskBuyerBadge")}

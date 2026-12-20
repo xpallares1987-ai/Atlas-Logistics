@@ -13,3 +13,5 @@ export { SegmentMilestones } from "./SegmentMilestones";
 export type { SegmentMilestonesProps } from "./SegmentMilestones";
 export { OpenFileLink } from "./OpenFileLink";
 export type { OpenFileLinkProps } from "./OpenFileLink";
+export { ScopeControls } from "./ScopeControls";
+export type { ScopeControlsProps } from "./ScopeControls";

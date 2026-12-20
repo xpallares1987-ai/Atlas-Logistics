@@ -10,7 +10,12 @@ import { useTranslation } from "react-i18next";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { usePatchMilestone } from "../hooks/index";
 import { planMilestoneEdit, toDatetimeLocal } from "../lib/index";
-import type { FileMilestone, FileSegment } from "../types/index";
+import type {
+  FileMilestone,
+  FileSegment,
+  ShipmentFileRow,
+} from "../types/index";
+import { ScopeControls } from "./ScopeControls";
 
 // ==== 1. EDITABLE ROW ====
 
@@ -181,19 +186,20 @@ function ReadOnlyRow({ milestone, onReport }: ReadOnlyRowProps) {
 // ==== 3. TABLE ====
 
 export interface SegmentMilestonesProps {
-  fileId: string;
+  file: ShipmentFileRow;
   segment: FileSegment;
   milestones: readonly FileMilestone[];
   onReport: (milestone: FileMilestone) => void;
 }
 
 export function SegmentMilestones({
-  fileId,
+  file,
   segment,
   milestones,
   onReport,
 }: SegmentMilestonesProps) {
   const { t } = useTranslation();
+  const fileId = file.id;
   const label = t(`shipmentFile.segment.${segment.segmentCode}`);
   return (
     <section
@@ -201,6 +207,7 @@ export function SegmentMilestones({
       className="rounded-2xl border border-slate-800 bg-slate-900 p-4"
     >
       <h2 className="mb-3 text-sm font-bold text-white">{label}</h2>
+      <ScopeControls file={file} segment={segment} />
       {milestones.length === 0 ? (
         <p className="text-xs text-slate-400">
           {t("shipmentFile.noMilestones")}

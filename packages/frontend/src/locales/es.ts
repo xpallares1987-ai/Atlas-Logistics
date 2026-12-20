@@ -121,6 +121,34 @@ export default {
     noIncoterm: "Sin Incoterm",
     phases: "Fases puerta a puerta",
     shipmentsLink: "Envío vinculado",
+    scope: {
+      title: "Quién gestiona esta fase",
+      inService: "En mi servicio",
+      inServiceHelp:
+        "Actívalo para incluir esta fase en tu servicio, sea quien sea quien la organice. Los datos de hitos se conservan en ambos casos.",
+      forSeller: "Para el vendedor",
+      forBuyer: "Para el comprador",
+      arrangesTitle: "Cambiar quién organiza esta fase",
+      arranger: "Organizada por",
+      seller: "Vendedor",
+      buyer: "Comprador",
+      reason: "Motivo",
+      reasonRequired:
+        "Se requiere un motivo para cambiar quién organiza esta fase.",
+      apply: "Aplicar cambio",
+      reset: "Restablecer según Incoterm",
+      override: "Cambio manual",
+      overrideReason: "Cambio manual: {{reason}}",
+      incotermValue: "Según Incoterm: {{party}}",
+      errors: {
+        SERVICE_SCOPE_PROVIDER_ONLY:
+          "Solo los proveedores de servicios pueden cambiar el alcance del servicio.",
+        SEGMENT_NOT_SCOPABLE:
+          "Esta fase nunca puede formar parte de un servicio.",
+        OVERRIDE_REASON_REQUIRED:
+          "Se requiere un motivo para cambiar quién organiza esta fase.",
+      },
+    },
     ownership: {
       own: "Tuyo",
       counterparty: "Contraparte",

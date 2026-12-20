@@ -102,7 +102,7 @@ export default function ShipmentFileWorkspaceModule() {
       />
       {activeSegment && (
         <SegmentMilestones
-          fileId={file.id}
+          file={file}
           segment={activeSegment}
           milestones={byPhase.get(activeSegment.id) ?? []}
           onReport={setReporting}

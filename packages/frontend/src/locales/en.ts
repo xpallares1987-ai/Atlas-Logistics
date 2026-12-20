@@ -119,6 +119,32 @@ export default {
     noIncoterm: "No Incoterm",
     phases: "Door-to-door phases",
     shipmentsLink: "Linked shipment",
+    scope: {
+      title: "Who handles this phase",
+      inService: "In my service",
+      inServiceHelp:
+        "Turn on to take this phase into your service, whoever arranges it. Milestone data is kept either way.",
+      forSeller: "For the seller",
+      forBuyer: "For the buyer",
+      arrangesTitle: "Change who arranges this phase",
+      arranger: "Arranged by",
+      seller: "Seller",
+      buyer: "Buyer",
+      reason: "Reason",
+      reasonRequired: "A reason is required to change who arranges this phase.",
+      apply: "Apply override",
+      reset: "Reset to Incoterm",
+      override: "Manual override",
+      overrideReason: "Manual override: {{reason}}",
+      incotermValue: "By Incoterm: {{party}}",
+      errors: {
+        SERVICE_SCOPE_PROVIDER_ONLY:
+          "Only service providers can change the service scope.",
+        SEGMENT_NOT_SCOPABLE: "This phase can never be part of a service.",
+        OVERRIDE_REASON_REQUIRED:
+          "A reason is required to change who arranges this phase.",
+      },
+    },
     ownership: {
       own: "Yours",
       counterparty: "Counterparty",

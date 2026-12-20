@@ -24,3 +24,11 @@ export {
   type ContractFields,
 } from "./party";
 export { mergeHistory, type HistoryEntry } from "./history";
+export {
+  NON_SCOPE_SEGMENTS,
+  isScopable,
+  effectiveArranges,
+  hasOverride,
+  showScopeToggle,
+  scopeNotePrincipal,
+} from "./scope";
