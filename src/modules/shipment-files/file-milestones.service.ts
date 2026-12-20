@@ -340,7 +340,6 @@ async function writeMilestone(
   const history = {
     milestoneId: row.id,
     fileId: file.id,
-    newSource: source,
     reason: reason ?? null,
     userId: caller.isSystem ? null : caller.userId,
     createdAt: now,
@@ -356,14 +355,12 @@ async function writeMilestone(
       field: "PLANNED",
       previousAt: row.plannedAt,
       newAt: body.plannedAt,
-      previousSource: row.source,
-      previousTrustRank: row.sourceTrustRank,
-      newTrustRank: trustRankFor({
-        source,
-        isCorrection: false,
-        isOwner: canEdit,
-      }),
-      reason: null,
+      // Source and trust describe the actual date only: PLANNED rows keep
+      // them null so the audit trail never claims a change that did not occur.
+      previousSource: null,
+      previousTrustRank: null,
+      newSource: null,
+      newTrustRank: null,
     });
   }
   if (
@@ -375,6 +372,7 @@ async function writeMilestone(
       ...history,
       id: `fmcor_${randomUUID()}`,
       field: "ACTUAL",
+      newSource: source,
       previousAt: row.actualAt,
       newAt: body.actualAt,
       previousSource: row.source,

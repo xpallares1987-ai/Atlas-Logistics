@@ -27,7 +27,7 @@ const FOCUSABLE =
 function Entry({ entry }: { entry: HistoryEntry }) {
   const { t } = useTranslation();
   let who: string | null = null;
-  let source: string;
+  let source: string | null;
   let change: string;
   let reason: string | null = null;
   if (entry.kind === "correction") {
@@ -55,12 +55,14 @@ function Entry({ entry }: { entry: HistoryEntry }) {
         </p>
       )}
       <p>{change}</p>
-      <p>
-        <span className="text-slate-400">
-          {t("shipmentFile.history.source")}:{" "}
-        </span>
-        {source}
-      </p>
+      {source && (
+        <p>
+          <span className="text-slate-400">
+            {t("shipmentFile.history.source")}:{" "}
+          </span>
+          {source}
+        </p>
+      )}
       {reason && (
         <p>
           <span className="text-slate-400">

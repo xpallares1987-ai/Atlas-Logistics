@@ -142,6 +142,35 @@ describe("milestone corrections history", () => {
     expect(rows[0].field).toBe("PLANNED");
     expect(rows[0].previousAt?.getTime()).toBe(D1.getTime());
     expect(rows[0].newAt?.getTime()).toBe(D2.getTime());
+    // A planned change says nothing about the actual date's source or trust.
+    expect(rows[0].previousSource).toBeNull();
+    expect(rows[0].previousTrustRank).toBeNull();
+    expect(rows[0].newSource).toBeNull();
+    expect(rows[0].newTrustRank).toBeNull();
+    expect(rows[0].reason).toBeNull();
+  });
+
+  it("keeps the caller's reason on a PLANNED row and null source/trust", async () => {
+    const { agg, m } = await sellerFile();
+    await patchMilestone(callerA, agg.file.id, m.id, {
+      actualAt: D1,
+      plannedAt: D1,
+    });
+    await patchMilestone(callerA, agg.file.id, m.id, {
+      actualAt: D2,
+      plannedAt: D2,
+      correctionReason: " rescheduled ",
+    });
+    const rows = await rowsOf(m.id);
+    const planned = rows.find((r) => r.field === "PLANNED");
+    const actual = rows.find((r) => r.field === "ACTUAL");
+    expect(planned?.reason).toBe("rescheduled");
+    expect(planned?.newSource).toBeNull();
+    expect(planned?.newTrustRank).toBeNull();
+    expect(planned?.previousSource).toBeNull();
+    expect(planned?.previousTrustRank).toBeNull();
+    expect(actual?.newSource).toBe("MANUAL");
+    expect(actual?.newTrustRank).toBe(100);
   });
 
   it("writes nothing when the value is unchanged", async () => {

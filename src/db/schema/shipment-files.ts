@@ -250,8 +250,9 @@ export const fileMilestoneCorrections = sqliteTable(
     newAt: integer("new_at", { mode: "timestamp" }),
     previousSource: text("previous_source", { enum: MILESTONE_SOURCES }),
     previousTrustRank: integer("previous_trust_rank"),
-    newSource: text("new_source", { enum: MILESTONE_SOURCES }).notNull(),
-    newTrustRank: integer("new_trust_rank").notNull(),
+    // Null on PLANNED rows: a planned change carries no source or trust.
+    newSource: text("new_source", { enum: MILESTONE_SOURCES }),
+    newTrustRank: integer("new_trust_rank"),
     reason: text("reason"),
     userId: text("user_id"),
     createdAt: integer("created_at", { mode: "timestamp" }).notNull(),

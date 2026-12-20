@@ -340,8 +340,9 @@ export interface MilestoneCorrection {
   newAt: string | null;
   previousSource: MilestoneSource | null;
   previousTrustRank: number | null;
-  newSource: MilestoneSource;
-  newTrustRank: number;
+  /** Null on PLANNED rows (source and trust describe the actual date only). */
+  newSource: MilestoneSource | null;
+  newTrustRank: number | null;
   reason: string | null;
   /** Null for a system write. */
   userId: string | null;
