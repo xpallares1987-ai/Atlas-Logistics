@@ -207,7 +207,7 @@ export function SegmentMilestones({
       className="rounded-2xl border border-slate-800 bg-slate-900 p-4"
     >
       <h2 className="mb-3 text-sm font-bold text-white">{label}</h2>
-      <ScopeControls file={file} segment={segment} />
+      <ScopeControls key={segment.id} file={file} segment={segment} />
       {milestones.length === 0 ? (
         <p className="text-xs text-slate-400">
           {t("shipmentFile.noMilestones")}
