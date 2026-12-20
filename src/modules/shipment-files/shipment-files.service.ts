@@ -43,7 +43,11 @@ import {
   type SegmentCode,
   type TraderParty,
 } from "../../scm/engines/shipment-file.vocabulary.js";
-import { assertLinkTargetsOwned } from "./file-link-ownership.js";
+import {
+  assertLinkTargetsOwned,
+  attachLinkLabels,
+  type LabeledLink,
+} from "./file-link-ownership.js";
 import {
   ensureFileSegments,
   ensureFilesForShipments,
@@ -74,8 +78,6 @@ import {
 
 // ==== 1. TYPES ====
 
-type LinkRow = typeof fileLinks.$inferSelect;
-
 /** A milestone of the read model, with the server-computed UI affordances. */
 export type MilestoneView = MilestoneRow &
   MilestoneFlags & {
@@ -95,7 +97,8 @@ export interface FileAggregate {
   file: FileRow;
   segments: SegmentView[];
   milestones: MilestoneView[];
-  links: LinkRow[];
+  /** Link rows with the display number of each linked record. */
+  links: LabeledLink[];
   riskTransferPoint: SegmentCode | null;
   /** Segment where risk passes under the purchase Incoterm; TRADER files only. */
   purchaseRiskTransferPoint: SegmentCode | null;
@@ -290,7 +293,7 @@ async function loadAggregate(tx: DbTx, fileId: string): Promise<FileAggregate> {
     file,
     segments: segmentViews,
     milestones,
-    links,
+    links: await attachLinkLabels(tx, links),
     riskTransferPoint: riskTransferPoint(file.incotermRule, opts),
     purchaseRiskTransferPoint: isTrader
       ? riskTransferPoint(file.purchaseIncotermRule, purchaseOpts)

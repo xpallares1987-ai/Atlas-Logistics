@@ -33,6 +33,7 @@ function link(
     roadConsignmentId: null,
     customsClearanceId: null,
     commercialContractId: null,
+    label: null,
     createdAt: null,
     updatedAt: null,
     ...extra,

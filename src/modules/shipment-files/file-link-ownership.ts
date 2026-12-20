@@ -9,7 +9,15 @@
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.6
  */
-import { and, eq, or, sql, type AnyColumn, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  inArray,
+  or,
+  sql,
+  type AnyColumn,
+  type SQL,
+} from "drizzle-orm";
 import type { SQLiteTable } from "drizzle-orm/sqlite-core";
 import {
   airwayBills,
@@ -179,7 +187,73 @@ export function linkTargetPredicate(
   }
 }
 
-// ==== 2. LINK CHECK ====
+// ==== 2. LINK LABELS ====
+
+type LinkRow = typeof fileLinks.$inferSelect;
+
+/** A file link with the display number of the record it points to. */
+export type LabeledLink = LinkRow & { label: string | null };
+
+/** Target type and id of a link; null when its target column is empty. */
+function linkTarget(
+  link: LinkRow,
+): { type: LinkTargetType; id: string } | null {
+  const pairs: [LinkTargetType, string | null][] = [
+    ["SHIPMENT", link.shipmentId],
+    ["BOOKING", link.bookingId],
+    ["PURCHASE_ORDER", link.purchaseOrderId],
+    ["CUSTOMS_CLEARANCE", link.customsClearanceId],
+    ["COMMERCIAL_CONTRACT", link.commercialContractId],
+    ["ROAD_CONSIGNMENT", link.roadConsignmentId],
+    ["AIRWAY_BILL", link.airwayBillId],
+  ];
+  const hit = pairs.find(([, id]) => id !== null);
+  return hit ? { type: hit[0], id: hit[1] as string } : null;
+}
+
+/**
+ * Adds `label` (the same display number the candidates search shows) to each
+ * link. One query per target type present, never one per link. Ownership is
+ * not re-checked: the links already belong to the file.
+ * @param tx - Database handle.
+ * @param links - The file's link rows.
+ * @returns The links in the same order; `label` is null when the record is gone.
+ */
+export async function attachLinkLabels(
+  tx: DbTx,
+  links: LinkRow[],
+): Promise<LabeledLink[]> {
+  const idsByType = new Map<LinkTargetType, Set<string>>();
+  for (const link of links) {
+    const target = linkTarget(link);
+    if (!target) continue;
+    const ids = idsByType.get(target.type) ?? new Set<string>();
+    ids.add(target.id);
+    idsByType.set(target.type, ids);
+  }
+  const labels = new Map<string, string | null>();
+  for (const [type, ids] of idsByType) {
+    // isSuperAdmin = true only to obtain the AWB descriptor; no `where` is applied.
+    const target = linkTargetPredicate(type, "", true);
+    if (!target) continue;
+    const rows = await tx
+      .select({ id: sql<string>`${target.idColumn}`, label: target.label })
+      .from(target.table)
+      .where(inArray(target.idColumn, [...ids]));
+    for (const row of rows) labels.set(`${type}:${row.id}`, row.label);
+  }
+  return links.map((link) => {
+    const target = linkTarget(link);
+    return {
+      ...link,
+      label: target
+        ? (labels.get(`${target.type}:${target.id}`) ?? null)
+        : null,
+    };
+  });
+}
+
+// ==== 3. LINK CHECK ====
 
 function deny(): never {
   throw new FileDomainError("NOT_FOUND", 404);

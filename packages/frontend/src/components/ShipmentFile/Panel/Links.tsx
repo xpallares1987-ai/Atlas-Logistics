@@ -87,7 +87,9 @@ export function Links({ fileId, links }: LinksProps) {
                 key={link.id}
                 className="flex items-center justify-between gap-2 rounded-lg border border-slate-800 px-3 py-1.5 text-xs text-slate-100"
               >
-                <span className="font-mono">{linkTargetId(link)}</span>
+                <span className="font-mono">
+                  {link.label ?? linkTargetId(link)}
+                </span>
                 <span className="flex items-center gap-2">
                   <RouterLink
                     to={LINK_MODULE_PATH[link.linkRole]}
@@ -127,7 +129,7 @@ export function Links({ fileId, links }: LinksProps) {
                           setConfirming(link.id);
                         }}
                         aria-label={t("shipmentFile.links.removeLabel", {
-                          id: linkTargetId(link),
+                          id: link.label ?? linkTargetId(link),
                         })}
                         className={small}
                       >

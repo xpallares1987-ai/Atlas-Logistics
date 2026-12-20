@@ -234,6 +234,8 @@ export interface FileLink extends AuditFields {
   roadConsignmentId: string | null;
   customsClearanceId: string | null;
   commercialContractId: string | null;
+  /** Display number of the linked record (server-computed); null when unknown. */
+  label: string | null;
 }
 
 /** `GET /api/files/:id` and `GET /api/files/by-shipment/:shipmentId`. */
