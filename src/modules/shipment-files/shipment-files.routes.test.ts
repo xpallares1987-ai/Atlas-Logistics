@@ -66,14 +66,30 @@ describe("Shipment file routes", () => {
     return res;
   }
 
-  it("rejects TRADER with 422 ROLE_NOT_YET_SUPPORTED", async () => {
+  it("creates a TRADER file with 201", async () => {
     const res = await app.inject({
       method: "POST",
       url: "/api/files",
-      payload: { role: "TRADER" },
+      payload: {
+        role: "TRADER",
+        incotermRule: "DAP",
+        purchaseIncotermRule: "FOB",
+        title: "test_route_trader",
+      },
+    });
+    if (res.statusCode === 201) createdFileIds.push(res.json().file.id);
+    expect(res.statusCode).toBe(201);
+    expect(res.json().file.userRole).toBe("TRADER");
+  });
+
+  it("rejects a purchase Incoterm on a SELLER with 422", async () => {
+    const res = await app.inject({
+      method: "POST",
+      url: "/api/files",
+      payload: { role: "SELLER", purchaseIncotermRule: "FOB" },
     });
     expect(res.statusCode).toBe(422);
-    expect(res.json().error).toBe("ROLE_NOT_YET_SUPPORTED");
+    expect(res.json().error).toBe("PURCHASE_INCOTERM_TRADER_ONLY");
   });
 
   it("rejects an invalid body with 400", async () => {
@@ -261,5 +277,52 @@ describe("Shipment file routes", () => {
     });
     expect(second.statusCode).toBe(409);
     expect(second.json().error).toBe("FILE_CANCELLED");
+  });
+
+  it("reads a milestone's corrections and estimates history", async () => {
+    const created = await createSeller();
+    const body = created.json();
+    const m = body.milestones[0] as { id: string };
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/files/${body.file.id}/milestones/${m.id}/history`,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(Array.isArray(res.json().corrections)).toBe(true);
+    expect(Array.isArray(res.json().estimates)).toBe(true);
+    const missing = await app.inject({
+      method: "GET",
+      url: `/api/files/${body.file.id}/milestones/test_m/history`,
+    });
+    expect(missing.statusCode).toBe(404);
+    expect(missing.json().error).toBe("NOT_FOUND");
+  });
+
+  it("searches link candidates, caps the limit and rejects the primary type", async () => {
+    const created = await createSeller();
+    const fileId = created.json().file.id as string;
+
+    const ok = await app.inject({
+      method: "GET",
+      url: `/api/files/${fileId}/link-candidates?type=BOOKING&limit=500`,
+    });
+    expect(ok.statusCode).toBe(200);
+    const body = ok.json() as {
+      items: { id: string; alreadyLinked: boolean }[];
+    };
+    expect(Array.isArray(body.items)).toBe(true);
+    expect(body.items.length).toBeLessThanOrEqual(50);
+
+    const primary = await app.inject({
+      method: "GET",
+      url: `/api/files/${fileId}/link-candidates?type=PRIMARY_SHIPMENT`,
+    });
+    expect(primary.statusCode).toBe(400);
+
+    const missing = await app.inject({
+      method: "GET",
+      url: "/api/files/test_missing_file/link-candidates?type=BOOKING",
+    });
+    expect(missing.statusCode).toBe(404);
   });
 });

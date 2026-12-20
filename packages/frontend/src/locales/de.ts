@@ -84,6 +84,123 @@ export default {
     noIncoterm: "Kein Incoterm",
     phases: "Door-to-Door-Phasen",
     shipmentsLink: "Verknüpfte Sendung",
+    scope: {
+      title: "Wer diese Phase übernimmt",
+      inService: "In meinem Leistungsumfang",
+      inServiceHelp:
+        "Aktivieren, um diese Phase in Ihren Leistungsumfang zu übernehmen, unabhängig davon, wer sie organisiert. Die Meilensteindaten bleiben in beiden Fällen erhalten.",
+      forSeller: "Für den Verkäufer",
+      forBuyer: "Für den Käufer",
+      arrangesTitle: "Ändern, wer diese Phase organisiert",
+      arranger: "Organisiert von",
+      seller: "Verkäufer",
+      buyer: "Käufer",
+      reason: "Grund",
+      reasonRequired:
+        "Für die Änderung, wer diese Phase organisiert, ist ein Grund erforderlich.",
+      apply: "Änderung anwenden",
+      reset: "Auf Incoterm zurücksetzen",
+      override: "Manuelle Änderung",
+      overrideReason: "Manuelle Änderung: {{reason}}",
+      incotermValue: "Laut Incoterm: {{party}}",
+      errors: {
+        SERVICE_SCOPE_PROVIDER_ONLY:
+          "Nur Dienstleister können den Leistungsumfang ändern.",
+        SEGMENT_NOT_SCOPABLE:
+          "Diese Phase kann nie Teil einer Dienstleistung sein.",
+        OVERRIDE_REASON_REQUIRED:
+          "Für die Änderung, wer diese Phase organisiert, ist ein Grund erforderlich.",
+      },
+    },
+    party: {
+      supplier: "Lieferant",
+      trader: "Sie",
+      customer: "Kunde",
+      conflict: "Konflikt",
+      unknown: "Nicht zugewiesen",
+      conflictHint:
+        "Konflikt: Der Einkaufsvertrag weist diese Phase dem Lieferanten zu, der Verkaufsvertrag dagegen dem Kunden.",
+    },
+    links: {
+      title: "Verknüpfungen",
+      add: "Datensatz verknüpfen",
+      empty: "Noch keine verknüpften Datensätze.",
+      open: "Modul öffnen",
+      remove: "Entfernen",
+      removeLabel: "Verknüpfung {{id}} entfernen",
+      confirmRemove: "Entfernen?",
+      confirm: "Bestätigen",
+      cancel: "Abbrechen",
+      removed: "Verknüpfung entfernt.",
+      added: "Datensatz verknüpft.",
+      searchTitle: "Datensatz verknüpfen",
+      type: "Datensatztyp",
+      search: "Nach Nummer suchen",
+      searchPlaceholder: "Nummer eingeben…",
+      loading: "Suche läuft…",
+      none: "Keine passenden Datensätze.",
+      alreadyLinked: "bereits verknüpft",
+      close: "Schließen",
+      roles: {
+        PRIMARY_SHIPMENT: "Hauptsendung",
+        HOUSE_SHIPMENT: "House-Sendungen",
+        PURCHASE_ORDER: "Bestellungen",
+        BOOKING: "Buchungen",
+        AIRWAY_BILL: "Luftfrachtbriefe",
+        ROAD_CONSIGNMENT: "Straßenfrachtbriefe",
+        CUSTOMS_CLEARANCE: "Zollabfertigungen",
+        COMMERCIAL_CONTRACT: "Verträge",
+      },
+      errors: {
+        LINK_TYPE_OPERATOR_ONLY:
+          "Nur Operator-Mitarbeiter können Luftfrachtbriefe verknüpfen",
+        SHIPMENT_ALREADY_PRIMARY:
+          "Diese Sendung ist bereits die Hauptsendung einer anderen Akte.",
+        PRIMARY_LINK_REQUIRED:
+          "Die Verknüpfung der Hauptsendung kann nicht entfernt werden.",
+        NOT_FOUND: "Dieser Datensatz existiert nicht mehr.",
+        generic:
+          "Die Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      },
+    },
+    history: {
+      title: "Korrekturverlauf: {{code}}",
+      close: "Schließen",
+      loading: "Verlauf wird geladen…",
+      error: "Der Verlauf konnte nicht geladen werden.",
+      errors: {
+        NOT_FOUND: "Dieser Meilenstein existiert nicht mehr.",
+      },
+      empty: "Noch keine Änderungen erfasst.",
+      by: "Von",
+      source: "Quelle",
+      reason: "Grund",
+      system: "System",
+      unknown: "Unbekannter Benutzer",
+      estimate: "Schätzung",
+      field: {
+        PLANNED: "Geplant",
+        ACTUAL: "Ist",
+      },
+      correctedManually: "Manuell korrigiert",
+      button: "Verlauf ({{count}})",
+      openLabel: "Verlauf öffnen, {{count}} Korrekturen",
+    },
+    trader: {
+      buy: "Einkauf",
+      sell: "Verkauf",
+      yourRisk: "Ihr Risiko",
+      saleIncoterm: "Verkaufs-Incoterm (Sie → Kunde)",
+      purchaseIncoterm: "Einkaufs-Incoterm (Lieferant → Sie)",
+      sellerPremises: "Benannter Ort ist das Gelände des Verkäufers",
+      missingPurchaseIncoterm:
+        "Diese Trader-Akte hat keinen Einkaufs-Incoterm, daher können die meisten Phasen nicht zugeordnet werden. Legen Sie den Einkaufs-Incoterm fest, um fortzufahren.",
+      setPurchaseIncoterm: "Einkaufs-Incoterm festlegen",
+      errors: {
+        PURCHASE_INCOTERM_TRADER_ONLY:
+          "Felder des Einkaufs-Incoterms sind nur bei Trader-Akten erlaubt.",
+      },
+    },
     ownership: {
       own: "Ihr Bereich",
       counterparty: "Gegenpartei",

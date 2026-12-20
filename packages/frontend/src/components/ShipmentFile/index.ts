@@ -11,3 +11,4 @@ export * from "./hooks/index";
 export * from "./Panel/index";
 export * from "./Banner/index";
 export * from "./Modal/index";
+export * from "./Drawer/index";

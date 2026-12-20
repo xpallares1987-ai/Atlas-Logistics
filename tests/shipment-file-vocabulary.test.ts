@@ -21,6 +21,8 @@ import {
   MILESTONE_SOURCES,
   FILE_LINK_ROLES,
   MILESTONE_CODES,
+  CORRECTION_FIELDS,
+  TRADER_PARTIES,
   incotermFromLegacy,
   primaryModeFromServiceType,
 } from "../src/scm/engines/shipment-file.vocabulary.js";
@@ -172,5 +174,20 @@ describe("primaryModeFromServiceType", () => {
     [null, "MULTIMODAL"],
   ])("maps %j to %s", (raw, expected) => {
     expect(primaryModeFromServiceType(raw as string | null)).toBe(expected);
+  });
+});
+
+describe("phase 2 vocabulary tuples", () => {
+  it("lists the correctable milestone fields", () => {
+    expect(CORRECTION_FIELDS).toEqual(["ACTUAL", "PLANNED"]);
+  });
+
+  it("lists the trader parties", () => {
+    expect(TRADER_PARTIES).toEqual([
+      "SUPPLIER",
+      "TRADER",
+      "CUSTOMER",
+      "CONFLICT",
+    ]);
   });
 });

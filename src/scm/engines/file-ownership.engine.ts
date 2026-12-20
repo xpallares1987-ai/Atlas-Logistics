@@ -15,6 +15,7 @@ import type {
   MilestoneOwnerSide,
   SegmentCode,
   SegmentOwnership,
+  TraderParty,
 } from "./shipment-file.vocabulary.js";
 
 // ==== 1. TYPES ====
@@ -28,6 +29,8 @@ export interface SegmentInput {
   overrideArranges: Side | null;
   /** Provider roles only: is the segment contracted? Null falls back to the default scope. */
   inServiceScope: boolean | null;
+  /** TRADER files only: who arranges the segment under the purchase Incoterm. */
+  purchaseArranges: FilePrincipal | null;
 }
 
 /** Ownership result for one segment. */
@@ -37,12 +40,14 @@ export interface SegmentOwnershipResult {
   ownership: SegmentOwnership | null;
   /** Resolved service scope; always false for SELLER and BUYER. */
   inServiceScope: boolean;
+  /** Who arranges the phase on a TRADER file; null on other roles or when unknown. */
+  party: TraderParty | null;
 }
 
 // ==== 2. HELPERS ====
 
 /** Segments excluded from the default service scope of a provider. */
-const NON_SCOPE_SEGMENTS: readonly SegmentCode[] = [
+export const NON_SCOPE_SEGMENTS: readonly SegmentCode[] = [
   "COMMERCIAL_ORDER",
   "PRODUCTION",
 ];
@@ -51,11 +56,47 @@ function isPrincipalRole(role: FileUserRole): role is FilePrincipal {
   return role === "SELLER" || role === "BUYER";
 }
 
-function assertSupported(role: FileUserRole): void {
-  if (role === "TRADER") throw new Error("ROLE_NOT_YET_SUPPORTED");
+// ==== 3. TRADER RULES ====
+
+/**
+ * Party arranging a phase on a TRADER file (spec decision 2).
+ * Purchase SELLER -> SUPPLIER; purchase BUYER + sale SELLER -> TRADER;
+ * both BUYER -> CUSTOMER; purchase SELLER + sale BUYER -> CONFLICT.
+ * Either input null -> null.
+ */
+export function traderParty(
+  purchaseArranges: FilePrincipal | null,
+  saleArranges: FilePrincipal | null,
+): TraderParty | null {
+  if (purchaseArranges === null || saleArranges === null) return null;
+  if (purchaseArranges === "SELLER") {
+    return saleArranges === "SELLER" ? "SUPPLIER" : "CONFLICT";
+  }
+  return saleArranges === "SELLER" ? "TRADER" : "CUSTOMER";
 }
 
-// ==== 3. PUBLIC API ====
+/**
+ * Party of one segment on a TRADER file. COMMERCIAL_ORDER is always the trader's,
+ * even when an Incoterm is missing.
+ */
+export function segmentParty(
+  code: SegmentCode,
+  purchaseArranges: FilePrincipal | null,
+  saleArranges: FilePrincipal | null,
+): TraderParty | null {
+  if (code === "COMMERCIAL_ORDER") return "TRADER";
+  return traderParty(purchaseArranges, saleArranges);
+}
+
+/** True while the trader bears risk: bought on the buyer's risk, sold on the seller's. */
+export function isInTraderRiskWindow(
+  purchaseRisk: FilePrincipal | null,
+  saleRisk: FilePrincipal | null,
+): boolean {
+  return purchaseRisk === "BUYER" && saleRisk === "SELLER";
+}
+
+// ==== 4. PUBLIC API ====
 
 /**
  * Default contracted scope of a provider: every segment the principal arranges,
@@ -81,11 +122,12 @@ export function isEditableOwnership(o: SegmentOwnership | null): boolean {
 /**
  * Computes the ownership of every segment for the user's role.
  * - SELLER/BUYER: OWN when the effective arranges equals the role, else COUNTERPARTY.
- * - Providers: PROVIDER_SCOPE when in service scope and the effective arranges
- *   equals `actingFor`, else OUT_OF_SCOPE. A null `actingFor` (legacy backfill)
- *   yields OUT_OF_SCOPE and never throws.
+ * - TRADER: OWN on phases whose party is TRADER, else COUNTERPARTY; the sale side
+ *   is the effective `overrideArranges ?? arranges`. COMMERCIAL_ORDER is always OWN.
+ * - Providers: COMMERCIAL_ORDER and PRODUCTION are always OUT_OF_SCOPE; otherwise
+ *   PROVIDER_SCOPE when in scope (explicit flag, else the default scope), else
+ *   OUT_OF_SCOPE. A manual scope counts even when `actingFor` is null.
  * - A segment whose effective arranges is null (unknown Incoterm) has null ownership.
- * @throws Error("ROLE_NOT_YET_SUPPORTED") for the TRADER role.
  */
 export function computeOwnership(input: {
   role: FileUserRole;
@@ -93,10 +135,20 @@ export function computeOwnership(input: {
   segments: SegmentInput[];
 }): SegmentOwnershipResult[] {
   const { role, actingFor, segments } = input;
-  assertSupported(role);
 
   return segments.map((seg): SegmentOwnershipResult => {
     const effective = seg.overrideArranges ?? seg.arranges;
+
+    if (role === "TRADER") {
+      const party = segmentParty(seg.code, seg.purchaseArranges, effective);
+      return {
+        code: seg.code,
+        ownership:
+          party === null ? null : party === "TRADER" ? "OWN" : "COUNTERPARTY",
+        inServiceScope: false,
+        party,
+      };
+    }
 
     if (isPrincipalRole(role)) {
       return {
@@ -108,48 +160,55 @@ export function computeOwnership(input: {
               ? "OWN"
               : "COUNTERPARTY",
         inServiceScope: false,
+        party: null,
       };
     }
 
+    if (NON_SCOPE_SEGMENTS.includes(seg.code)) {
+      return {
+        code: seg.code,
+        ownership: "OUT_OF_SCOPE",
+        inServiceScope: false,
+        party: null,
+      };
+    }
+    if (effective === null) {
+      return {
+        code: seg.code,
+        ownership: null,
+        inServiceScope: false,
+        party: null,
+      };
+    }
     const inScope =
       seg.inServiceScope ?? defaultServiceScope(seg.code, effective, actingFor);
-    const editable = inScope && effective !== null && effective === actingFor;
     return {
       code: seg.code,
-      ownership:
-        effective === null
-          ? null
-          : editable
-            ? "PROVIDER_SCOPE"
-            : "OUT_OF_SCOPE",
-      inServiceScope: inScope && actingFor !== null,
+      ownership: inScope ? "PROVIDER_SCOPE" : "OUT_OF_SCOPE",
+      inServiceScope: inScope,
+      party: null,
     };
   });
 }
 
 /**
- * Whether the user may edit a milestone. Segment ownership decides, except for
- * COMMERCIAL_ORDER, which is shared: each principal owns only its own milestones
- * (`ownerSide`), and a provider only its principal's, when the segment is in scope.
- * @throws Error("ROLE_NOT_YET_SUPPORTED") for the TRADER role.
+ * Whether the user may edit a milestone. TRADER: segment ownership decides.
+ * Principals: COMMERCIAL_ORDER is shared, so each owns only its own milestones
+ * (`ownerSide`). Providers and every other segment follow segment ownership.
  */
 export function canEditMilestone(input: {
   role: FileUserRole;
-  actingFor: FilePrincipal | null;
+  /** Accepted for caller compatibility; no longer used by the rules. */
+  actingFor?: FilePrincipal | null;
   segmentOwnership: SegmentOwnership | null;
   segmentCode: SegmentCode;
   ownerSide: MilestoneOwnerSide;
 }): boolean {
-  const { role, actingFor, segmentOwnership, segmentCode, ownerSide } = input;
-  assertSupported(role);
+  const { role, segmentOwnership, segmentCode, ownerSide } = input;
 
-  if (segmentCode !== "COMMERCIAL_ORDER") {
-    return isEditableOwnership(segmentOwnership);
+  if (role === "TRADER") return segmentOwnership === "OWN";
+  if (segmentCode === "COMMERCIAL_ORDER" && isPrincipalRole(role)) {
+    return ownerSide === role;
   }
-  if (isPrincipalRole(role)) return ownerSide === role;
-  return (
-    segmentOwnership === "PROVIDER_SCOPE" &&
-    actingFor !== null &&
-    ownerSide === actingFor
-  );
+  return isEditableOwnership(segmentOwnership);
 }

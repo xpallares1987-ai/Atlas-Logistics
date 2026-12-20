@@ -10,6 +10,9 @@ import {
   computeOwnership,
   defaultServiceScope,
   isEditableOwnership,
+  isInTraderRiskWindow,
+  segmentParty,
+  traderParty,
   type SegmentInput,
 } from "../src/scm/engines/file-ownership.engine.js";
 import { splitForRule } from "../src/scm/engines/incoterm-segments.engine.js";
@@ -24,6 +27,7 @@ function inputsFor(
     arranges: s.arranges,
     overrideArranges: null,
     inServiceScope: null,
+    purchaseArranges: null,
     ...patch[s.code],
   }));
 }
@@ -140,16 +144,6 @@ describe("computeOwnership", () => {
     expect(main?.inServiceScope).toBe(true);
     expect(origin?.inServiceScope).toBe(false);
   });
-
-  it("throws ROLE_NOT_YET_SUPPORTED for TRADER", () => {
-    expect(() =>
-      computeOwnership({
-        role: "TRADER",
-        actingFor: null,
-        segments: inputsFor("FOB"),
-      }),
-    ).toThrow("ROLE_NOT_YET_SUPPORTED");
-  });
 });
 
 describe("defaultServiceScope", () => {
@@ -201,32 +195,272 @@ describe("canEditMilestone", () => {
     expect(canEditMilestone({ ...base, segmentOwnership: null })).toBe(false);
   });
 
-  it("a provider edits COMMERCIAL_ORDER milestones only for its principal when in scope", () => {
+  it("a provider follows segment ownership; COMMERCIAL_ORDER is never in scope", () => {
     const base = {
       role: "FORWARDER" as const,
       actingFor: "BUYER" as const,
       segmentCode: "COMMERCIAL_ORDER" as const,
+      ownerSide: "BUYER" as const,
     };
     expect(
+      canEditMilestone({ ...base, segmentOwnership: "OUT_OF_SCOPE" }),
+    ).toBe(false);
+    expect(
       canEditMilestone({
         ...base,
+        segmentCode: "MAIN_CARRIAGE",
         segmentOwnership: "PROVIDER_SCOPE",
-        ownerSide: "BUYER",
       }),
     ).toBe(true);
+  });
+
+  it("TRADER edits exactly the OWN segments, whatever ownerSide", () => {
+    const base = {
+      role: "TRADER" as const,
+      actingFor: null,
+      segmentCode: "COMMERCIAL_ORDER" as const,
+    };
+    for (const ownerSide of ["BUYER", "SELLER"] as const) {
+      expect(
+        canEditMilestone({ ...base, ownerSide, segmentOwnership: "OWN" }),
+      ).toBe(true);
+      expect(
+        canEditMilestone({
+          ...base,
+          ownerSide,
+          segmentOwnership: "COUNTERPARTY",
+        }),
+      ).toBe(false);
+      expect(
+        canEditMilestone({ ...base, ownerSide, segmentOwnership: null }),
+      ).toBe(false);
+    }
+  });
+});
+
+// ==== TRADER ====
+
+const NINE = [
+  "ORIGIN_LOADING",
+  "EXPORT_CLEARANCE",
+  "PRE_CARRIAGE",
+  "MAIN_CARRIAGE",
+  "CARGO_INSURANCE",
+  "DEST_UNLOADING",
+  "IMPORT_CLEARANCE",
+  "ON_CARRIAGE",
+  "FINAL_UNLOADING",
+] as const;
+
+function traderResult(
+  sale: IncotermRule | null,
+  purchase: IncotermRule | null,
+) {
+  const purchaseByCode = new Map(
+    splitForRule(purchase, { namedPlaceIsSellerPremises: null }).map((s) => [
+      s.code,
+      s.arranges,
+    ]),
+  );
+  const segments = splitForRule(sale, {
+    namedPlaceIsSellerPremises: null,
+  }).map((s): SegmentInput => ({
+    code: s.code,
+    arranges: s.arranges,
+    overrideArranges: null,
+    inServiceScope: null,
+    purchaseArranges:
+      purchase === null ? null : (purchaseByCode.get(s.code) ?? null),
+  }));
+  return computeOwnership({ role: "TRADER", actingFor: null, segments });
+}
+
+function partiesOf(r: ReturnType<typeof computeOwnership>) {
+  const m = new Map(r.map((x) => [x.code, x]));
+  return NINE.map((c) => m.get(c)?.party);
+}
+
+describe("traderParty", () => {
+  it("applies the decision-2 table", () => {
+    expect(traderParty("SELLER", "SELLER")).toBe("SUPPLIER");
+    expect(traderParty("SELLER", "BUYER")).toBe("CONFLICT");
+    expect(traderParty("BUYER", "SELLER")).toBe("TRADER");
+    expect(traderParty("BUYER", "BUYER")).toBe("CUSTOMER");
+    expect(traderParty(null, "SELLER")).toBeNull();
+    expect(traderParty("BUYER", null)).toBeNull();
+  });
+
+  it("segmentParty: COMMERCIAL_ORDER is always the trader, even with nulls", () => {
+    expect(segmentParty("COMMERCIAL_ORDER", null, null)).toBe("TRADER");
+    expect(segmentParty("MAIN_CARRIAGE", null, null)).toBeNull();
+    expect(segmentParty("MAIN_CARRIAGE", "BUYER", "SELLER")).toBe("TRADER");
+  });
+});
+
+describe("trader ownership", () => {
+  it("FOB purchase -> DAP sale", () => {
+    const r = traderResult("DAP", "FOB");
+    expect(partiesOf(r)).toEqual([
+      "SUPPLIER",
+      "SUPPLIER",
+      "SUPPLIER",
+      "TRADER",
+      "TRADER",
+      "TRADER",
+      "CUSTOMER",
+      "TRADER",
+      "CUSTOMER",
+    ]);
+    const m = new Map(r.map((x) => [x.code, x]));
+    expect(m.get("COMMERCIAL_ORDER")?.party).toBe("TRADER");
+    expect(m.get("COMMERCIAL_ORDER")?.ownership).toBe("OWN");
+    expect(m.get("PRODUCTION")?.party).toBe("SUPPLIER");
+    expect(m.get("PRODUCTION")?.ownership).toBe("COUNTERPARTY");
+    for (const x of r) {
+      expect(x.ownership).toBe(x.party === "TRADER" ? "OWN" : "COUNTERPARTY");
+    }
+  });
+
+  it("EXW purchase -> CIF sale", () => {
+    expect(partiesOf(traderResult("CIF", "EXW"))).toEqual([
+      ...Array(5).fill("TRADER"),
+      ...Array(4).fill("CUSTOMER"),
+    ]);
+  });
+
+  it("clashing Incoterms (DAP purchase, FOB sale) yield CONFLICT, a counterparty", () => {
+    const r = traderResult("FOB", "DAP");
+    expect(partiesOf(r)).toEqual([
+      "SUPPLIER",
+      "SUPPLIER",
+      "SUPPLIER",
+      "CONFLICT",
+      "CONFLICT",
+      "CONFLICT",
+      "CUSTOMER",
+      "CONFLICT",
+      "CUSTOMER",
+    ]);
+    for (const x of r.filter((y) => y.party === "CONFLICT")) {
+      expect(x.ownership).toBe("COUNTERPARTY");
+    }
+  });
+
+  it("without a purchase Incoterm only COMMERCIAL_ORDER is owned", () => {
+    for (const x of traderResult("DAP", null)) {
+      expect(x.ownership).toBe(x.code === "COMMERCIAL_ORDER" ? "OWN" : null);
+    }
+  });
+
+  it("the sale override wins on the sale side", () => {
+    const base = traderResult("FOB", "FOB");
+    const seg = base.find((x) => x.code === "MAIN_CARRIAGE");
+    expect(seg?.party).toBe("CUSTOMER");
+    const r = computeOwnership({
+      role: "TRADER",
+      actingFor: null,
+      segments: [
+        {
+          code: "MAIN_CARRIAGE",
+          arranges: "BUYER",
+          overrideArranges: "SELLER",
+          inServiceScope: null,
+          purchaseArranges: "BUYER",
+        },
+      ],
+    });
+    expect(r[0]?.party).toBe("TRADER");
+    expect(r[0]?.ownership).toBe("OWN");
+  });
+});
+
+describe("isInTraderRiskWindow", () => {
+  function windowFor(sale: IncotermRule, purchase: IncotermRule): string[] {
+    const s = splitForRule(sale, { namedPlaceIsSellerPremises: null });
+    const p = splitForRule(purchase, { namedPlaceIsSellerPremises: null });
+    return NINE.filter((c) =>
+      isInTraderRiskWindow(
+        p.find((x) => x.code === c)?.risk ?? null,
+        s.find((x) => x.code === c)?.risk ?? null,
+      ),
+    );
+  }
+
+  it("FCA -> DAP", () => {
+    expect(windowFor("DAP", "FCA")).toEqual([
+      "EXPORT_CLEARANCE",
+      "PRE_CARRIAGE",
+      "MAIN_CARRIAGE",
+      "CARGO_INSURANCE",
+      "DEST_UNLOADING",
+      "IMPORT_CLEARANCE",
+      "ON_CARRIAGE",
+    ]);
+  });
+
+  it("FOB -> CIF has no window", () => {
+    expect(windowFor("CIF", "FOB")).toEqual([]);
+  });
+
+  it("FOB -> DAP", () => {
+    expect(windowFor("DAP", "FOB")).toEqual([
+      "MAIN_CARRIAGE",
+      "CARGO_INSURANCE",
+      "DEST_UNLOADING",
+      "IMPORT_CLEARANCE",
+      "ON_CARRIAGE",
+    ]);
+  });
+});
+
+describe("provider scope table", () => {
+  const run = (
+    code: SegmentInput["code"],
+    patch: Partial<SegmentInput>,
+    actingFor: "BUYER" | null = "BUYER",
+  ) =>
+    computeOwnership({
+      role: "FORWARDER",
+      actingFor,
+      segments: [
+        {
+          code,
+          arranges: "BUYER",
+          overrideArranges: null,
+          inServiceScope: null,
+          purchaseArranges: null,
+          ...patch,
+        },
+      ],
+    })[0];
+
+  it("a seller-arranged phase in scope is PROVIDER_SCOPE", () => {
     expect(
-      canEditMilestone({
-        ...base,
-        segmentOwnership: "PROVIDER_SCOPE",
-        ownerSide: "SELLER",
-      }),
-    ).toBe(false);
+      run("EXPORT_CLEARANCE", { arranges: "SELLER", inServiceScope: true })
+        ?.ownership,
+    ).toBe("PROVIDER_SCOPE");
+  });
+  it("scope false is OUT_OF_SCOPE", () => {
+    expect(run("MAIN_CARRIAGE", { inServiceScope: false })?.ownership).toBe(
+      "OUT_OF_SCOPE",
+    );
+  });
+  it("PRODUCTION and COMMERCIAL_ORDER are always OUT_OF_SCOPE", () => {
+    expect(run("PRODUCTION", { inServiceScope: true })?.ownership).toBe(
+      "OUT_OF_SCOPE",
+    );
+    expect(run("COMMERCIAL_ORDER", { inServiceScope: true })?.ownership).toBe(
+      "OUT_OF_SCOPE",
+    );
+  });
+  it("null arranges gives null ownership", () => {
     expect(
-      canEditMilestone({
-        ...base,
-        segmentOwnership: "OUT_OF_SCOPE",
-        ownerSide: "BUYER",
-      }),
-    ).toBe(false);
+      run("MAIN_CARRIAGE", { arranges: null, inServiceScope: true })?.ownership,
+    ).toBeNull();
+  });
+  it("a manual scope counts when actingFor is null", () => {
+    expect(
+      run("MAIN_CARRIAGE", { inServiceScope: true }, null)?.ownership,
+    ).toBe("PROVIDER_SCOPE");
   });
 });

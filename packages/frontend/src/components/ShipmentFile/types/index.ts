@@ -16,6 +16,9 @@ export type FileUserRole =
   | "CARRIER"
   | "WAREHOUSE";
 export type FilePrincipal = "SELLER" | "BUYER";
+/** Who arranges a phase on a TRADER file (mirrors the server vocabulary). */
+export type TraderParty = "SUPPLIER" | "TRADER" | "CUSTOMER" | "CONFLICT";
+export type CorrectionField = "ACTUAL" | "PLANNED";
 export type FilePrimaryMode =
   "SEA_FCL" | "SEA_LCL" | "AIR" | "ROAD" | "RAIL" | "MULTIMODAL";
 export type IncotermRule =
@@ -162,6 +165,11 @@ export interface ShipmentFileRow extends AuditFields {
   destinationAddressId: string | null;
   fcaOnboardBlRequested: boolean;
   namedPlaceIsSellerPremises: boolean | null;
+  /** Trader files only: the purchase-side contract. */
+  purchaseIncotermRule: IncotermRule | null;
+  purchaseIncotermVersion: string | null;
+  purchaseIncotermNamedPlace: string | null;
+  purchaseNamedPlaceIsSellerPremises: boolean | null;
   opsStatus: FileOpsStatus;
   financialStatus: FileFinancialStatus;
   cancelledAt: string | null;
@@ -180,6 +188,12 @@ export interface FileSegment extends AuditFields {
   inServiceScope: boolean;
   overrideArranges: FilePrincipal | null;
   overrideReason: string | null;
+  /** Trader files: who arranges the phase under the purchase Incoterm. */
+  purchaseArranges: FilePrincipal | null;
+  /** Trader files: who arranges the phase; null on other roles or when unknown. */
+  party: TraderParty | null;
+  /** True while the trader bears risk in this phase. */
+  inTraderRiskWindow: boolean;
 }
 
 export interface FileMilestone extends AuditFields {
@@ -204,6 +218,8 @@ export interface FileMilestone extends AuditFields {
   editable: boolean;
   /** Server-computed: the caller may only report what they know (counterparty trust). */
   reportable: boolean;
+  /** Server-computed: number of rows in the corrections history. */
+  correctionCount: number;
 }
 
 export interface FileLink extends AuditFields {
@@ -218,6 +234,8 @@ export interface FileLink extends AuditFields {
   roadConsignmentId: string | null;
   customsClearanceId: string | null;
   commercialContractId: string | null;
+  /** Display number of the linked record (server-computed); null when unknown. */
+  label: string | null;
 }
 
 /** `GET /api/files/:id` and `GET /api/files/by-shipment/:shipmentId`. */
@@ -227,6 +245,8 @@ export interface FileAggregate {
   milestones: FileMilestone[];
   links: FileLink[];
   riskTransferPoint: SegmentCode | null;
+  /** Trader files only: where risk passes under the purchase Incoterm. */
+  purchaseRiskTransferPoint: SegmentCode | null;
   costTransferPoint: SegmentCode | null;
   isCRule: boolean;
 }
@@ -264,6 +284,10 @@ export interface PatchFileInput {
   incotermRule?: IncotermRule | null;
   incotermNamedPlace?: string | null;
   namedPlaceIsSellerPremises?: boolean | null;
+  /** Purchase fields are accepted only on TRADER files (non-null values). */
+  purchaseIncotermRule?: IncotermRule | null;
+  purchaseIncotermNamedPlace?: string | null;
+  purchaseNamedPlaceIsSellerPremises?: boolean | null;
   fcaOnboardBlRequested?: boolean;
   sellerAddressId?: string | null;
   buyerAddressId?: string | null;
@@ -302,6 +326,67 @@ export interface PatchMilestoneInput {
   /** Null clears the actual; the server requires `correctionReason` for it. */
   actualAt?: string | null;
   correctionReason?: string;
+}
+
+// ==== 4. HISTORY & LINK CANDIDATES ====
+
+/** One audited correction of a milestone's actual or planned date. */
+export interface MilestoneCorrection {
+  id: string;
+  milestoneId: string;
+  fileId: string;
+  field: CorrectionField;
+  previousAt: string | null;
+  newAt: string | null;
+  previousSource: MilestoneSource | null;
+  previousTrustRank: number | null;
+  /** Null on PLANNED rows (source and trust describe the actual date only). */
+  newSource: MilestoneSource | null;
+  newTrustRank: number | null;
+  reason: string | null;
+  /** Null for a system write. */
+  userId: string | null;
+  /** Null when the author is gone or the write was a system write. */
+  userEmail: string | null;
+  createdAt: string;
+}
+
+/** One recorded estimate of a milestone. */
+export interface MilestoneEstimate {
+  id: string;
+  milestoneId: string;
+  estimatedAt: string;
+  recordedAt: string;
+  source: MilestoneSource;
+  sourceCode: string | null;
+}
+
+/** `GET /api/files/:id/milestones/:milestoneId/history`, newest first. */
+export interface MilestoneHistory {
+  corrections: MilestoneCorrection[];
+  estimates: MilestoneEstimate[];
+}
+
+/** Link target types a candidates search accepts. */
+export type LinkCandidateType = Exclude<FileLinkRole, "PRIMARY_SHIPMENT">;
+
+export interface LinkCandidate {
+  id: string;
+  label: string;
+  sublabel: string | null;
+  alreadyLinked: boolean;
+}
+
+/** `POST /api/files/:id/links` body: the role plus the one matching target id. */
+export interface AddLinkInput {
+  linkRole: FileLinkRole;
+  shipmentId?: string;
+  purchaseOrderId?: string;
+  bookingId?: string;
+  airwayBillId?: string;
+  roadConsignmentId?: string;
+  customsClearanceId?: string;
+  commercialContractId?: string;
 }
 
 /** Badge tones for a segment's ownership. */

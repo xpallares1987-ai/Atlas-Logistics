@@ -7,5 +7,7 @@
 
 export { MissingIncoterm } from "./MissingIncoterm";
 export type { MissingIncotermProps } from "./MissingIncoterm";
+export { MissingPurchaseIncoterm } from "./MissingPurchaseIncoterm";
+export type { MissingPurchaseIncotermProps } from "./MissingPurchaseIncoterm";
 export { PrincipalUnset } from "./PrincipalUnset";
 export type { PrincipalUnsetProps } from "./PrincipalUnset";

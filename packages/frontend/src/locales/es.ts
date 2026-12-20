@@ -121,6 +121,122 @@ export default {
     noIncoterm: "Sin Incoterm",
     phases: "Fases puerta a puerta",
     shipmentsLink: "Envío vinculado",
+    scope: {
+      title: "Quién gestiona esta fase",
+      inService: "En mi servicio",
+      inServiceHelp:
+        "Actívalo para incluir esta fase en tu servicio, sea quien sea quien la organice. Los datos de hitos se conservan en ambos casos.",
+      forSeller: "Para el vendedor",
+      forBuyer: "Para el comprador",
+      arrangesTitle: "Cambiar quién organiza esta fase",
+      arranger: "Organizada por",
+      seller: "Vendedor",
+      buyer: "Comprador",
+      reason: "Motivo",
+      reasonRequired:
+        "Se requiere un motivo para cambiar quién organiza esta fase.",
+      apply: "Aplicar cambio",
+      reset: "Restablecer según Incoterm",
+      override: "Cambio manual",
+      overrideReason: "Cambio manual: {{reason}}",
+      incotermValue: "Según Incoterm: {{party}}",
+      errors: {
+        SERVICE_SCOPE_PROVIDER_ONLY:
+          "Solo los proveedores de servicios pueden cambiar el alcance del servicio.",
+        SEGMENT_NOT_SCOPABLE:
+          "Esta fase nunca puede formar parte de un servicio.",
+        OVERRIDE_REASON_REQUIRED:
+          "Se requiere un motivo para cambiar quién organiza esta fase.",
+      },
+    },
+    party: {
+      supplier: "Proveedor",
+      trader: "Usted",
+      customer: "Cliente",
+      conflict: "Conflicto",
+      unknown: "Sin asignar",
+      conflictHint:
+        "Conflicto: el contrato de compra asigna esta fase al proveedor, mientras que el contrato de venta la asigna al cliente.",
+    },
+    links: {
+      title: "Vínculos",
+      add: "Vincular un registro",
+      empty: "Aún no hay registros vinculados.",
+      open: "Abrir módulo",
+      remove: "Quitar",
+      removeLabel: "Quitar el vínculo {{id}}",
+      confirmRemove: "¿Quitar?",
+      confirm: "Confirmar",
+      cancel: "Cancelar",
+      removed: "Vínculo quitado.",
+      added: "Registro vinculado.",
+      searchTitle: "Vincular un registro",
+      type: "Tipo de registro",
+      search: "Buscar por número",
+      searchPlaceholder: "Escribe un número…",
+      loading: "Buscando…",
+      none: "No hay registros coincidentes.",
+      alreadyLinked: "ya vinculado",
+      close: "Cerrar",
+      roles: {
+        PRIMARY_SHIPMENT: "Envío principal",
+        HOUSE_SHIPMENT: "Envíos house",
+        PURCHASE_ORDER: "Órdenes de compra",
+        BOOKING: "Reservas",
+        AIRWAY_BILL: "Guías aéreas",
+        ROAD_CONSIGNMENT: "Cartas de porte por carretera",
+        CUSTOMS_CLEARANCE: "Despachos de aduana",
+        COMMERCIAL_CONTRACT: "Contratos",
+      },
+      errors: {
+        LINK_TYPE_OPERATOR_ONLY:
+          "Solo el personal de operaciones puede vincular guías aéreas",
+        SHIPMENT_ALREADY_PRIMARY:
+          "Este envío ya es el envío principal de otro expediente.",
+        PRIMARY_LINK_REQUIRED:
+          "No se puede quitar el vínculo del envío principal.",
+        NOT_FOUND: "Este registro ya no existe.",
+        generic: "No se pudo completar la acción. Inténtalo de nuevo.",
+      },
+    },
+    history: {
+      title: "Historial de correcciones: {{code}}",
+      close: "Cerrar",
+      loading: "Cargando historial…",
+      error: "No se pudo cargar el historial.",
+      errors: {
+        NOT_FOUND: "Este hito ya no existe.",
+      },
+      empty: "Aún no hay cambios registrados.",
+      by: "Por",
+      source: "Origen",
+      reason: "Motivo",
+      system: "Sistema",
+      unknown: "Usuario desconocido",
+      estimate: "Estimación",
+      field: {
+        PLANNED: "Planificado",
+        ACTUAL: "Real",
+      },
+      correctedManually: "Corregido manualmente",
+      button: "Historial ({{count}})",
+      openLabel: "Abrir historial, {{count}} correcciones",
+    },
+    trader: {
+      buy: "Compra",
+      sell: "Venta",
+      yourRisk: "Su riesgo",
+      saleIncoterm: "Incoterm de venta (usted → cliente)",
+      purchaseIncoterm: "Incoterm de compra (proveedor → usted)",
+      sellerPremises: "El lugar designado son las instalaciones del vendedor",
+      missingPurchaseIncoterm:
+        "Este expediente de trader no tiene Incoterm de compra, por lo que la mayoría de las fases no se pueden asignar. Defina el Incoterm de compra para continuar.",
+      setPurchaseIncoterm: "Definir Incoterm de compra",
+      errors: {
+        PURCHASE_INCOTERM_TRADER_ONLY:
+          "Los campos del Incoterm de compra solo se permiten en expedientes de trader.",
+      },
+    },
     ownership: {
       own: "Tuyo",
       counterparty: "Contraparte",

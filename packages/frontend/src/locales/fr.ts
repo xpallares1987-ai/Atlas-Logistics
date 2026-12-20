@@ -83,6 +83,122 @@ export default {
     noIncoterm: "Sans Incoterm",
     phases: "Phases porte à porte",
     shipmentsLink: "Expédition liée",
+    scope: {
+      title: "Qui gère cette phase",
+      inService: "Dans mon service",
+      inServiceHelp:
+        "Activez pour intégrer cette phase à votre service, quel que soit celui qui l’organise. Les données de jalons sont conservées dans les deux cas.",
+      forSeller: "Pour le vendeur",
+      forBuyer: "Pour l’acheteur",
+      arrangesTitle: "Changer qui organise cette phase",
+      arranger: "Organisée par",
+      seller: "Vendeur",
+      buyer: "Acheteur",
+      reason: "Motif",
+      reasonRequired:
+        "Un motif est requis pour changer qui organise cette phase.",
+      apply: "Appliquer le changement",
+      reset: "Rétablir selon l’Incoterm",
+      override: "Modification manuelle",
+      overrideReason: "Modification manuelle : {{reason}}",
+      incotermValue: "Selon l’Incoterm : {{party}}",
+      errors: {
+        SERVICE_SCOPE_PROVIDER_ONLY:
+          "Seuls les prestataires peuvent modifier le périmètre de service.",
+        SEGMENT_NOT_SCOPABLE:
+          "Cette phase ne peut jamais faire partie d’un service.",
+        OVERRIDE_REASON_REQUIRED:
+          "Un motif est requis pour changer qui organise cette phase.",
+      },
+    },
+    party: {
+      supplier: "Fournisseur",
+      trader: "Vous",
+      customer: "Client",
+      conflict: "Conflit",
+      unknown: "Non attribué",
+      conflictHint:
+        "Conflit : le contrat d'achat attribue cette phase au fournisseur, tandis que le contrat de vente l'attribue au client.",
+    },
+    links: {
+      title: "Liens",
+      add: "Lier un enregistrement",
+      empty: "Aucun enregistrement lié pour l’instant.",
+      open: "Ouvrir le module",
+      remove: "Retirer",
+      removeLabel: "Retirer le lien {{id}}",
+      confirmRemove: "Retirer ?",
+      confirm: "Confirmer",
+      cancel: "Annuler",
+      removed: "Lien retiré.",
+      added: "Enregistrement lié.",
+      searchTitle: "Lier un enregistrement",
+      type: "Type d’enregistrement",
+      search: "Rechercher par numéro",
+      searchPlaceholder: "Saisissez un numéro…",
+      loading: "Recherche en cours…",
+      none: "Aucun enregistrement correspondant.",
+      alreadyLinked: "déjà lié",
+      close: "Fermer",
+      roles: {
+        PRIMARY_SHIPMENT: "Expédition principale",
+        HOUSE_SHIPMENT: "Expéditions house",
+        PURCHASE_ORDER: "Commandes d’achat",
+        BOOKING: "Réservations",
+        AIRWAY_BILL: "Lettres de transport aérien",
+        ROAD_CONSIGNMENT: "Lettres de voiture routières",
+        CUSTOMS_CLEARANCE: "Dédouanements",
+        COMMERCIAL_CONTRACT: "Contrats",
+      },
+      errors: {
+        LINK_TYPE_OPERATOR_ONLY:
+          "Seul le personnel opérateur peut lier des lettres de transport aérien",
+        SHIPMENT_ALREADY_PRIMARY:
+          "Cette expédition est déjà l’expédition principale d’un autre dossier.",
+        PRIMARY_LINK_REQUIRED:
+          "Le lien de l’expédition principale ne peut pas être retiré.",
+        NOT_FOUND: "Cet enregistrement n’existe plus.",
+        generic: "Impossible de terminer l’action. Veuillez réessayer.",
+      },
+    },
+    history: {
+      title: "Historique des corrections : {{code}}",
+      close: "Fermer",
+      loading: "Chargement de l’historique…",
+      error: "Impossible de charger l’historique.",
+      errors: {
+        NOT_FOUND: "Ce jalon n’existe plus.",
+      },
+      empty: "Aucune modification enregistrée pour l’instant.",
+      by: "Par",
+      source: "Source",
+      reason: "Motif",
+      system: "Système",
+      unknown: "Utilisateur inconnu",
+      estimate: "Estimation",
+      field: {
+        PLANNED: "Prévu",
+        ACTUAL: "Réel",
+      },
+      correctedManually: "Corrigé manuellement",
+      button: "Historique ({{count}})",
+      openLabel: "Ouvrir l’historique, {{count}} corrections",
+    },
+    trader: {
+      buy: "Achat",
+      sell: "Vente",
+      yourRisk: "Votre risque",
+      saleIncoterm: "Incoterm de vente (vous → client)",
+      purchaseIncoterm: "Incoterm d'achat (fournisseur → vous)",
+      sellerPremises: "Le lieu désigné est les locaux du vendeur",
+      missingPurchaseIncoterm:
+        "Ce dossier de trader n'a pas d'Incoterm d'achat, la plupart des phases ne peuvent donc pas être attribuées. Définissez l'Incoterm d'achat pour continuer.",
+      setPurchaseIncoterm: "Définir l'Incoterm d'achat",
+      errors: {
+        PURCHASE_INCOTERM_TRADER_ONLY:
+          "Les champs de l'Incoterm d'achat ne sont autorisés que sur les dossiers de trader.",
+      },
+    },
     ownership: {
       own: "Le vôtre",
       counterparty: "Contrepartie",

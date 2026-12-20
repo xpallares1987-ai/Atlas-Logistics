@@ -6,7 +6,13 @@
  */
 
 import { useTranslation } from "react-i18next";
-import { segmentBadge } from "../lib/index";
+import { AlertTriangle } from "lucide-react";
+import {
+  hasOverride,
+  partyLabelKey,
+  partyTone,
+  segmentBadge,
+} from "../lib/index";
 import type { FileSegment, SegmentCode, SegmentTone } from "../types/index";
 
 const TONE_STYLES: Record<SegmentTone, string> = {
@@ -21,6 +27,8 @@ export interface PhaseStripProps {
   segments: readonly FileSegment[];
   riskTransferPoint: SegmentCode | null;
   isCRule: boolean;
+  /** True on TRADER files: phases show their party instead of Seller/Buyer. */
+  isTrader?: boolean;
   selected: SegmentCode | null;
   onSelect: (code: SegmentCode) => void;
 }
@@ -29,6 +37,7 @@ export function PhaseStrip({
   segments,
   riskTransferPoint,
   isCRule,
+  isTrader = false,
   selected,
   onSelect,
 }: PhaseStripProps) {
@@ -38,7 +47,9 @@ export function PhaseStrip({
     <nav aria-label={t("shipmentFile.phases")}>
       <ol className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-6">
         {ordered.map((segment) => {
-          const { tone } = segmentBadge(segment.ownership);
+          const badge = segmentBadge(segment.ownership);
+          const showParty = isTrader && segment.party !== null;
+          const tone = showParty ? partyTone(segment.party) : badge.tone;
           const isSelected = selected === segment.segmentCode;
           return (
             <li key={segment.id}>
@@ -53,9 +64,45 @@ export function PhaseStrip({
                   {segment.sequence}.{" "}
                   {t(`shipmentFile.segment.${segment.segmentCode}`)}
                 </span>
-                <span className="opacity-80">
-                  {t(`shipmentFile.ownership.${tone}`)}
+                <span className="flex items-center gap-1 opacity-80">
+                  {showParty
+                    ? t(partyLabelKey(segment.party))
+                    : t(`shipmentFile.ownership.${tone}`)}
+                  {segment.party === "CONFLICT" && (
+                    <span title={t("shipmentFile.party.conflictHint")}>
+                      <AlertTriangle
+                        className="h-3.5 w-3.5 text-amber-400"
+                        aria-hidden="true"
+                      />
+                      <span className="sr-only">
+                        {t("shipmentFile.party.conflictHint")}
+                      </span>
+                    </span>
+                  )}
                 </span>
+                {hasOverride(segment) && (
+                  <span
+                    data-testid={`phase-override-${segment.segmentCode}`}
+                    title={segment.overrideReason ?? undefined}
+                    className="w-fit rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300"
+                  >
+                    {t("shipmentFile.scope.override")}
+                    {segment.overrideReason && (
+                      <span className="sr-only">
+                        {": "}
+                        {segment.overrideReason}
+                      </span>
+                    )}
+                  </span>
+                )}
+                {isTrader && segment.inTraderRiskWindow && (
+                  <span
+                    data-testid={`phase-your-risk-${segment.segmentCode}`}
+                    className="w-fit rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300"
+                  >
+                    {t("shipmentFile.trader.yourRisk")}
+                  </span>
+                )}
                 {isCRule && riskTransferPoint === segment.segmentCode && (
                   <span className="w-fit rounded bg-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-300">
                     {t("shipmentFile.riskBuyerBadge")}

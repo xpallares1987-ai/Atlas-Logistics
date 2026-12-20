@@ -24,6 +24,7 @@ import {
   AddMilestoneBodySchema,
   CreateFileBodySchema,
   FileDomainError,
+  LinkCandidatesQuerySchema,
   ListFilesQuerySchema,
   PatchFileBodySchema,
   PatchMilestoneBodySchema,
@@ -42,7 +43,12 @@ import {
   patchSegment,
   removeLink,
 } from "./shipment-files.service.js";
-import { addMilestone, patchMilestone } from "./file-milestones.service.js";
+import { listLinkCandidates } from "./file-link-candidates.service.js";
+import {
+  addMilestone,
+  getMilestoneHistory,
+  patchMilestone,
+} from "./file-milestones.service.js";
 
 // ==== 1. HELPERS ====
 
@@ -291,6 +297,58 @@ export const shipmentFilesRoutes: FastifyPluginAsync = async (fastify) => {
       if (!body) return reply;
       return respond(request, reply, 200, (caller) =>
         patchMilestone(caller, params.id, params.milestoneId, body),
+      );
+    },
+  );
+
+  fastify.get(
+    "/:id/milestones/:milestoneId/history",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...FILES_TAG],
+        summary: "Milestone corrections and estimates history",
+        params: buildParamsSchema({
+          id: "Shipment file id.",
+          milestoneId: "Milestone id.",
+        }),
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const params = request.params as { id: string; milestoneId: string };
+      return respond(request, reply, 200, (caller) =>
+        getMilestoneHistory(params.id, params.milestoneId, caller),
+      );
+    },
+  );
+
+  fastify.get(
+    "/:id/link-candidates",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...FILES_TAG],
+        summary: "Search records that can be linked to a shipment file",
+        params: ID_PARAMS,
+        querystring: openApiObject({
+          type: { type: "string" },
+          q: { type: "string" },
+          limit: { type: "integer" },
+        }),
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const query = parseOrReply(
+        LinkCandidatesQuerySchema,
+        request.query,
+        reply,
+      );
+      if (!query) return reply;
+      return respond(request, reply, 200, (caller) =>
+        listLinkCandidates(id, query, caller),
       );
     },
   );

@@ -53,6 +53,7 @@ const SEED_CALLER: FileCaller = {
   companyId: COMPANY_ID,
   role: "OPERATOR",
   isSuperAdmin: false,
+  isSystem: true,
 };
 
 const OPTS = { source: "SYSTEM" as const };

@@ -12,6 +12,7 @@ import { inArray } from "drizzle-orm";
 import { db } from "../../src/db/index.js";
 import {
   fileLinks,
+  fileMilestoneCorrections,
   fileMilestoneEstimates,
   fileMilestones,
   filePhaseSegments,
@@ -46,6 +47,9 @@ export async function deleteTestShipmentFiles(
       .delete(fileMilestoneEstimates)
       .where(inArray(fileMilestoneEstimates.milestoneId, milestoneIds));
   }
+  await db
+    .delete(fileMilestoneCorrections)
+    .where(inArray(fileMilestoneCorrections.fileId, ids));
   await db.delete(fileMilestones).where(inArray(fileMilestones.fileId, ids));
   await db
     .delete(filePhaseSegments)

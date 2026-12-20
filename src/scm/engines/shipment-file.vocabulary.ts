@@ -10,7 +10,7 @@
 
 // ==== 1. ROLES & PARTIES ====
 
-/** What the operating company is in a given file. TRADER is reserved for phase 2. */
+/** What the operating company is in a given file. */
 export const FILE_USER_ROLES = [
   "SELLER",
   "BUYER",
@@ -25,6 +25,15 @@ export type FileUserRole = (typeof FILE_USER_ROLES)[number];
 /** The two commercial principals a provider role can act for. */
 export const FILE_PRINCIPALS = ["SELLER", "BUYER"] as const;
 export type FilePrincipal = (typeof FILE_PRINCIPALS)[number];
+
+/** Who arranges a phase on a TRADER file (derived from the two Incoterms). */
+export const TRADER_PARTIES = [
+  "SUPPLIER",
+  "TRADER",
+  "CUSTOMER",
+  "CONFLICT",
+] as const;
+export type TraderParty = (typeof TRADER_PARTIES)[number];
 
 // ==== 2. MODES & INCOTERMS ====
 
@@ -199,6 +208,10 @@ export const MILESTONE_CODES = [
   "EMPTY_RETURNED",
 ] as const;
 export type MilestoneCode = (typeof MILESTONE_CODES)[number];
+
+/** Milestone date fields whose corrections are kept in the audit history. */
+export const CORRECTION_FIELDS = ["ACTUAL", "PLANNED"] as const;
+export type CorrectionField = (typeof CORRECTION_FIELDS)[number];
 
 // ==== 6. LINKS ====
 

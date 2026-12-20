@@ -8,16 +8,20 @@
  * @module @atlas/modules/shipment-files/file-milestones
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md section 6.7
+ * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.3
  */
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   shipmentFiles,
   filePhaseSegments,
   fileMilestones,
   fileMilestoneEstimates,
+  fileMilestoneCorrections,
+  users,
 } from "../../db/schema/index.js";
+import type { FileMilestoneCorrectionRow } from "../../db/schema/index.js";
 import {
   assertTenantAccess,
   TenantAccessDeniedError,
@@ -51,6 +55,11 @@ import {
 export type FileRow = typeof shipmentFiles.$inferSelect;
 export type SegmentRow = typeof filePhaseSegments.$inferSelect;
 export type MilestoneRow = typeof fileMilestones.$inferSelect;
+export type EstimateRow = typeof fileMilestoneEstimates.$inferSelect;
+/** A correction row with the author's email (null for a system write or a deleted user). */
+export type CorrectionView = FileMilestoneCorrectionRow & {
+  userEmail: string | null;
+};
 
 // ==== 2. SHARED HELPERS ====
 
@@ -71,6 +80,7 @@ export async function publishFileEvent(
   eventType:
     | "file.created"
     | "file.ownership_changed"
+    | "file.incoterms_changed"
     | "file.milestone_recorded"
     | "file.status_changed"
     | "file.link_added"
@@ -214,7 +224,7 @@ export interface MilestoneFlags {
 /**
  * Mirrors the write rules of {@link writeMilestone} for the read model.
  * A cancelled file refuses every write (409 FILE_CANCELLED), so both flags are
- * false. TRADER files are not supported in phase 1 and are never writable.
+ * false.
  * A milestone without a segment cannot be written at all.
  * @param file - The file row (role, principal, cancellation).
  * @param segment - The milestone's segment, when it has one.
@@ -226,7 +236,7 @@ export function milestoneFlags(
   segment: SegmentRow | undefined,
   ownerSide: MilestoneRow["ownerSide"],
 ): MilestoneFlags {
-  if (file.cancelledAt || file.userRole === "TRADER" || !segment) {
+  if (file.cancelledAt || !segment) {
     return { editable: false, reportable: false };
   }
   const editable = canEditRow(file, segment, ownerSide);
@@ -325,6 +335,51 @@ async function writeMilestone(
     .update(fileMilestones)
     .set(updates)
     .where(eq(fileMilestones.id, row.id));
+
+  // History rows: only after every check passed, in the same transaction.
+  const history = {
+    milestoneId: row.id,
+    fileId: file.id,
+    reason: reason ?? null,
+    userId: caller.isSystem ? null : caller.userId,
+    createdAt: now,
+  };
+  if (
+    body.plannedAt !== undefined &&
+    row.plannedAt &&
+    row.plannedAt.getTime() !== (body.plannedAt?.getTime() ?? null)
+  ) {
+    await tx.insert(fileMilestoneCorrections).values({
+      ...history,
+      id: `fmcor_${randomUUID()}`,
+      field: "PLANNED",
+      previousAt: row.plannedAt,
+      newAt: body.plannedAt,
+      // Source and trust describe the actual date only: PLANNED rows keep
+      // them null so the audit trail never claims a change that did not occur.
+      previousSource: null,
+      previousTrustRank: null,
+      newSource: null,
+      newTrustRank: null,
+    });
+  }
+  if (
+    body.actualAt !== undefined &&
+    row.actualAt &&
+    row.actualAt.getTime() !== (body.actualAt?.getTime() ?? null)
+  ) {
+    await tx.insert(fileMilestoneCorrections).values({
+      ...history,
+      id: `fmcor_${randomUUID()}`,
+      field: "ACTUAL",
+      newSource: source,
+      previousAt: row.actualAt,
+      newAt: body.actualAt,
+      previousSource: row.source,
+      previousTrustRank: row.sourceTrustRank,
+      newTrustRank: updates.sourceTrustRank ?? row.sourceTrustRank,
+    });
+  }
 
   if (Object.keys(recorded).length > 0) {
     await publishFileEvent(tx, caller, "file.milestone_recorded", file, {
@@ -504,4 +559,59 @@ export async function patchMilestone(
     const opsStatus = await recomputeFileStatus(tx, caller, fileId);
     return { milestone, opsStatus };
   });
+}
+
+// ==== 5. HISTORY ====
+
+/**
+ * Reads the corrections and the estimate history of one milestone, newest
+ * first (ties by id). Reads work on a cancelled file.
+ * @param fileId - The owning file.
+ * @param milestoneId - A milestone of that file (otherwise NOT_FOUND).
+ * @param caller - The authenticated caller (tenant-scoped).
+ */
+export async function getMilestoneHistory(
+  fileId: string,
+  milestoneId: string,
+  caller: FileCaller,
+): Promise<{ corrections: CorrectionView[]; estimates: EstimateRow[] }> {
+  const file = await loadFileForCaller(db, caller, fileId);
+  const [milestone] = await db
+    .select({ id: fileMilestones.id })
+    .from(fileMilestones)
+    .where(
+      and(
+        eq(fileMilestones.id, milestoneId),
+        eq(fileMilestones.fileId, file.id),
+      ),
+    );
+  if (!milestone) throw new FileDomainError("NOT_FOUND", 404);
+
+  const rows = await db
+    .select({
+      correction: fileMilestoneCorrections,
+      userEmail: users.email,
+    })
+    .from(fileMilestoneCorrections)
+    .leftJoin(users, eq(users.id, fileMilestoneCorrections.userId))
+    .where(eq(fileMilestoneCorrections.milestoneId, milestone.id))
+    .orderBy(
+      desc(fileMilestoneCorrections.createdAt),
+      desc(fileMilestoneCorrections.id),
+    );
+  const estimates = await db
+    .select()
+    .from(fileMilestoneEstimates)
+    .where(eq(fileMilestoneEstimates.milestoneId, milestone.id))
+    .orderBy(
+      desc(fileMilestoneEstimates.createdAt),
+      desc(fileMilestoneEstimates.id),
+    );
+  return {
+    corrections: rows.map((r) => ({
+      ...r.correction,
+      userEmail: r.userEmail ?? null,
+    })),
+    estimates,
+  };
 }

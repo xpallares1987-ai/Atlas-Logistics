@@ -16,4 +16,6 @@ describe("isProviderRole", () => {
   it.each(["SELLER", "BUYER", "TRADER"] as const)("%s is not", (role) =>
     expect(isProviderRole(role)).toBe(false),
   );
+  it("TRADER is explicitly excluded", () =>
+    expect(isProviderRole("TRADER")).toBe(false));
 });

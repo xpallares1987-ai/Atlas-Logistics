@@ -5,6 +5,7 @@
  * @module @atlas/modules/shipment-files/schemas
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md section 6.7
+ * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.3
  */
 import { z } from "zod";
 import {
@@ -27,7 +28,10 @@ import {
  * PRIMARY_LINK_REQUIRED (phase 1 keeps the primary link) and ADDRESS_NOT_FOUND.
  */
 export const FILE_ERROR_CODES = [
-  "ROLE_NOT_YET_SUPPORTED",
+  "PURCHASE_INCOTERM_TRADER_ONLY",
+  "SERVICE_SCOPE_PROVIDER_ONLY",
+  "SEGMENT_NOT_SCOPABLE",
+  "LINK_TYPE_OPERATOR_ONLY",
   "ACTING_FOR_REQUIRED",
   "FILE_CANCELLED",
   "OVERRIDE_REASON_REQUIRED",
@@ -62,6 +66,8 @@ export interface FileCaller {
   companyId: string;
   role: string;
   isSuperAdmin: boolean;
+  /** System writer (seed, feeds): history rows store a null user id. */
+  isSystem?: boolean;
 }
 
 // ==== 2. FILE BODIES ====
@@ -77,6 +83,9 @@ export const CreateFileBodySchema = z.object({
   incotermNamedPlace: z.string().max(200).nullable().optional(),
   namedPlaceIsSellerPremises: z.boolean().nullable().optional(),
   fcaOnboardBlRequested: z.boolean().optional(),
+  purchaseIncotermRule: z.enum(INCOTERM_RULES).nullable().optional(),
+  purchaseIncotermNamedPlace: z.string().max(200).nullable().optional(),
+  purchaseNamedPlaceIsSellerPremises: z.boolean().nullable().optional(),
   sellerAddressId: optionalId,
   buyerAddressId: optionalId,
   namedPlaceAddressId: optionalId,
@@ -95,6 +104,9 @@ export const PatchFileBodySchema = z.object({
   incotermNamedPlace: z.string().max(200).nullable().optional(),
   namedPlaceIsSellerPremises: z.boolean().nullable().optional(),
   fcaOnboardBlRequested: z.boolean().optional(),
+  purchaseIncotermRule: z.enum(INCOTERM_RULES).nullable().optional(),
+  purchaseIncotermNamedPlace: z.string().max(200).nullable().optional(),
+  purchaseNamedPlaceIsSellerPremises: z.boolean().nullable().optional(),
   sellerAddressId: optionalId,
   buyerAddressId: optionalId,
   namedPlaceAddressId: optionalId,
@@ -165,6 +177,27 @@ export const AddLinkBodySchema = z
     }
   });
 export type AddLinkBody = z.infer<typeof AddLinkBodySchema>;
+
+// ==== 3b. LINK CANDIDATES QUERY ====
+
+/** Link roles a candidates search accepts: every role but the primary shipment. */
+export const LINK_CANDIDATE_TYPES = FILE_LINK_ROLES.filter(
+  (r) => r !== "PRIMARY_SHIPMENT",
+) as [
+  Exclude<(typeof FILE_LINK_ROLES)[number], "PRIMARY_SHIPMENT">,
+  ...Exclude<(typeof FILE_LINK_ROLES)[number], "PRIMARY_SHIPMENT">[],
+];
+
+/**
+ * Query of `GET /api/files/:id/link-candidates`. The schema accepts any
+ * positive `limit`; the service caps it at 50 (ruling 4).
+ */
+export const LinkCandidatesQuerySchema = z.object({
+  type: z.enum(LINK_CANDIDATE_TYPES),
+  q: z.string().trim().max(100).optional(),
+  limit: z.coerce.number().int().min(1).default(20),
+});
+export type LinkCandidatesQuery = z.infer<typeof LinkCandidatesQuerySchema>;
 
 // ==== 4. MILESTONE BODIES ====
 

@@ -28,6 +28,7 @@ import { roadConsignments } from "./road_freight.js";
 import { customsClearances } from "./customs_brokerage.js";
 import { commercialContracts } from "./incoterms.js";
 import {
+  CORRECTION_FIELDS,
   FILE_FINANCIAL_STATUSES,
   FILE_LINK_ROLES,
   FILE_OPS_STATUSES,
@@ -79,6 +80,17 @@ export const shipmentFiles = sqliteTable(
     namedPlaceIsSellerPremises: integer("named_place_is_seller_premises", {
       mode: "boolean",
     }),
+    /** Trader files only: the Incoterm agreed with the supplier (CHECK-guarded). */
+    purchaseIncotermRule: text("purchase_incoterm_rule", {
+      enum: INCOTERM_RULES,
+    }),
+    /** `"2020"` whenever a purchase rule is set, else null. */
+    purchaseIncotermVersion: text("purchase_incoterm_version"),
+    purchaseIncotermNamedPlace: text("purchase_incoterm_named_place"),
+    purchaseNamedPlaceIsSellerPremises: integer(
+      "purchase_named_place_is_seller_premises",
+      { mode: "boolean" },
+    ),
     /** Derived cache: written only by the status deriver, never by a PATCH. */
     opsStatus: text("ops_status", { enum: FILE_OPS_STATUSES })
       .notNull()
@@ -103,6 +115,10 @@ export const shipmentFiles = sqliteTable(
       table.companyId,
       table.opsStatus,
     ),
+    purchaseIncotermTraderOnly: check(
+      "shipment_files_purchase_incoterm_trader_only",
+      sql`user_role = 'TRADER' OR (purchase_incoterm_rule IS NULL AND purchase_incoterm_version IS NULL AND purchase_incoterm_named_place IS NULL AND purchase_named_place_is_seller_premises IS NULL)`,
+    ),
   }),
 );
 
@@ -120,6 +136,8 @@ export const filePhaseSegments = sqliteTable(
     segmentCode: text("segment_code", { enum: SEGMENT_CODES }).notNull(),
     sequence: integer("sequence").notNull(),
     arranges: text("arranges", { enum: FILE_PRINCIPALS }),
+    /** Trader files: who arranges the phase under the purchase Incoterm. */
+    purchaseArranges: text("purchase_arranges", { enum: FILE_PRINCIPALS }),
     pays: text("pays", { enum: FILE_PRINCIPALS }),
     risk: text("risk", { enum: FILE_PRINCIPALS }),
     ownership: text("ownership", { enum: SEGMENT_OWNERSHIPS }),
@@ -211,6 +229,43 @@ export const fileMilestoneEstimates = sqliteTable(
     ),
   }),
 );
+
+/**
+ * Append-only audit of manual corrections to a milestone's actual/planned date.
+ * `user_id` deliberately has no foreign key: system writes store null and the
+ * id must survive user deletion.
+ */
+export const fileMilestoneCorrections = sqliteTable(
+  "file_milestone_corrections",
+  {
+    id: text("id").primaryKey(),
+    milestoneId: text("milestone_id")
+      .notNull()
+      .references(() => fileMilestones.id, { onDelete: "cascade" }),
+    fileId: text("file_id")
+      .notNull()
+      .references(() => shipmentFiles.id, { onDelete: "cascade" }),
+    field: text("field", { enum: CORRECTION_FIELDS }).notNull(),
+    previousAt: integer("previous_at", { mode: "timestamp" }),
+    newAt: integer("new_at", { mode: "timestamp" }),
+    previousSource: text("previous_source", { enum: MILESTONE_SOURCES }),
+    previousTrustRank: integer("previous_trust_rank"),
+    // Null on PLANNED rows: a planned change carries no source or trust.
+    newSource: text("new_source", { enum: MILESTONE_SOURCES }),
+    newTrustRank: integer("new_trust_rank"),
+    reason: text("reason"),
+    userId: text("user_id"),
+    createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
+  },
+  (table) => ({
+    milestoneCreatedIdx: index(
+      "file_milestone_corrections_milestone_created_idx",
+    ).on(table.milestoneId, table.createdAt),
+  }),
+);
+
+export type FileMilestoneCorrectionRow =
+  typeof fileMilestoneCorrections.$inferSelect;
 
 // ============================================================================
 // 4. FILE LINKS (FEDERATION WITH REAL FOREIGN KEYS)

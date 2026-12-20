@@ -6,6 +6,7 @@
  */
 
 import { useTranslation } from "react-i18next";
+import { formatTraderContracts } from "../lib/index";
 import type { ShipmentFileRow } from "../types/index";
 
 export interface HeaderProps {
@@ -23,6 +24,13 @@ export function Header({
 }: HeaderProps) {
   const { t } = useTranslation();
   const cancelled = file.opsStatus === "CANCELLED";
+  const traderLine =
+    file.userRole === "TRADER"
+      ? formatTraderContracts(file, {
+          buy: t("shipmentFile.trader.buy"),
+          sell: t("shipmentFile.trader.sell"),
+        })
+      : null;
   return (
     <header className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-800 bg-slate-900 p-6">
       <div className="space-y-2">
@@ -53,10 +61,18 @@ export function Header({
           <div className="flex gap-1.5">
             <dt>{t("shipmentFile.incoterm")}:</dt>
             <dd className="font-semibold text-slate-200">
-              {file.incotermRule
-                ? `${file.incotermRule} ${file.incotermVersion}`
-                : t("shipmentFile.noIncoterm")}
-              {file.incotermNamedPlace ? ` — ${file.incotermNamedPlace}` : ""}
+              {traderLine !== null ? (
+                traderLine || t("shipmentFile.noIncoterm")
+              ) : (
+                <>
+                  {file.incotermRule
+                    ? `${file.incotermRule} ${file.incotermVersion}`
+                    : t("shipmentFile.noIncoterm")}
+                  {file.incotermNamedPlace
+                    ? ` — ${file.incotermNamedPlace}`
+                    : ""}
+                </>
+              )}
             </dd>
           </div>
         </dl>

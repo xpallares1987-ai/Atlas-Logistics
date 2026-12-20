@@ -13,8 +13,12 @@ import {
   useQueryClient,
 } from "../../../hooks/useApiQuery";
 import type {
+  AddLinkInput,
   AddMilestoneInput,
   FileAggregate,
+  LinkCandidate,
+  LinkCandidateType,
+  MilestoneHistory,
   MilestoneMutationResult,
   PatchFileInput,
   PatchMilestoneInput,
@@ -36,6 +40,36 @@ export function useShipmentFileByShipment(shipmentId: string | undefined) {
   return useApiQuery<{ id: string }>(
     ["/api/files", "by-shipment", shipmentId],
     shipmentId ? `/files/by-shipment/${encodeURIComponent(shipmentId)}` : "",
+  );
+}
+
+/** Corrections and estimates of one milestone. Key: `["/api/files", fileId, "history", milestoneId]`; disabled while `milestoneId` is null. */
+export function useMilestoneHistory(
+  fileId: string,
+  milestoneId: string | null,
+) {
+  return useApiQuery<MilestoneHistory>(
+    ["/api/files", fileId, "history", milestoneId],
+    milestoneId
+      ? `/files/${encodeURIComponent(fileId)}/milestones/${encodeURIComponent(milestoneId)}/history`
+      : "",
+  );
+}
+
+/** Tenant-safe search of records linkable to the file. Key: `["/api/files", fileId, "link-candidates", type, q]`. */
+export function useLinkCandidates(
+  fileId: string,
+  type: LinkCandidateType,
+  q: string,
+) {
+  const params = new URLSearchParams({ type });
+  if (q.trim()) params.set("q", q.trim());
+  return useApiQuery<{ items: LinkCandidate[] }>(
+    ["/api/files", fileId, "link-candidates", type, q.trim()],
+    `/files/${encodeURIComponent(fileId)}/link-candidates?${params.toString()}`,
+    // The API error carries no status: never retry, so a 4xx (e.g. the AWB
+    // 403) shows immediately instead of after the default retries.
+    { retry: false },
   );
 }
 
@@ -104,6 +138,29 @@ export function useCancelFile(id: string) {
         method: "POST",
         body: "{}",
       }),
+    onSuccess: invalidate,
+  });
+}
+
+/** `POST /files/:id/links`. */
+export function useAddLink(id: string) {
+  const invalidate = useInvalidateFile(id);
+  return useApiMutation<FileAggregate, AddLinkInput>(
+    `/files/${encodeURIComponent(id)}/links`,
+    "POST",
+    { onSuccess: invalidate },
+  );
+}
+
+/** `DELETE /files/:id/links/:linkId`; the link id is the variable. */
+export function useRemoveLink(id: string) {
+  const invalidate = useInvalidateFile(id);
+  return useMutation<unknown, Error, string>({
+    mutationFn: (linkId) =>
+      apiFetch<unknown>(
+        `/files/${encodeURIComponent(id)}/links/${encodeURIComponent(linkId)}`,
+        { method: "DELETE" },
+      ),
     onSuccess: invalidate,
   });
 }

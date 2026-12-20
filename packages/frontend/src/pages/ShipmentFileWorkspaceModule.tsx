@@ -10,8 +10,10 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import {
   MissingIncoterm,
+  MissingPurchaseIncoterm,
   PrincipalUnset,
   Header,
+  Links,
   PhaseStrip,
   SegmentMilestones,
   ReportMilestone,
@@ -90,6 +92,9 @@ export default function ShipmentFileWorkspaceModule() {
       {file.incotermRule === null && (
         <MissingIncoterm onSetIncoterm={() => setRoleOpen(true)} />
       )}
+      {file.userRole === "TRADER" && file.purchaseIncotermRule === null && (
+        <MissingPurchaseIncoterm onSetIncoterm={() => setRoleOpen(true)} />
+      )}
       {isProviderRole(file.userRole) && file.actingFor === null && (
         <PrincipalUnset onChangeRole={() => setRoleOpen(true)} />
       )}
@@ -97,17 +102,19 @@ export default function ShipmentFileWorkspaceModule() {
         segments={segments}
         riskTransferPoint={data.riskTransferPoint}
         isCRule={data.isCRule}
+        isTrader={file.userRole === "TRADER"}
         selected={activeCode}
         onSelect={setSelected}
       />
       {activeSegment && (
         <SegmentMilestones
-          fileId={file.id}
+          file={file}
           segment={activeSegment}
           milestones={byPhase.get(activeSegment.id) ?? []}
           onReport={setReporting}
         />
       )}
+      <Links fileId={file.id} links={data.links} />
       {roleOpen && (
         <RoleChange file={file} onClose={() => setRoleOpen(false)} />
       )}
