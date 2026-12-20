@@ -120,6 +120,29 @@ export default {
       conflictHint:
         "Conflit : le contrat d'achat attribue cette phase au fournisseur, tandis que le contrat de vente l'attribue au client.",
     },
+    history: {
+      title: "Historique des corrections : {{code}}",
+      close: "Fermer",
+      loading: "Chargement de l’historique…",
+      error: "Impossible de charger l’historique.",
+      errors: {
+        NOT_FOUND: "Ce jalon n’existe plus.",
+      },
+      empty: "Aucune modification enregistrée pour l’instant.",
+      by: "Par",
+      source: "Source",
+      reason: "Motif",
+      system: "Système",
+      unknown: "Utilisateur inconnu",
+      estimate: "Estimation",
+      field: {
+        PLANNED: "Prévu",
+        ACTUAL: "Réel",
+      },
+      correctedManually: "Corrigé manuellement",
+      button: "Historique ({{count}})",
+      openLabel: "Ouvrir l’historique, {{count}} corrections",
+    },
     trader: {
       buy: "Achat",
       sell: "Vente",

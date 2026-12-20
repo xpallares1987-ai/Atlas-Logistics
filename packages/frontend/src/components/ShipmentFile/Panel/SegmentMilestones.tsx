@@ -15,16 +15,56 @@ import type {
   FileSegment,
   ShipmentFileRow,
 } from "../types/index";
+import { MilestoneHistoryDrawer } from "../Drawer/MilestoneHistory";
 import { ScopeControls } from "./ScopeControls";
+
+// ==== 0. HISTORY CONTROLS ====
+
+const MANUAL_TRUST_RANK = 100;
+
+interface HistoryControlsProps {
+  milestone: FileMilestone;
+  onOpen: (milestone: FileMilestone) => void;
+}
+
+/** "Corrected manually" badge and history button; both open the history drawer. */
+function HistoryControls({ milestone, onOpen }: HistoryControlsProps) {
+  const { t } = useTranslation();
+  const corrected = milestone.sourceTrustRank === MANUAL_TRUST_RANK;
+  const count = milestone.correctionCount;
+  if (!corrected && count <= 0) return null;
+  const btn =
+    "rounded border border-slate-600 px-2 py-0.5 text-[10px] font-semibold text-slate-200 hover:bg-slate-800";
+  return (
+    <span className="mt-1 flex flex-wrap gap-1">
+      {corrected && (
+        <button type="button" onClick={() => onOpen(milestone)} className={btn}>
+          {t("shipmentFile.history.correctedManually")}
+        </button>
+      )}
+      {count > 0 && (
+        <button
+          type="button"
+          onClick={() => onOpen(milestone)}
+          aria-label={t("shipmentFile.history.openLabel", { count })}
+          className={btn}
+        >
+          {t("shipmentFile.history.button", { count })}
+        </button>
+      )}
+    </span>
+  );
+}
 
 // ==== 1. EDITABLE ROW ====
 
 interface EditableRowProps {
   fileId: string;
   milestone: FileMilestone;
+  onHistory: (milestone: FileMilestone) => void;
 }
 
-function EditableRow({ fileId, milestone }: EditableRowProps) {
+function EditableRow({ fileId, milestone, onHistory }: EditableRowProps) {
   const { t } = useTranslation();
   const pushToast = useUiFeedbackStore((s) => s.pushToast);
   const patch = usePatchMilestone(fileId);
@@ -72,6 +112,7 @@ function EditableRow({ fileId, milestone }: EditableRowProps) {
       >
         {milestone.code}
         {milestone.occurrence > 0 ? ` #${milestone.occurrence + 1}` : ""}
+        <HistoryControls milestone={milestone} onOpen={onHistory} />
       </th>
       <td className="px-3 py-2">
         <label htmlFor={`${id}-planned`} className="sr-only">
@@ -146,9 +187,10 @@ const fmt = (iso: string | null): string =>
 interface ReadOnlyRowProps {
   milestone: FileMilestone;
   onReport?: (milestone: FileMilestone) => void;
+  onHistory: (milestone: FileMilestone) => void;
 }
 
-function ReadOnlyRow({ milestone, onReport }: ReadOnlyRowProps) {
+function ReadOnlyRow({ milestone, onReport, onHistory }: ReadOnlyRowProps) {
   const { t } = useTranslation();
   return (
     <tr className="border-t border-slate-800">
@@ -158,6 +200,7 @@ function ReadOnlyRow({ milestone, onReport }: ReadOnlyRowProps) {
       >
         {milestone.code}
         {milestone.occurrence > 0 ? ` #${milestone.occurrence + 1}` : ""}
+        <HistoryControls milestone={milestone} onOpen={onHistory} />
       </th>
       <td className="px-3 py-2 text-xs text-slate-300">
         {fmt(milestone.plannedAt)}
@@ -200,6 +243,7 @@ export function SegmentMilestones({
 }: SegmentMilestonesProps) {
   const { t } = useTranslation();
   const fileId = file.id;
+  const [historyFor, setHistoryFor] = useState<FileMilestone | null>(null);
   const label = t(`shipmentFile.segment.${segment.segmentCode}`);
   return (
     <section
@@ -235,11 +279,17 @@ export function SegmentMilestones({
             <tbody>
               {milestones.map((m) =>
                 m.editable ? (
-                  <EditableRow key={m.id} fileId={fileId} milestone={m} />
+                  <EditableRow
+                    key={m.id}
+                    fileId={fileId}
+                    milestone={m}
+                    onHistory={setHistoryFor}
+                  />
                 ) : (
                   <ReadOnlyRow
                     key={m.id}
                     milestone={m}
+                    onHistory={setHistoryFor}
                     onReport={m.reportable ? onReport : undefined}
                   />
                 ),
@@ -247,6 +297,13 @@ export function SegmentMilestones({
             </tbody>
           </table>
         </div>
+      )}
+      {historyFor && (
+        <MilestoneHistoryDrawer
+          fileId={fileId}
+          milestone={historyFor}
+          onClose={() => setHistoryFor(null)}
+        />
       )}
     </section>
   );

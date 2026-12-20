@@ -121,6 +121,29 @@ export default {
       conflictHint:
         "Konflikt: Der Einkaufsvertrag weist diese Phase dem Lieferanten zu, der Verkaufsvertrag dagegen dem Kunden.",
     },
+    history: {
+      title: "Korrekturverlauf: {{code}}",
+      close: "Schließen",
+      loading: "Verlauf wird geladen…",
+      error: "Der Verlauf konnte nicht geladen werden.",
+      errors: {
+        NOT_FOUND: "Dieser Meilenstein existiert nicht mehr.",
+      },
+      empty: "Noch keine Änderungen erfasst.",
+      by: "Von",
+      source: "Quelle",
+      reason: "Grund",
+      system: "System",
+      unknown: "Unbekannter Benutzer",
+      estimate: "Schätzung",
+      field: {
+        PLANNED: "Geplant",
+        ACTUAL: "Ist",
+      },
+      correctedManually: "Manuell korrigiert",
+      button: "Verlauf ({{count}})",
+      openLabel: "Verlauf öffnen, {{count}} Korrekturen",
+    },
     trader: {
       buy: "Einkauf",
       sell: "Verkauf",

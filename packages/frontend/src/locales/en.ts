@@ -154,6 +154,29 @@ export default {
       conflictHint:
         "Conflict: the purchase contract gives this phase to the supplier, while the sale contract gives it to the customer.",
     },
+    history: {
+      title: "Corrections history: {{code}}",
+      close: "Close",
+      loading: "Loading history…",
+      error: "Could not load the history.",
+      errors: {
+        NOT_FOUND: "This milestone no longer exists.",
+      },
+      empty: "No changes recorded yet.",
+      by: "By",
+      source: "Source",
+      reason: "Reason",
+      system: "System",
+      unknown: "Unknown user",
+      estimate: "Estimate",
+      field: {
+        PLANNED: "Planned",
+        ACTUAL: "Actual",
+      },
+      correctedManually: "Corrected manually",
+      button: "History ({{count}})",
+      openLabel: "Open history, {{count}} corrections",
+    },
     trader: {
       buy: "Buy",
       sell: "Sell",

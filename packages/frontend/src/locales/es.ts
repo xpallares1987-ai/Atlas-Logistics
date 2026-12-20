@@ -158,6 +158,29 @@ export default {
       conflictHint:
         "Conflicto: el contrato de compra asigna esta fase al proveedor, mientras que el contrato de venta la asigna al cliente.",
     },
+    history: {
+      title: "Historial de correcciones: {{code}}",
+      close: "Cerrar",
+      loading: "Cargando historial…",
+      error: "No se pudo cargar el historial.",
+      errors: {
+        NOT_FOUND: "Este hito ya no existe.",
+      },
+      empty: "Aún no hay cambios registrados.",
+      by: "Por",
+      source: "Origen",
+      reason: "Motivo",
+      system: "Sistema",
+      unknown: "Usuario desconocido",
+      estimate: "Estimación",
+      field: {
+        PLANNED: "Planificado",
+        ACTUAL: "Real",
+      },
+      correctedManually: "Corregido manualmente",
+      button: "Historial ({{count}})",
+      openLabel: "Abrir historial, {{count}} correcciones",
+    },
     trader: {
       buy: "Compra",
       sell: "Venta",

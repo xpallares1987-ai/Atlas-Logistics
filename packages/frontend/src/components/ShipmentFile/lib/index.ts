@@ -24,6 +24,7 @@ export {
   type ContractFields,
 } from "./party";
 export { mergeHistory, type HistoryEntry } from "./history";
+export { historyActor, historyValue, type HistoryActor } from "./historyLabels";
 export {
   NON_SCOPE_SEGMENTS,
   isScopable,
