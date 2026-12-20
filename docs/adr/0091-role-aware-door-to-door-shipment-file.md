@@ -59,3 +59,56 @@ Introduce a new relational **shipment file** ("expediente") that federates the e
 - **"File" and "shipment" coexist.** The UI must label both, and the backfill guarantees that no shipment is left without a file.
 - **The Incoterm matrix follows the ICC text but keeps a contract escape hatch.** The nine inferred cells were checked against the ICC's online edition of the Incoterms® 2020 rules (articles listed in the spec, section 6.3). Cells that the ICC phrases as "unless … under the contract of carriage", together with contract variants such as "DDP VAT unpaid", are handled through a per-file segment override with a required reason.
 - **Three legacy milestone stores remain until phase 3.** Their retirement is scheduled in the design spec, and an amendment to this ADR records it.
+
+## Amendment: phase 2
+
+Date: 2026-12-19. Status: Accepted. Spec: [shipment file phase 2 design](../superpowers/specs/2026-12-19-shipment-file-phase-2-design.md). Plan: [shipment file phase 2 plan](../superpowers/plans/2026-12-19-shipment-file-phase-2.md).
+
+Phase 2 extends this decision; it does not change the direction. The root, the 11 segments, the single milestone store and the keyed links stay as decided above. The amendment covers the trader role, provider scope, the corrections history and the shared link predicates.
+
+### A1. Trader role and the party per phase
+- A file with `user_role = 'TRADER'` carries two Incoterm contracts: the existing `incoterm_*` columns hold the **sale** contract (trader to customer), and new `purchase_incoterm_*` columns hold the **purchase** contract (supplier to trader).
+- `file_phase_segments` gains `purchase_arranges`. The pure engine (`src/scm/engines/file-ownership.engine.ts`) resolves a **party** per phase with `traderParty`. The sale input is the effective value `overrideArranges ?? arranges`:
+
+| Purchase arranges | Sale arranges | Party | Ownership |
+|---|---|---|---|
+| SELLER | SELLER | `SUPPLIER` | `COUNTERPARTY` |
+| BUYER | SELLER | `TRADER` | `OWN` |
+| BUYER | BUYER | `CUSTOMER` | `COUNTERPARTY` |
+| SELLER | BUYER | `CONFLICT` | `COUNTERPARTY` (read-only, warning in the UI) |
+
+- Either input null gives a null party and null ownership. `COMMERCIAL_ORDER` is `OWN` on every trader file, even when an Incoterm is missing.
+- `isInTraderRiskWindow` marks the phases where the purchase risk is on the buyer (the trader) and the sale risk is still on the seller (the trader). The UI shows a "Your risk" badge there.
+- `ROLE_NOT_YET_SUPPORTED` no longer exists.
+
+### A2. Purchase columns and CHECK
+- New nullable columns on `shipment_files`: `purchase_incoterm_rule`, `purchase_incoterm_version` (`"2020"` whenever a rule is set), `purchase_incoterm_named_place` (max 200) and `purchase_named_place_is_seller_premises`.
+- CHECK `shipment_files_purchase_incoterm_trader_only`: `user_role = 'TRADER'` or all four columns are null.
+- The service answers `422 PURCHASE_INCOTERM_TRADER_ONLY` for non-null purchase values on a non-trader file, so the CHECK is never what rejects a request. Explicit nulls are accepted. Switching away from TRADER nulls all four columns.
+- The migration is the folder `drizzle/20261219174752_shipment_file_phase_2/`.
+
+### A3. Provider scope table
+- A forwarder or customs broker (`actingFor` set) performs services in phases that the other party organises. The contracted scope is a per-segment flag (`in_service_scope`), changed with the segment PATCH (`inServiceScope`).
+- Provider ownership: `COMMERCIAL_ORDER` and `PRODUCTION` are always `OUT_OF_SCOPE` (`NON_SCOPE_SEGMENTS`); a null effective `arranges` gives null; an in-scope segment is `PROVIDER_SCOPE`; otherwise `OUT_OF_SCOPE`. A manual scope counts even when `actingFor` is null.
+- `422 SERVICE_SCOPE_PROVIDER_ONLY` is returned for a SELLER, BUYER or TRADER file; `422 SEGMENT_NOT_SCOPABLE` for `COMMERCIAL_ORDER` and `PRODUCTION`. A role or principal change resets the extra scope.
+
+### A4. Corrections history
+- New append-only table `file_milestone_corrections`: field (planned or actual), previous and new value, previous and new source and trust rank, reason, user and time. `writeMilestone` writes the row in the same transaction as the update. A first report writes no row, and a refused write leaves none.
+- **`user_id` has no foreign key (ruling).** The seed caller and the test auth mocks are not rows of `users`, and the id must survive user deletion. An FK would break seeds. `FileCaller.isSystem` marks system writes, which store a null user. The API labels the row with `userEmail` from a left join, null for system writes or deleted users.
+- `GET /api/files/:id/milestones/:milestoneId/history` returns `{ corrections, estimates }` merged newest first. It uses `loadFileForCaller`, so a cancelled file is still readable.
+
+### A5. Shared link predicates
+- `file-link-ownership.ts` exposes `linkTargetPredicate` per link target type. The link check and the new `GET /api/files/:id/link-candidates` search both use it, so every candidate returned can be linked. Search text is matched literally (`LIKE` with escaped `%`, `_`).
+- AWB candidates and links stay operator-only: `403 LINK_TYPE_OPERATOR_ONLY`.
+- `attachLinkLabels` adds a `label` (the record number, using the same label expression as the candidates search) to each link in the file aggregate. It runs one `inArray` query per target type and returns a null label when the record is gone.
+
+### A6. Events and error codes
+- New event `file.incoterms_changed`, payload `{ previous: { sale, purchase }, next: { sale, purchase } }`. It is not emitted when a PATCH resends identical values.
+- New error codes: `PURCHASE_INCOTERM_TRADER_ONLY`, `SERVICE_SCOPE_PROVIDER_ONLY`, `SEGMENT_NOT_SCOPABLE` (all 422) and `LINK_TYPE_OPERATOR_ONLY` (403).
+
+### A7. Frontend
+The workspace (`packages/frontend/src/components/ShipmentFile/`) gains service-scope controls, trader Incoterms with parties and the risk window, a milestone history drawer, and a links panel with a tenant-safe search modal. Strings exist in en, es, de and fr.
+
+### A8. Consequences
+- Positive: traders get per-phase ownership from their two contracts; providers can cover phases outside the default; every date change is auditable; the link check and the search cannot drift apart.
+- Negative: on trader files `incoterm_*` means the sale contract, so API docs and labels say so. `file_milestone_corrections` rows can reference a deleted user, shown without a label.
