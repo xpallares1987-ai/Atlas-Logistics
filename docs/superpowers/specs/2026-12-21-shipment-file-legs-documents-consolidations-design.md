@@ -18,7 +18,7 @@ Phases 1 and 2 built the door-to-door file around **phases**: eleven Incoterm-sp
 
 **Success looks like this:**
 - An operator opens a file, clicks "Propose legs" once, gets the legs pre-filled from the linked booking, shipment or air waybill, corrects them and saves. From then on the legs are theirs. The file's mode reads "Multimodal" because the legs say sea plus truck.
-- A forwarder issues a numbered, signed house bill PDF from the file in a few clicks, registers the carrier's master bill, and, when the customer wants it, issues the house bill as an eBL and endorses it to a bank.
+- A forwarder issues a numbered, sealed house bill PDF from the file in a few clicks, registers the carrier's master bill, and, when the customer wants it, issues the house bill as an eBL and endorses it to a bank.
 - A forwarder builds an LCL console, adds five files, sees "87% of a 40' HC by volume", records the vessel's departure once and sees it on all five files. It enters the master freight and every file gets its share as a cost.
 
 ---
@@ -49,7 +49,7 @@ These were settled in conversation on 2026-12-21 and are not open for the builde
 2. Legs carry planned and actual departure and arrival as milestones, with the existing trust and corrections-history rules.
 3. A file's `primary_mode` is derived from its legs once it has any.
 4. Any transport document (house, master or co-load submaster) can be registered against a file or a consolidation, with its leg range, release type and status.
-5. A forwarder or carrier file can issue a house document as a numbered PDF, signed through eFirma.
+5. A forwarder or carrier file can issue a house document as a numbered, server-sealed PDF.
 6. A house bill of lading can be issued as an eBL in the existing MLETR registry, then endorsed and surrendered from the file.
 7. A company can group its own files into a consolidation that has one shared leg and one master document. Milestones of the shared leg reach every member file.
 8. A consolidation shows its capacity use, warns above 90% and blocks above 100% unless the user forces it with a reason.
@@ -164,6 +164,7 @@ Phase 2's rule carries over unchanged: **a company edits what it arranges or has
 | `transport_means_name` | text | vessel or train name |
 | `transport_ref` | text | voyage, flight number, truck plate or train number |
 | `imo_number` | text | SEA and BARGE only |
+| `load_type` | text, enum FCL / LCL | SEA and BARGE only; nullable. Set to LCL automatically when the leg joins an LCL_CONSOLE. |
 | `proposed_from_link_id` | text, FK `file_links.id` ON DELETE SET NULL | provenance of a proposed leg; display only |
 | `consolidation_id` | text, FK `consolidations.id` ON DELETE SET NULL | added in delivery 4 (§6.7) |
 | audit fields | | `commonAuditFields` |
@@ -179,21 +180,32 @@ Phase 2's rule carries over unchanged: **a company edits what it arranges or has
 - Leg milestones are `file_milestones` rows with `scope_type = 'LEG'`, `scope_ref_id = <leg id>` and `segment_id` = the leg's segment. The unique index `(file_id, scope_type, scope_ref_id, code, occurrence)` already covers them.
 - **Codes**: the existing `DEPARTED` and `ARRIVED`. Each leg gets both from a template when it is created, with `planned_at` and `actual_at` empty. `SEGMENT_ALLOWED_CODES` gains an entry for LEG scope that allows only these two.
 - **Owner side**: the carrier (`CARRIER`), as for the segment's own departure and arrival milestones.
-- **Roll-up into segments (my call).** When the first leg of a segment gets an actual departure, and the segment's own `DEPARTED` (or `GATE_OUT_FULL`/`PICKED_UP` for road phases, per the template) has no actual yet, the segment milestone is filled with the same date and `source = SYSTEM`. The same goes for the last leg's arrival into the segment's `ARRIVED`. The roll-up never overwrites an existing actual. The status engine keeps reading segment milestones only, so phase 1's status gates do not change.
+- **Leg and document milestones do not drive file status (my call).** Today `recomputeFileStatus` (`file-milestones.service.ts:155`) passes every milestone of the file to `deriveOpsStatus`, whatever its scope. Without a change, a pre-carriage leg's DEPARTED would set IN_TRANSIT, and every leg ARRIVED without an actual would block OPS_COMPLETE. Delivery 1 therefore filters out rows with `scope_type` LEG or DOCUMENT before calling `deriveOpsStatus`. Legs reach the status only through the roll-up below, so phase 1's status gates do not change.
+- **Roll-up into segments (my call).** An actual leg date fills one segment milestone, only when that milestone has no actual yet, with the same date and `source = SYSTEM`. It never overwrites an existing actual. The targets per segment are:
+
+  | Segment | Leg event | Fills |
+  |---|---|---|
+  | PRE_CARRIAGE | first leg's actual DEPARTED | `PICKED_UP` |
+  | MAIN_CARRIAGE | first leg's actual DEPARTED | `DEPARTED` |
+  | MAIN_CARRIAGE | last leg's actual ARRIVED | `ARRIVED` |
+  | ON_CARRIAGE | first leg's actual DEPARTED | `OUT_FOR_DELIVERY` |
+
+  Pre-carriage and on-carriage arrivals fill nothing: arriving at a port or a door is not proof of `GATE_IN_FULL` or `DELIVERED`, which stay manual.
 - History and trust arbitration work unchanged, because leg milestones go through `writeMilestone`.
 
 #### Derived `primary_mode`
 
-- A new pure function `derivePrimaryMode(legModes, { currentMode, isLclConsoleMember })` in `src/scm/engines/`:
+- A new pure function `derivePrimaryMode(legs, currentMode)` in `src/scm/engines/`, where each leg carries its `segmentCode`, `mode` and `loadType`:
 
   | Legs | Result |
   |---|---|
   | none | `currentMode` (unchanged, still editable by hand) |
-  | all SEA | `SEA_LCL` when the file is a member of an `LCL_CONSOLE` or `currentMode` is `SEA_LCL`; otherwise `SEA_FCL` |
+  | all SEA | `SEA_LCL` when any MAIN_CARRIAGE leg has `load_type = LCL`; otherwise `SEA_FCL`. This covers an LCL booked with an outside co-loader as well as an Atlas console. |
   | all AIR / all ROAD / all RAIL | `AIR` / `ROAD` / `RAIL` |
   | all BARGE, or more than one mode | `MULTIMODAL` |
 
 - It runs inside every leg write and consolidation membership change, and writes `shipment_files.primary_mode`.
+- A derived mode change re-runs `ensureFileSegments`, exactly as a manual mode change does today. It is additive: it seeds the new mode's template milestones (for example `EMPTY_RETURNED` when a file becomes SEA_FCL) and never removes existing ones.
 - `PATCH /api/files/:id` with a `primaryMode` while the file has legs answers `422 PRIMARY_MODE_DERIVED`.
 
 #### The one-time proposal
@@ -257,7 +269,7 @@ The delivery 1 migration drops `route_segments`. Its references in `src/db/schem
 | `issued_by_atlas` | integer boolean NOT NULL | true for documents numbered and printed by Atlas |
 | `issuer_address_id` | text, FK `addresses.id` | carrier, forwarder or co-loader |
 | `shipper_address_id`, `consignee_address_id`, `notify_address_id` | text, FK `addresses.id` | |
-| `from_leg_id`, `to_leg_id` | text, FK `file_legs.id` | house documents; the range is inclusive and follows `sequence` |
+| `from_leg_id`, `to_leg_id` | text, FK `file_legs.id` | required to issue a house document; optional on a registered (third-party) document. The range is inclusive and follows `sequence`. |
 | `packages` | integer | |
 | `package_type` | text | UN/ECE rec. 21 code when known |
 | `gross_weight_kg` | real | |
@@ -291,8 +303,8 @@ The delivery 1 migration drops `route_segments`. Its references in `src/db/schem
 |---|---|---|---|
 | — | register (third-party) | ISSUED | number required; `issued_by_atlas = false`; `DOCUMENT_ISSUED` milestone with the given date |
 | — | create draft (Atlas issues) | DRAFT | no number yet |
-| DRAFT | issue | ISSUED | number assigned from the series, PDF generated and signed, `issued_at` set, `DOCUMENT_ISSUED` milestone actual |
-| ISSUED | amend | ISSUED | Atlas-issued only: `revision + 1`, new PDF and signature, the previous PDF stays in `documents` |
+| DRAFT | issue | ISSUED | number assigned from the series, PDF rendered and sealed, `issued_at` set, `DOCUMENT_ISSUED` milestone actual |
+| ISSUED | amend | ISSUED | Atlas-issued only: `revision + 1`, new sealed PDF, the previous PDF stays in `documents` |
 | ISSUED | release | RELEASED | `released_at` set, `DOCUMENT_RELEASED` milestone actual |
 | DRAFT or ISSUED | void | VOID | reason required; the number is never reused; an eBL must be voided in MLETR first |
 
@@ -307,7 +319,8 @@ The delivery 1 migration drops `route_segments`. Its references in `src/db/schem
 
 #### Document milestones
 
-- `file_milestones` rows with `scope_type = 'DOCUMENT'`, `scope_ref_id = <document id>` and the segment of the `from_leg` (MAIN_CARRIAGE for consolidation masters, via the member leg).
+- `file_milestones` rows with `scope_type = 'DOCUMENT'`, `scope_ref_id = <document id>` and the segment of the `from_leg`. A registered document without legs uses MAIN_CARRIAGE (my call), and its edit right and mode check follow that segment and the file's `primary_mode`.
+- **Consolidation masters** have no file. Their `DOCUMENT_ISSUED` and `DOCUMENT_RELEASED` are written on every member file, with the segment of that member's leg (my call), by the same fan-out as §6.6 propagation.
 - Two new codes are added to `MILESTONE_CODES`: `DOCUMENT_ISSUED` and `DOCUMENT_RELEASED`. Owner side: `PROVIDER` for house documents, `CARRIER` for masters.
 - They are written by the lifecycle actions, not by hand. Their correction history comes from `writeMilestone`, as for any milestone.
 
@@ -327,14 +340,14 @@ The delivery 1 migration drops `route_segments`. Its references in `src/db/schem
 - A number is taken with an atomic `UPDATE … SET next_number = next_number + 1 … RETURNING`, inside the issue transaction, so a failed issue does not consume a number.
 - `PATCH /api/document-number-series/:id` (company admin) changes `prefix` and `padding` for future numbers. There is no UI in this design.
 
-#### House PDF and signature
+#### House PDF and seal
 
-- PDF generators follow the per-module `*.pdf.ts` pattern with `pdfkit` (as `src/modules/air-cargo/air-cargo.pdf.ts`), in `src/modules/shipment-files/documents/`:
+- **Rendering reuses `DocumentSignerService`** (`src/services/documents/document-signer.service.ts`), which already renders HBL, AWB, ECMR and CIM PDFs through `PDFService` (my call). Its existing renderers are extended where the boxes below are missing; no parallel generator is written for a type it already renders. Only when a renderer cannot be extended without breaking its current callers does a new `*.pdf.ts` go in `src/modules/shipment-files/documents/`:
   - `house-bill.pdf.ts`: HBL, with parties, notify, legs in range (pre-carriage, vessel/voyage, port of loading, port of discharge, place of delivery), cargo, freight terms, number of originals, place and date of issue.
   - `house-airway-bill.pdf.ts`: HAWB, reusing the drawing helpers of `AirCargoPdfGenerator` for the IATA boxes.
   - `cmr.pdf.ts`: CMR, with the 24 boxes.
-- The PDF is stored as a `documents` row (`type` = the document type, `document_reference` = the number, `shipment_id` = the file's primary shipment when it has one) and signed through the existing eFirma module. The signer fields of `documents` are filled from the signature.
-- Generating and signing happen in the issue and amend requests. When signing fails, the issue rolls back and the number is not consumed (`502 DOCUMENT_SIGNING_FAILED`).
+- **Sealing, not eFirma (my call).** eFirma signs in the browser with the user's own key (`signCadenaOriginalWebCrypto` in `packages/shared/src/efirma-crypto.ts`); the server only stamps a seal the client made. Issuing stays one server-side step: the PDF gets the server seal `DocumentSignerService.signDocument` already applies (issuer, user, time, SHA-256 of the bytes), and `verifyAuthenticity` checks it. A browser-signed eFirma step is a later option, not part of these deliveries.
+- **Order inside issue and amend.** (1) Render the PDF bytes with `renderPdf` (pure, no writes). A render failure returns `500 DOCUMENT_RENDER_FAILED` and nothing is written. (2) In one transaction: take the number, set the document ISSUED, insert the `documents` row (`type` = the document type, `document_reference` = the number, `shipment_id` = the file's primary shipment when it has one) and the milestone. (3) Write the file to storage after the commit, at the path stored in `documents.url`. When the write fails, the document stays ISSUED and `GET …/pdf` re-renders from the stored payload. The number is never consumed by a failed render.
 - `GET /api/files/:id/documents/:docId/pdf` streams the current PDF. It is a protected route, with no public export suffix.
 
 #### Air waybills and road consignments
@@ -342,6 +355,7 @@ The delivery 1 migration drops `route_segments`. Its references in `src/db/schem
 - **Air waybills get an owner through their document.** Issuing or registering a HAWB or MAWB creates its `airway_bills` row when none is linked. The row is filled from the document and the AIR leg in range: number, pieces, weights, airports, flight. The AWB is then owned by the document's company.
 - `linkTargetPredicate` for AWB becomes: the AWB is referenced by a `transport_documents` row of the file's company. This lifts `LINK_TYPE_OPERATOR_ONLY` for those AWBs; unowned AWBs stay super-admin only.
 - Linking an existing unowned AWB to a document stays super-admin only (my call): an AWB without an owner cannot be proven to be the tenant's.
+- **AWB numbers are global (my call).** `airway_bills.awb_number` stays unique across all companies, and no company column is added. MAWB numbers are globally unique by IATA rule. HAWB numbers are not, so the default HAWB series prefix carries the company: `HAWB-<company code>-<YYYY>-`. Registering a HAWB or MAWB whose number already exists in `airway_bills` and is not linked to a document of the caller's company is refused with `409 AWB_NUMBER_TAKEN`, without saying who holds it; it is never linked across tenants.
 - **CMR** documents may point to an existing `road_consignments` row of the file's shipment; ownership through `shipment_id`, as phase 2 already checks.
 
 #### API (delivery 2)
@@ -380,7 +394,8 @@ Outbox events: `file.document_registered`, `file.document_issued`, `file.documen
 - **Void.** Voiding an eBL document first voids the record in MLETR (`VOID_RECORD` transfer). The document cannot be voided while the record is surrendered or accomplished.
 - **Read.** The documents panel shows the current holder, holder role, endorsement count and a "Verify chain" action that calls `verifyChainIntegrity`. The ledger is read through `getRecordWithLedger` and is never copied into file tables, so the file always shows what the registry says.
 - **Registered MBL with release type EBL** records the fact only. Atlas does not hold the carrier's registry, so there are no actions.
-- **The smart-contract escrow** (`src/modules/smart-contracts/escrow-handlers.ts`) is not changed. When an escrow and a file document point to the same MLETR record, both see the same holder.
+- **MLETR changes (my call).** File eBLs address their record by `mletr_record_id`, never by shipment, so one shipment may hold several eBL records (one per HBL). `MletrLedgerService` gains an optional transaction parameter on `createTransferableRecord`, `endorseRecord`, `surrenderRecord` and a new `voidRecord`, so the document row and the ledger entry commit together. `voidRecord` sets status VOID and keeps the holder, replacing today's `VOID_RECORD` transfer, which sets ENDORSED and moves the holder.
+- **Escrow is kept off file eBLs.** `findRecordByShipmentId`, which the escrow handlers use (`escrow-handlers.ts:545`), skips records referenced by `transport_documents.mletr_record_id`. Without this, escrow would endorse a file's eBL with no tenant check and no passkey. Escrow behaviour on its own records does not change.
 - **UI**: an "eBL" section in the document drawer with holder, history (from the ledger), and the Endorse and Surrender actions. The existing `SmartContracts/Modal/EndorseTitle.tsx` is reused if its props allow it; otherwise its form is extracted into a shared component.
 
 ### 6.5 Delivery 4: consolidations
@@ -447,7 +462,8 @@ Outbox events: `file.document_registered`, `file.document_issued`, `file.documen
   - The leg's `consolidation_id` is cleared, so the leg becomes the file's again, with its last values and milestones.
   - Propagated milestones keep `source = CONSOLIDATION` and become editable under the normal rules.
   - Delivery 5 then recalculates the allocation.
-- **Deleting a member file** (shipment cascade, `file-shipment-cascade.service.ts`) runs the leave logic before the file is deleted, so the allocation is recalculated. It does not rely on the SQL cascade alone.
+- **Deleting a shipment whose primary file has history is refused (my call).** `file-shipment-cascade.service.ts` deletes the primary file with its shipment. Before that it checks the file and refuses with `409 FILE_HAS_ISSUED_DOCUMENTS` when the file has any non-VOID document that is ISSUED or RELEASED, any eBL record, or membership in a CLOSED or COMPLETED consolidation. The user voids those documents, or the consolidation is reopened, first. Issued numbers and eBL title are never destroyed silently.
+- **Otherwise** the cascade runs the leave logic for every OPEN membership before the file is deleted, so the allocation is recalculated. It does not rely on the SQL cascade alone.
 
 #### API (delivery 4)
 
@@ -626,6 +642,7 @@ The file's existing costs views show the posted share with a "from CONS-…" lab
 ### 6.9 Vocabulary additions (`shipment-file.vocabulary.ts`)
 
 - `LEG_MODES` = SEA, AIR, ROAD, RAIL, BARGE.
+- `LEG_LOAD_TYPES` = FCL, LCL.
 - `TRANSPORT_DOCUMENT_LEVELS`, `TRANSPORT_DOCUMENT_TYPES`, `TRANSPORT_DOCUMENT_STATUSES`, `RELEASE_TYPES`, `FREIGHT_TERMS`.
 - `CONSOLIDATION_TYPES`, `CONSOLIDATION_STATUSES`, `CAPACITY_UNIT_KINDS`, `ALLOCATION_STATUSES`.
 - `MILESTONE_CODES` += `DOCUMENT_ISSUED`, `DOCUMENT_RELEASED`.
@@ -718,7 +735,6 @@ The file's existing costs views show the posted share with a "from CONS-…" lab
 - **Names and layout**: exact component, hook, i18n key and file names not fixed above, and the split of the consolidation module into route and service files.
 - **Proposal field mapping**: the exact columns read from `bookings`, `ocean_booking_details`, `shipments` and `airway_bills`. Read those tables and pick the fields that hold vessel, voyage, ports, carrier and flight.
 - **PDF layouts**: within the boxes listed in §6.3, and reusing the air-cargo drawing helpers.
-- **eFirma call**: which eFirma function signs a generated PDF, and which preset is used (the `ebl_mletr_maritimo` preset exists for eBL).
 - **Visual design**: leg rows, capacity bar, allocation table and locked-leg badge, within the existing tone system and WCAG AA contrast.
 - **Indexes**: beyond the uniques listed, judged from query plans on the seeded database.
 - **`EndorseTitle.tsx` reuse**: reuse as is or extract a shared form.
@@ -728,23 +744,26 @@ The file's existing costs views show the posted share with a "from CONS-…" lab
 ## 9. Calls made by the designer (not confirmed by the product owner)
 
 1. A house document's edit right follows the segment of its first leg (§6.1).
-2. Leg milestones reuse `DEPARTED` and `ARRIVED`, and roll up into empty segment actuals without ever overwriting them. The status engine stays on segment milestones (§6.2).
-3. `primary_mode` derivation table, including BARGE-only = MULTIMODAL and SEA_LCL for LCL console members (§6.2).
+2. Leg milestones reuse `DEPARTED` and `ARRIVED`. Status derivation ignores LEG and DOCUMENT milestones; legs reach it only through the roll-up table (PICKED_UP, DEPARTED, ARRIVED, OUT_FOR_DELIVERY), which never overwrites an actual (§6.2).
+3. `primary_mode` derivation table, including BARGE-only = MULTIMODAL. LCL is a per-leg `load_type`, so an LCL with an outside co-loader is SEA_LCL too; a derived mode change re-templates additively (§6.2).
 4. Leg continuity gaps warn and never block (§6.2).
 5. Carrier address types are checked per mode: OCA, ACA, RCA (§6.2).
 6. Issuing is offered to FORWARDER and CARRIER files only; other roles register (§6.3).
 7. Amendments keep the number and raise a revision; VOID never frees a number (§6.3).
 8. Numbering is per company, document type and year, with default prefix `<TYPE>-<YYYY>-` and 5-digit padding, changeable by API only (§6.3).
-9. A failed signature rolls back the issue and the number (§6.3).
-10. Issuing or registering a HAWB or MAWB creates its air waybill row, which gives the AWB its owner. Linking an unowned AWB stays super-admin only (§6.3).
-11. An eBL needs a primary shipment, because MLETR records require one (§6.4).
-12. Registered master documents with release type EBL record the fact only (§6.4).
-13. Member cargo comes from the house document when attached, otherwise from the member row; never both (§6.5).
-14. The SCM consolidation table and its twelve routes are removed, with no data copied (§6.5).
-15. Propagated milestones carry `source = CONSOLIDATION` with the consolidation milestone's trust rank; higher-trust member actuals are skipped and reported (§6.6).
-16. Consolidation milestones are recorded by the consolidation's company without a phase check; members passed it when they joined (§6.6).
-17. Capacity is aggregate across units; per-unit placement is the stowage tool's job (§6.7).
-18. RAIL and BARGE buyer's consolidations use the ocean ratio (§6.8).
-19. Rounding remainders go to the largest share (§6.8).
-20. Any reconciled share locks the allocation and refuses the change with 409 (§6.8).
-21. A new ADR 0092 rather than an amendment to 0091 (§6.10).
+9. Issued PDFs are rendered by the existing `DocumentSignerService` and sealed server-side; browser eFirma signing is left for later. A render failure consumes no number (§6.3).
+10. Issuing or registering a HAWB or MAWB creates its air waybill row, which gives the AWB its owner. Linking an unowned AWB stays super-admin only. AWB numbers stay globally unique; HAWB prefixes carry the company code and a number held elsewhere is refused without saying by whom (§6.3).
+11. Registered documents may have no legs (MAIN_CARRIAGE applies); master document milestones are written on every member file (§6.3).
+12. An eBL needs a primary shipment, because MLETR records require one (§6.4).
+13. Registered master documents with release type EBL record the fact only (§6.4).
+14. File eBLs are addressed by record id (several per shipment allowed); MLETR gets transactions and a real void; escrow's shipment lookup skips file eBLs (§6.4).
+15. Member cargo comes from the house document when attached, otherwise from the member row; never both (§6.5).
+16. The SCM consolidation table and its twelve routes are removed, with no data copied (§6.5).
+17. Deleting a shipment is refused while its file has issued documents, an eBL or a closed console membership (§6.5).
+18. Propagated milestones carry `source = CONSOLIDATION` with the consolidation milestone's trust rank; higher-trust member actuals are skipped and reported (§6.6).
+19. Consolidation milestones are recorded by the consolidation's company without a phase check; members passed it when they joined (§6.6).
+20. Capacity is aggregate across units; per-unit placement is the stowage tool's job (§6.7).
+21. RAIL and BARGE buyer's consolidations use the ocean ratio (§6.8).
+22. Rounding remainders go to the largest share (§6.8).
+23. Any reconciled share locks the allocation and refuses the change with 409 (§6.8).
+24. A new ADR 0092 rather than an amendment to 0091 (§6.10).
