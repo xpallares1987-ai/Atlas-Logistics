@@ -12,6 +12,7 @@
   },
   "include": [
     "src/**/*",
+    "cloudflare/**/*",
     "tests/**/*",
     "drizzle.config.ts",
     "vitest.config.ts"

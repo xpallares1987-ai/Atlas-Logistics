@@ -1,21 +1,49 @@
 {
-  // Assets-only SPA deployment on Cloudflare Workers (Static Assets).
-  // No Worker script (`main`) on purpose: the frontend is a static SPA/PWA
-  // and the API stays on its own backend. See
-  // docs/deployment/cloudflare-workers-spa.md for the Workers Builds
-  // settings that must accompany this file (build/deploy commands and
-  // VITE_* build variables). In particular the deploy command must run
-  // through pnpm, never npx/npm: npm aborts on this workspace with
-  // EOVERRIDE (devDependency esbuild ^0.28.2 vs the package.json override
-  // esbuild ^0.25.0 that pnpm resolves via pnpm-workspace.yaml).
+  // Zero-cost single-origin Cloudflare Workers deployment (Workers Free + Static Assets + Workers VPC).
+  // Static SPA/PWA assets are served directly by Cloudflare Static Assets (`ASSETS`), while
+  // `/api/*`, `/ws/*`, `/health*`, and `/ready*` invoke `./cloudflare/worker.ts` (`run_worker_first`)
+  // and forward privately over Workers VPC + Cloudflare Tunnel to the local sovereign Fastify backend.
+  //
+  // See docs/deployment/cloudflare-workers-spa.md for Workers Builds settings and Tunnel/VPC setup.
+  // Deploy strictly via pnpm (`pnpm dlx wrangler@4.176.0 deploy`), never npx/npm: npm aborts on
+  // this workspace with EOVERRIDE (devDependency esbuild ^0.28.2 vs override esbuild ^0.25.0).
   "name": "atlas-logistics",
+  "main": "./cloudflare/worker.ts",
   "compatibility_date": "2026-12-21",
+  "observability": {
+    "enabled": true,
+    "redact_query_string": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
-    // Same bundle .github/workflows/pages-deploy.yml publishes to
-    // GitHub Pages.
+    // Same bundle .github/workflows/pages-deploy.yml publishes to GitHub Pages.
     "directory": "./packages/frontend/dist",
-    // Client-side routing: navigation requests that match no asset
-    // return index.html instead of a generic 404.
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    // Client-side routing: unmatched navigation requests return index.html.
+    "not_found_handling": "single-page-application",
+    // Carve out API, WebSocket, and health probe paths so browser navigations
+    // and direct PDF/XML downloads invoke the Worker instead of returning index.html.
+    "run_worker_first": [
+      "/api",
+      "/api/*",
+      "/ws",
+      "/ws/*",
+      "/health",
+      "/healthz",
+      "/ready",
+      "/readyz"
+    ]
   }
+  // Phase 0/2: After running `pnpm dlx wrangler@4.176.0 vpc service create atlas-backend ...`,
+  // uncomment `vpc_services` below and replace `<VPC_SERVICE_ID>` with the returned UUID
+  // (do not commit a literal placeholder UUID, as `wrangler deploy` validates `service_id`).
+  // ,"vpc_services": [
+  //   {
+  //     "binding": "ATLAS_BACKEND",
+  //     "service_id": "<VPC_SERVICE_ID>",
+  //     "remote": true
+  //   }
+  // ]
 }
