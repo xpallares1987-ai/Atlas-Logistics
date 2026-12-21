@@ -7,6 +7,7 @@
  */
 
 import { describe, it, expect } from "vitest";
+import { LEG_ALLOWED_CODES } from "../src/scm/engines/file-milestone-templates.js";
 import {
   FILE_USER_ROLES,
   FILE_PRINCIPALS,
@@ -23,6 +24,9 @@ import {
   MILESTONE_CODES,
   CORRECTION_FIELDS,
   TRADER_PARTIES,
+  LEG_MODES,
+  LEG_LOAD_TYPES,
+  TRANSPORT_SEGMENT_CODES,
   incotermFromLegacy,
   primaryModeFromServiceType,
 } from "../src/scm/engines/shipment-file.vocabulary.js";
@@ -189,5 +193,21 @@ describe("phase 2 vocabulary tuples", () => {
       "CUSTOMER",
       "CONFLICT",
     ]);
+  });
+});
+
+describe("transport leg vocabulary", () => {
+  it("lists leg modes, load types and transport segments", () => {
+    expect(LEG_MODES).toEqual(["SEA", "AIR", "ROAD", "RAIL", "BARGE"]);
+    expect(LEG_LOAD_TYPES).toEqual(["FCL", "LCL"]);
+    expect(TRANSPORT_SEGMENT_CODES).toEqual([
+      "PRE_CARRIAGE",
+      "MAIN_CARRIAGE",
+      "ON_CARRIAGE",
+    ]);
+  });
+
+  it("allows only DEPARTED and ARRIVED on a leg", () => {
+    expect(LEG_ALLOWED_CODES).toEqual(["DEPARTED", "ARRIVED"]);
   });
 });
