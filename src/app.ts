@@ -109,9 +109,6 @@ app.addHook("onResponse", async (request, reply) => {
   }
 });
 
-// Worker-to-origin mandatory constant-time authentication (blocks direct Funnel bypass across all routes, probes, and WS upgrades)
-app.addHook("onRequest", createOriginSecretGuard());
-
 // Global Station Context Resolution (Enterprise Matrix Forwarding)
 app.addHook("onRequest", stationContextHook);
 
@@ -331,6 +328,9 @@ app.register(fastifyRateLimit, {
   ...buildRateLimitOptions({ trustProxy, isTestEnvironment }),
   redis: redis, // Use shared Redis (or mock) for rate limiting
 });
+
+// Worker-to-origin mandatory constant-time authentication (registered after fastifyRateLimit so brute-force probes are rate-limited before constant-time comparison, blocking direct Funnel bypass across all routes, probes, and WS upgrades)
+app.addHook("onRequest", createOriginSecretGuard());
 
 app.register(metrics as unknown as FastifyPluginAsync<{ endpoint?: string }>, {
   endpoint: "/metrics",

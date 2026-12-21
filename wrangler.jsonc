@@ -12,6 +12,7 @@
   "name": "atlas-logistics",
   "main": "./cloudflare/worker.ts",
   "compatibility_date": "2026-12-21",
+  "previews": {},
   "observability": {
     "enabled": true,
     "redact_query_string": true,

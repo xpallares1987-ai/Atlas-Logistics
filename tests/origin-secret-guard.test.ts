@@ -8,6 +8,7 @@
 import http from "node:http";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import Fastify from "fastify";
+import fastifyRateLimit from "@fastify/rate-limit";
 import fastifyWebsocket from "@fastify/websocket";
 import {
   ORIGIN_SECRET_HEADER_LOWER,
@@ -52,6 +53,10 @@ describe("origin-secret constant-time verifier and Fastify guard", () => {
     let baseHttpUrl = "";
 
     beforeAll(async () => {
+      await server.register(fastifyRateLimit, {
+        max: 1000,
+        timeWindow: "1 minute",
+      });
       await server.register(fastifyWebsocket);
       server.addHook(
         "onRequest",

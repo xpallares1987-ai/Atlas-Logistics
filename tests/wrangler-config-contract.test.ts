@@ -22,6 +22,7 @@ describe("wrangler.jsonc zero-cost Tailscale Funnel deployment contract", () => 
   it("declares main worker entrypoint and forbids paid containers or superseded vpc_services", () => {
     expect(config.name).toBe("atlas-logistics");
     expect(config.main).toBe("./cloudflare/worker.ts");
+    expect(config.previews).toEqual({});
     expect(
       fs.existsSync(path.resolve(process.cwd(), String(config.main))),
     ).toBe(true);
