@@ -259,62 +259,6 @@ export async function seedOperations(ctx: CoreSeedContext): Promise<string[]> {
       })
       .onConflictDoNothing();
 
-    // Route Segments (Legs)
-    const departureNow = new Date();
-    departureNow.setDate(
-      departureNow.getDate() - faker.number.int({ min: 3, max: 20 }),
-    );
-
-    const seaArrival = new Date(departureNow);
-    seaArrival.setDate(
-      seaArrival.getDate() + faker.number.int({ min: 12, max: 25 }),
-    );
-
-    const finalArrival = new Date(seaArrival);
-    finalArrival.setDate(finalArrival.getDate() + 2);
-
-    // Leg 1: Origin Drayage (ROAD)
-    await db
-      .insert(schema.routeSegments)
-      .values({
-        id: faker.string.uuid(),
-        shipmentId: id,
-        sequenceOrder: 1,
-        transportMode: "ROAD",
-        departureTime: departureNow,
-        arrivalTime: new Date(departureNow.getTime() + 12 * 3600 * 1000),
-        status: "COMPLETED",
-      })
-      .onConflictDoNothing();
-
-    // Leg 2: Ocean Linehaul (SEA)
-    await db
-      .insert(schema.routeSegments)
-      .values({
-        id: faker.string.uuid(),
-        shipmentId: id,
-        sequenceOrder: 2,
-        transportMode: "SEA",
-        departureTime: new Date(departureNow.getTime() + 24 * 3600 * 1000),
-        arrivalTime: seaArrival,
-        status: status === "IN_TRANSIT" ? "IN_TRANSIT" : "COMPLETED",
-      })
-      .onConflictDoNothing();
-
-    // Leg 3: Destination Inland Delivery (ROAD / RAIL)
-    await db
-      .insert(schema.routeSegments)
-      .values({
-        id: faker.string.uuid(),
-        shipmentId: id,
-        sequenceOrder: 3,
-        transportMode: corridor.origin.includes("MXMTY") ? "RAIL" : "ROAD",
-        departureTime: seaArrival,
-        arrivalTime: finalArrival,
-        status: status === "DELIVERED" ? "COMPLETED" : "PENDING",
-      })
-      .onConflictDoNothing();
-
     // Containers (1 to 3 containers per shipment)
     const numContainers = faker.number.int({ min: 1, max: 3 });
     for (let j = 0; j < numContainers; j++) {

@@ -9,23 +9,6 @@ import { commonAuditFields } from "./_common.js";
 import { lanes, quotes } from "./pricing.js";
 import { locations, companies, users, addresses } from "./core.js";
 
-export const routeSegments = sqliteTable("route_segments", {
-  id: text("id").primaryKey(),
-  shipmentId: text("shipment_id")
-    .notNull()
-    .references(() => shipments.id),
-  sequenceOrder: integer("sequence_order").notNull(),
-  transportMode: text("transport_mode").notNull(),
-  originLocationId: text("origin_location_id").references(() => locations.id),
-  destinationLocationId: text("destination_location_id").references(
-    () => locations.id,
-  ),
-  departureTime: integer("departure_time", { mode: "timestamp" }),
-  arrivalTime: integer("arrival_time", { mode: "timestamp" }),
-  status: text("status").notNull(),
-  ...commonAuditFields,
-});
-
 export const warehouseTraffic = sqliteTable("warehouse_traffic", {
   id: text("id").primaryKey(),
   shipmentId: text("shipment_id").references(() => shipments.id),
