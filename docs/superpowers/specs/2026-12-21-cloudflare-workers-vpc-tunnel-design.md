@@ -88,7 +88,7 @@ flowchart LR
 ### 6.1 Path routing contract (`cloudflare/worker.ts` & `wrangler.jsonc`)
 
 - **`wrangler.jsonc` `assets.run_worker_first`**:
-  `["/api/*", "/ws/*", "/health", "/healthz", "/ready", "/readyz"]`
+  `["/api", "/api/*", "/ws", "/ws/*", "/health", "/healthz", "/ready", "/readyz"]`
 - **`isBackendProxyPath(pathname: string): boolean`**:
   Matches segment-bounded backend paths only:
   - `pathname === "/api"` or `pathname.startsWith("/api/")`

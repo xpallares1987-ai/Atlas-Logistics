@@ -12,6 +12,7 @@
   "compatibility_date": "2026-12-21",
   "observability": {
     "enabled": true,
+    "redact_query_string": true,
     "traces": {
       "enabled": true
     }
@@ -25,7 +26,9 @@
     // Carve out API, WebSocket, and health probe paths so browser navigations
     // and direct PDF/XML downloads invoke the Worker instead of returning index.html.
     "run_worker_first": [
+      "/api",
       "/api/*",
+      "/ws",
       "/ws/*",
       "/health",
       "/healthz",

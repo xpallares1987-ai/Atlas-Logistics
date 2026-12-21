@@ -28,10 +28,16 @@ describe("wrangler.jsonc zero-cost deployment contract", () => {
     expect(config).not.toHaveProperty("containers");
   });
 
-  it("enables Workers logs and distributed traces", () => {
+  it("enables Workers logs, distributed traces, and query string redaction", () => {
     const observability = config.observability as
-      { enabled?: boolean; traces?: { enabled?: boolean } } | undefined;
+      | {
+          enabled?: boolean;
+          redact_query_string?: boolean;
+          traces?: { enabled?: boolean };
+        }
+      | undefined;
     expect(observability?.enabled).toBe(true);
+    expect(observability?.redact_query_string).toBe(true);
     expect(observability?.traces?.enabled).toBe(true);
   });
 
@@ -46,7 +52,9 @@ describe("wrangler.jsonc zero-cost deployment contract", () => {
     expect(assets.binding).toBe("ASSETS");
     expect(assets.not_found_handling).toBe("single-page-application");
     expect(assets.run_worker_first).toEqual([
+      "/api",
       "/api/*",
+      "/ws",
       "/ws/*",
       "/health",
       "/healthz",

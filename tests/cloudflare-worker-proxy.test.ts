@@ -64,6 +64,10 @@ describe("cloudflare/worker edge proxy", () => {
         },
       ),
     );
+    expect(withCfIp.url).toBe(
+      "http://atlas-logistics.x-pallares1987.workers.dev/api/health",
+    );
+    expect(withCfIp.redirect).toBe("manual");
     expect(withCfIp.headers.get("x-forwarded-for")).toBe("198.51.100.42");
     expect(withCfIp.headers.get("x-forwarded-proto")).toBe("https");
     expect(withCfIp.headers.get("x-forwarded-host")).toBe(
@@ -195,7 +199,7 @@ describe("cloudflare/worker edge proxy", () => {
       ATLAS_BACKEND: {
         fetch: vi.fn(async () => {
           throw new Error(
-            "vpc connection_refused tunnel=f70ff985-secret host=127.0.0.1:3001",
+            "vpc connection_refused tunnel=f70ff985-a4ef-4643-bbbc-4a0ed4fc8415 host=127.0.0.1:3001",
           );
         }),
       },
@@ -203,7 +207,7 @@ describe("cloudflare/worker edge proxy", () => {
 
     const res = await worker.fetch(
       new Request(
-        "https://atlas-logistics.x-pallares1987.workers.dev/api/shipments",
+        "https://atlas-logistics.x-pallares1987.workers.dev/api/shipments?ticket=secret_jwt_123",
       ),
       env,
     );
@@ -218,6 +222,19 @@ describe("cloudflare/worker edge proxy", () => {
       message: "Sovereign local backend is currently offline.",
     });
     expect(JSON.stringify(body)).not.toContain("f70ff985");
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    const loggedRaw = String(errorSpy.mock.calls[0]?.[0] ?? "");
+    expect(loggedRaw).not.toContain("secret_jwt_123");
+    expect(loggedRaw).not.toContain("f70ff985-a4ef-4643-bbbc-4a0ed4fc8415");
+    expect(loggedRaw).toContain("[UUID]");
+    const loggedJson = JSON.parse(loggedRaw) as Record<string, unknown>;
+    expect(loggedJson).toMatchObject({
+      event: "vpc_upstream_unreachable",
+      method: "GET",
+      path: "/api/shipments",
+      errorName: "Error",
+    });
     errorSpy.mockRestore();
   });
 });

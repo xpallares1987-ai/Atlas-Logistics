@@ -66,7 +66,24 @@ export function buildBackendForwardedRequest(request: Request): Request {
     headers.delete("X-Forwarded-For");
   }
 
-  return new Request(request, { headers });
+  // Workers VPC HTTP service (`--http-port 3001`) requires an `http:` URL scheme
+  // to establish a plaintext tunnel-to-loopback hop while keeping `Host` intact.
+  const targetUrl = new URL(request.url);
+  targetUrl.protocol = "http:";
+
+  const hasBody =
+    request.body !== null &&
+    request.method !== "GET" &&
+    request.method !== "HEAD";
+
+  const init: RequestInit & { duplex?: "half" } = {
+    method: request.method,
+    headers,
+    redirect: "manual",
+    ...(hasBody ? { body: request.body, duplex: "half" } : {}),
+  };
+
+  return new Request(targetUrl.toString(), init);
 }
 
 // ============================================================================
@@ -117,8 +134,25 @@ export default {
 
     try {
       return await env.ATLAS_BACKEND.fetch(forwardedRequest);
-    } catch {
-      console.error("[atlas-worker] Sovereign VPC upstream unreachable");
+    } catch (err: unknown) {
+      const sanitizedMessage =
+        err instanceof Error
+          ? err.message
+              .slice(0, 200)
+              .replace(
+                /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+                "[UUID]",
+              )
+          : "Upstream fetch failed";
+      console.error(
+        JSON.stringify({
+          event: "vpc_upstream_unreachable",
+          method: request.method,
+          path: url.pathname,
+          errorName: err instanceof Error ? err.name : "UnknownError",
+          errorMessage: sanitizedMessage,
+        }),
+      );
       return buildServiceUnavailableResponse(
         "SOVEREIGN_ORIGIN_OFFLINE",
         "Sovereign local backend is currently offline.",
