@@ -1,8 +1,8 @@
 /**
  * @file wrangler-config-contract.test.ts
- * @description Static contract guardrails for wrangler.jsonc enforcing zero-cost Workers Free + Static Assets + VPC routing invariants.
+ * @description Static contract guardrails for wrangler.jsonc enforcing zero-cost Workers Free + Static Assets + Tailscale Funnel secret-driven routing invariants.
  * @module @atlas/tests/wrangler-config-contract
- * @see {@link docs/superpowers/specs/2026-12-21-cloudflare-workers-vpc-tunnel-design.md}
+ * @see {@link docs/deployment/cloudflare-workers-spa.md}
  */
 
 import fs from "node:fs";
@@ -14,18 +14,23 @@ function parseJsonc(raw: string): Record<string, unknown> {
   return vm.runInNewContext(`(${raw})`) as Record<string, unknown>;
 }
 
-describe("wrangler.jsonc zero-cost deployment contract", () => {
+describe("wrangler.jsonc zero-cost Tailscale Funnel deployment contract", () => {
   const wranglerPath = path.resolve(process.cwd(), "wrangler.jsonc");
   const raw = fs.readFileSync(wranglerPath, "utf8");
   const config = parseJsonc(raw);
 
-  it("declares main worker entrypoint and forbids paid containers configuration", () => {
+  it("declares main worker entrypoint and forbids paid containers or superseded vpc_services", () => {
     expect(config.name).toBe("atlas-logistics");
     expect(config.main).toBe("./cloudflare/worker.ts");
+    expect(config.previews).toEqual({});
     expect(
       fs.existsSync(path.resolve(process.cwd(), String(config.main))),
     ).toBe(true);
     expect(config).not.toHaveProperty("containers");
+    expect(config).not.toHaveProperty("vpc_services");
+    expect(config).not.toHaveProperty("vpc_networks");
+    expect(raw).not.toContain("vpc_services");
+    expect(raw).not.toContain("cloudflared");
   });
 
   it("enables Workers logs, distributed traces, and query string redaction", () => {
@@ -63,19 +68,9 @@ describe("wrangler.jsonc zero-cost deployment contract", () => {
     ]);
   });
 
-  it("documents or binds ATLAS_BACKEND vpc_services without placeholder UUIDs in active config", () => {
-    expect(raw).toContain("ATLAS_BACKEND");
-    expect(raw).toContain("vpc_services");
-    if (Array.isArray(config.vpc_services)) {
-      for (const svc of config.vpc_services as Array<{
-        binding?: string;
-        service_id?: string;
-      }>) {
-        expect(svc.binding).toBe("ATLAS_BACKEND");
-        expect(svc.service_id).toMatch(
-          /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
-        );
-      }
-    }
+  it("never commits placeholder ORIGIN_BASE_URL hostnames or ATLAS_ORIGIN_SECRET in plaintext vars", () => {
+    const vars = (config.vars ?? {}) as Record<string, unknown>;
+    expect(vars).not.toHaveProperty("ORIGIN_BASE_URL");
+    expect(vars).not.toHaveProperty("ATLAS_ORIGIN_SECRET");
   });
 });

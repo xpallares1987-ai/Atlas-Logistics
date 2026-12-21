@@ -50,8 +50,11 @@ const PORT = resolvePort();
  * Validate required environment variables at startup.
  */
 function validateEnvironment() {
-  const required = ["JWT_SECRET", "COOKIE_SECRET"];
-  const missing = required.filter((key) => !process.env[key]);
+  const required =
+    process.env.NODE_ENV === "production"
+      ? ["JWT_SECRET", "COOKIE_SECRET", "ATLAS_ORIGIN_SECRET"]
+      : ["JWT_SECRET", "COOKIE_SECRET"];
+  const missing = required.filter((key) => !(process.env[key] || "").trim());
 
   if (missing.length > 0) {
     logger.error(

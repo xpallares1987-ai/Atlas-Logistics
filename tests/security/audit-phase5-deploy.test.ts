@@ -50,11 +50,29 @@ describe("public /health in production (L5)", () => {
     await app.close();
   });
 
-  it("answers only up/down", async () => {
-    const previous = process.env.NODE_ENV;
+  it("fails closed on /health and /api/health without X-Atlas-Origin-Secret and answers only up/down when authenticated by the Worker", async () => {
+    const previousEnv = process.env.NODE_ENV;
+    const previousSecret = process.env.ATLAS_ORIGIN_SECRET;
+    const testSecret = "phase5-worker-origin-secret-minimum-32-characters";
     process.env.NODE_ENV = "production";
     try {
-      const res = await app.inject({ method: "GET", url: "/health" });
+      delete process.env.ATLAS_ORIGIN_SECRET;
+      const unconfigured = await app.inject({ method: "GET", url: "/health" });
+      expect(unconfigured.statusCode).toBe(503);
+
+      process.env.ATLAS_ORIGIN_SECRET = testSecret;
+      const directBypass = await app.inject({
+        method: "GET",
+        url: "/api/health",
+      });
+      expect(directBypass.statusCode).toBe(403);
+
+      const res = await app.inject({
+        method: "GET",
+        url: "/health",
+        headers: { "x-atlas-origin-secret": testSecret },
+      });
+      expect(res.statusCode).toBe(200);
       const body = res.json();
       expect(Object.keys(body).sort()).toEqual([
         "checks",
@@ -63,7 +81,12 @@ describe("public /health in production (L5)", () => {
       ]);
       expect(JSON.stringify(body)).not.toMatch(/sizeMB|memory|loadAvg|env/);
     } finally {
-      process.env.NODE_ENV = previous;
+      process.env.NODE_ENV = previousEnv;
+      if (previousSecret === undefined) {
+        delete process.env.ATLAS_ORIGIN_SECRET;
+      } else {
+        process.env.ATLAS_ORIGIN_SECRET = previousSecret;
+      }
     }
   });
 });

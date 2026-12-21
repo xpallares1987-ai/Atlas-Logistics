@@ -1,12 +1,14 @@
-# Cloudflare Workers SPA & Sovereign VPC Backend Deployment
+# Cloudflare Workers SPA & Sovereign Tailscale Funnel Origin Deployment
 
-The production React SPA and its live Fastify API can be served under a single origin (`https://atlas-logistics.x-pallares1987.workers.dev`) behind **Cloudflare Access** at **`$0.00/month`** with **zero external SaaS dependencies** ([ADR 0004](../adr/0004-zero-cost-local-architecture.md)).
+The production React SPA and its live Fastify API are served under a single origin (`https://atlas-logistics.x-pallares1987.workers.dev`) behind **Cloudflare Access** at **`$0.00/month`** ([ADR 0004](../adr/0004-zero-cost-local-architecture.md)).
 
 - **Static SPA & PWA (`/*`)**: Served directly at the edge by Cloudflare Workers Static Assets (`ASSETS` binding, `not_found_handling: "single-page-application"`, free and unlimited requests).
-- **Dynamic Backend (`/api/*`, `/ws/*`, `/health*`, `/ready*`)**: Carved out via `assets.run_worker_first` in [`wrangler.jsonc`](../../wrangler.jsonc) so [`cloudflare/worker.ts`](../../cloudflare/worker.ts) forwards requests privately through **Workers VPC** (`ATLAS_BACKEND` HTTP service binding) over an outbound post-quantum **Cloudflare Tunnel** (`cloudflared`) to the workstation Fastify server (`127.0.0.1:3001`) and local SQLite WAL (`file:./data/dev.db`).
-- **Offline Degradation**: When the workstation or tunnel is stopped, the SPA/PWA continues loading from Cloudflare's edge and backend paths return an uncached HTTP `503` JSON payload (`code: "SOVEREIGN_ORIGIN_OFFLINE"`).
+- **Dynamic Backend (`/api`, `/api/*`, `/ws`, `/ws/*`, `/health*`, `/ready*`)**: Carved out via `assets.run_worker_first` in [`wrangler.jsonc`](../../wrangler.jsonc) so [`cloudflare/worker.ts`](../../cloudflare/worker.ts) proxies requests over HTTPS to the workstation Fastify backend (`127.0.0.1:3001`) published via **Tailscale Funnel** (`ORIGIN_BASE_URL`).
+- **Mandatory Worker-to-Origin Authentication (`X-Atlas-Origin-Secret`)**: Because a Tailscale Funnel hostname (`https://<host>.<tailnet>.ts.net`) is publicly routable, [`cloudflare/worker.ts`](../../cloudflare/worker.ts) strips any incoming `X-Atlas-Origin-Secret` header and injects `ATLAS_ORIGIN_SECRET`. On the workstation, [`src/middleware/origin-secret.ts`](../../src/middleware/origin-secret.ts) validates that header in fixed 32-byte constant time across every route, probe (including `/api/health` and `/health`), and `/ws/*` WebSocket upgrade, failing closed in production if the secret is unset.
+- **Offline Degradation**: When the workstation, Funnel, or Fastify is stopped, the SPA/PWA continues loading from Cloudflare's edge while backend paths return an uncached HTTP `503` JSON payload (`code: "SOVEREIGN_ORIGIN_OFFLINE"`).
 
-See the full architectural specification in [`2026-12-21-cloudflare-workers-vpc-tunnel-design.md`](../superpowers/specs/2026-12-21-cloudflare-workers-vpc-tunnel-design.md).
+> [!NOTE]
+> **Recorded Alternative (Discarded)**: Routing via Cloudflare Workers VPC + `cloudflared` ([`2026-12-21-cloudflare-workers-vpc-tunnel-design.md`](../superpowers/specs/2026-12-21-cloudflare-workers-vpc-tunnel-design.md)) was evaluated and superseded on 2026-12-21 in favor of Tailscale Funnel + constant-time `X-Atlas-Origin-Secret` authentication.
 
 ---
 
@@ -17,128 +19,78 @@ flowchart LR
   Browser["Browser (HTTPS)"] --> Access["Cloudflare Access (Zero Trust Free)"]
   Access --> Worker["Worker: atlas-logistics (Workers Free)"]
   Worker -->|"/* (SPA & Static Assets)"| Assets["Workers Static Assets (Unlimited Free)"]
-  Worker -->|"/api/*, /ws/*, /health*, /ready*"| VPC["Workers VPC Service (ATLAS_BACKEND)"]
-  VPC -->|"Outbound Cloudflare Tunnel"| Cloudflared["cloudflared Daemon (Workstation)"]
-  Cloudflared -->|"http://127.0.0.1:3001"| Fastify["Fastify v5 + SQLite WAL (data/dev.db)"]
+  Worker -->|"/api/*, /ws/*, /health*, /ready* + X-Atlas-Origin-Secret"| Funnel["Tailscale Funnel (https://<host>.<tailnet>.ts.net)"]
+  Funnel -->|"http://127.0.0.1:3001 (loopback)"| Fastify["Fastify v5 (Constant-Time Origin Guard) + SQLite WAL"]
 ```
 
 ---
 
-## Why `pnpm` Is Mandatory for Deployments (`npm EOVERRIDE`)
+## Why `pnpm` Is Mandatory for Deployments & Previews (`npm EOVERRIDE`)
 
-Never invoke `npx wrangler deploy` or any `npm` command in this workspace. On 2026-12-21, the initial Workers Builds deploy step failed before Wrangler ran:
+Never invoke `npx wrangler deploy`, `npx wrangler preview`, or any `npm` command in this workspace. Both the initial production build (prior to PR #294) and the initial preview branch build on PR #296 failed when Cloudflare Workers Builds executed `npx`:
 
 ```text
-Executing user deploy command: npx wrangler deploy
+Executing user deploy command: npx wrangler preview
 npm error code EOVERRIDE
 npm error Override for esbuild@^0.28.2 conflicts with direct dependency
 ```
 
-`npx` invokes `npm`, which rejects `package.json` because `esbuild ^0.28.2` is a direct devDependency while `overrides` pins `esbuild ^0.25.0`. `pnpm` resolves the override cleanly through `pnpm-workspace.yaml`. Do not remove the `esbuild` override; always run Wrangler via `pnpm dlx wrangler@4.176.0 ...` (or `pnpm exec wrangler ...` if installed locally).
+`npx` invokes `npm`, which rejects `package.json` because `esbuild ^0.28.2` is a direct devDependency while `overrides` pins `esbuild ^0.25.0`. `pnpm` resolves the override cleanly through `pnpm-workspace.yaml`. Do not modify the `esbuild` override for deployment fixes; always run Wrangler via `pnpm dlx wrangler@4.176.0 deploy` (production) and `pnpm dlx wrangler@4.176.0 preview` (Previews Base).
 
 ---
 
-## Phase 0: Provision Cloudflare Tunnel & Workers VPC Service (`$0.00`)
+## Workers Builds & Worker Secrets Configuration
 
-Run these one-time provisioning commands from an authenticated terminal (requires the **Connectivity Directory Admin** role on your Cloudflare account; ensure the Workers Builds deploy token also holds **Connectivity Directory Bind**):
+### 1. Workers Builds Settings (Cloudflare Dashboard)
 
-1. **Create a remotely-managed Cloudflare Tunnel**:
-   ```bash
-   pnpm dlx wrangler@4.176.0 tunnel create atlas-sovereign
-   ```
-   Record the returned `<TUNNEL_ID>` UUID (never commit tunnel tokens to git).
-
-2. **Create an HTTP Workers VPC Service pointing to local Fastify (`127.0.0.1:3001`)**:
-   ```bash
-   pnpm dlx wrangler@4.176.0 vpc service create atlas-backend \
-     --type http \
-     --tunnel-id <TUNNEL_ID> \
-     --ipv4 127.0.0.1 \
-     --http-port 3001
-   ```
-   Record the returned `<VPC_SERVICE_ID>` UUID.
-
-3. **Bind `ATLAS_BACKEND` in [`wrangler.jsonc`](../../wrangler.jsonc)**:
-   Uncomment the `vpc_services` block in [`wrangler.jsonc`](../../wrangler.jsonc) and insert `<VPC_SERVICE_ID>`:
-   ```jsonc
-   "vpc_services": [
-     {
-       "binding": "ATLAS_BACKEND",
-       "service_id": "<YOUR_REAL_VPC_SERVICE_ID>",
-       "remote": true
-     }
-   ]
-   ```
-
-> [!IMPORTANT]
-> Wrangler validates `service_id` against the Cloudflare account during `wrangler deploy`. Keep `vpc_services` commented until a real UUID has been provisioned; while unconfigured, [`cloudflare/worker.ts`](../../cloudflare/worker.ts) safely returns HTTP `503` (`SOVEREIGN_ORIGIN_UNCONFIGURED`).
-
----
-
-## Workers Builds Settings (Cloudflare Dashboard)
-
-Configure these build settings on the `atlas-logistics` Worker in the Cloudflare dashboard:
+Configure both **Production** and **Previews Base** on the `atlas-logistics` Worker:
 
 | Setting | Value |
 | --- | --- |
 | Build command | `pnpm run build` |
-| Deploy command | `pnpm dlx wrangler@4.176.0 deploy` |
+| Deploy command (production) | `pnpm dlx wrangler@4.176.0 deploy` |
+| Preview command (Previews Base) | `pnpm dlx wrangler@4.176.0 preview` |
 | Root directory | `/` (repository root) |
-| `VITE_BASE_PATH` (build variable) | `/` |
+| `VITE_BASE_PATH` (build variable, production & previews) | `/` |
 | `VITE_API_URL` (build variable) | *(leave empty / unset)* |
 
 Notes:
-- Leaving `VITE_API_URL` empty makes `resolveApiBaseUrl()` in [`packages/frontend/src/lib/api.ts`](../../packages/frontend/src/lib/api.ts) fall back to `window.location.origin` (`https://atlas-logistics.x-pallares1987.workers.dev`), routing both REST (`/api/*`) and WebSocket (`/ws/notifications`) requests to the same origin behind Cloudflare Access.
-- `VITE_BASE_PATH=/` is required because the Worker serves at the root origin (unlike GitHub Pages, which uses `/Atlas-Logistics/`).
-- No database, Redis, or JWT secrets are stored in Cloudflare: Fastify executes locally on the sovereign workstation.
+- Leaving `VITE_API_URL` empty in Workers Builds makes `resolveApiBaseUrl()` in [`packages/frontend/src/lib/api.ts`](../../packages/frontend/src/lib/api.ts) fall back to `window.location.origin` (`https://atlas-logistics.x-pallares1987.workers.dev`), keeping REST (`/api/*`), SSE (`/api/events`), and WebSocket (`/ws/notifications`) requests on the single Access-protected origin.
+- **GitHub Pages isolation**: GitHub Pages ([`.github/workflows/pages-deploy.yml`](../../.github/workflows/pages-deploy.yml)) executes its own independent build with `VITE_BASE_PATH=/Atlas-Logistics/` and its own GitHub Actions `VITE_API_URL` configuration; leaving `VITE_API_URL` empty in Cloudflare Workers Builds does not affect GitHub Pages.
+
+### 2. Required Worker Runtime Secrets (Never in Git)
+
+Provision these two runtime secrets on the `atlas-logistics` Worker (via `pnpm dlx wrangler@4.176.0 secret put <NAME>` or **Worker → Settings → Variables and Secrets**):
+
+| Secret Name | Purpose | Format |
+| --- | --- | --- |
+| `ORIGIN_BASE_URL` | Public HTTPS Tailscale Funnel origin printed when Funnel starts on the workstation | `https://<host>.<tailnet>.ts.net` (no `/api` suffix; HTTPS mandatory) |
+| `ATLAS_ORIGIN_SECRET` | Shared >= 32-char random secret injected as `X-Atlas-Origin-Secret` and verified in constant time by Fastify | 64-char hex / >= 32-char CSPRNG token matching workstation `ATLAS_ORIGIN_SECRET` |
+
+While either secret is unconfigured, [`cloudflare/worker.ts`](../../cloudflare/worker.ts) fails closed with HTTP `503` (`code: "SOVEREIGN_ORIGIN_UNCONFIGURED"`).
 
 ---
 
-## Local Workstation Configuration (`.env.local` & Tunnel Runtime)
+## Workstation Setup & Tailscale Funnel Operation
 
-### 1. Required `.env.local` Settings
-
-Add or verify the following settings in gitignored `.env.local` on the workstation running Fastify:
-
-```env
-DATABASE_URL=file:./data/dev.db
-USE_REDIS_MOCK=true
-TRUST_PROXY=loopback
-CORS_ORIGIN=https://atlas-logistics.x-pallares1987.workers.dev,http://localhost:5173,http://localhost:3000
-```
-
-- **`TRUST_PROXY=loopback`**: Instructs Fastify to trust `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Forwarded-For` (populated by [`cloudflare/worker.ts`](../../cloudflare/worker.ts) from `CF-Connecting-IP`) exclusively from the local `127.0.0.1` `cloudflared` hop. This preserves real-IP rate limiting, `Secure; HttpOnly; SameSite=Lax` cookies, HTTPS enforcement, and WebAuthn passkey `rpId` matching.
-- **`CORS_ORIGIN`**: Allows [`src/middleware/csrf-origin.ts`](../../src/middleware/csrf-origin.ts) to authorize cookie-authenticated state mutations from both the Workers origin and local development servers simultaneously.
-- **`USE_REDIS_MOCK=true`**: Enables the in-process Redis mock when running with `NODE_ENV=production` without a local Docker Redis container.
-
-### 2. Running the Cloudflare Tunnel
-
-Choose either on-demand execution or a persistent Windows background service:
-
-- **Option A — On-demand (during active operational sessions)**:
-  ```bash
-  pnpm dlx wrangler@4.176.0 tunnel run <TUNNEL_ID>
-  ```
-- **Option B — Persistent Windows Service (automatic startup)**:
-  Install `cloudflared` on Windows and register the tunnel token issued in the Cloudflare Zero Trust / Workers VPC dashboard from an elevated PowerShell prompt:
-  ```powershell
-  cloudflared service install <TUNNEL_TOKEN>
-  ```
+Follow [`docs/runbooks/public-backend-tailscale-funnel.md`](../runbooks/public-backend-tailscale-funnel.md) to configure `.env.local` (`ATLAS_ORIGIN_SECRET`, `CORS_ORIGIN=https://atlas-logistics.x-pallares1987.workers.dev`, `TRUST_PROXY=loopback`, `SESSION_COOKIE_SAMESITE=lax`, `USE_REDIS_MOCK=true`, `WEBAUTHN_RP_ID=atlas-logistics.x-pallares1987.workers.dev`) and publish port `3001` via [`scripts/tunnel/Start-PublicBackend.ps1`](../../scripts/tunnel/Start-PublicBackend.ps1).
 
 ---
 
-## Live Verification & Rollback
+## Acceptance Verification Checklist & Rollback
 
-### Verification Checklist
+### Acceptance Verification (Post-Deploy)
 
-1. **Access perimeter (unauthenticated)**: Visiting `/` and `/api/health` in an incognito browser redirects to the Cloudflare Access login challenge.
-2. **SPA & Static Assets (authenticated)**: `/` loads the SPA, deep client routes return `index.html`, and hashed `/assets/*` bundles return HTTP `200`.
-3. **Live API & Session Persistence (tunnel + Fastify running)**:
-   - `GET /api/health` returns HTTP `200` JSON (never `index.html`).
-   - Application sign-in sets the same-origin `auth_session` cookie and reads/writes persist to local `data/dev.db`.
-   - Real-time notifications: verify SSE (`/api/events`) and WebSocket (`/ws/notifications`). *(Note: Workers VPC is in free Open Beta; if `vpc_services` HTTP forwarding does not upgrade `101 Switching Protocols` in a given beta release, SSE continues delivering events over HTTP and `useAppWebSocket` circuit-breaks cleanly after 6 attempts.)*
-4. **Clean Offline Degradation (tunnel stopped)**: Stop `cloudflared`; confirm `/` still serves the SPA from Cloudflare Static Assets while `GET /api/health` returns HTTP `503` JSON with `"code": "SOVEREIGN_ORIGIN_OFFLINE"` and `Cache-Control: no-store`.
+1. **Cloudflare Access gate (unauthenticated)**: Without an Access session, requests to `/` and `/api/health` on `https://atlas-logistics.x-pallares1987.workers.dev` are blocked by Cloudflare Access.
+2. **Direct Funnel bypass blocked**: Calling `https://<host>.<tailnet>.ts.net/api/health` or `https://<host>.<tailnet>.ts.net/health` directly without `X-Atlas-Origin-Secret` returns HTTP `403` (`ORIGIN_AUTH_REQUIRED`).
+3. **Health probe via Worker (authenticated Access session)**: `GET /api/health` returns HTTP `200` JSON (never `index.html`).
+4. **Same-origin login & persistent cookie**: Signing into Atlas issues the `HttpOnly; Secure; SameSite=Lax` `auth_session` cookie on `atlas-logistics.x-pallares1987.workers.dev` and persists across reloads.
+5. **CSRF-validated state mutation**: Authenticated `POST`/`PATCH` write requests succeed with `Origin: https://atlas-logistics.x-pallares1987.workers.dev` and persist to local SQLite WAL (`data/dev.db`).
+6. **SSE streaming (`/api/events`)**: Ticket exchange (`POST /api/events/ticket`) and event stream stay connected for >= 5 minutes without premature disconnects.
+7. **WebSocket streaming (`/ws/notifications`)**: Connects via `wss://atlas-logistics.x-pallares1987.workers.dev/ws/notifications?ticket=...` and exchanges 25-second `PING`/`PONG` heartbeats for >= 5 minutes.
+8. **Document upload & download**: Multipart upload (`POST /api/documents/upload`) writes to local `./uploads` and `GET /api/documents/download/<filename>` streams the binary back through the Worker.
+9. **Clean offline degradation**: Stopping local Fastify (or Tailscale Funnel) leaves the SPA loading from Static Assets while `/api/health` returns HTTP `503` JSON (`code: "SOVEREIGN_ORIGIN_OFFLINE"`, `Cache-Control: no-store`).
 
 ### Rollback
 
-Revert the Worker proxy PR (or remove `main` and `vpc_services` from [`wrangler.jsonc`](../../wrangler.jsonc)) and redeploy. The Worker immediately returns to assets-only mode; because `data/dev.db` and `./uploads` never leave the local workstation, rollback requires zero database migration.
+Revert the Worker proxy PR (or remove `main` from [`wrangler.jsonc`](../../wrangler.jsonc)) and redeploy to return the Worker to assets-only mode. Local `data/dev.db` and `./uploads` never leave the workstation and require zero rollback migration.

@@ -1,7 +1,7 @@
 # Design: Zero-Cost Sovereign Backend via Cloudflare Workers Free, Workers VPC, and Cloudflare Tunnel
 
 - **Date**: 2026-12-21
-- **Status**: Approved by repository owner
+- **Status**: Superseded on 2026-12-21 (retained as recorded alternative; superseded by Tailscale Funnel + constant-time `X-Atlas-Origin-Secret` proxy documented in [Cloudflare Workers SPA Deployment](../../deployment/cloudflare-workers-spa.md) and [Tailscale Funnel Runbook](../../runbooks/public-backend-tailscale-funnel.md))
 - **Builds on**: [ADR 0004 (Zero-Cost Local Architecture)](../../adr/0004-zero-cost-local-architecture.md) and [Cloudflare Workers SPA Deployment](../../deployment/cloudflare-workers-spa.md)
 - **Scope**: Edge Worker proxy (`cloudflare/worker.ts`), Wrangler configuration ([`wrangler.jsonc`](../../../wrangler.jsonc)), root TypeScript verification ([`tsconfig.json`](../../../tsconfig.json)), unit/contract tests (`tests/`), and Diátaxis deployment documentation ([`docs/deployment/cloudflare-workers-spa.md`](../../deployment/cloudflare-workers-spa.md), [`docs/README.md`](../../README.md))
 

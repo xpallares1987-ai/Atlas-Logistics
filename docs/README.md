@@ -49,8 +49,8 @@ docs/
 - [**Security, Backup & Leak Prevention Policy**](setup-guides/security-backup-policy.md) — Pre-commit leak scanning, secrets rotation, and SQLite online backup routines.
 - [**Production Deployment Handbook**](deployment/DEPLOYMENT_HANDBOOK.md) — Production Compose rollout, load testing, and operational verification.
 - [**GitHub Pages SPA Continuous Deployment Guide**](deployment/pages-spa-deployment.md) — Gated production deployment, ephemeral PR preview environments, and SPA client routing 404 fallback.
-- [**Cloudflare Workers SPA & Sovereign VPC Backend Guide**](deployment/cloudflare-workers-spa.md) — Zero-cost single-origin deployment behind Cloudflare Access combining Workers Static Assets, Workers VPC, and an outbound Cloudflare Tunnel to the workstation Fastify/SQLite backend.
-- [**Public Backend via Tailscale Funnel**](runbooks/public-backend-tailscale-funnel.md) — Zero-cost HTTPS exposure of the workstation backend for the GitHub Pages SPA (Funnel, CORS, cross-site session cookie, logon task).
+- [**Cloudflare Workers SPA & Sovereign Tailscale Funnel Origin Guide**](deployment/cloudflare-workers-spa.md) — Zero-cost single-origin deployment behind Cloudflare Access combining Workers Static Assets, a Worker HTTPS proxy to Tailscale Funnel, and constant-time Worker-to-origin secret authentication.
+- [**Public Backend via Tailscale Funnel**](runbooks/public-backend-tailscale-funnel.md) — Workstation runbook for publishing local Fastify/SQLite behind Tailscale Funnel with `X-Atlas-Origin-Secret` enforcement, verified `X-Forwarded-*` headers, same-origin cookies, and logon automation.
 - [**SQLite WAL Disaster Recovery & Rollback Runbook**](runbooks/DISASTER_RECOVERY.md) — Online `VACUUM INTO` snapshot recovery, corruption remediation, and emergency rollback procedures.
 - [**GitHub Secrets & CI/CD Pipeline Setup Guide**](setup-guides/GITHUB_SETUP.md) — Encrypted repository secrets, container registries, and workflow configuration.
 

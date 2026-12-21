@@ -1,26 +1,39 @@
 /**
  * @file worker.ts
  * @description Zero-cost Cloudflare Worker edge proxy routing Static Assets (SPA) and forwarding
- * segment-bounded API/WebSocket/probe paths to the sovereign local Fastify backend over Workers VPC.
+ * segment-bounded API/WebSocket/probe paths to the sovereign workstation Fastify backend published
+ * over Tailscale Funnel, authenticated via mandatory `X-Atlas-Origin-Secret` injection.
  * @module @atlas/cloudflare/worker
- * @see {@link docs/superpowers/specs/2026-12-21-cloudflare-workers-vpc-tunnel-design.md}
+ * @see {@link docs/deployment/cloudflare-workers-spa.md}
  */
 
 // ============================================================================
 // 1. TYPES & ENVIRONMENT BINDINGS (WINTERCG FETCH CONTRACT)
 // ============================================================================
 
+export const ORIGIN_SECRET_HEADER = "X-Atlas-Origin-Secret";
+export const ATLAS_CLIENT_IP_HEADER = "X-Atlas-Client-Ip";
+export const ATLAS_FORWARDED_HOST_HEADER = "X-Atlas-Forwarded-Host";
+
+export type FetchLike = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Promise<Response>;
+
 export interface WorkerFetcher {
-  fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
+  fetch: FetchLike;
 }
 
 export interface AtlasWorkerEnv {
   ASSETS: WorkerFetcher;
-  ATLAS_BACKEND?: WorkerFetcher;
+  /** Stable HTTPS Tailscale Funnel origin URL (e.g. `https://<host>.<tailnet>.ts.net`). */
+  ORIGIN_BASE_URL?: string;
+  /** Shared Worker-to-Fastify authentication secret injected as `X-Atlas-Origin-Secret`. */
+  ATLAS_ORIGIN_SECRET?: string;
 }
 
 // ============================================================================
-// 2. PATH CLASSIFICATION & PROXY HEADER NORMALIZATION
+// 2. PATH CLASSIFICATION, ORIGIN URL VALIDATION & HEADER NORMALIZATION
 // ============================================================================
 
 const EXACT_BACKEND_PATHS: ReadonlySet<string> = new Set([
@@ -30,6 +43,12 @@ const EXACT_BACKEND_PATHS: ReadonlySet<string> = new Set([
   "/healthz",
   "/ready",
   "/readyz",
+]);
+
+const LOOPBACK_HOSTS: ReadonlySet<string> = new Set([
+  "127.0.0.1",
+  "localhost",
+  "[::1]",
 ]);
 
 /**
@@ -45,31 +64,75 @@ export function isBackendProxyPath(pathname: string): boolean {
 }
 
 /**
- * Clones an incoming request with normalized reverse-proxy headers suitable for
- * Fastify running behind `cloudflared` with `TRUST_PROXY=loopback`.
+ * Validates and normalizes `ORIGIN_BASE_URL` to a bare origin `URL`.
  *
- * Security invariant: overwrites `X-Forwarded-For` with `CF-Connecting-IP` when
- * present and strips any client-supplied `X-Forwarded-For` when absent.
+ * Security invariant: requires `https:` so `X-Atlas-Origin-Secret` never travels
+ * in cleartext over the Internet (allowing `http:` strictly on loopback hosts for
+ * local `wrangler dev` testing), and rejects embedded URL credentials.
  */
-export function buildBackendForwardedRequest(request: Request): Request {
-  const url = new URL(request.url);
+export function parseOriginBaseUrl(rawUrl?: string): URL | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) {
+    return null;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.username || parsed.password) {
+      return null;
+    }
+    const isHttps = parsed.protocol === "https:";
+    const isLoopbackHttp =
+      parsed.protocol === "http:" &&
+      LOOPBACK_HOSTS.has(parsed.hostname.toLowerCase());
+    if (!isHttps && !isLoopbackHttp) {
+      return null;
+    }
+    return new URL(parsed.origin);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Clones an incoming request targeting `originBase`, stripping any client-forged
+ * `X-Atlas-*` headers, injecting `X-Atlas-Origin-Secret`, removing `Host` so Fetch
+ * binds TLS SNI + HTTP `Host` to the Funnel hostname, and normalizing `X-Forwarded-*`.
+ */
+export function buildBackendForwardedRequest(
+  request: Request,
+  originBase: URL,
+  originSecret: string,
+): Request {
+  const incomingUrl = new URL(request.url);
+  const targetUrl = new URL(
+    `${incomingUrl.pathname}${incomingUrl.search}`,
+    originBase,
+  );
+
   const headers = new Headers(request.headers);
 
-  const isSecureScheme = url.protocol === "https:" || url.protocol === "wss:";
+  // Strip incoming `Host` so `fetch()` sets `Host` to the Funnel target host,
+  // and scrub any caller-forged `X-Atlas-*` authentication/metadata headers.
+  headers.delete("Host");
+  headers.delete(ORIGIN_SECRET_HEADER);
+  headers.delete(ATLAS_CLIENT_IP_HEADER);
+  headers.delete(ATLAS_FORWARDED_HOST_HEADER);
+
+  headers.set(ORIGIN_SECRET_HEADER, originSecret);
+
+  const isSecureScheme =
+    incomingUrl.protocol === "https:" || incomingUrl.protocol === "wss:";
   headers.set("X-Forwarded-Proto", isSecureScheme ? "https" : "http");
-  headers.set("X-Forwarded-Host", request.headers.get("host") || url.host);
+  headers.set("X-Forwarded-Host", incomingUrl.host);
+  headers.set(ATLAS_FORWARDED_HOST_HEADER, incomingUrl.host);
 
   const cfConnectingIp = request.headers.get("cf-connecting-ip")?.trim();
   if (cfConnectingIp) {
     headers.set("X-Forwarded-For", cfConnectingIp);
+    headers.set(ATLAS_CLIENT_IP_HEADER, cfConnectingIp);
   } else {
     headers.delete("X-Forwarded-For");
   }
-
-  // Workers VPC HTTP service (`--http-port 3001`) requires an `http:` URL scheme
-  // to establish a plaintext tunnel-to-loopback hop while keeping `Host` intact.
-  const targetUrl = new URL(request.url);
-  targetUrl.protocol = "http:";
 
   const hasBody =
     request.body !== null &&
@@ -87,7 +150,7 @@ export function buildBackendForwardedRequest(request: Request): Request {
 }
 
 // ============================================================================
-// 3. DETERMINISTIC 503 DEGRADATION RESPONSES
+// 3. DETERMINISTIC 503 DEGRADATION & LOG SANITIZATION
 // ============================================================================
 
 function buildServiceUnavailableResponse(
@@ -111,52 +174,105 @@ function buildServiceUnavailableResponse(
   );
 }
 
+function sanitizeUpstreamErrorMessage(
+  err: unknown,
+  originHost: string,
+  originSecret: string,
+): string {
+  if (!(err instanceof Error)) {
+    return "Upstream fetch failed";
+  }
+  let msg = err.message;
+  if (originSecret) {
+    msg = msg.split(originSecret).join("[REDACTED]");
+  }
+  if (originHost) {
+    msg = msg.split(originHost).join("[ORIGIN]");
+  }
+  return msg
+    .slice(0, 200)
+    .replace(
+      /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
+      "[UUID]",
+    );
+}
+
+/**
+ * Tailscale Funnel's reverse proxy returns non-JSON 502/504 responses when
+ * `tailscaled` is running on the workstation while Fastify (`127.0.0.1:3001`)
+ * is stopped. Normalize those gateway responses into the clean JSON 503 contract.
+ */
+function isFunnelGatewayOfflineResponse(response: Response): boolean {
+  if (response.status !== 502 && response.status !== 504) {
+    return false;
+  }
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  return !contentType.includes("application/json");
+}
+
 // ============================================================================
 // 4. WORKER FETCH ENTRYPOINT
 // ============================================================================
 
-export default {
-  async fetch(request: Request, env: AtlasWorkerEnv): Promise<Response> {
-    const url = new URL(request.url);
+export async function handleWorkerFetch(
+  request: Request,
+  env: AtlasWorkerEnv,
+  fetchImpl: FetchLike = fetch,
+): Promise<Response> {
+  const url = new URL(request.url);
 
-    if (!isBackendProxyPath(url.pathname)) {
-      return env.ASSETS.fetch(request);
-    }
+  if (!isBackendProxyPath(url.pathname)) {
+    return env.ASSETS.fetch(request);
+  }
 
-    if (!env.ATLAS_BACKEND) {
-      return buildServiceUnavailableResponse(
-        "SOVEREIGN_ORIGIN_UNCONFIGURED",
-        "Workers VPC service binding (ATLAS_BACKEND) is not configured.",
-      );
-    }
+  const originBase = parseOriginBaseUrl(env.ORIGIN_BASE_URL);
+  const originSecret = env.ATLAS_ORIGIN_SECRET?.trim() ?? "";
 
-    const forwardedRequest = buildBackendForwardedRequest(request);
+  if (!originBase || !originSecret) {
+    return buildServiceUnavailableResponse(
+      "SOVEREIGN_ORIGIN_UNCONFIGURED",
+      "Sovereign Funnel origin (ORIGIN_BASE_URL and ATLAS_ORIGIN_SECRET) is not configured.",
+    );
+  }
 
-    try {
-      return await env.ATLAS_BACKEND.fetch(forwardedRequest);
-    } catch (err: unknown) {
-      const sanitizedMessage =
-        err instanceof Error
-          ? err.message
-              .slice(0, 200)
-              .replace(
-                /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,
-                "[UUID]",
-              )
-          : "Upstream fetch failed";
-      console.error(
-        JSON.stringify({
-          event: "vpc_upstream_unreachable",
-          method: request.method,
-          path: url.pathname,
-          errorName: err instanceof Error ? err.name : "UnknownError",
-          errorMessage: sanitizedMessage,
-        }),
-      );
+  const forwardedRequest = buildBackendForwardedRequest(
+    request,
+    originBase,
+    originSecret,
+  );
+
+  try {
+    const response = await fetchImpl(forwardedRequest);
+    if (isFunnelGatewayOfflineResponse(response)) {
       return buildServiceUnavailableResponse(
         "SOVEREIGN_ORIGIN_OFFLINE",
         "Sovereign local backend is currently offline.",
       );
     }
+    return response;
+  } catch (err: unknown) {
+    console.error(
+      JSON.stringify({
+        event: "funnel_upstream_unreachable",
+        method: request.method,
+        path: url.pathname,
+        errorName: err instanceof Error ? err.name : "UnknownError",
+        errorMessage: sanitizeUpstreamErrorMessage(
+          err,
+          originBase.host,
+          originSecret,
+        ),
+      }),
+    );
+    return buildServiceUnavailableResponse(
+      "SOVEREIGN_ORIGIN_OFFLINE",
+      "Sovereign local backend is currently offline.",
+    );
+  }
+}
+
+export default {
+  async fetch(request: Request, env: AtlasWorkerEnv): Promise<Response> {
+    return handleWorkerFetch(request, env);
   },
 };

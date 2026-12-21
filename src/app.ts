@@ -24,6 +24,7 @@ import {
 } from "./middleware/public-routes.js";
 import { createStreamAuthGuard } from "./middleware/stream-auth.js";
 import { createCsrfOriginGuard } from "./middleware/csrf-origin.js";
+import { createOriginSecretGuard } from "./middleware/origin-secret.js";
 import { routeRbacPlugin } from "./middleware/route-rbac.js";
 import { isMetricsRequestAllowed } from "./middleware/metrics-access.js";
 import { sanitizeServerErrorsHook } from "./middleware/error-sanitizer.js";
@@ -327,6 +328,9 @@ app.register(fastifyRateLimit, {
   ...buildRateLimitOptions({ trustProxy, isTestEnvironment }),
   redis: redis, // Use shared Redis (or mock) for rate limiting
 });
+
+// Worker-to-origin mandatory constant-time authentication (registered after fastifyRateLimit so brute-force probes are rate-limited before constant-time comparison, blocking direct Funnel bypass across all routes, probes, and WS upgrades)
+app.addHook("onRequest", createOriginSecretGuard());
 
 app.register(metrics as unknown as FastifyPluginAsync<{ endpoint?: string }>, {
   endpoint: "/metrics",
