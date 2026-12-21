@@ -1,0 +1,21 @@
+{
+  // Assets-only SPA deployment on Cloudflare Workers (Static Assets).
+  // No Worker script (`main`) on purpose: the frontend is a static SPA/PWA
+  // and the API stays on its own backend. See
+  // docs/deployment/cloudflare-workers-spa.md for the Workers Builds
+  // settings that must accompany this file (build/deploy commands and
+  // VITE_* build variables). In particular the deploy command must run
+  // through pnpm, never npx/npm: npm aborts on this workspace with
+  // EOVERRIDE (devDependency esbuild ^0.28.2 vs the package.json override
+  // esbuild ^0.25.0 that pnpm resolves via pnpm-workspace.yaml).
+  "name": "atlas-logistics",
+  "compatibility_date": "2026-12-21",
+  "assets": {
+    // Same bundle .github/workflows/pages-deploy.yml publishes to
+    // GitHub Pages.
+    "directory": "./packages/frontend/dist",
+    // Client-side routing: navigation requests that match no asset
+    // return index.html instead of a generic 404.
+    "not_found_handling": "single-page-application"
+  }
+}
