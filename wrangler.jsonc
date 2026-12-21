@@ -35,15 +35,14 @@
       "/ready",
       "/readyz"
     ]
-  }
-  // Phase 0/2: After running `pnpm dlx wrangler@4.176.0 vpc service create atlas-backend ...`,
-  // uncomment `vpc_services` below and replace `<VPC_SERVICE_ID>` with the returned UUID
-  // (do not commit a literal placeholder UUID, as `wrangler deploy` validates `service_id`).
-  // ,"vpc_services": [
-  //   {
-  //     "binding": "ATLAS_BACKEND",
-  //     "service_id": "<VPC_SERVICE_ID>",
-  //     "remote": true
-  //   }
-  // ]
+  },
+  // Workers VPC HTTP service binding routing to local Fastify (`127.0.0.1:3001`)
+  // over the remotely-managed Cloudflare Tunnel (`atlas-sovereign`).
+  "vpc_services": [
+    {
+      "binding": "ATLAS_BACKEND",
+      "service_id": "01a29a2e-69db-7421-9af4-40cd6879c6b6",
+      "remote": true
+    }
+  ]
 }

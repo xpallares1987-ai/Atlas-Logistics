@@ -82,9 +82,10 @@ Configure these build settings on the `atlas-logistics` Worker in the Cloudflare
 | Setting | Value |
 | --- | --- |
 | Build command | `pnpm run build` |
-| Deploy command | `pnpm dlx wrangler@4.176.0 deploy` |
+| Deploy command (production) | `pnpm dlx wrangler@4.176.0 deploy` |
+| Preview command (Previews Base) | `pnpm dlx wrangler@4.176.0 preview` |
 | Root directory | `/` (repository root) |
-| `VITE_BASE_PATH` (build variable) | `/` |
+| `VITE_BASE_PATH` (build variable, production & previews) | `/` |
 | `VITE_API_URL` (build variable) | *(leave empty / unset)* |
 
 Notes:
