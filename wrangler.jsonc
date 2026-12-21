@@ -1,12 +1,14 @@
 {
-  // Zero-cost single-origin Cloudflare Workers deployment (Workers Free + Static Assets + Workers VPC).
+  // Zero-cost single-origin Cloudflare Workers deployment (Workers Free + Static Assets + Tailscale Funnel proxy).
   // Static SPA/PWA assets are served directly by Cloudflare Static Assets (`ASSETS`), while
-  // `/api/*`, `/ws/*`, `/health*`, and `/ready*` invoke `./cloudflare/worker.ts` (`run_worker_first`)
-  // and forward privately over Workers VPC + Cloudflare Tunnel to the local sovereign Fastify backend.
+  // `/api`, `/api/*`, `/ws`, `/ws/*`, `/health*`, and `/ready*` invoke `./cloudflare/worker.ts`
+  // (`run_worker_first`) and forward over HTTPS to the workstation Fastify backend published via
+  // Tailscale Funnel (`ORIGIN_BASE_URL` Worker secret), authenticated with `X-Atlas-Origin-Secret`
+  // (`ATLAS_ORIGIN_SECRET` Worker secret). Never commit Funnel hostnames or secrets in this file.
   //
-  // See docs/deployment/cloudflare-workers-spa.md for Workers Builds settings and Tunnel/VPC setup.
-  // Deploy strictly via pnpm (`pnpm dlx wrangler@4.176.0 deploy`), never npx/npm: npm aborts on
-  // this workspace with EOVERRIDE (devDependency esbuild ^0.28.2 vs override esbuild ^0.25.0).
+  // See docs/deployment/cloudflare-workers-spa.md and docs/runbooks/public-backend-tailscale-funnel.md.
+  // Deploy strictly via pnpm (`pnpm dlx wrangler@4.176.0 deploy` / `preview`), never npx/npm:
+  // npm aborts on this workspace with EOVERRIDE (esbuild ^0.28.2 vs override esbuild ^0.25.0).
   "name": "atlas-logistics",
   "main": "./cloudflare/worker.ts",
   "compatibility_date": "2026-12-21",
@@ -36,14 +38,4 @@
       "/readyz"
     ]
   }
-  // Phase 0/2: After running `pnpm dlx wrangler@4.176.0 vpc service create atlas-backend ...`,
-  // uncomment `vpc_services` below and replace `<VPC_SERVICE_ID>` with the returned UUID
-  // (do not commit a literal placeholder UUID, as `wrangler deploy` validates `service_id`).
-  // ,"vpc_services": [
-  //   {
-  //     "binding": "ATLAS_BACKEND",
-  //     "service_id": "<VPC_SERVICE_ID>",
-  //     "remote": true
-  //   }
-  // ]
 }

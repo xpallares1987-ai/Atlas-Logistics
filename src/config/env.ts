@@ -216,6 +216,15 @@ export const ENV_CONTRACT_CATALOG: Record<string, EnvVarDescriptor> = {
     environments: ["development", "test", "production"],
     secret: true,
   },
+  ATLAS_ORIGIN_SECRET: {
+    description:
+      "Shared constant-time secret injected as X-Atlas-Origin-Secret by the Cloudflare Worker proxy to prevent direct Tailscale Funnel access bypassing Cloudflare Access",
+    type: "string",
+    scope: "backend-secret",
+    requiredInProduction: false,
+    environments: ["development", "test", "production"],
+    secret: true,
+  },
 };
 
 // ============================================================================
@@ -267,6 +276,10 @@ export const envSchema = z
     GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
     REDIS_URL: z.string().optional(),
     TEAMS_WEBHOOK_ALLOWLIST: z.string().optional(),
+    ATLAS_ORIGIN_SECRET: z
+      .string()
+      .min(32, "ATLAS_ORIGIN_SECRET must be at least 32 characters long")
+      .optional(),
     TRUST_PROXY: z
       .string()
       .optional()

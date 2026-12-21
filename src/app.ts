@@ -24,6 +24,7 @@ import {
 } from "./middleware/public-routes.js";
 import { createStreamAuthGuard } from "./middleware/stream-auth.js";
 import { createCsrfOriginGuard } from "./middleware/csrf-origin.js";
+import { createOriginSecretGuard } from "./middleware/origin-secret.js";
 import { routeRbacPlugin } from "./middleware/route-rbac.js";
 import { isMetricsRequestAllowed } from "./middleware/metrics-access.js";
 import { sanitizeServerErrorsHook } from "./middleware/error-sanitizer.js";
@@ -107,6 +108,9 @@ app.addHook("onResponse", async (request, reply) => {
     span.end();
   }
 });
+
+// Worker-to-origin mandatory constant-time authentication (blocks direct Funnel bypass across all routes, probes, and WS upgrades)
+app.addHook("onRequest", createOriginSecretGuard());
 
 // Global Station Context Resolution (Enterprise Matrix Forwarding)
 app.addHook("onRequest", stationContextHook);
