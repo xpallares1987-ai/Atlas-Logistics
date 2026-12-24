@@ -432,7 +432,8 @@
 **Files:**
 - Create: `src/modules/shipment-files/shipment-files.route-helpers.ts`, `src/modules/shipment-files/file-legs.routes.ts`
 - Modify:
-  - `src/modules/shipment-files/shipment-files.routes.ts` (import the helpers; `await fastify.register(fileLegsRoutes)`)
+  - `src/modules/shipment-files/shipment-files.routes.ts` (import the helpers)
+  - `src/routes/index.ts` (`await fastify.register(fileLegsRoutes, { prefix: "/api/files" })`; erratum: the route-registry gate in `tests/wave3-zero-any-and-domain-openapi.test.ts` requires every `src/modules/**/*.routes.ts` to be registered there, so no nested registration)
   - `src/modules/shipment-files/shipment-files.service.ts` (`FileAggregate` gains `legs: LegView[]` and `legGaps`, both filled in `loadAggregate` through `listLegsForFile`)
 - Test: `src/modules/shipment-files/file-legs.routes.test.ts`. Copy the auth mock and setup from `shipment-files.routes.test.ts`.
 
@@ -452,7 +453,7 @@
   - `POST /legs` with `mode: "BOAT"` → 400 `VALIDATION_ERROR`.
   - `GET /:id` returns `legs[0].milestones.length === 2` and `legGaps` as an array.
   - An unknown `legId` → 404 `NOT_FOUND`.
-  - **Review Focus 5:** a file of another company, under a non-super-admin caller, gives `GET /legs/proposal`, `POST /legs` and `DELETE /legs/:legId` → 404 `NOT_FOUND`.
+  - **Review Focus 5:** a file of another company, under a non-super-admin caller, gives `GET /legs/proposal`, `POST /legs` and `DELETE /legs/:legId` → 403 `TENANT_ACCESS_DENIED` over HTTP (erratum: the central tenant guard of ADR 0076 answers before the service, as `tests/security/tenant-scoped-shipment-files.test.ts` already pins). The services answer 404 `NOT_FOUND` to the same caller; the service tests cover that.
   - `PATCH /:id/milestones/:milestoneId` on a LEG milestone sets its actual (the existing endpoint covers legs).
 - [ ] **Step 2: Run them and confirm they fail.** Run `pnpm vitest run src/modules/shipment-files/file-legs.routes.test.ts`. Expected: FAIL, 404 on unregistered routes.
 - [ ] **Step 3: Implement.**

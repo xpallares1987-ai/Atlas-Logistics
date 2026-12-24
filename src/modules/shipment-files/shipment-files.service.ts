@@ -66,7 +66,12 @@ import {
   type MilestoneRow,
   type SegmentRow,
 } from "./file-milestones.service.js";
-import { countLegs } from "./file-legs.service.js";
+import {
+  countLegs,
+  listLegsForFile,
+  type LegGap,
+  type LegView,
+} from "./file-legs.service.js";
 import {
   FileDomainError,
   type AddLinkBody,
@@ -105,6 +110,10 @@ export interface FileAggregate {
   purchaseRiskTransferPoint: SegmentCode | null;
   costTransferPoint: SegmentCode | null;
   isCRule: boolean;
+  /** Transport legs in sequence order, each with its LEG milestones (ADR 0092). */
+  legs: LegView[];
+  /** Consecutive legs whose arrival and next departure addresses differ. */
+  legGaps: LegGap[];
 }
 
 export type FileListItem = FileRow & { primaryShipmentId: string | null };
@@ -293,10 +302,13 @@ async function loadAggregate(
         seg.risk,
       ),
   }));
+  const { legs, legGaps } = await listLegsForFile(tx, file, caller);
   return {
     file,
     segments: segmentViews,
     milestones,
+    legs,
+    legGaps,
     links: await attachLinkLabels(
       tx,
       links,

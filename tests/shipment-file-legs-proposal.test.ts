@@ -466,4 +466,18 @@ describe("one-time leg proposal and bulk save", () => {
       404,
     );
   });
+
+  it("hides another company's file from the proposal with 404", async () => {
+    const agg = await make();
+    const foreign: FileCaller = {
+      ...caller,
+      userId: `test_sflp_foreign_${suffix}`,
+      companyId: `test_sflp_co_foreign_${suffix}`,
+    };
+    await expectDomainError(
+      proposeLegs(foreign, agg.file.id),
+      "NOT_FOUND",
+      404,
+    );
+  });
 });

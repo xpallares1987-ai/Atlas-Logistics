@@ -477,4 +477,24 @@ describe("file legs service", () => {
       true,
     );
   });
+
+  it("hides another company's file from leg writes with 404", async () => {
+    const agg = await make();
+    const leg = await addLeg(caller, agg.file.id, road("PRE_CARRIAGE"));
+    const foreign: FileCaller = {
+      ...caller,
+      userId: `test_sfl_foreign_${suffix}`,
+      companyId: `test_sfl_co_foreign_${suffix}`,
+    };
+    await expectDomainError(
+      addLeg(foreign, agg.file.id, road("PRE_CARRIAGE")),
+      "NOT_FOUND",
+      404,
+    );
+    await expectDomainError(
+      deleteLeg(foreign, agg.file.id, leg.id),
+      "NOT_FOUND",
+      404,
+    );
+  });
 });

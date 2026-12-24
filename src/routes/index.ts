@@ -107,6 +107,7 @@ import { dryPortAllocatorRoutes } from "../modules/intermodal/dry-port-allocator
 import { engineEvaluationsRoutes } from "./engine-evaluations.routes.js";
 import { mobilityPackageRoutes } from "../modules/road-freight/mobility-package.routes.js";
 import { shipmentFilesRoutes } from "../modules/shipment-files/shipment-files.routes.js";
+import { fileLegsRoutes } from "../modules/shipment-files/file-legs.routes.js";
 import { epodClosureRoutes } from "../modules/road-freight/epod-closure.routes.js";
 import { bondedReleaseRoutes } from "../modules/warehouse/bonded-release.routes.js";
 import { customerDossierRoutes } from "../modules/portal/customer-dossier.routes.js";
@@ -443,6 +444,8 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
     prefix: "/api/road-freight/mobility",
   });
   await fastify.register(shipmentFilesRoutes, { prefix: "/api/files" });
+  // Transport legs of a file (ADR 0092), under the same prefix.
+  await fastify.register(fileLegsRoutes, { prefix: "/api/files" });
 };
 
 export default registerAllRoutes;
