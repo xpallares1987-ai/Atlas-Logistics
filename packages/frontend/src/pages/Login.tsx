@@ -151,7 +151,10 @@ export default function Login() {
               className="relative z-10 space-y-5"
             >
               <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1">
+                <label
+                  htmlFor="login-mfa-code"
+                  className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1"
+                >
                   Código de Autenticación (6 dígitos) o Respaldo
                 </label>
                 <div className="relative group/input">
@@ -159,7 +162,10 @@ export default function Login() {
                     <KeyRound className="w-5 h-5 text-slate-500 group-focus-within/input:text-indigo-400 transition-colors" />
                   </div>
                   <input
+                    id="login-mfa-code"
+                    name="mfaCode"
                     type="text"
+                    autoComplete="one-time-code"
                     required
                     maxLength={16}
                     value={mfaCode}
@@ -198,7 +204,10 @@ export default function Login() {
             /* ================= Standard Password & Passkey View ================= */
             <form onSubmit={handleLogin} className="relative z-10 space-y-5">
               <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1">
+                <label
+                  htmlFor="login-email"
+                  className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1"
+                >
                   Work Email
                 </label>
                 <div className="relative group/input">
@@ -206,6 +215,8 @@ export default function Login() {
                     <Mail className="w-5 h-5 text-slate-500 group-focus-within/input:text-indigo-400 transition-colors" />
                   </div>
                   <input
+                    id="login-email"
+                    name="email"
                     type="email"
                     required
                     autoComplete="username"
@@ -218,7 +229,10 @@ export default function Login() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1">
+                <label
+                  htmlFor="login-password"
+                  className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-2 ml-1"
+                >
                   Password
                 </label>
                 <div className="relative group/input">
@@ -226,6 +240,8 @@ export default function Login() {
                     <Lock className="w-5 h-5 text-slate-500 group-focus-within/input:text-indigo-400 transition-colors" />
                   </div>
                   <input
+                    id="login-password"
+                    name="password"
                     type="password"
                     required
                     autoComplete="current-password"
