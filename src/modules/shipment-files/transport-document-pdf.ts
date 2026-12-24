@@ -27,11 +27,12 @@ import type { DbTx } from "./file-backfill.service.js";
 import { loadAddressLabels, placeLabel } from "./file-legs.service.js";
 import { loadFileForCaller } from "./file-milestones.service.js";
 import { FileDomainError, type FileCaller } from "./shipment-files.schemas.js";
+import { TRANSPORT_PDF_ID_PREFIX } from "./transport-pdf-id.js";
 import { loadDocument } from "./transport-documents.service.js";
 
 // ==== 1. TYPES ====
 
-export const TRANSPORT_PDF_ID_PREFIX = "doc_tdoc_";
+export { TRANSPORT_PDF_ID_PREFIX };
 
 /** Printed in every box whose value is not known. */
 const UNKNOWN = "—";

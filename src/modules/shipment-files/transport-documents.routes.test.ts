@@ -35,8 +35,10 @@ import { db } from "../../db/index.js";
 import {
   companies,
   documentNumberSeries,
+  documents,
   transportDocuments,
 } from "../../db/schema/index.js";
+import { DocumentSignerService } from "../../services/documents/document-signer.service.js";
 import { deleteTestShipmentFiles } from "../../../tests/helpers/shipment-file-cleanup.js";
 
 // ==== 1. FIXTURES ====
@@ -102,6 +104,9 @@ const storedPdfId = async (docId: string) =>
       .from(transportDocuments)
       .where(eq(transportDocuments.id, docId))
   )[0].pdfDocumentId as string;
+
+const pdfRow = async (id: string) =>
+  (await db.select().from(documents).where(eq(documents.id, id)))[0];
 
 // ==== 2. TESTS ====
 
@@ -280,6 +285,46 @@ describe("Transport document routes", () => {
     });
     expect(res.statusCode).toBe(404);
     expect(res.json().error).toBe("Document PDF not found");
+  });
+
+  it.each([
+    ["sign", { signedBy: "test_forger", signerTitle: "test_title" }],
+    ["confirm", { sha256Hash: "test_forged_hash", fileSize: 1 }],
+  ])(
+    "vault %s route leaves a sealed transport PDF row unchanged",
+    async (action, payload) => {
+      const { docId } = await createIssued();
+      const pdfId = await storedPdfId(docId);
+      const sealed = await pdfRow(pdfId);
+      for (const id of [pdfId, pdfId.toUpperCase()]) {
+        const res = await post(`/api/documents/${id}/${action}`, payload);
+        expect(res.statusCode).toBe(404);
+      }
+      expect(await pdfRow(pdfId)).toEqual(sealed);
+    },
+  );
+
+  it("signDocument refuses a transport PDF id from any caller", async () => {
+    const { docId } = await createIssued();
+    const pdfId = await storedPdfId(docId);
+    const sealed = await pdfRow(pdfId);
+    await expect(
+      DocumentSignerService.signDocument(pdfId, {
+        signedBy: "test_forger",
+        signerTitle: "test_title",
+      }),
+    ).rejects.toThrow(`Document with ID ${pdfId} not found`);
+    expect(await pdfRow(pdfId)).toEqual(sealed);
+  });
+
+  it("vault PDF route refuses an upper-cased transport document id", async () => {
+    const { docId } = await createIssued();
+    const pdfId = await storedPdfId(docId);
+    const res = await app.inject({
+      method: "GET",
+      url: `/api/documents/${pdfId.toUpperCase()}/pdf`,
+    });
+    expect(res.statusCode).toBe(404);
   });
 
   it("includes documents with rights and actions in the file aggregate", async () => {

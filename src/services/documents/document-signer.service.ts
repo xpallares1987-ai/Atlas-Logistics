@@ -21,6 +21,7 @@ import {
   type PdfOptionalDomainRecord,
 } from "../pdf.service.js";
 import { logger } from "../../config/logger.js";
+import { isTransportPdfId } from "../../modules/shipment-files/transport-pdf-id.js";
 import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 
 export type OfficialDocumentType =
@@ -509,7 +510,8 @@ export class DocumentSignerService {
       .where(eq(documents.id, documentId))
       .limit(1);
 
-    if (found.length === 0) {
+    // A sealed transport PDF row (ADR 0092) is never re-signed.
+    if (found.length === 0 || isTransportPdfId(documentId)) {
       throw new Error(`Document with ID ${documentId} not found`);
     }
 
