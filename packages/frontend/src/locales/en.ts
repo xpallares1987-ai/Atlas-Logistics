@@ -279,6 +279,99 @@ export default {
         generic: "Could not complete the action. Please try again.",
       },
     },
+    documents: {
+      title: "Transport documents",
+      empty:
+        "No transport documents yet. Register one you received or draft one to issue.",
+      level: {
+        HOUSE: "House",
+        MASTER: "Master",
+        SUBMASTER: "Sub-master",
+      },
+      type: {
+        HBL: "House bill of lading (HBL)",
+        FBL: "FIATA bill of lading (FBL)",
+        HAWB: "House air waybill (HAWB)",
+        CMR: "CMR road consignment note",
+        CIM: "CIM rail consignment note",
+        MBL: "Master bill of lading (MBL)",
+        SWB: "Sea waybill (SWB)",
+        MAWB: "Master air waybill (MAWB)",
+      },
+      status: {
+        DRAFT: "Draft",
+        ISSUED: "Issued",
+        RELEASED: "Released",
+        VOID: "Void",
+      },
+      releaseType: {
+        ORIGINAL: "Original",
+        TELEX: "Telex release",
+        SEAWAY: "Sea waybill",
+        EBL: "Electronic B/L (eBL)",
+      },
+      freightTerms: {
+        PREPAID: "Prepaid",
+        COLLECT: "Collect",
+      },
+      actions: {
+        register: "Register",
+        newDraft: "New draft",
+        edit: "Edit",
+        issue: "Issue",
+        amend: "Amend",
+        release: "Release",
+        void: "Void",
+        downloadPdf: "Download PDF",
+      },
+      confirmIssue:
+        "Issue {{type}} number {{number}}? The number cannot be reused.",
+      voidReason: "Reason for voiding",
+      range: {
+        single: "Leg {{sequence}}: {{from}} → {{to}}",
+        multiple: "Legs {{first}}–{{last}}: {{from}} → {{to}}",
+      },
+      milestones: {
+        DOCUMENT_ISSUED: "Document issued",
+        DOCUMENT_RELEASED: "Document released",
+      },
+      validation: {
+        numberRequired: "Enter the document number.",
+        releaseTypeRequired: "Choose a release type.",
+        rangeIncomplete: "Set both the first and the last leg, or neither.",
+        nonNegative: "Enter a number of 0 or more.",
+        wholeNumber: "Enter a whole number.",
+        originalsRange: "Enter a whole number from 1 to 10.",
+      },
+      errors: {
+        DOCUMENT_LEVEL_TYPE_MISMATCH:
+          "This document type is not allowed at this level.",
+        DOCUMENT_MODE_MISMATCH:
+          "No leg in the range, nor the file's mode, matches this document type.",
+        DOCUMENT_NUMBER_REQUIRED: "A registered document needs a number.",
+        DOCUMENT_NUMBER_NOT_ALLOWED:
+          "A draft gets its number when it is issued.",
+        DOCUMENT_NUMBER_TAKEN: "This document number is already in use.",
+        DOCUMENT_NUMBER_CONFLICT:
+          "The number series kept changing. Try to issue again.",
+        DOCUMENT_RANGE_REQUIRED:
+          "Set the first and the last leg before issuing a house document.",
+        DOCUMENT_RANGE_INVALID: "The leg range is not valid for this file.",
+        DOCUMENT_STATUS_INVALID:
+          "The document's status does not allow this action.",
+        DOCUMENT_ISSUE_NOT_ALLOWED:
+          "Only a forwarder or carrier file can issue or amend documents.",
+        RELEASE_TYPE_REQUIRED:
+          "A sea document needs a release type before it is issued.",
+        RELEASE_TYPE_NOT_ALLOWED:
+          "This release type is not allowed on this document.",
+        VOID_REASON_REQUIRED: "Give a reason to void the document.",
+        DOCUMENT_RENDER_FAILED: "Could not create the PDF. Nothing was saved.",
+        AWB_NUMBER_TAKEN: "An air waybill with this number already exists.",
+        LEG_IN_USE_BY_DOCUMENT:
+          "A transport document uses this leg. Void the document or change its range first.",
+      },
+    },
     history: {
       title: "Corrections history: {{code}}",
       close: "Close",

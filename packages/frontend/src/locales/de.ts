@@ -251,6 +251,103 @@ export default {
           "Die Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
       },
     },
+    documents: {
+      title: "Transportdokumente",
+      empty:
+        "Noch keine Transportdokumente. Erfassen Sie ein erhaltenes oder legen Sie einen Entwurf zum Ausstellen an.",
+      level: {
+        HOUSE: "House",
+        MASTER: "Master",
+        SUBMASTER: "Sub-Master",
+      },
+      type: {
+        HBL: "House-Konnossement (HBL)",
+        FBL: "FIATA-Konnossement (FBL)",
+        HAWB: "House-Luftfrachtbrief (HAWB)",
+        CMR: "CMR-Frachtbrief",
+        CIM: "CIM-Frachtbrief",
+        MBL: "Master-Konnossement (MBL)",
+        SWB: "Seefrachtbrief (SWB)",
+        MAWB: "Master-Luftfrachtbrief (MAWB)",
+      },
+      status: {
+        DRAFT: "Entwurf",
+        ISSUED: "Ausgestellt",
+        RELEASED: "Freigegeben",
+        VOID: "Storniert",
+      },
+      releaseType: {
+        ORIGINAL: "Original",
+        TELEX: "Telex Release",
+        SEAWAY: "Seefrachtbrief",
+        EBL: "Elektronisches Konnossement (eBL)",
+      },
+      freightTerms: {
+        PREPAID: "Fracht vorausbezahlt",
+        COLLECT: "Fracht unfrei",
+      },
+      actions: {
+        register: "Erfassen",
+        newDraft: "Neuer Entwurf",
+        edit: "Bearbeiten",
+        issue: "Ausstellen",
+        amend: "Ändern",
+        release: "Freigeben",
+        void: "Stornieren",
+        downloadPdf: "PDF herunterladen",
+      },
+      confirmIssue:
+        "{{type}} mit der Nummer {{number}} ausstellen? Die Nummer kann nicht erneut verwendet werden.",
+      voidReason: "Stornierungsgrund",
+      range: {
+        single: "Abschnitt {{sequence}}: {{from}} → {{to}}",
+        multiple: "Abschnitte {{first}}–{{last}}: {{from}} → {{to}}",
+      },
+      milestones: {
+        DOCUMENT_ISSUED: "Dokument ausgestellt",
+        DOCUMENT_RELEASED: "Dokument freigegeben",
+      },
+      validation: {
+        numberRequired: "Geben Sie die Dokumentnummer ein.",
+        releaseTypeRequired: "Wählen Sie eine Freigabeart.",
+        rangeIncomplete:
+          "Setzen Sie den ersten und den letzten Abschnitt oder keinen.",
+        nonNegative: "Geben Sie eine Zahl ab 0 ein.",
+        wholeNumber: "Geben Sie eine ganze Zahl ein.",
+        originalsRange: "Geben Sie eine ganze Zahl von 1 bis 10 ein.",
+      },
+      errors: {
+        DOCUMENT_LEVEL_TYPE_MISMATCH:
+          "Diese Dokumentart ist auf dieser Ebene nicht zulässig.",
+        DOCUMENT_MODE_MISMATCH:
+          "Weder ein Abschnitt des Bereichs noch der Verkehrsträger der Akte passt zu dieser Dokumentart.",
+        DOCUMENT_NUMBER_REQUIRED: "Ein erfasstes Dokument braucht eine Nummer.",
+        DOCUMENT_NUMBER_NOT_ALLOWED:
+          "Ein Entwurf erhält seine Nummer beim Ausstellen.",
+        DOCUMENT_NUMBER_TAKEN: "Diese Dokumentnummer ist bereits vergeben.",
+        DOCUMENT_NUMBER_CONFLICT:
+          "Der Nummernkreis hat sich laufend geändert. Stellen Sie das Dokument erneut aus.",
+        DOCUMENT_RANGE_REQUIRED:
+          "Setzen Sie den ersten und den letzten Abschnitt, bevor Sie ein House-Dokument ausstellen.",
+        DOCUMENT_RANGE_INVALID:
+          "Der Abschnittsbereich ist für diese Akte ungültig.",
+        DOCUMENT_STATUS_INVALID:
+          "Der Status des Dokuments lässt diese Aktion nicht zu.",
+        DOCUMENT_ISSUE_NOT_ALLOWED:
+          "Nur eine Spediteurs- oder Frachtführerakte kann Dokumente ausstellen oder ändern.",
+        RELEASE_TYPE_REQUIRED:
+          "Ein Seedokument braucht vor dem Ausstellen eine Freigabeart.",
+        RELEASE_TYPE_NOT_ALLOWED:
+          "Diese Freigabeart ist für dieses Dokument nicht zulässig.",
+        VOID_REASON_REQUIRED: "Geben Sie einen Grund für die Stornierung an.",
+        DOCUMENT_RENDER_FAILED:
+          "Das PDF konnte nicht erstellt werden. Es wurde nichts gespeichert.",
+        AWB_NUMBER_TAKEN:
+          "Ein Luftfrachtbrief mit dieser Nummer ist bereits vorhanden.",
+        LEG_IN_USE_BY_DOCUMENT:
+          "Ein Transportdokument verwendet diesen Abschnitt. Stornieren Sie es oder ändern Sie zuerst seinen Bereich.",
+      },
+    },
     history: {
       title: "Korrekturverlauf: {{code}}",
       close: "Schließen",
