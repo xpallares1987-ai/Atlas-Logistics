@@ -85,6 +85,10 @@ const SCOPED_IN_SERVICE: Readonly<Record<string, string>> = {
     "src/services/engine-evaluation.service.ts",
   "src/modules/shipment-files/shipment-files.routes.ts":
     "src/modules/shipment-files/shipment-files.service.ts",
+  // Every leg read and write loads its file through loadFileForCaller /
+  // loadWritableFile, which scope by tenant (ADR 0092).
+  "src/modules/shipment-files/file-legs.routes.ts":
+    "src/modules/shipment-files/file-milestones.service.ts",
 };
 
 /**
