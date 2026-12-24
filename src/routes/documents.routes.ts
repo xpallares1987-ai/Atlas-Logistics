@@ -39,6 +39,7 @@ import {
   TenantAccessDeniedError,
 } from "../lib/tenancy/index.js";
 import { ownerOfDocumentUrl } from "../lib/tenancy/tenant-guard.js";
+import { TRANSPORT_PDF_ID_PREFIX } from "../modules/shipment-files/transport-document-pdf.js";
 
 const DOCUMENTS_TAG = ["Documents & Digital Signing"] as const;
 
@@ -246,6 +247,11 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const { id } = request.params as { id: string };
+        // Transport document PDFs are served only by their file route
+        // (ADR 0092); the vault fallback would store an unsealed re-render.
+        if (id.startsWith(TRANSPORT_PDF_ID_PREFIX)) {
+          return reply.status(404).send({ error: "Document PDF not found" });
+        }
         const pdfBuffer = await DocumentSignerService.getDocumentPdf(id);
 
         reply.header("Content-Type", "application/pdf");

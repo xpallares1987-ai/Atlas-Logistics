@@ -31,6 +31,7 @@ import {
 } from "./document-number-series.service.js";
 import { isUniqueViolation, type DbTx } from "./file-backfill.service.js";
 import {
+  loadFileForCaller,
   loadWritableFile,
   publishFileEvent,
   type FileRow,
@@ -215,6 +216,29 @@ const eventPayload = (doc: TransportDocumentRow, number = doc.number) => ({
 });
 
 // ==== 2. ISSUE AND AMEND ====
+
+/**
+ * The number an issue of this draft would take now. Writes nothing.
+ * DOCUMENT_STATUS_INVALID unless the caller may issue the document.
+ */
+export async function previewIssueNumber(
+  caller: FileCaller,
+  fileId: string,
+  docId: string,
+): Promise<{ number: string }> {
+  const file = await loadFileForCaller(db, caller, fileId);
+  const doc = await getDocumentView(db, file, caller, docId);
+  if (doc.status !== "DRAFT" || !doc.actions.issue) {
+    throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
+  }
+  const { number } = await peekNextNumber(
+    db,
+    file.companyId,
+    doc.documentType,
+    new Date().getUTCFullYear(),
+  );
+  return { number };
+}
 
 /**
  * Issues a draft: takes the next number of its series and seals its PDF.
