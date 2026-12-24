@@ -469,11 +469,13 @@ export async function getDocumentView(
 /**
  * Registers a third-party document (`issuedByAtlas: false`, ISSUED, with its
  * number) or drafts one Atlas will issue (DRAFT, numbered at issue).
+ * `opts.id` fixes the document id (demo seed only; no route passes it).
  */
 export async function createDocument(
   caller: FileCaller,
   fileId: string,
   body: CreateDocumentBody,
+  opts: { id?: string } = {},
 ): Promise<TransportDocumentView> {
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, fileId);
@@ -509,7 +511,7 @@ export async function createDocument(
     await validateDocument(tx, file, values, status);
     assertDocumentEditable(file, await documentSegment(tx, file, values));
 
-    const id = `tdoc_${randomUUID()}`;
+    const id = opts.id ?? `tdoc_${randomUUID()}`;
     const registeredAt = draft ? null : (issuedAt ?? new Date());
     try {
       await tx.insert(transportDocuments).values({

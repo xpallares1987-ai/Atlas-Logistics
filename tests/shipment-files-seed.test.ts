@@ -3,7 +3,8 @@
  * @description Verifies the deterministic demo shipment file (`file_demo_01`):
  * identity, FORWARDER-for-BUYER on FOB, single PRIMARY_SHIPMENT link, fixed 2026
  * actuals, derived IN_TRANSIT status, the three demo legs that make it
- * MULTIMODAL (ADR 0092), and idempotency across repeated seed runs.
+ * MULTIMODAL (ADR 0092), the two demo transport documents, and idempotency
+ * across repeated seed runs.
  * Creates no rows of its own, so it deletes nothing.
  * @module @atlas/tests/shipment-files-seed
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
@@ -19,6 +20,7 @@ import {
   fileMilestoneCorrections,
   fileLinks,
   fileLegs,
+  transportDocuments,
 } from "../src/db/schema/index.js";
 import {
   DEMO_ACTUALS,
@@ -77,6 +79,12 @@ async function counts() {
         .from(fileLegs)
         .where(eq(fileLegs.fileId, "file_demo_01")),
     ),
+    documents: await countWhere(
+      db
+        .select({ c })
+        .from(transportDocuments)
+        .where(eq(transportDocuments.fileId, "file_demo_01")),
+    ),
     estimates: await countWhere(
       db
         .select({ c })
@@ -92,6 +100,42 @@ async function counts() {
 
 /** The database-wide sweep is out of scope here and would touch other suites' shipments. */
 const NO_BACKFILL = { backfill: false } as const;
+
+/** The demo file's milestone row with this scope and code. */
+async function milestone(
+  scopeRefId: string,
+  code: "DEPARTED" | "DOCUMENT_ISSUED" | "ORDER_CONFIRMED",
+) {
+  const [row] = await db
+    .select()
+    .from(fileMilestones)
+    .where(
+      and(
+        eq(fileMilestones.fileId, "file_demo_01"),
+        eq(fileMilestones.scopeRefId, scopeRefId),
+        eq(fileMilestones.code, code),
+      ),
+    );
+  return row;
+}
+
+async function demoDocuments() {
+  return db
+    .select()
+    .from(transportDocuments)
+    .where(eq(transportDocuments.fileId, "file_demo_01"))
+    .orderBy(asc(transportDocuments.id));
+}
+
+/** Drops the seeded MBL and its milestone so the next run registers it again. */
+async function dropDemoMbl(): Promise<void> {
+  await db
+    .delete(fileMilestones)
+    .where(eq(fileMilestones.scopeRefId, "tdoc_demo_01_mbl"));
+  await db
+    .delete(transportDocuments)
+    .where(eq(transportDocuments.id, "tdoc_demo_01_mbl"));
+}
 
 let snapshot: typeof fileMilestones.$inferSelect | undefined;
 /** Correction ids of the demo file that existed before this suite ran. */
@@ -185,6 +229,9 @@ describe("seedShipmentFiles", () => {
   });
 
   it("rebuilds stale templates and segments when the file was bound to another rule/mode", async () => {
+    await seedShipmentFiles(NO_BACKFILL);
+    const template = await milestone("", "ORDER_CONFIRMED");
+    const issued = await milestone("tdoc_demo_01_mbl", "DOCUMENT_ISSUED");
     await db
       .update(shipmentFiles)
       .set({ incotermRule: "CIF", primaryMode: "SEA_LCL" })
@@ -229,6 +276,11 @@ describe("seedShipmentFiles", () => {
         ),
       );
     expect(main.arranges).toBe("BUYER");
+    // The templates were rebuilt; the document's milestone is not one of them.
+    expect((await milestone("", "ORDER_CONFIRMED")).id).not.toBe(template.id);
+    expect((await milestone("tdoc_demo_01_mbl", "DOCUMENT_ISSUED")).id).toBe(
+      issued.id,
+    );
   });
 
   it("seeds three demo legs that make the file MULTIMODAL, once", async () => {
@@ -270,6 +322,68 @@ describe("seedShipmentFiles", () => {
         ),
       );
     expect(legMilestones).toHaveLength(6);
+  });
+
+  it("seeds a registered MBL and a draft HBL, once", async () => {
+    await seedShipmentFiles(NO_BACKFILL);
+    await seedShipmentFiles(NO_BACKFILL);
+    const docs = await demoDocuments();
+    expect(docs.map((d) => d.id)).toEqual([
+      "tdoc_demo_01_hbl",
+      "tdoc_demo_01_mbl",
+    ]);
+    const [hbl, mbl] = docs;
+    expect(mbl).toMatchObject({
+      level: "MASTER",
+      documentType: "MBL",
+      issuedByAtlas: false,
+      status: "ISSUED",
+      number: "DEMO-MBL-0001",
+      releaseType: "ORIGINAL",
+      fromLegId: "fleg_demo_01_1",
+      toLegId: "fleg_demo_01_2",
+      pdfDocumentId: null,
+      airwayBillId: null,
+    });
+    // The demo legs have no planned departure: the seed's fixed date applies.
+    expect(mbl.issuedAt?.toISOString()).toBe("2026-10-02T18:00:00.000Z");
+    expect(hbl).toMatchObject({
+      level: "HOUSE",
+      documentType: "HBL",
+      issuedByAtlas: true,
+      status: "DRAFT",
+      number: null,
+      releaseType: "ORIGINAL",
+      fromLegId: "fleg_demo_01_1",
+      toLegId: "fleg_demo_01_3",
+      shipperAddressId: "addr_cust_valencia_citrus",
+      consigneeAddressId: "addr_cust_bavarian",
+      goodsDescription: "Fresh citrus fruit",
+      packages: 40,
+      grossWeightKg: 28450,
+      pdfDocumentId: null,
+      issuedAt: null,
+    });
+  });
+
+  it("dates the demo MBL at the SEA leg's planned departure", async () => {
+    const planned = new Date("2026-10-03T06:00:00Z");
+    const departed = await milestone("fleg_demo_01_1", "DEPARTED");
+    const setPlanned = (plannedAt: Date | null) =>
+      db
+        .update(fileMilestones)
+        .set({ plannedAt })
+        .where(eq(fileMilestones.id, departed.id));
+    await dropDemoMbl();
+    await setPlanned(planned);
+    try {
+      await seedShipmentFiles(NO_BACKFILL);
+      const [, mbl] = await demoDocuments();
+      expect(mbl.issuedAt?.getTime()).toBe(planned.getTime());
+    } finally {
+      await setPlanned(departed.plannedAt);
+      await dropDemoMbl();
+    }
   });
 
   it("never overwrites a higher-trust actual and does not throw on re-run", async () => {
