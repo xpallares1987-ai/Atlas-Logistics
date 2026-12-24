@@ -56,3 +56,24 @@ export {
   type LinkGroup,
 } from "./links";
 export { useDebouncedValue } from "./useDebouncedValue";
+export {
+  LEG_ERROR_CODES,
+  carrierTypeForLegMode,
+  groupLegsBySegment,
+  isGapAfter,
+  legErrorKey,
+  legVehicleLabel,
+  moveLegOrder,
+} from "./legs";
+export {
+  bulkInputFromDraft,
+  draftFromLeg,
+  draftFromProposal,
+  draftIsIncomplete,
+  emptyLegDraft,
+  isVesselMode,
+  legInputFromDraft,
+  withLegMode,
+  type LegDraft,
+  type LegDraftLabels,
+} from "./legForm";

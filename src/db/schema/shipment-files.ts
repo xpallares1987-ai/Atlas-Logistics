@@ -36,6 +36,8 @@ import {
   FILE_PRINCIPALS,
   FILE_USER_ROLES,
   INCOTERM_RULES,
+  LEG_LOAD_TYPES,
+  LEG_MODES,
   MILESTONE_CODES,
   MILESTONE_OWNER_SIDES,
   MILESTONE_SCOPE_TYPES,
@@ -340,3 +342,72 @@ export const fileLinks = sqliteTable(
       .where(sql`link_role = 'PRIMARY_SHIPMENT'`),
   }),
 );
+
+// ============================================================================
+// 5. FILE LEGS
+// ============================================================================
+
+const legModesSql = sql.raw(LEG_MODES.map((m) => `'${m}'`).join(", "));
+const legLoadTypesSql = sql.raw(LEG_LOAD_TYPES.map((t) => `'${t}'`).join(", "));
+
+/**
+ * Ordered transport legs of a file, each inside a PRE_CARRIAGE, MAIN_CARRIAGE
+ * or ON_CARRIAGE segment (service check). `sequence` is unique per file.
+ */
+export const fileLegs = sqliteTable(
+  "file_legs",
+  {
+    id: text("id").primaryKey(),
+    fileId: text("file_id")
+      .notNull()
+      .references(() => shipmentFiles.id, { onDelete: "cascade" }),
+    segmentId: text("segment_id")
+      .notNull()
+      .references(() => filePhaseSegments.id, { onDelete: "cascade" }),
+    sequence: integer("sequence").notNull(),
+    mode: text("mode", { enum: LEG_MODES }).notNull(),
+    fromAddressId: text("from_address_id").references(() => addresses.id),
+    toAddressId: text("to_address_id").references(() => addresses.id),
+    /** The carrier the cargo is booked with. */
+    contractingCarrierAddressId: text(
+      "contracting_carrier_address_id",
+    ).references(() => addresses.id),
+    /** The carrier operating the vehicle; null means same as contracting. */
+    performingCarrierAddressId: text(
+      "performing_carrier_address_id",
+    ).references(() => addresses.id),
+    /** Vessel or train name. */
+    transportMeansName: text("transport_means_name"),
+    /** Voyage, flight number, truck plate or train number. */
+    transportRef: text("transport_ref"),
+    /** SEA and BARGE only (CHECK-guarded). */
+    imoNumber: text("imo_number"),
+    /** SEA and BARGE only (CHECK-guarded). */
+    loadType: text("load_type", { enum: LEG_LOAD_TYPES }),
+    /** Provenance of a proposed leg; display only. */
+    proposedFromLinkId: text("proposed_from_link_id").references(
+      () => fileLinks.id,
+      { onDelete: "set null" },
+    ),
+    ...commonAuditFields,
+  },
+  (table) => ({
+    fileSequenceUnique: uniqueIndex("idx_file_legs_file_sequence").on(
+      table.fileId,
+      table.sequence,
+    ),
+    segmentIdx: index("idx_file_legs_segment").on(table.segmentId),
+    modeCheck: check("file_legs_mode", sql`mode IN (${legModesSql})`),
+    loadTypeCheck: check(
+      "file_legs_load_type",
+      sql`load_type IS NULL OR load_type IN (${legLoadTypesSql})`,
+    ),
+    vesselFieldsCheck: check(
+      "file_legs_vessel_fields",
+      sql`mode IN ('SEA','BARGE') OR (imo_number IS NULL AND load_type IS NULL)`,
+    ),
+  }),
+);
+
+export type FileLegRow = typeof fileLegs.$inferSelect;
+export type NewFileLegRow = typeof fileLegs.$inferInsert;

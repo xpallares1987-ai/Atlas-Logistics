@@ -2,7 +2,7 @@
  * @file shipment-file-cleanup.ts
  * @description Shared, scoped teardown for tests that create shipment files
  * (ADR 0091). Deletes exactly the files a test names plus everything hanging
- * off them (estimates, milestones, segments, links) and their outbox events,
+ * off them (estimates, milestones, legs, segments, links) and their outbox events,
  * so test suites never leave orphans in the shared SQLite WAL database and
  * never run unconstrained table wipes that would destroy seed fixtures.
  * @module tests/helpers/shipment-file-cleanup
@@ -11,6 +11,7 @@
 import { inArray } from "drizzle-orm";
 import { db } from "../../src/db/index.js";
 import {
+  fileLegs,
   fileLinks,
   fileMilestoneCorrections,
   fileMilestoneEstimates,
@@ -51,6 +52,7 @@ export async function deleteTestShipmentFiles(
     .delete(fileMilestoneCorrections)
     .where(inArray(fileMilestoneCorrections.fileId, ids));
   await db.delete(fileMilestones).where(inArray(fileMilestones.fileId, ids));
+  await db.delete(fileLegs).where(inArray(fileLegs.fileId, ids));
   await db
     .delete(filePhaseSegments)
     .where(inArray(filePhaseSegments.fileId, ids));

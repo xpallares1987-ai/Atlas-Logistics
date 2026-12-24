@@ -271,3 +271,21 @@ export function incotermFromLegacy(raw: string | null): IncotermRule | null {
     ? (token as IncotermRule)
     : null;
 }
+
+// ==== 8. TRANSPORT LEGS ====
+
+/** Transport mode of one leg of the main transport chain. */
+export const LEG_MODES = ["SEA", "AIR", "ROAD", "RAIL", "BARGE"] as const;
+export type LegMode = (typeof LEG_MODES)[number];
+
+/** Load type of a SEA or BARGE leg. */
+export const LEG_LOAD_TYPES = ["FCL", "LCL"] as const;
+export type LegLoadType = (typeof LEG_LOAD_TYPES)[number];
+
+/** Segments that can hold transport legs, in chain order. */
+export const TRANSPORT_SEGMENT_CODES = [
+  "PRE_CARRIAGE",
+  "MAIN_CARRIAGE",
+  "ON_CARRIAGE",
+] as const satisfies readonly SegmentCode[];
+export type TransportSegmentCode = (typeof TRANSPORT_SEGMENT_CODES)[number];

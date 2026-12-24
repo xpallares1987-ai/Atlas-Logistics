@@ -2,13 +2,14 @@
  * @file shipment-files-seed.test.ts
  * @description Verifies the deterministic demo shipment file (`file_demo_01`):
  * identity, FORWARDER-for-BUYER on FOB, single PRIMARY_SHIPMENT link, fixed 2026
- * actuals, derived IN_TRANSIT status, and idempotency across repeated seed runs.
+ * actuals, derived IN_TRANSIT status, the three demo legs that make it
+ * MULTIMODAL (ADR 0092), and idempotency across repeated seed runs.
  * Creates no rows of its own, so it deletes nothing.
  * @module @atlas/tests/shipment-files-seed
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, sql } from "drizzle-orm";
 import { db } from "../src/db/index.js";
 import {
   shipmentFiles,
@@ -17,6 +18,7 @@ import {
   fileMilestoneEstimates,
   fileMilestoneCorrections,
   fileLinks,
+  fileLegs,
 } from "../src/db/schema/index.js";
 import {
   DEMO_ACTUALS,
@@ -68,6 +70,12 @@ async function counts() {
             eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
           ),
         ),
+    ),
+    legs: await countWhere(
+      db
+        .select({ c })
+        .from(fileLegs)
+        .where(eq(fileLegs.fileId, "file_demo_01")),
     ),
     estimates: await countWhere(
       db
@@ -139,10 +147,16 @@ describe("seedShipmentFiles", () => {
     expect(primary).toHaveLength(1);
     expect(primary[0].shipmentId).toBe("sh_demo_01");
 
+    // Segment milestones only: the demo legs carry their own DEPARTED/ARRIVED.
     const ms = await db
       .select()
       .from(fileMilestones)
-      .where(eq(fileMilestones.fileId, "file_demo_01"));
+      .where(
+        and(
+          eq(fileMilestones.fileId, "file_demo_01"),
+          eq(fileMilestones.scopeType, "SEGMENT"),
+        ),
+      );
     for (const code of [
       "ORDER_CONFIRMED",
       "CARGO_READY",
@@ -189,7 +203,8 @@ describe("seedShipmentFiles", () => {
       .from(shipmentFiles)
       .where(eq(shipmentFiles.id, "file_demo_01"));
     expect(file.incotermRule).toBe("FOB");
-    expect(file.primaryMode).toBe("SEA_FCL");
+    // The demo legs keep deriving the mode (ADR 0092).
+    expect(file.primaryMode).toBe("MULTIMODAL");
     expect(file.opsStatus).toBe("IN_TRANSIT");
     const gate = await db
       .select()
@@ -214,6 +229,47 @@ describe("seedShipmentFiles", () => {
         ),
       );
     expect(main.arranges).toBe("BUYER");
+  });
+
+  it("seeds three demo legs that make the file MULTIMODAL, once", async () => {
+    await seedShipmentFiles(NO_BACKFILL);
+    await seedShipmentFiles(NO_BACKFILL);
+    const legs = await db
+      .select()
+      .from(fileLegs)
+      .where(eq(fileLegs.fileId, "file_demo_01"))
+      .orderBy(asc(fileLegs.sequence));
+    expect(legs.map((l) => [l.id, l.sequence])).toEqual([
+      ["fleg_demo_01_1", 1],
+      ["fleg_demo_01_2", 2],
+      ["fleg_demo_01_3", 3],
+    ]);
+    const segments = await db
+      .select()
+      .from(filePhaseSegments)
+      .where(eq(filePhaseSegments.fileId, "file_demo_01"));
+    const codeOf = new Map(segments.map((s) => [s.id, s.segmentCode]));
+    expect(legs.map((l) => codeOf.get(l.segmentId))).toEqual([
+      "MAIN_CARRIAGE",
+      "MAIN_CARRIAGE",
+      "ON_CARRIAGE",
+    ]);
+    expect(legs.map((l) => l.mode)).toEqual(["SEA", "SEA", "ROAD"]);
+    const [file] = await db
+      .select()
+      .from(shipmentFiles)
+      .where(eq(shipmentFiles.id, "file_demo_01"));
+    expect(file.primaryMode).toBe("MULTIMODAL");
+    const legMilestones = await db
+      .select()
+      .from(fileMilestones)
+      .where(
+        and(
+          eq(fileMilestones.fileId, "file_demo_01"),
+          eq(fileMilestones.scopeType, "LEG"),
+        ),
+      );
+    expect(legMilestones).toHaveLength(6);
   });
 
   it("never overwrites a higher-trust actual and does not throw on re-run", async () => {

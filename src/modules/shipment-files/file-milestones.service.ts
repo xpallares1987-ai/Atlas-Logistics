@@ -9,6 +9,7 @@
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md section 6.7
  * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.3
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 import { randomUUID } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
@@ -19,6 +20,7 @@ import {
   fileMilestones,
   fileMilestoneEstimates,
   fileMilestoneCorrections,
+  fileLegs,
   users,
 } from "../../db/schema/index.js";
 import type { FileMilestoneCorrectionRow } from "../../db/schema/index.js";
@@ -35,12 +37,17 @@ import {
   deriveOpsStatus,
   trustRankFor,
 } from "../../scm/engines/file-status.engine.js";
-import type { SegmentCode } from "../../scm/engines/shipment-file.vocabulary.js";
+import {
+  TRANSPORT_SEGMENT_CODES,
+  type SegmentCode,
+  type TransportSegmentCode,
+} from "../../scm/engines/shipment-file.vocabulary.js";
 import {
   defaultMilestoneShape,
   isMilestoneCodeAllowed,
   isOccurrenceAllowed,
 } from "../../scm/engines/file-milestone-templates.js";
+import { rollUpTarget } from "../../scm/engines/file-legs.engine.js";
 import { isUniqueViolation, type DbTx } from "./file-backfill.service.js";
 import {
   FileDomainError,
@@ -84,7 +91,10 @@ export async function publishFileEvent(
     | "file.milestone_recorded"
     | "file.status_changed"
     | "file.link_added"
-    | "file.link_removed",
+    | "file.link_removed"
+    | "file.leg_added"
+    | "file.leg_changed"
+    | "file.leg_removed",
   file: Pick<FileRow, "id" | "companyId">,
   payload: Record<string, unknown>,
 ): Promise<void> {
@@ -162,10 +172,14 @@ export async function recomputeFileStatus(
     .from(shipmentFiles)
     .where(eq(shipmentFiles.id, fileId));
   if (!file) throw new FileDomainError("NOT_FOUND", 404);
-  const milestones = await tx
-    .select()
-    .from(fileMilestones)
-    .where(eq(fileMilestones.fileId, fileId));
+  // LEG and DOCUMENT milestones never drive the file status (ADR 0092): legs
+  // reach it only through the segment milestones they roll up into.
+  const milestones = (
+    await tx
+      .select()
+      .from(fileMilestones)
+      .where(eq(fileMilestones.fileId, fileId))
+  ).filter((m) => m.scopeType !== "LEG" && m.scopeType !== "DOCUMENT");
 
   const next = deriveOpsStatus(milestones, {
     cancelledAt: file.cancelledAt,
@@ -254,8 +268,10 @@ export function milestoneFlags(
  * - `estimatedAt` always updates the value and appends to the history;
  *   `estimatedAt: null` clears the value without a history row (the history
  *   column is NOT NULL and append-only).
+ *
+ * Module-internal; used by the leg services (ADR 0092).
  */
-async function writeMilestone(
+export async function writeMilestone(
   tx: DbTx,
   caller: FileCaller,
   file: FileRow,
@@ -556,9 +572,84 @@ export async function patchMilestone(
       body,
       opts,
     );
+    if (milestone.scopeType === "LEG" && milestone.actualAt) {
+      await rollUpLegActual(tx, caller, file, milestone);
+    }
     const opsStatus = await recomputeFileStatus(tx, caller, fileId);
     return { milestone, opsStatus };
   });
+}
+
+function isTransportSegmentCode(
+  code: SegmentCode,
+): code is TransportSegmentCode {
+  return (TRANSPORT_SEGMENT_CODES as readonly SegmentCode[]).includes(code);
+}
+
+/**
+ * Rolls a leg actual up into its segment (ADR 0092): the first leg's DEPARTED
+ * and the last MAIN_CARRIAGE leg's ARRIVED fill the matching segment milestone
+ * with source SYSTEM, only when that segment actual is still empty. It never
+ * overwrites a recorded actual, so later leg corrections leave it untouched.
+ */
+async function rollUpLegActual(
+  tx: DbTx,
+  caller: FileCaller,
+  file: FileRow,
+  legMilestone: MilestoneRow,
+): Promise<void> {
+  if (legMilestone.code !== "DEPARTED" && legMilestone.code !== "ARRIVED") {
+    return;
+  }
+  const [leg] = await tx
+    .select()
+    .from(fileLegs)
+    .where(
+      and(
+        eq(fileLegs.id, legMilestone.scopeRefId),
+        eq(fileLegs.fileId, file.id),
+      ),
+    );
+  if (!leg) return;
+  const segment = await segmentOf(tx, file.id, leg.segmentId);
+  if (!segment || !isTransportSegmentCode(segment.segmentCode)) return;
+
+  const siblings = await tx
+    .select({ sequence: fileLegs.sequence })
+    .from(fileLegs)
+    .where(eq(fileLegs.segmentId, leg.segmentId));
+  const sequences = siblings.map((s) => s.sequence);
+  const target = rollUpTarget({
+    segmentCode: segment.segmentCode,
+    code: legMilestone.code,
+    isFirst: leg.sequence === Math.min(...sequences),
+    isLast: leg.sequence === Math.max(...sequences),
+  });
+  if (!target) return;
+
+  const [segmentRow] = await tx
+    .select()
+    .from(fileMilestones)
+    .where(
+      and(
+        eq(fileMilestones.fileId, file.id),
+        eq(fileMilestones.segmentId, segment.id),
+        eq(fileMilestones.scopeType, "SEGMENT"),
+        eq(fileMilestones.code, target),
+        // The template row is occurrence 0 (0-based; see the schema default).
+        eq(fileMilestones.occurrence, 0),
+      ),
+    );
+  if (!segmentRow || segmentRow.actualAt) return;
+  await writeMilestone(
+    tx,
+    caller,
+    file,
+    segment,
+    segmentRow,
+    { actualAt: legMilestone.actualAt },
+    { source: "SYSTEM" },
+  );
 }
 
 // ==== 5. HISTORY ====

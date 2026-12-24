@@ -42,6 +42,7 @@ import {
   type FileUserRole,
   type SegmentCode,
   type TraderParty,
+  type TransportSegmentCode,
 } from "../../scm/engines/shipment-file.vocabulary.js";
 import {
   assertLinkTargetsOwned,
@@ -66,6 +67,13 @@ import {
   type MilestoneRow,
   type SegmentRow,
 } from "./file-milestones.service.js";
+import {
+  countLegs,
+  editableLegSegments,
+  listLegsForFile,
+  type LegGap,
+  type LegView,
+} from "./file-legs.service.js";
 import {
   FileDomainError,
   type AddLinkBody,
@@ -104,6 +112,12 @@ export interface FileAggregate {
   purchaseRiskTransferPoint: SegmentCode | null;
   costTransferPoint: SegmentCode | null;
   isCRule: boolean;
+  /** Transport legs in sequence order, each with its LEG milestones (ADR 0092). */
+  legs: LegView[];
+  /** Consecutive legs whose arrival and next departure addresses differ. */
+  legGaps: LegGap[];
+  /** Transport segments where the caller may add and change legs. */
+  editableLegSegments: TransportSegmentCode[];
 }
 
 export type FileListItem = FileRow & { primaryShipmentId: string | null };
@@ -292,10 +306,14 @@ async function loadAggregate(
         seg.risk,
       ),
   }));
+  const { legs, legGaps } = await listLegsForFile(tx, file, caller);
   return {
     file,
     segments: segmentViews,
     milestones,
+    legs,
+    legGaps,
+    editableLegSegments: editableLegSegments(file, segments),
     links: await attachLinkLabels(
       tx,
       links,
@@ -599,6 +617,15 @@ export async function patchFile(
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, id);
     await assertAddressesExist(tx, body);
+    // While legs exist the mode is derived from them (ADR 0092, ruling 6);
+    // the workspace modal resends the unchanged value, which stays accepted.
+    if (
+      body.primaryMode !== undefined &&
+      body.primaryMode !== file.primaryMode &&
+      (await countLegs(tx, id)) > 0
+    ) {
+      throw new FileDomainError("PRIMARY_MODE_DERIVED", 422);
+    }
 
     const userRole = body.role ?? file.userRole;
     assertPurchaseAllowed(userRole, body);

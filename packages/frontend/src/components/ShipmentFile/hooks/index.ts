@@ -18,4 +18,11 @@ export {
   useLinkCandidates,
   useAddLink,
   useRemoveLink,
+  useLegProposal,
+  useAddressOptions,
+  useAddLeg,
+  usePatchLeg,
+  useDeleteLeg,
+  useReorderLegs,
+  useBulkAddLegs,
 } from "./useShipmentFile";

@@ -2,9 +2,10 @@
  * @file shipment-file.spec.ts
  * @description Live zero-mock Playwright E2E + `@axe-core/playwright` WCAG 2.1 AA suite for the
  * role-aware door-to-door shipment file (ADR 0091): the `/files` list, the `/files/:id` workspace
- * (phase strip, status, ownership badges) and the "Open file" link from Shipment 360.
+ * (phase strip, status, ownership badges, legs panel per ADR 0092) and the "Open file" link from Shipment 360.
  * @module @atlas/tests/e2e/shipment-file
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 
 import { test, expect, type Page } from "@playwright/test";
@@ -117,6 +118,23 @@ test.describe.serial("ADR 0091 Shipment File E2E", () => {
     await assertNoBlockingA11yViolations(page, "Role and Incoterm modal");
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
+  });
+
+  test("legs panel lists the demo legs and the header shows the derived mode", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    await page.goto(`/files/${FILE_ID}`, { waitUntil: "domcontentloaded" });
+    await expect(
+      page.getByRole("heading", { level: 1, name: FILE_NUMBER }),
+    ).toBeVisible({ timeout: 20_000 });
+    // ADR 0092: three seeded legs (two MAIN SEA, one ON ROAD) make the file
+    // multimodal; the header mode carries a "derived from legs" hint.
+    const legs = page.getByRole("region", { name: "Legs" });
+    await expect(legs).toBeVisible();
+    await expect(legs.getByTestId("file-leg-row")).toHaveCount(3);
+    await expect(page.locator("header").getByText("Multimodal")).toBeVisible();
+    await assertNoBlockingA11yViolations(page, "Shipment file legs panel");
   });
 
   test("Shipment 360 'Open file' navigates to the file workspace", async ({

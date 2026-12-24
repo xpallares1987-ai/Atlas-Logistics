@@ -161,6 +161,12 @@ export const REPEATABLE_MILESTONE_CODES: readonly MilestoneCode[] = [
 /** Highest occurrence index accepted for a repeatable code. */
 export const MAX_MILESTONE_OCCURRENCE = 20;
 
+/** Milestone codes a transport leg may carry (scope LEG). */
+export const LEG_ALLOWED_CODES: readonly MilestoneCode[] = [
+  "DEPARTED",
+  "ARRIVED",
+];
+
 /**
  * Codes a segment may hold, template and manual-only, regardless of mode.
  * DELIVERED_PER_INCOTERM is listed in every segment that can be a risk

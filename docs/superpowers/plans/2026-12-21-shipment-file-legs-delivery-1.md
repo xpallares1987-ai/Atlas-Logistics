@@ -99,7 +99,7 @@
    - Delete compacts the sequence.
    - `PUT /legs/order` is the only way to change order inside a segment.
    - Renumbering writes negative temporary sequences first, then the final positive ones, so the unique `(file_id, sequence)` never trips mid-transaction.
-2. **Leg milestones always have occurrence 1.** `POST /milestones` stays SEGMENT-only: leg milestones exist only through the template created with the leg. A PATCH that moves a leg to another segment also moves its LEG milestones' `segment_id`.
+2. **Leg milestones always have occurrence 0** (the 0-based template occurrence; `> 0` means a repeat). `POST /milestones` stays SEGMENT-only: leg milestones exist only through the template created with the leg. A PATCH that moves a leg to another segment also moves its LEG milestones' `segment_id`.
 3. **`writeMilestone` is exported** from `file-milestones.service.ts` (doc comment: "module-internal; used by the leg services"). The roll-up is a private `rollUpLegActual` in the same file.
 4. **`imo_number` and `load_type` outside SEA/BARGE.**
    - A non-null value sent with another mode answers `422 LEG_FIELD_NOT_FOR_MODE`.
@@ -285,7 +285,7 @@
     1. Load the leg and its segment.
     2. Work out `isFirst` and `isLast` from the min and max `sequence` of the legs in the same segment.
     3. Call `rollUpTarget`.
-    4. Load the segment milestone (`scopeType "SEGMENT"`, that code, occurrence 1).
+    4. Load the segment milestone (`scopeType "SEGMENT"`, that code, occurrence 0).
     5. Call `writeMilestone` only when that row exists and its `actualAt` is null. Pass `{ actualAt }` and `opts { source: "SYSTEM" }`.
 
     `patchMilestone` calls it after `writeMilestone` and before `recomputeFileStatus`, only when the row is LEG and its new `actualAt` is non-null.
@@ -432,7 +432,8 @@
 **Files:**
 - Create: `src/modules/shipment-files/shipment-files.route-helpers.ts`, `src/modules/shipment-files/file-legs.routes.ts`
 - Modify:
-  - `src/modules/shipment-files/shipment-files.routes.ts` (import the helpers; `await fastify.register(fileLegsRoutes)`)
+  - `src/modules/shipment-files/shipment-files.routes.ts` (import the helpers)
+  - `src/routes/index.ts` (`await fastify.register(fileLegsRoutes, { prefix: "/api/files" })`; erratum: the route-registry gate in `tests/wave3-zero-any-and-domain-openapi.test.ts` requires every `src/modules/**/*.routes.ts` to be registered there, so no nested registration)
   - `src/modules/shipment-files/shipment-files.service.ts` (`FileAggregate` gains `legs: LegView[]` and `legGaps`, both filled in `loadAggregate` through `listLegsForFile`)
 - Test: `src/modules/shipment-files/file-legs.routes.test.ts`. Copy the auth mock and setup from `shipment-files.routes.test.ts`.
 
@@ -452,7 +453,7 @@
   - `POST /legs` with `mode: "BOAT"` → 400 `VALIDATION_ERROR`.
   - `GET /:id` returns `legs[0].milestones.length === 2` and `legGaps` as an array.
   - An unknown `legId` → 404 `NOT_FOUND`.
-  - **Review Focus 5:** a file of another company, under a non-super-admin caller, gives `GET /legs/proposal`, `POST /legs` and `DELETE /legs/:legId` → 404 `NOT_FOUND`.
+  - **Review Focus 5:** a file of another company, under a non-super-admin caller, gives `GET /legs/proposal`, `POST /legs` and `DELETE /legs/:legId` → 403 `TENANT_ACCESS_DENIED` over HTTP (erratum: the central tenant guard of ADR 0076 answers before the service, as `tests/security/tenant-scoped-shipment-files.test.ts` already pins). The services answer 404 `NOT_FOUND` to the same caller; the service tests cover that.
   - `PATCH /:id/milestones/:milestoneId` on a LEG milestone sets its actual (the existing endpoint covers legs).
 - [ ] **Step 2: Run them and confirm they fail.** Run `pnpm vitest run src/modules/shipment-files/file-legs.routes.test.ts`. Expected: FAIL, 404 on unregistered routes.
 - [ ] **Step 3: Implement.**
@@ -486,7 +487,7 @@
 - [ ] **Step 3: Implement `seedDemoLegs()`.**
   - Use fixed ids `fleg_demo_01_1..3`. Leave existing legs alone when the file already has its 3 legs; otherwise insert the missing ones through `insertLegInTx`.
   - The defensive parent check is per AGENTS.md: if an address is missing, `console.warn` and return.
-- [ ] **Step 4: Run the tests again.** Run the seed test, then `pnpm run db:seed:phase1`, and confirm it logs no error. Expected: PASS.
+- [ ] **Step 4: Run the tests again.** Run the seed test, then `pnpm run db:seed:phase1`, and confirm it logs no error. Expected: PASS. (Erratum: `seedShipmentFiles` runs in phase 5, so the command is `pnpm exec tsx src/db/seed-phases.ts --phase=5`. The leg-owning segments only accept leg milestones once the templates exist, so `bindDemoFile` still builds the SEA_FCL templates and then re-derives the mode from the legs.)
 - [ ] **Step 5: Commit** as `feat(files): seed demo legs for file_demo_01`.
 
 ### Task 8: Frontend types, hooks, helpers and copy
@@ -516,6 +517,7 @@
     - `title`, `propose`, `add`, `edit`, `delete`, `moveUp`, `moveDown`, `gapWarning`, `incomplete`, `derivedFromLegs`;
     - `mode.<MODE>`, `field.<name>`;
     - `error.<CODE>` for the 6 new codes.
+  - Erratum: the copy block is `errors.<CODE>` (every existing `shipmentFile.*` block uses `errors`), with `FILE_SEGMENT_NOT_OWNED`, `NOT_FOUND` and `generic` beside the 6 new codes, read through `legErrorKey(code)` (the `linkErrorKey` pattern). `empty`, `confirmDelete`, `save`, `cancel` and `field.vehicle` were added for Task 9. The types also export `TransportSegmentCode`, `LegCarrierType`, `LegProposal`, `LegInput`, `PatchLegInput` and `BulkLegInput`.
 
 - [ ] **Step 1: Write the failing helper tests.** Cover:
   - `legVehicleLabel` for SEA with both name and ref (`"MSC ANNA / 245W"`), AIR (`"IB6251"`), and empty (`"—"`);

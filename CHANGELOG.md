@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 🌟 Added: Shipment File Legs, Delivery 1 (ADR 0092)
+- **Transport legs (`file_legs`)**:
+  - Added ordered legs per file inside pre-carriage, main carriage or on-carriage, each with one mode (SEA, AIR, ROAD, RAIL, BARGE), from/to addresses, mode-matched contracting and performing carriers (`422 LEG_CARRIER_TYPE_MISMATCH`), and vessel fields for SEA and BARGE only (`422 LEG_FIELD_NOT_FOR_MODE`).
+  - Added `DEPARTED`/`ARRIVED` leg milestones that roll up into empty segment milestones (`PICKED_UP`, `DEPARTED`, `ARRIVED`, `OUT_FOR_DELIVERY`) and never drive the file status.
+  - The file's `primary_mode` is now derived from its legs; setting it by hand while legs exist answers `422 PRIMARY_MODE_DERIVED`.
+- **API and events**:
+  - Added `GET /api/files/:id/legs/proposal` (one-time, `409 LEGS_ALREADY_EXIST`), `POST /legs`, `POST /legs/bulk`, `PATCH /legs/:legId`, `PUT /legs/order` (`422 LEG_ORDER_INVALID`) and `DELETE /legs/:legId`. The aggregate gains `legs`, `legGaps` and `editableLegSegments`. New outbox events: `file.leg_added`, `file.leg_changed` and `file.leg_removed`.
+- **Workspace UI**:
+  - Added the legs panel, the leg drawer with mode-aware address pickers, the draft-row proposal flow and the derived-mode marker in the file header, in en/es/de/fr. The demo file `FILE-2026-00001` now has a feeder, a mother vessel and an on-carriage truck.
+
+### 🗑️ Removed
+- **`route_segments`**: dropped the seed-only table together with its schema, seed and foreign-key backfill references (migration `20261221053442_file_legs`, ADR 0092).
+
 ### 🌟 Added: Role-Aware Door-to-Door Shipment File, Phase 1 (ADR 0091, #280)
 - **Shipment file ("expediente") data model & migration (ADR 0091)**:
   - Added the `shipment_files`, `file_phase_segments`, `file_links`, `file_milestones` and `file_milestone_estimates` tables plus `companies.default_file_role` via a folder-based Drizzle migration with an idempotent backfill of existing shipments.

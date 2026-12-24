@@ -3,6 +3,7 @@
  * @description Frontend mirror of the /api/files response shapes and request bodies (enum unions restated locally; dates are ISO strings).
  * @module @atlas/frontend/components/ShipmentFile/types
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 
 // ==== 1. VOCABULARY ====
@@ -77,6 +78,28 @@ export type FileOpsStatus =
   | "OPS_COMPLETE"
   | "CANCELLED";
 export type FileFinancialStatus = "OPEN";
+/** Transport mode of one leg (mirrors the server `LEG_MODES`). */
+export type LegMode = "SEA" | "AIR" | "ROAD" | "RAIL" | "BARGE";
+/** The leg modes, in the server order. */
+export const LEG_MODES: readonly LegMode[] = [
+  "SEA",
+  "AIR",
+  "ROAD",
+  "RAIL",
+  "BARGE",
+];
+/** Load type of a SEA or BARGE leg. */
+export type LegLoadType = "FCL" | "LCL";
+/** Segments that can hold transport legs, in chain order. */
+export type TransportSegmentCode =
+  "PRE_CARRIAGE" | "MAIN_CARRIAGE" | "ON_CARRIAGE";
+export const TRANSPORT_SEGMENT_CODES: readonly TransportSegmentCode[] = [
+  "PRE_CARRIAGE",
+  "MAIN_CARRIAGE",
+  "ON_CARRIAGE",
+];
+/** Carrier address type a leg of each mode needs. */
+export type LegCarrierType = "OCA" | "ACA" | "RCA";
 export type MilestoneScopeType =
   "FILE" | "SEGMENT" | "LEG" | "DOCUMENT" | "EQUIPMENT";
 export type MilestoneOwnerSide =
@@ -238,6 +261,84 @@ export interface FileLink extends AuditFields {
   label: string | null;
 }
 
+/** One transport leg of the read model (server `LegView`). */
+export interface FileLeg extends AuditFields {
+  id: string;
+  fileId: string;
+  segmentId: string;
+  segmentCode: TransportSegmentCode;
+  /** File-wide chain order, from 1. */
+  sequence: number;
+  mode: LegMode;
+  fromAddressId: string | null;
+  toAddressId: string | null;
+  /** The carrier the cargo is booked with. */
+  contractingCarrierAddressId: string | null;
+  /** The carrier operating the vehicle; null means same as contracting. */
+  performingCarrierAddressId: string | null;
+  /** Vessel or train name. */
+  transportMeansName: string | null;
+  /** Voyage, flight number, truck plate or train number. */
+  transportRef: string | null;
+  /** SEA and BARGE only. */
+  imoNumber: string | null;
+  /** SEA and BARGE only. */
+  loadType: LegLoadType | null;
+  /** Provenance of a proposed leg; display only. */
+  proposedFromLinkId: string | null;
+  /** Server-computed: the caller may edit, move and delete this leg. */
+  canEdit: boolean;
+  /** The leg's LEG-scope milestones. */
+  milestones: FileMilestone[];
+  /** Server-computed `"<name>, <city>"` of the start; null when unset. */
+  fromLabel: string | null;
+  /** Server-computed `"<name>, <city>"` of the end; null when unset. */
+  toLabel: string | null;
+  /** Server-computed carrier names; null when unset. */
+  contractingCarrierLabel: string | null;
+  performingCarrierLabel: string | null;
+}
+
+/** One row of `GET /api/addresses`, as the leg pickers read it. */
+export interface AddressOption {
+  id: string;
+  companyName: string;
+  tradeName: string | null;
+  city: string | null;
+  addressType: string;
+}
+
+/** Two consecutive legs whose end and next start differ. */
+export interface LegGap {
+  afterLegId: string;
+  beforeLegId: string;
+}
+
+/** Leg fields the proposal could not resolve. */
+export type LegUnresolvedField = "from" | "to" | "carrier";
+
+/** A leg built from a link: an editable draft until the user saves it. */
+export interface ProposedLeg {
+  segmentCode: TransportSegmentCode;
+  mode: LegMode;
+  loadType: LegLoadType | null;
+  fromAddressId: string | null;
+  toAddressId: string | null;
+  contractingCarrierAddressId: string | null;
+  transportMeansName: string | null;
+  transportRef: string | null;
+  plannedDepartureAt: string | null;
+  proposedFromLinkId: string;
+  /** True when any of from, to or carrier is unresolved. */
+  incomplete: boolean;
+  unresolved: LegUnresolvedField[];
+}
+
+/** `GET /api/files/:id/legs/proposal`. */
+export interface LegProposal {
+  legs: ProposedLeg[];
+}
+
 /** `GET /api/files/:id` and `GET /api/files/by-shipment/:shipmentId`. */
 export interface FileAggregate {
   file: ShipmentFileRow;
@@ -249,6 +350,12 @@ export interface FileAggregate {
   purchaseRiskTransferPoint: SegmentCode | null;
   costTransferPoint: SegmentCode | null;
   isCRule: boolean;
+  /** Transport legs in chain order (ADR 0092). */
+  legs: FileLeg[];
+  /** Consecutive legs whose end and next start differ. */
+  legGaps: LegGap[];
+  /** Transport segments where the caller may add and change legs. */
+  editableLegSegments: TransportSegmentCode[];
 }
 
 /**
@@ -327,6 +434,32 @@ export interface PatchMilestoneInput {
   actualAt?: string | null;
   correctionReason?: string;
 }
+
+/** `POST /api/files/:id/legs` body. Sequences are server-assigned. */
+export interface LegInput {
+  segmentCode: TransportSegmentCode;
+  mode: LegMode;
+  fromAddressId?: string | null;
+  toAddressId?: string | null;
+  contractingCarrierAddressId?: string | null;
+  performingCarrierAddressId?: string | null;
+  transportMeansName?: string | null;
+  transportRef?: string | null;
+  /** Seven digits; SEA and BARGE only. */
+  imoNumber?: string | null;
+  /** SEA and BARGE only. */
+  loadType?: LegLoadType | null;
+}
+
+/** `PATCH /api/files/:id/legs/:legId`; the leg id travels in the variables. */
+export type PatchLegInput = Partial<LegInput> & { legId: string };
+
+/** One leg of a saved proposal (`POST /api/files/:id/legs/bulk`). */
+export type BulkLegInput = LegInput & {
+  proposedFromLinkId?: string | null;
+  plannedDepartureAt?: string | null;
+  plannedArrivalAt?: string | null;
+};
 
 // ==== 4. HISTORY & LINK CANDIDATES ====
 

@@ -252,19 +252,7 @@ export async function backfillNullForeignKeys(): Promise<void> {
     }
   }
 
-  // 12. route_segments: origin_location_id, destination_location_id
-  if (locationIds.length >= 2) {
-    await client.execute({
-      sql: `UPDATE route_segments
-            SET origin_location_id = ?,
-                destination_location_id = ?,
-                updated_at = ?
-            WHERE origin_location_id IS NULL OR destination_location_id IS NULL;`,
-      args: [locationIds[0], locationIds[1], nowSec],
-    });
-  }
-
-  // 13. rates: company_id, created_by, updated_by
+  // 12. rates: company_id, created_by, updated_by
   if (companyIds.length > 0) {
     await client.execute({
       sql: `UPDATE rates
@@ -277,7 +265,7 @@ export async function backfillNullForeignKeys(): Promise<void> {
     });
   }
 
-  // 14. orders_customer_orders.quotation_id -> quotes.id
+  // 13. orders_customer_orders.quotation_id -> quotes.id
   if (quoteIds.length > 0) {
     const ocoRows = await client.execute(
       `SELECT id FROM orders_customer_orders WHERE quotation_id IS NULL;`,
@@ -290,7 +278,7 @@ export async function backfillNullForeignKeys(): Promise<void> {
     }
   }
 
-  // 15. control_tower_incidents.asset_id & rate_import_batches.carrier_id
+  // 14. control_tower_incidents.asset_id & rate_import_batches.carrier_id
   if (assetIds.length > 0) {
     const ctiRows = await client.execute(
       `SELECT id FROM control_tower_incidents WHERE asset_id IS NULL;`,

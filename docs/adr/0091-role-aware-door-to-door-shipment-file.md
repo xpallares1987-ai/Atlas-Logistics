@@ -40,6 +40,8 @@ Introduce a new relational **shipment file** ("expediente") that federates the e
    - Phase 2: legs, house/master transport documents, consolidations across files, and trader files.
    - Phase 3: event adapters, generated tasks, and retirement of the parallel milestone stores.
 
+   Legs, transport documents and consolidations are decided in [ADR 0092](0092-file-legs-documents-consolidations.md).
+
 ## 3. Considered Options
 
 | Option | Summary | Outcome |

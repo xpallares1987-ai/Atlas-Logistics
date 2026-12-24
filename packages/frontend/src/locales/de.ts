@@ -163,6 +163,96 @@ export default {
           "Die Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
       },
     },
+    primaryMode: "Verkehrsträger",
+    modes: {
+      SEA_FCL: "See FCL",
+      SEA_LCL: "See LCL",
+      AIR: "Luft",
+      ROAD: "Straße",
+      RAIL: "Schiene",
+      MULTIMODAL: "Multimodal",
+    },
+    legs: {
+      title: "Transportabschnitte",
+      empty:
+        "Noch keine Abschnitte. Schlagen Sie sie aus den verknüpften Datensätzen vor oder fügen Sie sie einzeln hinzu.",
+      propose: "Aus Verknüpfungen vorschlagen",
+      add: "Abschnitt hinzufügen",
+      edit: "Abschnitt bearbeiten",
+      delete: "Abschnitt löschen",
+      confirmDelete: "Diesen Abschnitt löschen?",
+      save: "Speichern",
+      cancel: "Abbrechen",
+      moveUp: "Abschnitt {{sequence}} nach oben",
+      moveDown: "Abschnitt {{sequence}} nach unten",
+      gapWarning:
+        "Die Kette bricht hier: Dieser Abschnitt endet nicht dort, wo der nächste beginnt.",
+      incomplete:
+        "Unvollständig: Einige Orte oder der Frachtführer konnten nicht ermittelt werden.",
+      derivedFromLegs: "Aus den Abschnitten abgeleitet",
+      editLabel: "Abschnitt {{sequence}} bearbeiten",
+      readOnly: "Nur lesen",
+      milestonesCaption: "Meilensteine von Abschnitt {{sequence}}",
+      actions: "Aktionen",
+      added: "Abschnitt hinzugefügt.",
+      deleted: "Abschnitt gelöscht.",
+      none: "Keiner",
+      searchAddress: "{{field}} suchen",
+      searchPlaceholder: "Name, Stadt oder Code eingeben…",
+      proposalTitle: "Vorgeschlagene Abschnitte",
+      loadingProposal: "Vorschlag wird erstellt…",
+      noProposal: "Die verknüpften Datensätze ergeben keinen Abschnitt.",
+      proposalSaved: "Abschnitte gespeichert.",
+      editDraft: "Bearbeiten",
+      editDraftLabel: "Vorgeschlagenen Abschnitt {{index}} bearbeiten",
+      removeDraft: "Entfernen",
+      removeDraftLabel: "Vorgeschlagenen Abschnitt {{index}} entfernen",
+      discard: "Verwerfen",
+      saveAll: "Alle speichern",
+      loadTypes: {
+        FCL: "Vollcontainer (FCL)",
+        LCL: "Sammelgut (LCL)",
+      },
+      mode: {
+        SEA: "See",
+        AIR: "Luft",
+        ROAD: "Straße",
+        RAIL: "Schiene",
+        BARGE: "Binnenschiff",
+      },
+      field: {
+        segment: "Segment",
+        mode: "Verkehrsträger",
+        from: "Von",
+        to: "Nach",
+        contractingCarrier: "Vertraglicher Frachtführer",
+        performingCarrier: "Ausführender Frachtführer",
+        transportMeansName: "Schiffs- oder Zugname",
+        transportRef: "Reise, Flug, Kennzeichen oder Zugnr.",
+        imoNumber: "IMO-Nummer",
+        loadType: "Ladungsart",
+        vehicle: "Fahrzeug",
+      },
+      errors: {
+        LEGS_ALREADY_EXIST:
+          "Diese Akte hat bereits Abschnitte; der Vorschlag ist nur einmal verfügbar.",
+        LEG_SEGMENT_INVALID:
+          "Abschnitte sind nur im Vorlauf, Hauptlauf oder Nachlauf möglich.",
+        LEG_CARRIER_TYPE_MISMATCH:
+          "Der Frachtführer passt nicht zum Verkehrsträger des Abschnitts.",
+        LEG_ORDER_INVALID:
+          "Die neue Reihenfolge muss jeden Abschnitt der Akte genau einmal enthalten.",
+        PRIMARY_MODE_DERIVED:
+          "Der Verkehrsträger wird aus den Abschnitten abgeleitet und kann nicht manuell gesetzt werden.",
+        LEG_FIELD_NOT_FOR_MODE:
+          "Dieses Feld gilt nicht für den Verkehrsträger des Abschnitts.",
+        FILE_SEGMENT_NOT_OWNED:
+          "Sie organisieren dieses Segment nicht und können seine Abschnitte daher nicht ändern.",
+        NOT_FOUND: "Dieser Abschnitt existiert nicht mehr.",
+        generic:
+          "Die Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      },
+    },
     history: {
       title: "Korrekturverlauf: {{code}}",
       close: "Schließen",

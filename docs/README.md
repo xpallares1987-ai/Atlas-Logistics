@@ -15,7 +15,7 @@ Structured strictly according to the 4 quadrants of the **Diátaxis Documentatio
 docs/
 ├── README.md                  # Master documentation index and navigation hub
 ├── architecture/              # [Explanation] SCM domain aggregates, outbox runtime, event blueprints
-├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0091; 90 accepted, 0 proposed, 0075 reserved)
+├── adr/                       # [Decisions] Architectural Decision Records (0001 through 0092; 91 accepted, 0 proposed, 0075 reserved)
 ├── setup-guides/              # [How-To Guides] Development, container verification, DDL migrations, security
 ├── runbooks/                  # [Runbooks] Operational procedures, branch governance, incident response
 ├── deployment/                # [How-To Guides] Production deployment, Docker Compose, runner matrices
@@ -82,7 +82,7 @@ docs/
 - [**Enterprise Evolution Plan**](architecture/enterprise_evolution_plan.md) — Strategic roadmap for scaling freight forwarding domains and external integrations.
 - [**Comprehensive System Architecture**](architecture/ARCHITECTURE.md) — Monorepo micro-frontends, Fastify backend architecture, and data isolation.
 
-#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0091)
+#### 📋 Consolidated Architectural Decision Records Catalog (ADR 0001 – ADR 0092)
 
 | ADR | Title | Status | Date | Domain / Bounded Context | Notes / Scope |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -160,7 +160,7 @@ docs/
 | [**0072**](adr/0072-autonomous-dry-port-intermodal-slot-allocator.md) | Autonomous Inland Logistics Hub Dry Port (ICD) Rail-Sea Intermodal Slot Allocator | `Accepted` | 2026-12-01 | Intermodal / Rail / Dry Port / ICD / Port Cut-Off | Maritime vessel closing time synchronization, shuttle train TEU/tonnage constraints, customs bonded ADT gate holds, and stack move optimization |
 | [**0073**](adr/0073-edi-webhook-replay-protection.md) | Replay Protection for Signed Inbound EDI Webhooks | `Accepted` | 2026-12-01 | Security / EDI / Webhooks / HMAC | Timestamp bound into the HMAC, 5-minute window and single-use signatures on POST /api/edi/inbound, shared across replicas through Redis |
 | [**0074**](adr/0074-sse-ticket-authentication-contract.md) | SSE Ticket Authentication Contract for the Event Stream | `Accepted` | 2026-12-01 | Security / Authentication / SSE / EventSource | Short-lived (60 s) audience-scoped tickets signed with a key derived from JWT_SECRET, query-parameter transport for cross-site EventSource, and log/trace redaction of the ticket |
-| **0075** | *(Reserved / Unassigned Slot)* | `Reserved` | 2026-12-03 | Governance / Indexing | Numbering slot intentionally left unassigned between ADR 0074 and ADR 0076 (90 accepted ADRs across 0001–0091) |
+| **0075** | *(Reserved / Unassigned Slot)* | `Reserved` | 2026-12-03 | Governance / Indexing | Numbering slot intentionally left unassigned between ADR 0074 and ADR 0076 (91 accepted ADRs across 0001–0092) |
 | [**0076**](adr/0076-central-tenant-isolation-guard.md) | Central Tenant Isolation Guard | `Accepted` | 2026-12-03 | Security / Multi-Tenancy / Authorization | Global preHandler refuses requests naming another company's shipment, booking, quote, invoice, document or claim; list endpoints scoped with `scopeByTenant` / `scopeToTenantShipments` and tracked by a shrinking inventory |
 | [**0077**](adr/0077-unified-engine-evaluation-persistence-and-live-entity-binding.md) | Unified Engine Evaluation Persistence & Live Entity Binding | `Accepted` | 2026-12-04 | Persistence / SQLite WAL / Outbox / Live UI | Hybrid `engine_evaluations` polymorphic SQLite WAL ledger, normalized domain lifecycle sync, `/api/engine-evaluations` history API, `sh_demo_01` deterministic seeder, and shared `<EngineContextBar />` across 3 waves |
 | [**0078**](adr/0078-autonomous-road-mobility-package-tachograph-cabotage-engine.md) | Autonomous Road Freight EU Mobility Package I Tachograph, Cabotage Cooling-Off & ERRU Compliance Engine | `Accepted` | 2026-12-04 | Road Freight / EC 561/2006 / Cabotage / ERRU / G2V2 | Multi-day tachograph hours (split 15+30 breaks, 10h extensions, 56h/90h caps, Art. 8(8) in-cab ban), Reg 1072/2009 3-in-7 & 4-day cooling-off lockouts, 8-week return, IMI, ERRU, and ADR 0077 audit persistence |
@@ -177,6 +177,7 @@ docs/
 | [**0089**](adr/0089-zero-trust-customer-portal-delivery-proof-and-ar-visibility.md) | Zero-Trust Customer Portal Delivery Proof, Customs/CBAM Badge & Live AR Visibility | `Accepted` | 2026-12-13 | Customer Portal / Zero-Trust / e-POD / Customs / AR | Zero-DDL strictly masked customer shipment dossier (`GET /api/portal/customer/shipments/:shipmentId/dossier`) exposing verified e-POD SHA-256 delivery proofs, Customs/CBAM clearance badges, and non-DRAFT AR invoices only (zero AP, costs, margins, or internal notes), ADR 0076 tenant isolation, SSE sync, and `CustomerPortalModule` `ShipmentDossier` panel |
 | [**0090**](adr/0090-cbam-definitive-quarterly-reconciliation-fifo-surrender.md) | EU CBAM Definitive Quarterly Reconciliation, 50 t De Minimis Guard, FIFO Certificate Surrender & NCA Settlement Cohesion | `Accepted` | 2026-12-13 | ESG / EU CBAM / FIFO Inventory / ISO 20022 / Verifier Seal | Zero-DDL Annex I & II quarterly line reconciliation, 50 t/year de minimis exemption guard (disabled for Hydrogen/Electricity), strict FIFO certificate lot allocation with `409 CBAM_CERTIFICATE_SHORTFALL` NCA purchase quote, Art. 8 Verifier SHA-256 non-repudiation surrender seal, `cbam.certificates_surrendered` outbox/SSE event, and `CbamModule` Definitive Settlement tab |
 | [**0091**](adr/0091-role-aware-door-to-door-shipment-file.md) | Role-Aware Door-to-Door Shipment File with Incoterm-Driven Phase Ownership | `Accepted` | 2026-12-17 | Operations / Shipment File / Incoterms 2020 / Milestones | New `shipment_files` root federating shipments, POs, bookings, AWBs and customs records via keyed `file_links`; per-file user role; 11 phase segments with Incoterm `arranges`/`pays`/`risk` and server-enforced `OWN`/`COUNTERPARTY` ownership; single `file_milestones` store (planned/estimated/actual + estimate history) with derived status; phased delivery; amended: phase 2 (trader role, provider scope, corrections history) |
+| [**0092**](adr/0092-file-legs-documents-consolidations.md) | File Legs, Transport Documents and Consolidations | `Accepted` | 2026-12-24 | Operations / Shipment File / Transport Legs / Consolidations | New file-scoped tables with real foreign keys (approach A); phase-2 editing rule via `canEditTransportItem`; delivery 1 built: ordered `file_legs` with mode-matched carriers, LEG milestones that roll up into segment milestones without driving status, derived `primary_mode`, one-time proposal from links with bulk save, legs panel and drawer; `route_segments` retired; documents, eBL via MLETR, consolidations with propagation, capacity and cost posting planned for deliveries 2–5 |
 
 
 
