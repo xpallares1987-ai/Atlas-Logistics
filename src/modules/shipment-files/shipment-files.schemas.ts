@@ -388,3 +388,15 @@ export const PatchDocumentBodySchema = z
     message: "at least one field is required",
   });
 export type PatchDocumentBody = z.infer<typeof PatchDocumentBodySchema>;
+
+/** Without a date the release is recorded now. */
+export const ReleaseDocumentBodySchema = z.object({
+  releasedAt: z.iso.datetime({ offset: true }).pipe(z.coerce.date()).optional(),
+});
+export type ReleaseDocumentBody = z.infer<typeof ReleaseDocumentBodySchema>;
+
+/** A blank or missing reason is VOID_REASON_REQUIRED in the service. */
+export const VoidDocumentBodySchema = z.object({
+  reason: z.string().max(500).default(""),
+});
+export type VoidDocumentBody = z.infer<typeof VoidDocumentBodySchema>;

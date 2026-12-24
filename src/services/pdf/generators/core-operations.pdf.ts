@@ -41,6 +41,20 @@ export interface HBLData {
   containers: HblContainerItem[];
   commodities: HblCommodityItem[];
   issueDate?: string;
+  // Transport documents of a shipment file (ADR 0092); printed only when set.
+  title?: string;
+  /** Replaces the number derived from `shipmentId`. */
+  blNumber?: string;
+  placeOfReceipt?: string;
+  placeOfDelivery?: string;
+  /** One line per leg. */
+  routing?: string[];
+  freightTerms?: string;
+  numberOfOriginals?: number;
+  placeOfIssue?: string;
+  releaseType?: string;
+  /** Printed as "Amendment N" when above 0. */
+  amendment?: number;
 }
 
 export interface InvoiceData {
@@ -113,14 +127,16 @@ export class CoreOperationsPdfGenerator {
         });
 
         // Header
-        doc.fontSize(20).text("HOUSE BILL OF LADING", { align: "center" });
+        doc
+          .fontSize(20)
+          .text(data.title || "HOUSE BILL OF LADING", { align: "center" });
         doc.moveDown();
 
         // Shipment Info Box
         doc.fontSize(10);
         doc.rect(50, doc.y, 500, 100).stroke();
         doc.text(
-          `B/L Number: HBL-${data.shipmentId.substring(0, 8).toUpperCase()}`,
+          `B/L Number: ${data.blNumber || `HBL-${data.shipmentId.substring(0, 8).toUpperCase()}`}`,
           60,
           doc.y + 10,
         );
@@ -161,6 +177,24 @@ export class CoreOperationsPdfGenerator {
         doc.text(`Port of Loading: ${data.portOfLoading}`, 60, doc.y + 15);
         doc.text(`Port of Discharge: ${data.portOfDischarge}`, 60, doc.y + 15);
         doc.moveDown(3);
+
+        const particulars = [
+          data.placeOfReceipt && `Place of Receipt: ${data.placeOfReceipt}`,
+          data.placeOfDelivery && `Place of Delivery: ${data.placeOfDelivery}`,
+          // Helvetica has no arrow glyph.
+          ...(data.routing ?? []).map((line) => line.replace("→", "->")),
+          data.freightTerms && `Freight Terms: ${data.freightTerms}`,
+          data.releaseType && `Release Type: ${data.releaseType}`,
+          data.numberOfOriginals &&
+            `Number of Originals: ${data.numberOfOriginals}`,
+          data.placeOfIssue && `Place of Issue: ${data.placeOfIssue}`,
+          data.amendment && `Amendment ${data.amendment}`,
+        ].filter((line): line is string => Boolean(line));
+        if (particulars.length > 0) {
+          doc.font("Helvetica").fontSize(10);
+          particulars.forEach((line) => doc.text(line, 50));
+          doc.moveDown();
+        }
 
         // Cargo details
         doc

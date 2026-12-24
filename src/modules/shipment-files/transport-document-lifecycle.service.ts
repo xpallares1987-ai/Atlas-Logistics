@@ -1,0 +1,438 @@
+/**
+ * @file transport-document-lifecycle.service.ts
+ * @description Lifecycle of the transport documents of a shipment file
+ * (ADR 0092): issue with a series number and a sealed PDF, amend, release and
+ * void. Issue and amend render before their transaction, so a render failure
+ * writes nothing and consumes no number.
+ * @module @atlas/modules/shipment-files/transport-document-lifecycle
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
+ * @see docs/superpowers/specs/2026-12-21-shipment-file-legs-documents-consolidations-design.md
+ */
+import { randomUUID } from "node:crypto";
+import { and, eq, TransactionRollbackError } from "drizzle-orm";
+import { db } from "../../db/index.js";
+import {
+  companies,
+  documents,
+  fileLinks,
+  transportDocuments,
+  users,
+  type TransportDocumentRow,
+} from "../../db/schema/index.js";
+import {
+  canIssueOnRole,
+  documentActions,
+  type DocumentActions,
+} from "../../scm/engines/transport-documents.engine.js";
+import { DocumentSignerService } from "../../services/documents/document-signer.service.js";
+import {
+  peekNextNumber,
+  takeNumber,
+} from "./document-number-series.service.js";
+import { isUniqueViolation, type DbTx } from "./file-backfill.service.js";
+import {
+  loadWritableFile,
+  publishFileEvent,
+  type FileRow,
+} from "./file-milestones.service.js";
+import {
+  FileDomainError,
+  type FileCaller,
+  type ReleaseDocumentBody,
+  type VoidDocumentBody,
+} from "./shipment-files.schemas.js";
+import { ensureAirwayBill } from "./transport-document-awb.js";
+import {
+  cacheDocumentPdf,
+  loadRenderParts,
+  renderDocumentPdf,
+  renderTypeFor,
+  TRANSPORT_PDF_ID_PREFIX,
+} from "./transport-document-pdf.js";
+import {
+  assertDocumentEditable,
+  documentSegment,
+  getDocumentView,
+  loadDocument,
+  recordDocumentMilestone,
+  validateDocument,
+  type TransportDocumentView,
+} from "./transport-documents.service.js";
+
+// ==== 1. SHARED STEPS ====
+
+/** Tries of an issue or amend that another write keeps overtaking. */
+const MAX_ATTEMPTS = 3;
+
+type Action = Exclude<keyof DocumentActions, "edit">;
+
+/**
+ * The file and document of a lifecycle action, when the caller may run it:
+ * editable segment, issuing role (issue and amend) and status.
+ */
+async function loadForAction(
+  tx: DbTx,
+  caller: FileCaller,
+  fileId: string,
+  docId: string,
+  action: Action,
+): Promise<{ file: FileRow; doc: TransportDocumentRow }> {
+  const file = await loadWritableFile(tx, caller, fileId);
+  const doc = await loadDocument(tx, file.id, docId);
+  assertDocumentEditable(file, await documentSegment(tx, file, doc));
+  const needsIssuer = action === "issue" || action === "amend";
+  if (needsIssuer && !canIssueOnRole(file.userRole)) {
+    throw new FileDomainError("DOCUMENT_ISSUE_NOT_ALLOWED", 403);
+  }
+  const allowed = documentActions({
+    status: doc.status,
+    issuedByAtlas: doc.issuedByAtlas,
+    canEdit: true,
+    canIssue: true,
+  });
+  if (!allowed[action]) {
+    throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
+  }
+  return { file, doc };
+}
+
+/** SQLite refused the write because another transaction holds the database. */
+function isBusy(err: unknown): boolean {
+  const e = err as { message?: string; cause?: { message?: string } };
+  return /SQLITE_BUSY|database is locked/i.test(
+    `${e?.message} ${e?.cause?.message ?? ""}`,
+  );
+}
+
+let commitQueue: Promise<unknown> = Promise.resolve();
+
+/**
+ * Runs one task at a time. The libsql driver is synchronous, so a second write
+ * transaction in this process would block the event loop for the whole busy
+ * timeout while the first one waits for it to resume.
+ */
+function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
+  const next = commitQueue.then(task, task);
+  commitQueue = next.catch(() => undefined);
+  return next;
+}
+
+/**
+ * Runs the writing transaction of an issue or amend. Null when it lost a race
+ * (the body says so, or the database was busy) and must start again.
+ */
+async function commit<T>(
+  body: (tx: DbTx) => Promise<T | null>,
+): Promise<T | null> {
+  try {
+    return await oneAtATime(() => db.transaction(body));
+  } catch (err: unknown) {
+    if (isBusy(err) || err instanceof TransactionRollbackError) return null;
+    // A registered document already carries the number the series gave.
+    if (isUniqueViolation(err)) {
+      throw new FileDomainError("DOCUMENT_NUMBER_TAKEN", 409);
+    }
+    throw err;
+  }
+}
+
+/** True when the document is still the one that was rendered. */
+const unchanged = (a: TransportDocumentRow, b: TransportDocumentRow) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/** Renders and seals one revision of a document. Writes nothing. */
+async function renderRevision(
+  caller: FileCaller,
+  file: FileRow,
+  doc: TransportDocumentRow,
+  version: { number: string; revision: number; issuedAt: Date },
+) {
+  const parts = await loadRenderParts(db, doc);
+  const { bytes, payload } = await renderDocumentPdf({
+    doc,
+    ...parts,
+    ...version,
+  });
+  const [company] = await db
+    .select({ name: companies.name })
+    .from(companies)
+    .where(eq(companies.id, file.companyId));
+  const [user] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.id, caller.userId));
+  return {
+    pdfId: `${TRANSPORT_PDF_ID_PREFIX}${randomUUID()}`,
+    bytes,
+    payload,
+    seal: DocumentSignerService.buildSeal(bytes, {
+      signedBy: caller.userId,
+      signerTitle: company?.name ?? file.companyId,
+    }),
+    uploadedBy: user?.id ?? null,
+    number: version.number,
+  };
+}
+
+/** Inserts the `documents` row of a rendered revision. */
+async function insertPdfRow(
+  tx: DbTx,
+  file: FileRow,
+  doc: TransportDocumentRow,
+  pdf: Awaited<ReturnType<typeof renderRevision>>,
+): Promise<void> {
+  const [primary] = await tx
+    .select({ shipmentId: fileLinks.shipmentId })
+    .from(fileLinks)
+    .where(
+      and(
+        eq(fileLinks.fileId, file.id),
+        eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
+      ),
+    );
+  await tx.insert(documents).values({
+    id: pdf.pdfId,
+    shipmentId: primary?.shipmentId ?? null,
+    name: pdf.number,
+    type: doc.documentType,
+    documentReference: pdf.number,
+    payloadData: {
+      ...pdf.payload,
+      renderType: renderTypeFor(doc.documentType),
+    },
+    url: `/api/files/${file.id}/documents/${doc.id}/pdf`,
+    fileSize: pdf.bytes.length,
+    uploadedBy: pdf.uploadedBy,
+    ...pdf.seal,
+  });
+}
+
+/** Payload of the document events. */
+const eventPayload = (doc: TransportDocumentRow, number = doc.number) => ({
+  documentId: doc.id,
+  documentType: doc.documentType,
+  number,
+});
+
+// ==== 2. ISSUE AND AMEND ====
+
+/**
+ * Issues a draft: takes the next number of its series and seals its PDF.
+ * @param opts.now - Issue time; its UTC year picks the series.
+ */
+export async function issueDocument(
+  caller: FileCaller,
+  fileId: string,
+  docId: string,
+  opts: { now?: Date } = {},
+): Promise<TransportDocumentView> {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const { file, doc } = await loadForAction(
+      db,
+      caller,
+      fileId,
+      docId,
+      "issue",
+    );
+    if (doc.level === "HOUSE" && !(doc.fromLegId && doc.toLegId)) {
+      throw new FileDomainError("DOCUMENT_RANGE_REQUIRED", 422);
+    }
+    await validateDocument(db, file, doc, "ISSUED");
+    const now = opts.now ?? new Date();
+    const year = now.getUTCFullYear();
+    const { number, seq } = await peekNextNumber(
+      db,
+      file.companyId,
+      doc.documentType,
+      year,
+    );
+    const pdf = await renderRevision(caller, file, doc, {
+      number,
+      revision: 0,
+      issuedAt: now,
+    });
+
+    const committed = await commit(async (tx) => {
+      const current = await loadForAction(tx, caller, fileId, docId, "issue");
+      if (!unchanged(current.doc, doc)) return null;
+      const taken = await takeNumber(
+        tx,
+        file.companyId,
+        doc.documentType,
+        year,
+        seq,
+      );
+      // Another issue took it, or the series prefix changed under the render.
+      if (taken !== number) {
+        if (taken !== null) throw new TransactionRollbackError();
+        return null;
+      }
+      await insertPdfRow(tx, file, doc, pdf);
+      await tx
+        .update(transportDocuments)
+        .set({
+          status: "ISSUED",
+          number,
+          issuedAt: now,
+          pdfDocumentId: pdf.pdfId,
+          updatedAt: new Date(),
+        })
+        .where(eq(transportDocuments.id, doc.id));
+      const issued = await loadDocument(tx, file.id, doc.id);
+      await recordDocumentMilestone(
+        tx,
+        caller,
+        file,
+        issued,
+        "DOCUMENT_ISSUED",
+        now,
+        "SYSTEM",
+      );
+      if (doc.documentType === "HAWB" || doc.documentType === "MAWB") {
+        await ensureAirwayBill(tx, caller, file, issued);
+      }
+      await publishFileEvent(
+        tx,
+        caller,
+        "file.document_issued",
+        file,
+        eventPayload(issued),
+      );
+      return pdf.pdfId;
+    });
+
+    if (committed) {
+      cacheDocumentPdf(committed, pdf.bytes);
+      return getDocumentView(db, file, caller, doc.id);
+    }
+  }
+  throw new FileDomainError("DOCUMENT_NUMBER_CONFLICT", 409);
+}
+
+/**
+ * Re-renders an Atlas-issued document from its current values as the next
+ * revision. The number is kept, and so is the previous PDF row.
+ */
+export async function amendDocument(
+  caller: FileCaller,
+  fileId: string,
+  docId: string,
+): Promise<TransportDocumentView> {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
+    const { file, doc } = await loadForAction(
+      db,
+      caller,
+      fileId,
+      docId,
+      "amend",
+    );
+    // ISSUED documents always have both (CHECK and the issue above).
+    if (!doc.number || !doc.issuedAt) {
+      throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
+    }
+    const revision = doc.revision + 1;
+    const pdf = await renderRevision(caller, file, doc, {
+      number: doc.number,
+      revision,
+      issuedAt: doc.issuedAt,
+    });
+
+    const committed = await commit(async (tx) => {
+      const current = await loadForAction(tx, caller, fileId, docId, "amend");
+      if (!unchanged(current.doc, doc)) return null;
+      await insertPdfRow(tx, file, doc, pdf);
+      await tx
+        .update(transportDocuments)
+        .set({ revision, pdfDocumentId: pdf.pdfId, updatedAt: new Date() })
+        .where(eq(transportDocuments.id, doc.id));
+      await publishFileEvent(tx, caller, "file.document_amended", file, {
+        ...eventPayload(doc),
+        revision,
+      });
+      return pdf.pdfId;
+    });
+
+    if (committed) {
+      cacheDocumentPdf(committed, pdf.bytes);
+      return getDocumentView(db, file, caller, doc.id);
+    }
+  }
+  throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
+}
+
+// ==== 3. RELEASE AND VOID ====
+
+/** Releases an issued document; without a date, as of now. */
+export async function releaseDocument(
+  caller: FileCaller,
+  fileId: string,
+  docId: string,
+  body: ReleaseDocumentBody,
+): Promise<TransportDocumentView> {
+  return db.transaction(async (tx) => {
+    const { file, doc } = await loadForAction(
+      tx,
+      caller,
+      fileId,
+      docId,
+      "release",
+    );
+    const releasedAt = body.releasedAt ?? new Date();
+    await tx
+      .update(transportDocuments)
+      .set({ status: "RELEASED", releasedAt, updatedAt: new Date() })
+      .where(eq(transportDocuments.id, doc.id));
+    await recordDocumentMilestone(
+      tx,
+      caller,
+      file,
+      doc,
+      "DOCUMENT_RELEASED",
+      releasedAt,
+      body.releasedAt ? "MANUAL" : "SYSTEM",
+    );
+    await publishFileEvent(
+      tx,
+      caller,
+      "file.document_released",
+      file,
+      eventPayload(doc),
+    );
+    return getDocumentView(tx, file, caller, doc.id);
+  });
+}
+
+/** Voids a document. Its number stays used and its milestones stay. */
+export async function voidDocument(
+  caller: FileCaller,
+  fileId: string,
+  docId: string,
+  body: VoidDocumentBody,
+): Promise<TransportDocumentView> {
+  return db.transaction(async (tx) => {
+    const { file, doc } = await loadForAction(
+      tx,
+      caller,
+      fileId,
+      docId,
+      "void",
+    );
+    const reason = body.reason.trim();
+    if (!reason) throw new FileDomainError("VOID_REASON_REQUIRED", 422);
+    const now = new Date();
+    await tx
+      .update(transportDocuments)
+      .set({
+        status: "VOID",
+        voidedAt: now,
+        voidReason: reason,
+        updatedAt: now,
+      })
+      .where(eq(transportDocuments.id, doc.id));
+    await publishFileEvent(tx, caller, "file.document_voided", file, {
+      ...eventPayload(doc),
+      reason,
+    });
+    return getDocumentView(tx, file, caller, doc.id);
+  });
+}
