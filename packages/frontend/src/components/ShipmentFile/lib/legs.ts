@@ -70,6 +70,27 @@ export function isGapAfter(legId: string, gaps: readonly LegGap[]): boolean {
   return gaps.some((gap) => gap.afterLegId === legId);
 }
 
+/**
+ * The file's full leg order after moving one leg a place up (-1) or down (1)
+ * inside its segment, as `PUT /legs/order` wants it; null when the move would
+ * leave the segment or the leg is unknown.
+ */
+export function moveLegOrder(
+  legs: readonly FileLeg[],
+  legId: string,
+  direction: -1 | 1,
+): string[] | null {
+  const ordered = [...legs].sort((a, b) => a.sequence - b.sequence);
+  const index = ordered.findIndex((l) => l.id === legId);
+  const other = ordered[index + direction];
+  if (index < 0 || !other) return null;
+  if (other.segmentCode !== ordered[index].segmentCode) return null;
+  const ids = ordered.map((l) => l.id);
+  ids[index] = other.id;
+  ids[index + direction] = legId;
+  return ids;
+}
+
 // ==== 3. ERROR COPY ====
 
 /** Server error codes the leg endpoints answer with their own copy. */

@@ -58,11 +58,21 @@ import {
 
 // ==== 1. TYPES ====
 
-/** A leg of the read model, with its segment, edit flag and LEG milestones. */
+/**
+ * A leg of the read model, with its segment, edit flag, LEG milestones and
+ * display labels of its addresses (server-computed, like `FileLink.label`, so
+ * callers without the operator address book still see names).
+ */
 export type LegView = FileLegRow & {
   segmentCode: TransportSegmentCode;
   canEdit: boolean;
   milestones: MilestoneView[];
+  /** `"<name>, <city>"`; null when unset or the address is gone. */
+  fromLabel: string | null;
+  toLabel: string | null;
+  /** Carrier name; null when unset or the address is gone. */
+  contractingCarrierLabel: string | null;
+  performingCarrierLabel: string | null;
 };
 
 /** Two consecutive legs whose end and next start differ. */
@@ -161,6 +171,21 @@ function canEditSegment(file: FileRow, segment: SegmentRow): boolean {
       lockedByConsolidation: false,
     })
   );
+}
+
+/**
+ * The transport segments of the file where the caller may add, move, edit and
+ * delete legs, in chain order. The UI shows its add and propose actions only
+ * when this is not empty.
+ */
+export function editableLegSegments(
+  file: FileRow,
+  segments: readonly SegmentRow[],
+): TransportSegmentCode[] {
+  return TRANSPORT_SEGMENT_CODES.filter((code) => {
+    const segment = segments.find((s) => s.segmentCode === code);
+    return segment !== undefined && canEditSegment(file, segment);
+  });
 }
 
 function assertSegmentEditable(file: FileRow, segment: SegmentRow): void {
@@ -368,6 +393,62 @@ async function deleteLegMilestones(
 
 // ==== 3. READ ====
 
+interface AddressLabelSource {
+  name: string;
+  city: string | null;
+}
+
+/** Display names of the given addresses, keyed by id. */
+async function loadAddressLabels(
+  tx: DbTx,
+  legs: readonly FileLegRow[],
+): Promise<Map<string, AddressLabelSource>> {
+  const ids = [
+    ...new Set(
+      legs.flatMap((l) =>
+        [
+          l.fromAddressId,
+          l.toAddressId,
+          l.contractingCarrierAddressId,
+          l.performingCarrierAddressId,
+        ].filter((id): id is string => id !== null),
+      ),
+    ),
+  ];
+  if (ids.length === 0) return new Map();
+  const rows = await tx
+    .select({
+      id: addresses.id,
+      companyName: addresses.companyName,
+      tradeName: addresses.tradeName,
+      city: addresses.city,
+    })
+    .from(addresses)
+    .where(inArray(addresses.id, ids));
+  return new Map(
+    rows.map((r) => [
+      r.id,
+      { name: r.tradeName?.trim() || r.companyName, city: r.city },
+    ]),
+  );
+}
+
+function placeLabel(
+  labels: Map<string, AddressLabelSource>,
+  id: string | null,
+): string | null {
+  const source = id ? labels.get(id) : undefined;
+  if (!source) return null;
+  return source.city ? `${source.name}, ${source.city}` : source.name;
+}
+
+function carrierLabel(
+  labels: Map<string, AddressLabelSource>,
+  id: string | null,
+): string | null {
+  return (id ? labels.get(id)?.name : undefined) ?? null;
+}
+
 /**
  * The file's legs in sequence order, with their LEG milestones and edit flags,
  * plus the gaps between consecutive legs whose ends are known and differ.
@@ -402,6 +483,7 @@ export async function listLegsForFile(
     .where(eq(fileMilestoneCorrections.fileId, file.id))
     .groupBy(fileMilestoneCorrections.milestoneId);
   const correctionCounts = new Map(countRows.map((r) => [r.milestoneId, r.n]));
+  const labels = await loadAddressLabels(tx, legs);
   const codeOrder = (code: string) =>
     (LEG_ALLOWED_CODES as readonly string[]).indexOf(code);
 
@@ -425,6 +507,16 @@ export async function listLegsForFile(
         segmentCode: leg.segmentCode,
         canEdit: segment ? canEditSegment(file, segment) : false,
         milestones,
+        fromLabel: placeLabel(labels, leg.fromAddressId),
+        toLabel: placeLabel(labels, leg.toAddressId),
+        contractingCarrierLabel: carrierLabel(
+          labels,
+          leg.contractingCarrierAddressId,
+        ),
+        performingCarrierLabel: carrierLabel(
+          labels,
+          leg.performingCarrierAddressId,
+        ),
       },
     ];
   });

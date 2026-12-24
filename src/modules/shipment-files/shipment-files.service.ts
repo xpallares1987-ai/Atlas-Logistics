@@ -42,6 +42,7 @@ import {
   type FileUserRole,
   type SegmentCode,
   type TraderParty,
+  type TransportSegmentCode,
 } from "../../scm/engines/shipment-file.vocabulary.js";
 import {
   assertLinkTargetsOwned,
@@ -68,6 +69,7 @@ import {
 } from "./file-milestones.service.js";
 import {
   countLegs,
+  editableLegSegments,
   listLegsForFile,
   type LegGap,
   type LegView,
@@ -114,6 +116,8 @@ export interface FileAggregate {
   legs: LegView[];
   /** Consecutive legs whose arrival and next departure addresses differ. */
   legGaps: LegGap[];
+  /** Transport segments where the caller may add and change legs. */
+  editableLegSegments: TransportSegmentCode[];
 }
 
 export type FileListItem = FileRow & { primaryShipmentId: string | null };
@@ -309,6 +313,7 @@ async function loadAggregate(
     milestones,
     legs,
     legGaps,
+    editableLegSegments: editableLegSegments(file, segments),
     links: await attachLinkLabels(
       tx,
       links,

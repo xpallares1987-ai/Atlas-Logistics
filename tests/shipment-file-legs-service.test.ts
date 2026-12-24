@@ -227,6 +227,34 @@ describe("file legs service", () => {
     expect(await primaryModeOf(agg.file.id)).toBe("SEA_FCL");
   });
 
+  it("labels the leg's places and carriers for display", async () => {
+    const agg = await make();
+    const leg = await addLeg(
+      caller,
+      agg.file.id,
+      mainSea({ fromAddressId: addr.pol, toAddressId: addr.pod }),
+    );
+    expect(leg.fromLabel).toBe("Test Port Of Loading, Test City");
+    expect(leg.toLabel).toBe("Test Port Of Discharge, Test City");
+    expect(leg.contractingCarrierLabel).toBe("Test Ocean Carrier");
+    expect(leg.performingCarrierLabel).toBeNull();
+  });
+
+  it("the aggregate names the transport segments the caller may add legs to", async () => {
+    const agg = await make();
+    expect(agg.editableLegSegments).toEqual([
+      "PRE_CARRIAGE",
+      "MAIN_CARRIAGE",
+      "ON_CARRIAGE",
+    ]);
+    const seller = await make({
+      role: "SELLER",
+      incotermRule: "FOB",
+      incotermNamedPlace: "Valencia",
+    });
+    expect(seller.editableLegSegments).not.toContain("MAIN_CARRIAGE");
+  });
+
   it("assigns sequences in segment order", async () => {
     const agg = await make();
     const on = await addLeg(caller, agg.file.id, road("ON_CARRIAGE"));

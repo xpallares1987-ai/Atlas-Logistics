@@ -290,6 +290,22 @@ export interface FileLeg extends AuditFields {
   canEdit: boolean;
   /** The leg's LEG-scope milestones. */
   milestones: FileMilestone[];
+  /** Server-computed `"<name>, <city>"` of the start; null when unset. */
+  fromLabel: string | null;
+  /** Server-computed `"<name>, <city>"` of the end; null when unset. */
+  toLabel: string | null;
+  /** Server-computed carrier names; null when unset. */
+  contractingCarrierLabel: string | null;
+  performingCarrierLabel: string | null;
+}
+
+/** One row of `GET /api/addresses`, as the leg pickers read it. */
+export interface AddressOption {
+  id: string;
+  companyName: string;
+  tradeName: string | null;
+  city: string | null;
+  addressType: string;
 }
 
 /** Two consecutive legs whose end and next start differ. */
@@ -338,6 +354,8 @@ export interface FileAggregate {
   legs: FileLeg[];
   /** Consecutive legs whose end and next start differ. */
   legGaps: LegGap[];
+  /** Transport segments where the caller may add and change legs. */
+  editableLegSegments: TransportSegmentCode[];
 }
 
 /**

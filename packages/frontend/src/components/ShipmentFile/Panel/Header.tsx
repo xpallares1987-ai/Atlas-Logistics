@@ -1,16 +1,20 @@
 /**
  * @file Header.tsx
- * @description Shipment file header: number, title, role / acting-for, Incoterm with named place, status pill and actions.
+ * @description Shipment file header: number, title, role / acting-for, Incoterm with named place, primary mode (marked as derived when the file has legs), status pill and actions.
  * @module @atlas/frontend/components/ShipmentFile/Panel/Header
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 
+import { Info } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { formatTraderContracts } from "../lib/index";
 import type { ShipmentFileRow } from "../types/index";
 
 export interface HeaderProps {
   file: ShipmentFileRow;
+  /** True when the file has legs, so the primary mode is derived from them. */
+  modeDerived?: boolean;
   onChangeRole: () => void;
   onCancel: () => void;
   cancelling: boolean;
@@ -18,6 +22,7 @@ export interface HeaderProps {
 
 export function Header({
   file,
+  modeDerived = false,
   onChangeRole,
   onCancel,
   cancelling,
@@ -71,6 +76,25 @@ export function Header({
                   {file.incotermNamedPlace
                     ? ` — ${file.incotermNamedPlace}`
                     : ""}
+                </>
+              )}
+            </dd>
+          </div>
+          <div className="flex gap-1.5">
+            <dt>{t("shipmentFile.primaryMode")}:</dt>
+            <dd
+              className="inline-flex items-center gap-1 font-semibold text-slate-200"
+              title={
+                modeDerived ? t("shipmentFile.legs.derivedFromLegs") : undefined
+              }
+            >
+              {t(`shipmentFile.modes.${file.primaryMode}`)}
+              {modeDerived && (
+                <>
+                  <Info aria-hidden="true" className="h-3 w-3 text-slate-400" />
+                  <span className="sr-only">
+                    ({t("shipmentFile.legs.derivedFromLegs")})
+                  </span>
                 </>
               )}
             </dd>

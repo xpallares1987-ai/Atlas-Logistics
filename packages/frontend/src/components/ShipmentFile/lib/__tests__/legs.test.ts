@@ -12,6 +12,7 @@ import {
   isGapAfter,
   legErrorKey,
   legVehicleLabel,
+  moveLegOrder,
 } from "../legs";
 import type { FileLeg, LegMode, TransportSegmentCode } from "../../types/index";
 
@@ -41,6 +42,10 @@ function leg(
     proposedFromLinkId: null,
     canEdit: true,
     milestones: [],
+    fromLabel: null,
+    toLabel: null,
+    contractingCarrierLabel: null,
+    performingCarrierLabel: null,
     createdAt: null,
     updatedAt: null,
     ...extra,
@@ -170,5 +175,37 @@ describe("legErrorKey", () => {
   it("falls back to the generic key", () => {
     expect(legErrorKey("boom")).toBe("shipmentFile.legs.errors.generic");
     expect(legErrorKey(undefined)).toBe("shipmentFile.legs.errors.generic");
+  });
+});
+
+// ==== 6. MOVE ====
+
+describe("moveLegOrder", () => {
+  const legs = [
+    leg("test_on", "ON_CARRIAGE", 4),
+    leg("test_m1", "MAIN_CARRIAGE", 2),
+    leg("test_pre", "PRE_CARRIAGE", 1),
+    leg("test_m2", "MAIN_CARRIAGE", 3),
+  ];
+
+  it("swaps a leg with its neighbour in the same segment", () => {
+    expect(moveLegOrder(legs, "test_m2", -1)).toEqual([
+      "test_pre",
+      "test_m2",
+      "test_m1",
+      "test_on",
+    ]);
+    expect(moveLegOrder(legs, "test_m1", 1)).toEqual([
+      "test_pre",
+      "test_m2",
+      "test_m1",
+      "test_on",
+    ]);
+  });
+
+  it("refuses to cross a segment boundary or an unknown leg", () => {
+    expect(moveLegOrder(legs, "test_m1", -1)).toBeNull();
+    expect(moveLegOrder(legs, "test_m2", 1)).toBeNull();
+    expect(moveLegOrder(legs, "test_missing", 1)).toBeNull();
   });
 });

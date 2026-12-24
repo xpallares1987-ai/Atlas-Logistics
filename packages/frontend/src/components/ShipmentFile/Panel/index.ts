@@ -17,3 +17,15 @@ export { ScopeControls } from "./ScopeControls";
 export type { ScopeControlsProps } from "./ScopeControls";
 export { Links } from "./Links";
 export type { LinksProps } from "./Links";
+export { Legs } from "./Legs";
+export type { LegsProps } from "./Legs";
+export { LegRow } from "./LegRow";
+export type { LegRowProps } from "./LegRow";
+export { LegDrafts } from "./LegDrafts";
+export type { LegDraftsProps } from "./LegDrafts";
+export { EditableRow, HistoryControls, ReadOnlyRow } from "./MilestoneRows";
+export type {
+  EditableRowProps,
+  HistoryControlsProps,
+  ReadOnlyRowProps,
+} from "./MilestoneRows";

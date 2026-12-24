@@ -1,8 +1,9 @@
 /**
  * @file ShipmentFileWorkspaceModule.tsx
- * @description Workspace for one role-aware door-to-door shipment file: header, phase strip, segment milestones, banners and modals.
+ * @description Workspace for one role-aware door-to-door shipment file: header, phase strip, segment milestones, transport legs, banners and modals.
  * @module @atlas/frontend/pages
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 
 import { useMemo, useState } from "react";
@@ -13,6 +14,7 @@ import {
   MissingPurchaseIncoterm,
   PrincipalUnset,
   Header,
+  Legs,
   Links,
   PhaseStrip,
   SegmentMilestones,
@@ -85,6 +87,7 @@ export default function ShipmentFileWorkspaceModule() {
       </Link>
       <Header
         file={file}
+        modeDerived={data.legs.length > 0}
         onChangeRole={() => setRoleOpen(true)}
         onCancel={() => void handleCancel()}
         cancelling={cancel.isPending}
@@ -114,6 +117,7 @@ export default function ShipmentFileWorkspaceModule() {
           onReport={setReporting}
         />
       )}
+      <Legs aggregate={data} onReport={setReporting} />
       <Links fileId={file.id} links={data.links} />
       {roleOpen && (
         <RoleChange file={file} onClose={() => setRoleOpen(false)} />

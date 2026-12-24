@@ -19,6 +19,7 @@ export {
   useAddLink,
   useRemoveLink,
   useLegProposal,
+  useAddressOptions,
   useAddLeg,
   usePatchLeg,
   useDeleteLeg,

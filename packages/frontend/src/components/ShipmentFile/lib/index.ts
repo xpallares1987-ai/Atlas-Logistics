@@ -63,4 +63,17 @@ export {
   isGapAfter,
   legErrorKey,
   legVehicleLabel,
+  moveLegOrder,
 } from "./legs";
+export {
+  bulkInputFromDraft,
+  draftFromLeg,
+  draftFromProposal,
+  draftIsIncomplete,
+  emptyLegDraft,
+  isVesselMode,
+  legInputFromDraft,
+  withLegMode,
+  type LegDraft,
+  type LegDraftLabels,
+} from "./legForm";

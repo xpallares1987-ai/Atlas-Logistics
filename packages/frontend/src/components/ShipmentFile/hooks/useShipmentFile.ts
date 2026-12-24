@@ -15,6 +15,7 @@ import {
 } from "../../../hooks/useApiQuery";
 import type {
   AddLinkInput,
+  AddressOption,
   AddMilestoneInput,
   BulkLegInput,
   FileAggregate,
@@ -88,6 +89,23 @@ export function useLegProposal(fileId: string, enabled: boolean) {
   return useApiQuery<LegProposal>(
     ["/api/files", fileId, "legs-proposal"],
     enabled ? `/files/${encodeURIComponent(fileId)}/legs/proposal` : "",
+    { retry: false },
+  );
+}
+
+/**
+ * Address-book rows for the leg pickers, filtered by type (a carrier type, or
+ * empty for any place) and by a search text. Key:
+ * `["/api/addresses", "leg-picker", type, search]`. The address book is
+ * operator data: other callers get a 403 the picker shows as an error.
+ */
+export function useAddressOptions(type: string, search: string) {
+  const params = new URLSearchParams({ limit: "50" });
+  if (type) params.set("type", type);
+  if (search.trim()) params.set("search", search.trim());
+  return useApiQuery<AddressOption[]>(
+    ["/api/addresses", "leg-picker", type, search.trim()],
+    `/addresses?${params.toString()}`,
     { retry: false },
   );
 }
