@@ -175,13 +175,16 @@ export function companySeriesCode(company: {
   );
 }
 
-/** Default prefix of a company's series; only HAWB carries the company code. */
+/**
+ * Default prefix of a company's series. HAWB and MAWB carry the company code:
+ * their numbers become air waybill numbers, which are unique across companies.
+ */
 export function defaultSeriesPrefix(
   type: TransportDocumentType,
   year: number,
   companyCode: string,
 ): string {
-  return type === "HAWB"
+  return type === "HAWB" || type === "MAWB"
     ? `${type}-${companyCode}-${year}-`
     : `${type}-${year}-`;
 }

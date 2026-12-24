@@ -207,9 +207,11 @@ describe("companySeriesCode", () => {
 });
 
 describe("defaultSeriesPrefix", () => {
-  it("adds the company code only for HAWB", () => {
+  it("adds the company code for HAWB and MAWB", () => {
     expect(defaultSeriesPrefix("HBL", 2026, "ACME")).toBe("HBL-2026-");
     expect(defaultSeriesPrefix("HAWB", 2026, "ACME")).toBe("HAWB-ACME-2026-");
+    // AWB numbers are global, so both air types carry the company code.
+    expect(defaultSeriesPrefix("MAWB", 2026, "ACME")).toBe("MAWB-ACME-2026-");
   });
 });
 

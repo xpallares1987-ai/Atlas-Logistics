@@ -139,6 +139,17 @@ async function commit<T>(
   }
 }
 
+/** True when another document of the file holds the number of this type. */
+function isFileNumberViolation(err: unknown): boolean {
+  const e = err as { message?: string; cause?: { message?: string } };
+  return (
+    isUniqueViolation(err) &&
+    `${e?.message} ${e?.cause?.message ?? ""}`.includes(
+      "transport_documents.file_id",
+    )
+  );
+}
+
 /** True when the document is still the one that was rendered. */
 const unchanged = (a: TransportDocumentRow, b: TransportDocumentRow) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -267,9 +278,10 @@ export async function previewIssueNumber(
 
 /**
  * Issues a draft: takes the next number of its series and seals its PDF.
- * A number another air waybill already holds (AWB numbers are global) is taken
- * on its own and skipped, so the series moves past it and keeps a gap; each
- * skip uses one of the attempts.
+ * A number another air waybill already holds (AWB numbers are global), or a
+ * registered document of the same file and type, is taken on its own and
+ * skipped, so the series moves past it and keeps a gap; each skip uses one of
+ * the attempts.
  * @param opts.now - Issue time; its UTC year picks the series.
  */
 export async function issueDocument(
@@ -328,7 +340,12 @@ export async function issueDocument(
           pdfDocumentId: pdf.pdfId,
           updatedAt: new Date(),
         })
-        .where(eq(transportDocuments.id, doc.id));
+        .where(eq(transportDocuments.id, doc.id))
+        .catch((err: unknown) => {
+          if (!isFileNumberViolation(err)) throw err;
+          numberHeld = true;
+          throw new TransactionRollbackError();
+        });
       const issued = await loadDocument(tx, file.id, doc.id);
       await recordDocumentMilestone(
         tx,

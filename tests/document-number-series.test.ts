@@ -31,13 +31,16 @@ import { db } from "../src/db/index.js";
 import { companies, documentNumberSeries } from "../src/db/schema/index.js";
 import type { TransportDocumentType } from "../src/scm/engines/shipment-file.vocabulary.js";
 import {
+  listSeries,
   patchSeries,
   peekNextNumber,
   takeNumber,
+  upsertSeries,
 } from "../src/modules/shipment-files/document-number-series.service.js";
 import {
   FileDomainError,
   PatchSeriesBodySchema,
+  PutSeriesBodySchema,
   type FileCaller,
 } from "../src/modules/shipment-files/shipment-files.schemas.js";
 
@@ -204,6 +207,118 @@ describe("Document number series", () => {
     }
   });
 
+  it("HAWB and MAWB defaults carry the company code", async () => {
+    const co = await makeCompany("zz9");
+    expect((await peek(co, "MAWB")).number).toBe("MAWB-ZZ9-2026-00001");
+    expect((await peek(co, "HAWB")).number).toBe("HAWB-ZZ9-2026-00001");
+  });
+
+  it("listSeries shows a company user only its own series", async () => {
+    const { co, series } = await startedSeries();
+    const other = await startedSeries();
+    const { items } = await listSeries(callerFor(co), {});
+    expect(items).toEqual([
+      {
+        id: series.id,
+        companyId: co,
+        documentType: "HBL",
+        year: 2026,
+        prefix: "HBL-2026-",
+        padding: 5,
+        nextNumber: 2,
+      },
+    ]);
+    await expect(
+      listSeries(callerFor(co), { companyId: other.co }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+    // A caller without a company sees nothing.
+    expect((await listSeries(callerFor(""), {})).items).toEqual([]);
+  });
+
+  it("listSeries lets a super admin see all or filter by company", async () => {
+    const a = await startedSeries();
+    const b = await startedSeries();
+    const admin = { ...callerFor(a.co), isSuperAdmin: true };
+    const all = (await listSeries(admin, {})).items.map((s) => s.id);
+    expect(all).toEqual(expect.arrayContaining([a.series.id, b.series.id]));
+    const filtered = await listSeries(admin, { companyId: b.co });
+    expect(filtered.items.map((s) => s.id)).toEqual([b.series.id]);
+  });
+
+  it("upsertSeries creates a series that the first issue then uses", async () => {
+    const co = await makeCompany();
+    const created = await upsertSeries(callerFor(co), {
+      documentType: "HBL",
+      year: 2026,
+      prefix: "NEW-",
+    });
+    expect(created).toMatchObject({
+      companyId: co,
+      prefix: "NEW-",
+      padding: 5,
+      nextNumber: 1,
+    });
+    expect(await take(co, "HBL", 1)).toBe("NEW-00001");
+
+    // On an existing series only the fields sent change; the counter stays.
+    const updated = await upsertSeries(callerFor(co), {
+      documentType: "HBL",
+      year: 2026,
+      padding: 2,
+    });
+    expect(updated).toMatchObject({
+      id: created.id,
+      prefix: "NEW-",
+      padding: 2,
+      nextNumber: 2,
+    });
+    expect(await seriesOf(co)).toHaveLength(1);
+  });
+
+  it("upsertSeries without a prefix starts with the default one", async () => {
+    const co = await makeCompany("up5");
+    const created = await upsertSeries(callerFor(co), {
+      documentType: "MAWB",
+      year: 2026,
+      padding: 8,
+    });
+    expect(created).toMatchObject({ prefix: "MAWB-UP5-2026-", padding: 8 });
+  });
+
+  it("upsertSeries refuses another or an unknown company as NOT_FOUND", async () => {
+    const { co, series } = await startedSeries();
+    const intruder = await makeCompany();
+    const body = { documentType: "HBL" as const, year: 2026, prefix: "X-" };
+    await expect(
+      upsertSeries(callerFor(intruder), { ...body, companyId: co }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+    await expect(
+      upsertSeries(
+        { ...callerFor(intruder), isSuperAdmin: true },
+        { ...body, companyId: `test_dns_missing_${suffix}` },
+      ),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+    expect((await seriesOf(co))[0]).toMatchObject({
+      id: series.id,
+      prefix: "HBL-2026-",
+    });
+  });
+
+  it("PutSeriesBodySchema needs a type, a year and a prefix or padding", () => {
+    const ok = { documentType: "HBL", year: 2026, prefix: "A-" };
+    expect(PutSeriesBodySchema.safeParse(ok).success).toBe(true);
+    for (const body of [
+      { year: 2026, prefix: "A-" },
+      { documentType: "HBL", prefix: "A-" },
+      { documentType: "HBL", year: 2026 },
+      { ...ok, documentType: "XXX" },
+      { ...ok, year: 1999 },
+      { ...ok, companyId: "" },
+    ]) {
+      expect(PutSeriesBodySchema.safeParse(body).success).toBe(false);
+    }
+  });
+
   // ==== 3. ROUTE ====
 
   const patchOverHttp = (co: string, id: string, role: string) =>
@@ -213,6 +328,58 @@ describe("Document number series", () => {
       headers: { "x-test-role": role, "x-test-company": co },
       payload: { prefix: "R-" },
     });
+
+  const call = (
+    method: "GET" | "PUT",
+    co: string,
+    role: string,
+    query = "",
+    payload?: Record<string, unknown>,
+  ) =>
+    app.inject({
+      method,
+      url: `/api/document-number-series${query}`,
+      headers: { "x-test-role": role, "x-test-company": co },
+      payload,
+    });
+
+  it("GET and PUT /api/document-number-series refuse a non-ADMIN with 403", async () => {
+    const co = await makeCompany();
+    const body = { documentType: "HBL", year: 2026, prefix: "R-" };
+    for (const res of [
+      await call("GET", co, "OPERATOR"),
+      await call("PUT", co, "OPERATOR", "", body),
+    ]) {
+      expect(res.statusCode).toBe(403);
+      expect(res.json().code).toBe("INSUFFICIENT_ROLE");
+    }
+    expect(await seriesOf(co)).toEqual([]);
+  });
+
+  it("PUT then GET /api/document-number-series lets an ADMIN create and list", async () => {
+    const co = await makeCompany();
+    const put = await call("PUT", co, "ADMIN", "", {
+      documentType: "CMR",
+      year: 2026,
+      prefix: "R-",
+    });
+    expect(put.statusCode).toBe(200);
+    const res = await call("GET", co, "ADMIN", `?companyId=${co}`);
+    expect(res.statusCode).toBe(200);
+    expect(res.json().items).toEqual([
+      {
+        id: put.json().id,
+        companyId: co,
+        documentType: "CMR",
+        year: 2026,
+        prefix: "R-",
+        padding: 5,
+        nextNumber: 1,
+      },
+    ]);
+    const invalid = await call("PUT", co, "ADMIN", "", { year: 2026 });
+    expect(invalid.statusCode).toBe(400);
+  });
 
   it("PATCH /api/document-number-series/:id refuses a non-ADMIN with 403", async () => {
     const { co, series } = await startedSeries();

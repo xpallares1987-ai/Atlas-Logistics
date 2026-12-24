@@ -14,5 +14,6 @@ export function triggerBlobDownload(blob: Blob, filename: string) {
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  window.URL.revokeObjectURL(url);
+  // Revoking in the same task can cancel the download in Firefox and Safari.
+  setTimeout(() => window.URL.revokeObjectURL(url), 0);
 }

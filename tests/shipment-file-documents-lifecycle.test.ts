@@ -305,6 +305,31 @@ describe("transport document lifecycle", () => {
     expect(series.nextNumber).toBe(2);
   });
 
+  it("skips a series number a registered document of the file holds", async () => {
+    const { companyId, draft, issue } = await setup();
+    await draft({ issuedByAtlas: false, number: hbl(1) });
+    const { id } = await draft();
+
+    expect((await issue(id)).number).toBe(hbl(2));
+
+    const [series] = await db
+      .select()
+      .from(documentNumberSeries)
+      .where(eq(documentNumberSeries.companyId, companyId));
+    expect(series.nextNumber).toBe(3);
+  });
+
+  it("gives up when registered documents hold every attempted number", async () => {
+    const { draft, issue } = await setup();
+    for (const n of [1, 2, 3]) {
+      await draft({ issuedByAtlas: false, number: hbl(n) });
+    }
+    const { id } = await draft();
+    await expectDomainError(issue(id), "DOCUMENT_NUMBER_CONFLICT", 409);
+    // The three held numbers are behind the series now.
+    expect((await issue(id)).number).toBe(hbl(4));
+  });
+
   it("renders again when the draft changes during the render", async () => {
     const { caller, fileId, draft, issue } = await setup();
     const { id } = await draft({ goodsDescription: "Before" });
@@ -409,7 +434,7 @@ describe("transport document lifecycle", () => {
     // renders again.
     const render = vi.spyOn(DocumentSignerService, "renderPdf");
     for (const reads of [1, 2]) {
-      const bytes = await readDocumentPdf(caller, fileId, id);
+      const { bytes } = await readDocumentPdf(caller, fileId, id);
       expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
       expect(fs.existsSync(target)).toBe(false);
       expect(render).toHaveBeenCalledTimes(reads);
@@ -427,10 +452,11 @@ describe("transport document lifecycle", () => {
     const doc = await issue(id);
     const target = DocumentSignerService.storagePath(doc.pdfDocumentId!);
     const stored = await readDocumentPdf(caller, fileId, id);
-    expect(stored.equals(fs.readFileSync(target))).toBe(true);
+    expect(stored.number).toBe(doc.number);
+    expect(stored.bytes.equals(fs.readFileSync(target))).toBe(true);
     fs.rmSync(target);
 
-    const bytes = await readDocumentPdf(caller, fileId, id);
+    const { bytes } = await readDocumentPdf(caller, fileId, id);
     expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
     expect(fs.existsSync(target)).toBe(false);
 

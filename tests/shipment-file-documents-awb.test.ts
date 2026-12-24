@@ -7,10 +7,11 @@
  * @module @atlas/tests/shipment-file-documents-awb
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { db } from "../src/db/index.js";
+import { DocumentSignerService } from "../src/services/documents/document-signer.service.js";
 import {
   addresses,
   airwayBills,
@@ -148,7 +149,7 @@ describe("air waybill ownership", () => {
   beforeAll(async () => {
     await db.insert(companies).values([
       { id: coA, name: "Test SFDAWB Co", groupCode: code },
-      { id: coB, name: "Test SFDAWB Co B" },
+      { id: coB, name: "Test SFDAWB Co B", groupCode: `${code}B` },
     ]);
     const base = {
       companyId: coA,
@@ -325,6 +326,32 @@ describe("air waybill ownership", () => {
       );
     expect(pdfs.map((r) => r.id)).toEqual([issued.pdfDocumentId]);
     expect(await awbById(heldId)).toEqual(before);
+  });
+
+  it("two companies issue their first MAWB without colliding", async () => {
+    const issueMawb = async (as: FileCaller) => {
+      const { fileId } = await makeAirFile(as);
+      const draft = await createDocument(as, fileId, {
+        level: "MASTER",
+        documentType: "MAWB",
+        issuedByAtlas: true,
+      });
+      return issueDocument(as, fileId, draft.id, {
+        now: new Date("2031-05-01T00:00:00.000Z"),
+      });
+    };
+    expect((await issueMawb(caller)).number).toBe(`MAWB-${code}-2031-00001`);
+
+    const render = vi.spyOn(DocumentSignerService, "renderPdf");
+    try {
+      expect((await issueMawb(callerB)).number).toBe(
+        `MAWB-${code}B-2031-00001`,
+      );
+      // One render: no attempt was lost to a number company A holds.
+      expect(render).toHaveBeenCalledTimes(1);
+    } finally {
+      render.mockRestore();
+    }
   });
 
   it("linking an air waybill of another document is AWB_NUMBER_TAKEN", async () => {

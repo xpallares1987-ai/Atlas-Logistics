@@ -9,7 +9,6 @@
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 import type { FastifyPluginAsync } from "fastify";
-import { db } from "../../db/index.js";
 import { safeFilenameStem } from "../../lib/content-disposition.js";
 import { authMiddleware } from "../../middleware/auth.js";
 import {
@@ -40,7 +39,6 @@ import {
 import { readDocumentPdf } from "./transport-document-pdf.js";
 import {
   createDocument,
-  loadDocument,
   patchDocument,
 } from "./transport-documents.service.js";
 
@@ -223,10 +221,9 @@ export const transportDocumentsRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       const { id, docId } = request.params as DocParams;
       return respond(request, reply, 200, async (caller) => {
-        const bytes = await readDocumentPdf(caller, id, docId);
-        // Authorized by the read above. The number can carry any character
-        // (series prefix), so it is sanitized before it reaches the header.
-        const { number } = await loadDocument(db, id, docId);
+        const { bytes, number } = await readDocumentPdf(caller, id, docId);
+        // The number can carry any character (series prefix), so it is
+        // sanitized before it reaches the header.
         reply.header("Content-Type", "application/pdf");
         reply.header(
           "Content-Disposition",

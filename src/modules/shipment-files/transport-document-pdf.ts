@@ -402,8 +402,8 @@ export async function loadRenderParts(
 }
 
 /**
- * The current PDF of a document: the stored file, or else a re-render of the
- * stored payload. A re-rendered copy is unsealed: its hash differs from the
+ * The current PDF of a document and its number: the stored file, or else a
+ * re-render of the stored payload. A re-rendered copy is unsealed: its hash differs from the
  * sealed `sha256_hash`, so it is never written to the storage path, which only
  * holds sealed bytes. NOT_FOUND for a document without a PDF.
  */
@@ -411,12 +411,14 @@ export async function readDocumentPdf(
   caller: FileCaller,
   fileId: string,
   docId: string,
-): Promise<Buffer> {
+): Promise<{ bytes: Buffer; number: string | null }> {
   const file = await loadFileForCaller(db, caller, fileId);
-  const { pdfDocumentId } = await loadDocument(db, file.id, docId);
+  const { pdfDocumentId, number } = await loadDocument(db, file.id, docId);
   if (!pdfDocumentId) throw new FileDomainError("NOT_FOUND", 404);
   const target = DocumentSignerService.storagePath(pdfDocumentId);
-  if (fs.existsSync(target)) return fs.readFileSync(target);
+  if (fs.existsSync(target)) {
+    return { bytes: fs.readFileSync(target), number };
+  }
 
   const [row] = await db
     .select({ payloadData: documents.payloadData })
@@ -426,5 +428,5 @@ export async function readDocumentPdf(
   const payload = row.payloadData as Record<string, unknown> & {
     renderType: TransportRenderType;
   };
-  return render(payload.renderType, payload);
+  return { bytes: await render(payload.renderType, payload), number };
 }

@@ -321,15 +321,35 @@ export type BulkLegsBody = z.infer<typeof BulkLegsBodySchema>;
 // ==== 6. NUMBER SERIES BODIES ====
 
 /** What an ADMIN may change on a document number series (ADR 0092). */
+const seriesSettings = {
+  prefix: z.string().trim().min(1).max(20).optional(),
+  padding: z.number().int().min(1).max(10).optional(),
+};
+const hasSeriesSetting = (body: { prefix?: string; padding?: number }) =>
+  body.prefix !== undefined || body.padding !== undefined;
+const SERIES_SETTING_REQUIRED = { message: "prefix or padding is required" };
+
 export const PatchSeriesBodySchema = z
-  .object({
-    prefix: z.string().trim().min(1).max(20).optional(),
-    padding: z.number().int().min(1).max(10).optional(),
-  })
-  .refine((body) => body.prefix !== undefined || body.padding !== undefined, {
-    message: "prefix or padding is required",
-  });
+  .object(seriesSettings)
+  .refine(hasSeriesSetting, SERIES_SETTING_REQUIRED);
 export type PatchSeriesBody = z.infer<typeof PatchSeriesBodySchema>;
+
+/** Creates or changes the series of a company, type and year. */
+export const PutSeriesBodySchema = z
+  .object({
+    /** The caller's own company when absent. */
+    companyId: z.string().min(1).optional(),
+    documentType: z.enum(TRANSPORT_DOCUMENT_TYPES),
+    year: z.number().int().min(2000).max(2100),
+    ...seriesSettings,
+  })
+  .refine(hasSeriesSetting, SERIES_SETTING_REQUIRED);
+export type PutSeriesBody = z.infer<typeof PutSeriesBodySchema>;
+
+export const ListSeriesQuerySchema = z.object({
+  companyId: z.string().min(1).optional(),
+});
+export type ListSeriesQuery = z.infer<typeof ListSeriesQuerySchema>;
 
 // ==== 7. TRANSPORT DOCUMENT BODIES ====
 

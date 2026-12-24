@@ -2,8 +2,9 @@
  * @file document-number-series.service.ts
  * @description Numbering of the documents Atlas issues, one series per company,
  * document type and year: peek at the next number, take it inside the issuing
- * transaction, and change the prefix or padding of a series. A series row is
- * created with the defaults the first time a number is taken.
+ * transaction, list the series, and create or change the prefix or padding of
+ * one. A series row is created with the defaults the first time a number is
+ * taken.
  * @module @atlas/modules/shipment-files/document-number-series
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
@@ -29,7 +30,9 @@ import type { DbTx } from "./file-backfill.service.js";
 import {
   FileDomainError,
   type FileCaller,
+  type ListSeriesQuery,
   type PatchSeriesBody,
+  type PutSeriesBody,
 } from "./shipment-files.schemas.js";
 
 // ==== 1. DEFAULTS ====
@@ -149,12 +152,9 @@ export async function takeNumber(
 // ==== 3. SERIES SETTINGS ====
 
 /** Refuses a series of another company as NOT_FOUND, like a foreign file. */
-function assertSeriesAccess(
-  series: DocumentSeriesRow,
-  caller: FileCaller,
-): void {
+function assertSeriesAccess(companyId: string, caller: FileCaller): void {
   try {
-    assertTenantAccess(series.companyId, {
+    assertTenantAccess(companyId, {
       organizationId: caller.companyId,
       userId: caller.userId,
       role: caller.role,
@@ -179,7 +179,7 @@ export async function patchSeries(
     .from(documentNumberSeries)
     .where(eq(documentNumberSeries.id, id));
   if (!series) throw new FileDomainError("NOT_FOUND", 404);
-  assertSeriesAccess(series, caller);
+  assertSeriesAccess(series.companyId, caller);
   const [updated] = await db
     .update(documentNumberSeries)
     .set({
@@ -190,4 +190,97 @@ export async function patchSeries(
     .where(eq(documentNumberSeries.id, series.id))
     .returning();
   return updated;
+}
+
+/** A series as the settings routes expose it. */
+export type SeriesView = Pick<
+  DocumentSeriesRow,
+  | "id"
+  | "companyId"
+  | "documentType"
+  | "year"
+  | "prefix"
+  | "padding"
+  | "nextNumber"
+>;
+
+const SERIES_COLUMNS = {
+  id: documentNumberSeries.id,
+  companyId: documentNumberSeries.companyId,
+  documentType: documentNumberSeries.documentType,
+  year: documentNumberSeries.year,
+  prefix: documentNumberSeries.prefix,
+  padding: documentNumberSeries.padding,
+  nextNumber: documentNumberSeries.nextNumber,
+};
+
+/**
+ * The series of the caller's company; a super admin sees every company's, or
+ * one company's with `companyId`.
+ */
+export async function listSeries(
+  caller: FileCaller,
+  query: ListSeriesQuery,
+): Promise<{ items: SeriesView[] }> {
+  if (query.companyId) assertSeriesAccess(query.companyId, caller);
+  // An explicit filter, so a caller without a company matches no row.
+  const companyId =
+    query.companyId ?? (caller.isSuperAdmin ? undefined : caller.companyId);
+  const scope =
+    companyId === undefined
+      ? undefined
+      : eq(documentNumberSeries.companyId, companyId);
+  const items = await db
+    .select(SERIES_COLUMNS)
+    .from(documentNumberSeries)
+    .where(scope)
+    .orderBy(
+      documentNumberSeries.companyId,
+      documentNumberSeries.year,
+      documentNumberSeries.documentType,
+    );
+  return { items };
+}
+
+/**
+ * Creates the series of a company, type and year, or changes the prefix or
+ * padding of the existing one. The counter is never set here. A series whose
+ * first issue collides is not persisted, so this is how it gets another prefix.
+ */
+export async function upsertSeries(
+  caller: FileCaller,
+  body: PutSeriesBody,
+): Promise<SeriesView> {
+  const companyId = body.companyId ?? caller.companyId;
+  assertSeriesAccess(companyId, caller);
+  const { documentType, year, prefix, padding } = body;
+  return db.transaction(async (tx) => {
+    const [company] = await tx
+      .select({ id: companies.id })
+      .from(companies)
+      .where(eq(companies.id, companyId));
+    if (!company) throw new FileDomainError("NOT_FOUND", 404);
+    const [series] = await tx
+      .insert(documentNumberSeries)
+      .values({
+        id: `dns_${randomUUID()}`,
+        companyId,
+        documentType,
+        year,
+        prefix:
+          prefix ?? (await defaultPrefixFor(tx, companyId, documentType, year)),
+        nextNumber: FIRST_NUMBER,
+        padding: padding ?? DEFAULT_PADDING,
+      })
+      .onConflictDoUpdate({
+        target: [
+          documentNumberSeries.companyId,
+          documentNumberSeries.documentType,
+          documentNumberSeries.year,
+        ],
+        set: { prefix, padding, updatedAt: new Date() },
+      })
+      .returning(SERIES_COLUMNS);
+    return series;
+  });
 }
