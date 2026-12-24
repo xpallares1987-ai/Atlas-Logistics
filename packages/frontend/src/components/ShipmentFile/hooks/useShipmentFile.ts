@@ -3,6 +3,7 @@
  * @description TanStack Query hooks for one shipment file aggregate and its mutations. Paths omit `/api`, which `resolveApiUrl` prepends.
  * @module @atlas/frontend/components/ShipmentFile/hooks/useShipmentFile
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 
 import { useMutation } from "@tanstack/react-query";
@@ -15,12 +16,17 @@ import {
 import type {
   AddLinkInput,
   AddMilestoneInput,
+  BulkLegInput,
   FileAggregate,
+  FileLeg,
+  LegInput,
+  LegProposal,
   LinkCandidate,
   LinkCandidateType,
   MilestoneHistory,
   MilestoneMutationResult,
   PatchFileInput,
+  PatchLegInput,
   PatchMilestoneInput,
   PatchSegmentInput,
 } from "../types/index";
@@ -69,6 +75,19 @@ export function useLinkCandidates(
     `/files/${encodeURIComponent(fileId)}/link-candidates?${params.toString()}`,
     // The API error carries no status: never retry, so a 4xx (e.g. the AWB
     // 403) shows immediately instead of after the default retries.
+    { retry: false },
+  );
+}
+
+/**
+ * One-time leg proposal built from the file's links. Key:
+ * `["/api/files", fileId, "legs-proposal"]`; fetched only while `enabled`.
+ * Not retried: a 409 `LEGS_ALREADY_EXIST` must show at once.
+ */
+export function useLegProposal(fileId: string, enabled: boolean) {
+  return useApiQuery<LegProposal>(
+    ["/api/files", fileId, "legs-proposal"],
+    enabled ? `/files/${encodeURIComponent(fileId)}/legs/proposal` : "",
     { retry: false },
   );
 }
@@ -160,6 +179,70 @@ export function useRemoveLink(id: string) {
       apiFetch<unknown>(
         `/files/${encodeURIComponent(id)}/links/${encodeURIComponent(linkId)}`,
         { method: "DELETE" },
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+// ==== 3. LEG MUTATIONS ====
+
+/** `POST /files/:id/legs`; the server assigns the sequence. */
+export function useAddLeg(id: string) {
+  const invalidate = useInvalidateFile(id);
+  return useApiMutation<FileLeg, LegInput>(
+    `/files/${encodeURIComponent(id)}/legs`,
+    "POST",
+    { onSuccess: invalidate },
+  );
+}
+
+/** `PATCH /files/:id/legs/:legId`; the leg id travels in the variables, not the body. */
+export function usePatchLeg(id: string) {
+  const invalidate = useInvalidateFile(id);
+  return useMutation<FileLeg, Error, PatchLegInput>({
+    mutationFn: ({ legId, ...body }) =>
+      apiFetch<FileLeg>(
+        `/files/${encodeURIComponent(id)}/legs/${encodeURIComponent(legId)}`,
+        { method: "PATCH", body: JSON.stringify(body) },
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+/** `DELETE /files/:id/legs/:legId`; the leg id is the variable. */
+export function useDeleteLeg(id: string) {
+  const invalidate = useInvalidateFile(id);
+  return useMutation<{ deleted: true }, Error, string>({
+    mutationFn: (legId) =>
+      apiFetch<{ deleted: true }>(
+        `/files/${encodeURIComponent(id)}/legs/${encodeURIComponent(legId)}`,
+        { method: "DELETE" },
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+/** `PUT /files/:id/legs/order`; the variable is the full new order of leg ids. */
+export function useReorderLegs(id: string) {
+  const invalidate = useInvalidateFile(id);
+  return useMutation<{ legs: FileLeg[] }, Error, string[]>({
+    mutationFn: (legIds) =>
+      apiFetch<{ legs: FileLeg[] }>(
+        `/files/${encodeURIComponent(id)}/legs/order`,
+        { method: "PUT", body: JSON.stringify({ legIds }) },
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+/** `POST /files/:id/legs/bulk`: saves an edited proposal all-or-nothing. */
+export function useBulkAddLegs(id: string) {
+  const invalidate = useInvalidateFile(id);
+  return useMutation<{ legs: FileLeg[] }, Error, BulkLegInput[]>({
+    mutationFn: (legs) =>
+      apiFetch<{ legs: FileLeg[] }>(
+        `/files/${encodeURIComponent(id)}/legs/bulk`,
+        { method: "POST", body: JSON.stringify({ legs }) },
       ),
     onSuccess: invalidate,
   });

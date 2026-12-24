@@ -163,6 +163,64 @@ export default {
           "Die Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
       },
     },
+    legs: {
+      title: "Transportabschnitte",
+      empty:
+        "Noch keine Abschnitte. Schlagen Sie sie aus den verknüpften Datensätzen vor oder fügen Sie sie einzeln hinzu.",
+      propose: "Aus Verknüpfungen vorschlagen",
+      add: "Abschnitt hinzufügen",
+      edit: "Abschnitt bearbeiten",
+      delete: "Abschnitt löschen",
+      confirmDelete: "Diesen Abschnitt löschen?",
+      save: "Speichern",
+      cancel: "Abbrechen",
+      moveUp: "Nach oben",
+      moveDown: "Nach unten",
+      gapWarning:
+        "Die Kette bricht hier: Dieser Abschnitt endet nicht dort, wo der nächste beginnt.",
+      incomplete:
+        "Unvollständig: Einige Orte oder der Frachtführer konnten nicht ermittelt werden.",
+      derivedFromLegs: "Aus den Abschnitten abgeleitet",
+      mode: {
+        SEA: "See",
+        AIR: "Luft",
+        ROAD: "Straße",
+        RAIL: "Schiene",
+        BARGE: "Binnenschiff",
+      },
+      field: {
+        segment: "Segment",
+        mode: "Verkehrsträger",
+        from: "Von",
+        to: "Nach",
+        contractingCarrier: "Vertraglicher Frachtführer",
+        performingCarrier: "Ausführender Frachtführer",
+        transportMeansName: "Schiffs- oder Zugname",
+        transportRef: "Reise, Flug, Kennzeichen oder Zugnr.",
+        imoNumber: "IMO-Nummer",
+        loadType: "Ladungsart",
+        vehicle: "Fahrzeug",
+      },
+      errors: {
+        LEGS_ALREADY_EXIST:
+          "Diese Akte hat bereits Abschnitte; der Vorschlag ist nur einmal verfügbar.",
+        LEG_SEGMENT_INVALID:
+          "Abschnitte sind nur im Vorlauf, Hauptlauf oder Nachlauf möglich.",
+        LEG_CARRIER_TYPE_MISMATCH:
+          "Der Frachtführer passt nicht zum Verkehrsträger des Abschnitts.",
+        LEG_ORDER_INVALID:
+          "Die neue Reihenfolge muss jeden Abschnitt der Akte genau einmal enthalten.",
+        PRIMARY_MODE_DERIVED:
+          "Der Verkehrsträger wird aus den Abschnitten abgeleitet und kann nicht manuell gesetzt werden.",
+        LEG_FIELD_NOT_FOR_MODE:
+          "Dieses Feld gilt nicht für den Verkehrsträger des Abschnitts.",
+        FILE_SEGMENT_NOT_OWNED:
+          "Sie organisieren dieses Segment nicht und können seine Abschnitte daher nicht ändern.",
+        NOT_FOUND: "Dieser Abschnitt existiert nicht mehr.",
+        generic:
+          "Die Aktion konnte nicht abgeschlossen werden. Bitte versuchen Sie es erneut.",
+      },
+    },
     history: {
       title: "Korrekturverlauf: {{code}}",
       close: "Schließen",

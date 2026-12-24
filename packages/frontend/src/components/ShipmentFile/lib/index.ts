@@ -56,3 +56,11 @@ export {
   type LinkGroup,
 } from "./links";
 export { useDebouncedValue } from "./useDebouncedValue";
+export {
+  LEG_ERROR_CODES,
+  carrierTypeForLegMode,
+  groupLegsBySegment,
+  isGapAfter,
+  legErrorKey,
+  legVehicleLabel,
+} from "./legs";

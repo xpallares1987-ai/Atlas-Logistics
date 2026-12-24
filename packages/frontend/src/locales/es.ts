@@ -199,6 +199,62 @@ export default {
         generic: "No se pudo completar la acción. Inténtalo de nuevo.",
       },
     },
+    legs: {
+      title: "Tramos de transporte",
+      empty:
+        "Aún no hay tramos. Propónlos a partir de los registros vinculados o añádelos uno a uno.",
+      propose: "Proponer desde vínculos",
+      add: "Añadir tramo",
+      edit: "Editar tramo",
+      delete: "Eliminar tramo",
+      confirmDelete: "¿Eliminar este tramo?",
+      save: "Guardar",
+      cancel: "Cancelar",
+      moveUp: "Subir",
+      moveDown: "Bajar",
+      gapWarning:
+        "La cadena se rompe aquí: este tramo no termina donde empieza el siguiente.",
+      incomplete:
+        "Incompleto: no se han podido resolver algunos lugares o el transportista.",
+      derivedFromLegs: "Derivado de los tramos",
+      mode: {
+        SEA: "Marítimo",
+        AIR: "Aéreo",
+        ROAD: "Carretera",
+        RAIL: "Ferrocarril",
+        BARGE: "Fluvial",
+      },
+      field: {
+        segment: "Segmento",
+        mode: "Modo",
+        from: "Origen",
+        to: "Destino",
+        contractingCarrier: "Transportista contractual",
+        performingCarrier: "Transportista efectivo",
+        transportMeansName: "Nombre del buque o tren",
+        transportRef: "Viaje, vuelo, matrícula o n.º de tren",
+        imoNumber: "Número IMO",
+        loadType: "Tipo de carga",
+        vehicle: "Vehículo",
+      },
+      errors: {
+        LEGS_ALREADY_EXIST:
+          "Este expediente ya tiene tramos; la propuesta solo está disponible una vez.",
+        LEG_SEGMENT_INVALID:
+          "Los tramos solo pueden ir en el pre-transporte, el transporte principal o el post-transporte.",
+        LEG_CARRIER_TYPE_MISMATCH:
+          "El transportista no corresponde al modo del tramo.",
+        LEG_ORDER_INVALID:
+          "El nuevo orden debe incluir cada tramo del expediente exactamente una vez.",
+        PRIMARY_MODE_DERIVED:
+          "El modo se deriva de los tramos y no se puede fijar a mano.",
+        LEG_FIELD_NOT_FOR_MODE: "Este campo no se aplica al modo del tramo.",
+        FILE_SEGMENT_NOT_OWNED:
+          "No organizas este segmento, así que no puedes cambiar sus tramos.",
+        NOT_FOUND: "Este tramo ya no existe.",
+        generic: "No se ha podido completar la acción. Inténtalo de nuevo.",
+      },
+    },
     history: {
       title: "Historial de correcciones: {{code}}",
       close: "Cerrar",

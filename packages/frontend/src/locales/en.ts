@@ -193,6 +193,61 @@ export default {
         generic: "Could not complete the action. Please try again.",
       },
     },
+    legs: {
+      title: "Transport legs",
+      empty:
+        "No legs yet. Propose them from the linked records or add them one by one.",
+      propose: "Propose from links",
+      add: "Add leg",
+      edit: "Edit leg",
+      delete: "Delete leg",
+      confirmDelete: "Delete this leg?",
+      save: "Save",
+      cancel: "Cancel",
+      moveUp: "Move up",
+      moveDown: "Move down",
+      gapWarning:
+        "The chain breaks here: this leg ends where the next one does not start.",
+      incomplete:
+        "Incomplete: some places or the carrier could not be resolved.",
+      derivedFromLegs: "Derived from the legs",
+      mode: {
+        SEA: "Sea",
+        AIR: "Air",
+        ROAD: "Road",
+        RAIL: "Rail",
+        BARGE: "Barge",
+      },
+      field: {
+        segment: "Segment",
+        mode: "Mode",
+        from: "From",
+        to: "To",
+        contractingCarrier: "Contracting carrier",
+        performingCarrier: "Performing carrier",
+        transportMeansName: "Vessel or train name",
+        transportRef: "Voyage, flight, plate or train no.",
+        imoNumber: "IMO number",
+        loadType: "Load type",
+        vehicle: "Vehicle",
+      },
+      errors: {
+        LEGS_ALREADY_EXIST:
+          "This file already has legs; the proposal is only available once.",
+        LEG_SEGMENT_INVALID:
+          "Legs can only go in pre-carriage, main carriage or on-carriage.",
+        LEG_CARRIER_TYPE_MISMATCH: "The carrier does not match the leg's mode.",
+        LEG_ORDER_INVALID:
+          "The new order must list every leg of the file exactly once.",
+        PRIMARY_MODE_DERIVED:
+          "The mode is derived from the legs and cannot be set by hand.",
+        LEG_FIELD_NOT_FOR_MODE: "This field does not apply to the leg's mode.",
+        FILE_SEGMENT_NOT_OWNED:
+          "You do not arrange this segment, so you cannot change its legs.",
+        NOT_FOUND: "This leg no longer exists.",
+        generic: "Could not complete the action. Please try again.",
+      },
+    },
     history: {
       title: "Corrections history: {{code}}",
       close: "Close",

@@ -517,6 +517,7 @@
     - `title`, `propose`, `add`, `edit`, `delete`, `moveUp`, `moveDown`, `gapWarning`, `incomplete`, `derivedFromLegs`;
     - `mode.<MODE>`, `field.<name>`;
     - `error.<CODE>` for the 6 new codes.
+  - Erratum: the copy block is `errors.<CODE>` (every existing `shipmentFile.*` block uses `errors`), with `FILE_SEGMENT_NOT_OWNED`, `NOT_FOUND` and `generic` beside the 6 new codes, read through `legErrorKey(code)` (the `linkErrorKey` pattern). `empty`, `confirmDelete`, `save`, `cancel` and `field.vehicle` were added for Task 9. The types also export `TransportSegmentCode`, `LegCarrierType`, `LegProposal`, `LegInput`, `PatchLegInput` and `BulkLegInput`.
 
 - [ ] **Step 1: Write the failing helper tests.** Cover:
   - `legVehicleLabel` for SEA with both name and ref (`"MSC ANNA / 245W"`), AIR (`"IB6251"`), and empty (`"—"`);
