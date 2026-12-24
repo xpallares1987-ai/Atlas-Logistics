@@ -15,7 +15,6 @@ import {
   type LinkTargetType,
 } from "./file-link-ownership.js";
 import {
-  FileDomainError,
   type FileCaller,
   type LinkCandidatesQuery,
 } from "./shipment-files.schemas.js";
@@ -48,7 +47,7 @@ export function escapeLike(text: string): string {
  * Lists up to `limit` (max 50) records of one type the file's company owns,
  * newest first, optionally filtered by a case-insensitive "contains" on the
  * display number.
- * @throws FileDomainError NOT_FOUND (foreign file), LINK_TYPE_OPERATOR_ONLY (AWB, tenant caller).
+ * @throws FileDomainError NOT_FOUND (foreign file).
  */
 export async function listLinkCandidates(
   fileId: string,
@@ -59,7 +58,6 @@ export async function listLinkCandidates(
   const type: LinkTargetType =
     query.type === "HOUSE_SHIPMENT" ? "SHIPMENT" : query.type;
   const target = linkTargetPredicate(type, file.companyId, caller.isSuperAdmin);
-  if (!target) throw new FileDomainError("LINK_TYPE_OPERATOR_ONLY", 403);
 
   const limit = Math.min(Math.max(query.limit, 1), MAX_LIMIT);
   const text = query.q?.trim();

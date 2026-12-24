@@ -151,8 +151,6 @@ export default {
         COMMERCIAL_CONTRACT: "Contrats",
       },
       errors: {
-        LINK_TYPE_OPERATOR_ONLY:
-          "Seul le personnel opérateur peut lier des lettres de transport aérien",
         SHIPMENT_ALREADY_PRIMARY:
           "Cette expédition est déjà l’expédition principale d’un autre dossier.",
         PRIMARY_LINK_REQUIRED:

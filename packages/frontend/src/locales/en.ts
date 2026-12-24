@@ -185,7 +185,6 @@ export default {
         COMMERCIAL_CONTRACT: "Contracts",
       },
       errors: {
-        LINK_TYPE_OPERATOR_ONLY: "Only operator staff can link air waybills",
         SHIPMENT_ALREADY_PRIMARY:
           "This shipment is already the primary shipment of another file.",
         PRIMARY_LINK_REQUIRED: "The primary shipment link cannot be removed.",

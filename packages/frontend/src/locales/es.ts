@@ -189,8 +189,6 @@ export default {
         COMMERCIAL_CONTRACT: "Contratos",
       },
       errors: {
-        LINK_TYPE_OPERATOR_ONLY:
-          "Solo el personal de operaciones puede vincular guías aéreas",
         SHIPMENT_ALREADY_PRIMARY:
           "Este envío ya es el envío principal de otro expediente.",
         PRIMARY_LINK_REQUIRED:

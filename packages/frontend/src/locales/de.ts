@@ -152,8 +152,6 @@ export default {
         COMMERCIAL_CONTRACT: "Verträge",
       },
       errors: {
-        LINK_TYPE_OPERATOR_ONLY:
-          "Nur Operator-Mitarbeiter können Luftfrachtbriefe verknüpfen",
         SHIPMENT_ALREADY_PRIMARY:
           "Diese Sendung ist bereits die Hauptsendung einer anderen Akte.",
         PRIMARY_LINK_REQUIRED:

@@ -175,7 +175,7 @@ describe("file aggregate link labels", () => {
       expect(asTenant.links[0]?.label).toBeNull();
     });
 
-    it("refuses a tenant AWB link with 403 LINK_TYPE_OPERATOR_ONLY", async () => {
+    it("refuses a tenant link to an unowned AWB with 404 NOT_FOUND", async () => {
       const err = await addLink(caller, awbFileId, {
         linkRole: "AIRWAY_BILL",
         airwayBillId: awbId,
@@ -184,8 +184,8 @@ describe("file aggregate link labels", () => {
         (e: unknown) => e,
       );
       expect(err).toBeInstanceOf(FileDomainError);
-      expect((err as FileDomainError).code).toBe("LINK_TYPE_OPERATOR_ONLY");
-      expect((err as FileDomainError).status).toBe(403);
+      expect((err as FileDomainError).code).toBe("NOT_FOUND");
+      expect((err as FileDomainError).status).toBe(404);
     });
   });
 });

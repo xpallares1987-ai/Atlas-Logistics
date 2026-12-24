@@ -86,7 +86,6 @@ export function buildAddLinkInput(
 }
 
 const KNOWN_LINK_ERRORS: ReadonlySet<string> = new Set([
-  "LINK_TYPE_OPERATOR_ONLY",
   "SHIPMENT_ALREADY_PRIMARY",
   "PRIMARY_LINK_REQUIRED",
   "NOT_FOUND",

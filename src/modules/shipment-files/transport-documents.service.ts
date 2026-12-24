@@ -61,7 +61,10 @@ import {
   type FileCaller,
   type PatchDocumentBody,
 } from "./shipment-files.schemas.js";
-import { ensureAirwayBill } from "./transport-document-awb.js";
+import {
+  ensureAirwayBill,
+  renameAirwayBill,
+} from "./transport-document-awb.js";
 
 // ==== 1. TYPES ====
 
@@ -195,13 +198,13 @@ async function assertTargetExists(
   id: string,
   file: FileRow,
 ): Promise<void> {
-  // The AWB descriptor exists for super admins only; its callers checked that.
+  // Only a super admin links an AWB to a document (the callers checked that),
+  // so it is read with the super admin's view.
   const target = linkTargetPredicate(
     type,
     file.companyId,
     type === "AIRWAY_BILL",
   );
-  if (!target) throw new FileDomainError("NOT_FOUND", 404);
   const [row] = await tx
     .select({ id: target.idColumn })
     .from(target.table)
@@ -329,11 +332,21 @@ export async function recordDocumentMilestone(
   );
 }
 
-/** A unique index refused the number (per file, or per company when Atlas). */
+/**
+ * A unique index refused the write: the air waybill already belongs to another
+ * document, or the number is taken (per file, or per company when Atlas).
+ */
 function asNumberTaken(err: unknown): unknown {
-  return isUniqueViolation(err)
-    ? new FileDomainError("DOCUMENT_NUMBER_TAKEN", 409)
-    : err;
+  if (!isUniqueViolation(err)) return err;
+  const cause = (err as { cause?: { message?: string } }).cause?.message;
+  return new FileDomainError(
+    `${(err as Error).message} ${cause}`.includes(
+      "transport_documents.airway_bill_id",
+    )
+      ? "AWB_NUMBER_TAKEN"
+      : "DOCUMENT_NUMBER_TAKEN",
+    409,
+  );
 }
 
 // ==== 3. READ ====
@@ -540,7 +553,8 @@ export async function createDocument(
 /**
  * Patches a draft, or an issued third-party document. The merged values are
  * re-validated for the current status, and a moved range needs both the old
- * and the new segment editable; the document's milestones follow it.
+ * and the new segment editable; the document's milestones follow it. The air
+ * waybill of a registered HAWB or MAWB follows its number.
  */
 export async function patchDocument(
   caller: FileCaller,
@@ -601,6 +615,22 @@ export async function patchDocument(
         .where(eq(transportDocuments.id, doc.id));
     } catch (err: unknown) {
       throw asNumberTaken(err);
+    }
+
+    const renumbered = merged.number !== doc.number;
+    const relinked = merged.airwayBillId !== doc.airwayBillId;
+    if (!doc.issuedByAtlas && (renumbered || relinked)) {
+      if (merged.airwayBillId === null) {
+        await ensureAirwayBill(
+          tx,
+          caller,
+          file,
+          await loadDocument(tx, file.id, doc.id),
+        );
+      } else if (!relinked && merged.number) {
+        // A newly chosen air waybill keeps its own number.
+        await renameAirwayBill(tx, merged.airwayBillId, merged.number);
+      }
     }
 
     if (to.id !== from.id) {
