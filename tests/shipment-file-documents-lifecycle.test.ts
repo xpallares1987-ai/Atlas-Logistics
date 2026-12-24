@@ -404,8 +404,16 @@ describe("transport document lifecycle", () => {
     expect(doc.status).toBe("ISSUED");
     const target = DocumentSignerService.storagePath(doc.pdfDocumentId!);
     expect(fs.existsSync(target)).toBe(false);
-    const bytes = await readDocumentPdf(caller, fileId, id);
-    expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
+
+    // A re-render is unsealed: it is served but never stored, so each read
+    // renders again.
+    const render = vi.spyOn(DocumentSignerService, "renderPdf");
+    for (const reads of [1, 2]) {
+      const bytes = await readDocumentPdf(caller, fileId, id);
+      expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
+      expect(fs.existsSync(target)).toBe(false);
+      expect(render).toHaveBeenCalledTimes(reads);
+    }
   });
 
   it("re-renders the PDF when the stored file is missing", async () => {
@@ -424,7 +432,7 @@ describe("transport document lifecycle", () => {
 
     const bytes = await readDocumentPdf(caller, fileId, id);
     expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
-    expect(fs.existsSync(target)).toBe(true);
+    expect(fs.existsSync(target)).toBe(false);
 
     await expectDomainError(
       readDocumentPdf(

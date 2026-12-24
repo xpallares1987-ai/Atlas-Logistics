@@ -2,7 +2,7 @@
  * @file transport-document-pdf.ts
  * @description PDF of the transport documents Atlas issues (ADR 0092): the
  * render payload per document type, rendering, storage and the read that
- * re-renders a missing file from the stored payload.
+ * re-renders a missing file from the stored payload (never storing that copy).
  * @module @atlas/modules/shipment-files/transport-document-pdf
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
@@ -327,7 +327,10 @@ export function writeDocumentPdf(documentId: string, bytes: Buffer): void {
   fs.writeFileSync(target, bytes);
 }
 
-/** Stores the bytes; a failure is only logged, the next read re-renders. */
+/**
+ * Stores the sealed bytes of an issue or amend; a failure is only logged and
+ * later reads re-render.
+ */
 export function cacheDocumentPdf(documentId: string, bytes: Buffer): void {
   try {
     writeDocumentPdf(documentId, bytes);
@@ -398,8 +401,10 @@ export async function loadRenderParts(
 }
 
 /**
- * The current PDF of a document: the stored file, or a re-render of the stored
- * payload (then cached). NOT_FOUND for a document without a PDF.
+ * The current PDF of a document: the stored file, or else a re-render of the
+ * stored payload. A re-rendered copy is unsealed: its hash differs from the
+ * sealed `sha256_hash`, so it is never written to the storage path, which only
+ * holds sealed bytes. NOT_FOUND for a document without a PDF.
  */
 export async function readDocumentPdf(
   caller: FileCaller,
@@ -420,7 +425,5 @@ export async function readDocumentPdf(
   const payload = row.payloadData as Record<string, unknown> & {
     renderType: TransportRenderType;
   };
-  const bytes = await render(payload.renderType, payload);
-  cacheDocumentPdf(pdfDocumentId, bytes);
-  return bytes;
+  return render(payload.renderType, payload);
 }
