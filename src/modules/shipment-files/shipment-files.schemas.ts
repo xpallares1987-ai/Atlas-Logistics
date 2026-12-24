@@ -15,12 +15,16 @@ import {
   FILE_PRIMARY_MODES,
   FILE_PRINCIPALS,
   FILE_USER_ROLES,
+  FREIGHT_TERMS,
   INCOTERM_RULES,
   LEG_LOAD_TYPES,
   LEG_MODES,
   MILESTONE_CODES,
   MILESTONE_SOURCES,
+  RELEASE_TYPES,
   SEGMENT_CODES,
+  TRANSPORT_DOCUMENT_LEVELS,
+  TRANSPORT_DOCUMENT_TYPES,
   TRANSPORT_SEGMENT_CODES,
 } from "../../scm/engines/shipment-file.vocabulary.js";
 
@@ -326,3 +330,61 @@ export const PatchSeriesBodySchema = z
     message: "prefix or padding is required",
   });
 export type PatchSeriesBody = z.infer<typeof PatchSeriesBodySchema>;
+
+// ==== 7. TRANSPORT DOCUMENT BODIES ====
+
+const documentId = z.string().min(1);
+const quantity = z.number().min(0);
+const longText = z.string().max(2000);
+
+/** The fields a document create may send and a patch may change. */
+const documentFields = {
+  number: z.string().trim().min(1).max(50),
+  /** Register only: when the third party issued it. */
+  issuedAt: z.iso.datetime({ offset: true }).pipe(z.coerce.date()),
+  releaseType: z.enum(RELEASE_TYPES),
+  issuerAddressId: documentId,
+  shipperAddressId: documentId,
+  consigneeAddressId: documentId,
+  notifyAddressId: documentId,
+  fromLegId: documentId,
+  toLegId: documentId,
+  packages: z.number().int().min(0),
+  packageType: z.string().max(50),
+  grossWeightKg: quantity,
+  volumeCbm: quantity,
+  goodsDescription: longText,
+  marksAndNumbers: longText,
+  freightTerms: z.enum(FREIGHT_TERMS),
+  placeOfIssue: z.string().max(200),
+  numberOfOriginals: z.number().int().min(1).max(10),
+  airwayBillId: documentId,
+  roadConsignmentId: documentId,
+};
+
+type DocumentFields = typeof documentFields;
+
+/** The same fields, each also nullable (null clears the value on a patch). */
+const nullableDocumentFields = Object.fromEntries(
+  Object.entries(documentFields).map(([key, field]) => [key, field.nullable()]),
+) as { [K in keyof DocumentFields]: z.ZodNullable<DocumentFields[K]> };
+
+/** A registered document or an Atlas draft (ADR 0092). */
+export const CreateDocumentBodySchema = z
+  .object(documentFields)
+  .partial()
+  .extend({
+    level: z.enum(TRANSPORT_DOCUMENT_LEVELS),
+    documentType: z.enum(TRANSPORT_DOCUMENT_TYPES),
+    issuedByAtlas: z.boolean(),
+  });
+export type CreateDocumentBody = z.infer<typeof CreateDocumentBodySchema>;
+
+/** Level, type and origin of a document never change. */
+export const PatchDocumentBodySchema = z
+  .object(nullableDocumentFields)
+  .partial()
+  .refine((body) => Object.values(body).some((v) => v !== undefined), {
+    message: "at least one field is required",
+  });
+export type PatchDocumentBody = z.infer<typeof PatchDocumentBodySchema>;
