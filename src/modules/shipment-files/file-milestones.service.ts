@@ -91,7 +91,10 @@ export async function publishFileEvent(
     | "file.milestone_recorded"
     | "file.status_changed"
     | "file.link_added"
-    | "file.link_removed",
+    | "file.link_removed"
+    | "file.leg_added"
+    | "file.leg_changed"
+    | "file.leg_removed",
   file: Pick<FileRow, "id" | "companyId">,
   payload: Record<string, unknown>,
 ): Promise<void> {

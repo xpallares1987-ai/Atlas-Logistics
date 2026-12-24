@@ -99,7 +99,7 @@
    - Delete compacts the sequence.
    - `PUT /legs/order` is the only way to change order inside a segment.
    - Renumbering writes negative temporary sequences first, then the final positive ones, so the unique `(file_id, sequence)` never trips mid-transaction.
-2. **Leg milestones always have occurrence 1.** `POST /milestones` stays SEGMENT-only: leg milestones exist only through the template created with the leg. A PATCH that moves a leg to another segment also moves its LEG milestones' `segment_id`.
+2. **Leg milestones always have occurrence 0** (the 0-based template occurrence; `> 0` means a repeat). `POST /milestones` stays SEGMENT-only: leg milestones exist only through the template created with the leg. A PATCH that moves a leg to another segment also moves its LEG milestones' `segment_id`.
 3. **`writeMilestone` is exported** from `file-milestones.service.ts` (doc comment: "module-internal; used by the leg services"). The roll-up is a private `rollUpLegActual` in the same file.
 4. **`imo_number` and `load_type` outside SEA/BARGE.**
    - A non-null value sent with another mode answers `422 LEG_FIELD_NOT_FOR_MODE`.
@@ -285,7 +285,7 @@
     1. Load the leg and its segment.
     2. Work out `isFirst` and `isLast` from the min and max `sequence` of the legs in the same segment.
     3. Call `rollUpTarget`.
-    4. Load the segment milestone (`scopeType "SEGMENT"`, that code, occurrence 1).
+    4. Load the segment milestone (`scopeType "SEGMENT"`, that code, occurrence 0).
     5. Call `writeMilestone` only when that row exists and its `actualAt` is null. Pass `{ actualAt }` and `opts { source: "SYSTEM" }`.
 
     `patchMilestone` calls it after `writeMilestone` and before `recomputeFileStatus`, only when the row is LEG and its new `actualAt` is non-null.

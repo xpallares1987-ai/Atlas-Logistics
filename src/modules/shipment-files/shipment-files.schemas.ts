@@ -6,6 +6,7 @@
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/superpowers/specs/2026-12-17-shipment-file-design.md section 6.7
  * @see docs/superpowers/specs/2026-12-19-shipment-file-phase-2-design.md section 6.3
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 import { z } from "zod";
 import {
@@ -15,9 +16,12 @@ import {
   FILE_PRINCIPALS,
   FILE_USER_ROLES,
   INCOTERM_RULES,
+  LEG_LOAD_TYPES,
+  LEG_MODES,
   MILESTONE_CODES,
   MILESTONE_SOURCES,
   SEGMENT_CODES,
+  TRANSPORT_SEGMENT_CODES,
 } from "../../scm/engines/shipment-file.vocabulary.js";
 
 // ==== 1. ERRORS ====
@@ -46,6 +50,13 @@ export const FILE_ERROR_CODES = [
   "MILESTONE_OCCURRENCE_NOT_ALLOWED",
   "PRIMARY_LINK_REQUIRED",
   "ADDRESS_NOT_FOUND",
+  // Transport legs (ADR 0092).
+  "LEGS_ALREADY_EXIST",
+  "LEG_SEGMENT_INVALID",
+  "LEG_CARRIER_TYPE_MISMATCH",
+  "LEG_ORDER_INVALID",
+  "PRIMARY_MODE_DERIVED",
+  "LEG_FIELD_NOT_FOR_MODE",
 ] as const;
 export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 
@@ -237,3 +248,33 @@ export const PatchMilestoneBodySchema = z.object({
   correctionReason: z.string().max(500).optional(),
 });
 export type PatchMilestoneBody = z.infer<typeof PatchMilestoneBodySchema>;
+
+// ==== 5. LEG BODIES ====
+
+/** A transport leg (ADR 0092). Sequences are server-assigned, never sent. */
+export const LegBodySchema = z.object({
+  segmentCode: z.enum(TRANSPORT_SEGMENT_CODES),
+  mode: z.enum(LEG_MODES),
+  fromAddressId: optionalId,
+  toAddressId: optionalId,
+  contractingCarrierAddressId: optionalId,
+  performingCarrierAddressId: optionalId,
+  transportMeansName: z.string().max(100).nullable().optional(),
+  transportRef: z.string().max(100).nullable().optional(),
+  imoNumber: z
+    .string()
+    .regex(/^\d{7}$/)
+    .nullable()
+    .optional(),
+  loadType: z.enum(LEG_LOAD_TYPES).nullable().optional(),
+});
+export type LegBody = z.infer<typeof LegBodySchema>;
+
+export const PatchLegBodySchema = LegBodySchema.partial();
+export type PatchLegBody = z.infer<typeof PatchLegBodySchema>;
+
+/** The full new order of the file's legs: exactly its leg ids, once each. */
+export const ReorderLegsBodySchema = z.object({
+  legIds: z.array(z.string().min(1)).min(1).max(50),
+});
+export type ReorderLegsBody = z.infer<typeof ReorderLegsBodySchema>;

@@ -66,6 +66,7 @@ import {
   type MilestoneRow,
   type SegmentRow,
 } from "./file-milestones.service.js";
+import { countLegs } from "./file-legs.service.js";
 import {
   FileDomainError,
   type AddLinkBody,
@@ -599,6 +600,15 @@ export async function patchFile(
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, id);
     await assertAddressesExist(tx, body);
+    // While legs exist the mode is derived from them (ADR 0092, ruling 6);
+    // the workspace modal resends the unchanged value, which stays accepted.
+    if (
+      body.primaryMode !== undefined &&
+      body.primaryMode !== file.primaryMode &&
+      (await countLegs(tx, id)) > 0
+    ) {
+      throw new FileDomainError("PRIMARY_MODE_DERIVED", 422);
+    }
 
     const userRole = body.role ?? file.userRole;
     assertPurchaseAllowed(userRole, body);
