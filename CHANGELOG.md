@@ -8,21 +8,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [Unreleased]
 
 ### 🌟 Added: Shipment File Transport Documents, Delivery 2 (ADR 0092)
+
 - **Transport documents and number series**:
-  - Added `transport_documents` and `document_number_series` (migration `20261224104637_transport_documents`): house, master and submaster documents of a file, either registered with a third party's number or drafted and issued by Atlas with a per-company series number and a sealed PDF.
+  - Added `transport_documents` and `document_number_series` (migration `20261224104637_transport_documents`): house, master and submaster documents of a file, either registered with a third party's number or drafted and issued by Atlas with a per-company series number and a sealed PDF. HAWB and MAWB prefixes carry the company code, and issue skips a number that an air waybill or a registered document of the same file already holds.
   - Added the lifecycle issue, amend (with optional content changes, next revision, same number), release and void (reason required), with `DOCUMENT_ISSUED`/`DOCUMENT_RELEASED` milestones.
   - Issuing or registering a HAWB or MAWB creates its `airway_bills` row. Tenants can now search and link the air waybills their own documents own (supersedes the operator-only rule of ADR 0091).
 - **API and events**:
-  - Added `/api/files/:id/documents` (create, patch, issue preview, issue, amend, release, void, PDF) and `PATCH /api/document-number-series/:id` (ADMIN). The file aggregate gains `documents`. New outbox events: `file.document_registered`, `file.document_issued`, `file.document_amended`, `file.document_released` and `file.document_voided`.
+  - Added `/api/files/:id/documents` (create, patch, issue preview, issue, amend, release, void, PDF) and `/api/document-number-series` (`GET` list, `PUT` create or change, `PATCH /:id`; ADMIN). The file aggregate gains `documents`. New outbox events: `file.document_registered`, `file.document_issued`, `file.document_amended`, `file.document_released` and `file.document_voided`.
   - Deleting a leg that a non-void document uses now answers `409 LEG_IN_USE_BY_DOCUMENT`.
 - **Workspace UI**:
   - Added the documents panel, the document drawer and the issue, release and void dialogs, in en/es/de/fr. The demo file now has a registered master bill and a draft house bill.
 
 ### 🔒 Changed
+
 - **Sealed transport PDFs**: the document vault refuses to sign, confirm or render `doc_tdoc_` rows; they are served by their file route.
 - **PDF renderers**: unknown values of a transport document print as "—" instead of sample values, and `renderPdf` now forwards the notify party and issue date to the HBL generator.
 
 ### 🌟 Added: Shipment File Legs, Delivery 1 (ADR 0092)
+
 - **Transport legs (`file_legs`)**:
   - Added ordered legs per file inside pre-carriage, main carriage or on-carriage, each with one mode (SEA, AIR, ROAD, RAIL, BARGE), from/to addresses, mode-matched contracting and performing carriers (`422 LEG_CARRIER_TYPE_MISMATCH`), and vessel fields for SEA and BARGE only (`422 LEG_FIELD_NOT_FOR_MODE`).
   - Added `DEPARTED`/`ARRIVED` leg milestones that roll up into empty segment milestones (`PICKED_UP`, `DEPARTED`, `ARRIVED`, `OUT_FOR_DELIVERY`) and never drive the file status.
@@ -33,9 +36,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   - Added the legs panel, the leg drawer with mode-aware address pickers, the draft-row proposal flow and the derived-mode marker in the file header, in en/es/de/fr. The demo file `FILE-2026-00001` now has a feeder, a mother vessel and an on-carriage truck.
 
 ### 🗑️ Removed
+
 - **`route_segments`**: dropped the seed-only table together with its schema, seed and foreign-key backfill references (migration `20261221053442_file_legs`, ADR 0092).
 
 ### 🌟 Added: Role-Aware Door-to-Door Shipment File, Phase 1 (ADR 0091, #280)
+
 - **Shipment file ("expediente") data model & migration (ADR 0091)**:
   - Added the `shipment_files`, `file_phase_segments`, `file_links`, `file_milestones` and `file_milestone_estimates` tables plus `companies.default_file_role` via a folder-based Drizzle migration with an idempotent backfill of existing shipments.
 - **Incoterm segment, ownership and status engines**:
@@ -50,6 +55,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   - Added engine, service, route and backfill Vitest suites, plus Playwright E2E and `@axe-core/playwright` WCAG 2.1 AA coverage for the shipment file pages.
 
 ### 🌟 Added & Operational Cohesion (ADRs 0082–0090)
+
 - **EU CBAM Definitive Quarterly Reconciliation, 50 t De Minimis Guard & FIFO Surrender (ADR 0090, PR #257)**:
   - Implemented pure Annex I/II quarterly reconciliation engine (`src/scm/engines/cbam-definitive-settlement.engine.ts`), 50 t/year de minimis guard (automatically disqualifying Hydrogen & Electricity), strict FIFO lot allocation (`409 CBAM_CERTIFICATE_SHORTFALL` + NCA purchase quote), Art. 8 Verifier SHA-256 non-repudiation surrender seal, `/api/cbam/definitive-settlement/*` routes, and `CbamModule` Definitive Settlement tab.
 - **Zero-Trust Customer Portal Delivery Proof, Customs/CBAM Badge & Live AR Visibility (ADR 0089, PR #256)**:
@@ -73,11 +79,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   - Consolidated `TransactionalOutboxBus` with in-process relay, tenant-scoped wildcard SSE bridge with debounced TanStack Query invalidation, and `SystemPanel` DLQ replay.
 
 ### 🔒 Security, Runtime Integrity & Tooling (ADRs 0073–0081)
+
 - **Central Tenant Isolation Guard (ADR 0076)**, **Fail-Closed DCSA Carrier Webhook HMAC (ADR 0079)**, **Signed Inbound EDI Replay Protection (ADR 0073)**, **Audience-Scoped SSE Tickets (ADR 0074)**, and **No Runtime Demo Data in Production (ADR 0080)**.
 - **Unified Engine Evaluation Persistence (ADR 0077)**, **Road Mobility Package I Engine (ADR 0078)**, and **Module Federation Remote URLs Unification (ADR 0081)**.
 - Upgraded workspace toolchain to **Node.js >=24.0.0**, **pnpm v11.5+**, and **Vite 8 (Rolldown)**; disabled unused `better-sqlite3` native build on Node 26 (PR #247).
 
 ### 📚 Documentation, CI & Modularity Hygiene
+
 - Modularized `src/routes/financial/invoices.routes.ts` (907 -> ~430 lines) into `invoices-status.handlers.ts` and `invoices-actions.handlers.ts`, eliminating the last >900-line ADR 0020 file-size early warning across all 2,180+ source files.
 - Hardened GitHub Actions CI with Vercel Deployment Check `repository_dispatch` workflow (PR #252), Ubuntu 24.04 unsigned `microsoft-prod` APT guard for Playwright `install-deps` (PR #257), and `/cockpit` WCAG 2.1 AA contrast & `nested-interactive` fixes.
 - Synchronized root and Diátaxis documentation (`README.md`, `docs/README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`) to reflect 89 accepted ADRs (`0001–0090`, `0075` reserved), 307 SQLite WAL tables, and 144 route modules.
@@ -87,6 +95,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 ## [1.1.0] - 2026-11-15
 
 ### 📚 Documentation & Governance
+
 - **Removed the Kubernetes deployment (`k8s/`, `scripts/deploy.sh`)**: the manifests ran multiple backend replicas against embedded SQLite and shipped placeholder secrets. Production is single-host Docker Compose; the deployment, rollback and disaster-recovery docs now describe only that path. Removed the stale `README_DEPLOYMENT.md`, `DEPLOYMENT_STATUS.md` and `DEPLOYMENT_SUMMARY.txt` status reports.
 - **Diátaxis Documentation Alignment & English Standard Enforcement**:
   - Fully translated and updated canonical `README.md` and `docs/README.md` to 100% technical English in strict compliance with repository language guardrails.
@@ -96,6 +105,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
   - Incorporated automated DDL drift detection (`pnpm run audit:ddl-drift`) and modular file size limits (`pnpm run check:file-sizes`) across all developer and contribution guides.
 
 ### 🌟 Added & Architecture
+
 - **External Data Governance, Offline Topology & Zero-Cost Infrastructure (ADR 0021)**:
   - **Lean 3-Table Model (`src/db/schema/external_governance.ts`)**:
     - Replaced complex license bureaucracy with streamlined 3-table relational schema: `data_sources` (catalog & types), `source_records` (raw JSON payloads + cryptographic SHA-256 integrity hash), and `entity_source_links` (semantic binding to Atlas shipments, containers, ports, vessels).
@@ -128,10 +138,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
       - `drawers/RecordPayloadDrawer.tsx`: Formatted JSON inspector with client-side cryptographic integrity verification.
       - `modals/CreateEntityLinkModal.tsx`: Dynamic entity binding with shipment selector (fallback to `sh_demo_01`).
     - Added custom hook `useExternalGovernance.ts` with React Query caching and invalidation.
-    - Integrated navigation link in `Sidebar.tsx` under *Directory & Standards* with `Database` icon across all personas.
+    - Integrated navigation link in `Sidebar.tsx` under _Directory & Standards_ with `Database` icon across all personas.
     - Authored verification test suite `tests/external-governance-ui.test.ts` (5/5 passing).
 
 ### 🛠️ Refactored & Architecture
+
 - **Frontend Modular Decomposition & File Size Guardrails (ADR 0020)**:
   - Implemented automated file size scanner `scripts/check-file-sizes.mjs` and npm script `pnpm run check:file-sizes` enforcing strict <1,000 line limits for page modules.
   - Modularized `DocumentVaultModule.tsx` (reduced from 2,736 to 895 lines, -67.3%):
@@ -197,7 +208,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     - Real-time telemetry monitoring runtime health (`HEALTHY`, `DEGRADED`, `OUT_OF_SYNC`), projector lag in milliseconds, transactional outbox queues (Pending, Processing, Processed, Failed), Dead Letter Queue (DLQ) inspection with 1-click message replay, and administrative 1-click authoritative projection rebuild.
   - **Routing & Navigation Architecture**:
     - Configured routes `/cockpit`, `/my-work`, `/shipment-360`, `/exceptions`, and `/control-plane` in `AppRoutes.tsx`.
-    - Restructured `Sidebar.tsx` into dedicated *Operations* and *System Control* navigation groups.
+    - Restructured `Sidebar.tsx` into dedicated _Operations_ and _System Control_ navigation groups.
 
 - **Core Web Vitals & Frontend Performance Optimization**:
   - Eliminated font-induced CLS by preconnecting Google fonts, applying non-render-blocking stylesheet loading, and setting `@font-face` metric override fallbacks (`size-adjust`, `ascent-override`, `descent-override`) for `Outfit` and `Inter`.
