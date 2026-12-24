@@ -352,15 +352,20 @@ export default {
         draftTitle: "New draft",
         editTitle: "Edit document",
         parties: "Parties",
+        amendTitle: "Amend document",
         cargo: "Cargo",
       },
       modal: {
+        amendTitle: "Amend document",
+        amendConfirm:
+          "Amend {{type}} {{number}}? This creates Amendment {{n}} and cannot be undone.",
         issueTitle: "Issue document",
         releaseTitle: "Release document",
         voidTitle: "Void document",
         releaseHelp: "Leave the date empty to record the release now.",
         issued: "{{type}} {{number}} issued.",
       },
+      amendment: "Amendment {{n}}",
       confirmIssue:
         "Issue {{type}} number {{number}}? The number cannot be reused.",
       voidReason: "Reason for voiding",

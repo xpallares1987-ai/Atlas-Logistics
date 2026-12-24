@@ -389,6 +389,18 @@ export const PatchDocumentBodySchema = z
   });
 export type PatchDocumentBody = z.infer<typeof PatchDocumentBodySchema>;
 
+/**
+ * What an amendment of an Atlas-issued document may change. Its number, issue
+ * date and air waybill stay, as do level and type; any other key is refused.
+ * An empty body seals the stored content again.
+ */
+export const AmendDocumentBodySchema = z
+  .object(nullableDocumentFields)
+  .omit({ number: true, issuedAt: true, airwayBillId: true })
+  .partial()
+  .strict();
+export type AmendDocumentBody = z.infer<typeof AmendDocumentBodySchema>;
+
 /** Without a date the release is recorded now. */
 export const ReleaseDocumentBodySchema = z.object({
   releasedAt: z.iso.datetime({ offset: true }).pipe(z.coerce.date()).optional(),

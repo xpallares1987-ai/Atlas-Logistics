@@ -87,6 +87,7 @@ export {
 } from "./documents";
 export {
   documentFormFromView,
+  documentFormToAmendBody,
   documentFormToCreateBody,
   documentFormToPatchBody,
   emptyDocumentForm,

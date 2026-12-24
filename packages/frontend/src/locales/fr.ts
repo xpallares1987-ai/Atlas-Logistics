@@ -321,9 +321,13 @@ export default {
         draftTitle: "Nouveau brouillon",
         editTitle: "Modifier le document",
         parties: "Parties",
+        amendTitle: "Amender le document",
         cargo: "Marchandise",
       },
       modal: {
+        amendTitle: "Amender le document",
+        amendConfirm:
+          "Amender {{type}} {{number}} ? L'Amendement {{n}} sera créé, sans retour en arrière possible.",
         issueTitle: "Émettre le document",
         releaseTitle: "Libérer le document",
         voidTitle: "Annuler le document",
@@ -331,6 +335,7 @@ export default {
           "Laissez la date vide pour enregistrer la libération maintenant.",
         issued: "{{type}} {{number}} émis.",
       },
+      amendment: "Amendement {{n}}",
       confirmIssue:
         "Émettre le document {{type}} numéro {{number}} ? Le numéro ne pourra pas être réutilisé.",
       voidReason: "Motif de l'annulation",

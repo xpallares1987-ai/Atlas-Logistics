@@ -12,7 +12,7 @@ import {
   TransportDocumentDrawer,
   type DocumentDrawerMode,
 } from "../Drawer/TransportDocument";
-import { downloadDocumentPdf, useAmendDocument } from "../hooks/index";
+import { downloadDocumentPdf } from "../hooks/index";
 import { documentErrorKey, groupDocumentsByLevel } from "../lib/index";
 import { DocumentStatusAction } from "../Modal/DocumentStatusAction";
 import { IssueDocument } from "../Modal/IssueDocument";
@@ -33,7 +33,6 @@ export function Documents({ aggregate }: DocumentsProps) {
   const { t } = useTranslation();
   const pushToast = useUiFeedbackStore((s) => s.pushToast);
   const { file, legs, documents, editableLegSegments } = aggregate;
-  const amend = useAmendDocument(file.id);
   const [dialog, setDialog] = useState<Dialog | null>(null);
 
   const canRegister = editableLegSegments.length > 0;
@@ -47,13 +46,8 @@ export function Documents({ aggregate }: DocumentsProps) {
   const close = () => setDialog(null);
 
   const onAction = (action: DocumentAction, doc: TransportDocument) => {
-    if (action === "edit") {
-      setDialog({ kind: "drawer", mode: "edit", doc });
-    } else if (action === "amend") {
-      amend.mutate(doc.id, {
-        onSuccess: () => pushToast(t("shipmentFile.saved"), "success"),
-        onError: fail,
-      });
+    if (action === "edit" || action === "amend") {
+      setDialog({ kind: "drawer", mode: action, doc });
     } else if (action === "downloadPdf") {
       downloadDocumentPdf(
         file.id,
@@ -118,7 +112,6 @@ export function Documents({ aggregate }: DocumentsProps) {
                 key={doc.id}
                 doc={doc}
                 legs={legs}
-                amending={amend.isPending}
                 onAction={onAction}
               />
             ))}

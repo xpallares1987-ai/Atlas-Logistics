@@ -15,6 +15,8 @@ export interface DialogFocusOptions {
   onClose: () => void;
   /** Id of the element focused on close when the opener no longer exists. */
   returnFocusId?: string;
+  /** Another dialog is on top and owns the keyboard. */
+  suspended?: boolean;
 }
 
 /**
@@ -24,13 +26,16 @@ export interface DialogFocusOptions {
 export function useDialogFocus<T extends HTMLElement>({
   onClose,
   returnFocusId,
+  suspended = false,
 }: DialogFocusOptions) {
   const panelRef = useRef<T>(null);
   const initialRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const suspendedRef = useRef(suspended);
   useEffect(() => {
     onCloseRef.current = onClose;
-  }, [onClose]);
+    suspendedRef.current = suspended;
+  }, [onClose, suspended]);
 
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
@@ -44,6 +49,7 @@ export function useDialogFocus<T extends HTMLElement>({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (suspendedRef.current) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         onCloseRef.current();

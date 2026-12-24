@@ -17,6 +17,7 @@ import {
   buildParamsSchema,
 } from "../../routes/openapi.schemas.js";
 import {
+  AmendDocumentBodySchema,
   CreateDocumentBodySchema,
   PatchDocumentBodySchema,
   ReleaseDocumentBodySchema,
@@ -142,21 +143,24 @@ export const transportDocumentsRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
+  // No `body` schema, as on release: the body is optional.
   fastify.post(
     "/:id/documents/:docId/amend",
     {
       preHandler: [authMiddleware],
       schema: {
         tags: [...FILES_TAG],
-        summary: "Render and seal the next revision of an issued document",
+        summary: "Amend an issued document and seal its next revision",
         params: DOC_PARAMS,
         response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
       },
     },
     async (request, reply) => {
       const { id, docId } = request.params as DocParams;
+      const body = parseOrReply(AmendDocumentBodySchema, request.body, reply);
+      if (!body) return reply;
       return respond(request, reply, 200, (caller) =>
-        amendDocument(caller, id, docId),
+        amendDocument(caller, id, docId, body),
       );
     },
   );

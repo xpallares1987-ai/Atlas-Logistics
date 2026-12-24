@@ -8,6 +8,7 @@
 import { describe, expect, it } from "vitest";
 import {
   documentFormFromView,
+  documentFormToAmendBody,
   documentFormToCreateBody,
   documentFormToPatchBody,
   emptyDocumentForm,
@@ -178,5 +179,24 @@ describe("validateDocumentForm", () => {
       volumeCbm: key("nonNegative"),
       numberOfOriginals: key("originalsRange"),
     });
+  });
+});
+
+describe("documentFormToAmendBody", () => {
+  it("sends only the changed fields, never number, issue date or AWB", () => {
+    const state = {
+      ...documentFormFromView(saved),
+      number: "TEST-OTHER",
+      issuedAt: "2026-12-02T09:00",
+      airwayBillId: "test_awb",
+      packages: "12",
+    };
+    expect(documentFormToAmendBody(state, saved)).toEqual({ packages: 12 });
+  });
+
+  it("is empty for an unchanged form", () => {
+    expect(documentFormToAmendBody(documentFormFromView(saved), saved)).toEqual(
+      {},
+    );
   });
 });

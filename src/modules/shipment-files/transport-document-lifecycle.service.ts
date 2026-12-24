@@ -38,6 +38,7 @@ import {
 } from "./file-milestones.service.js";
 import {
   FileDomainError,
+  type AmendDocumentBody,
   type FileCaller,
   type ReleaseDocumentBody,
   type VoidDocumentBody,
@@ -55,6 +56,7 @@ import {
   documentSegment,
   getDocumentView,
   loadDocument,
+  moveDocumentMilestones,
   recordDocumentMilestone,
   validateDocument,
   type TransportDocumentView,
@@ -215,6 +217,29 @@ const eventPayload = (doc: TransportDocumentRow, number = doc.number) => ({
   number,
 });
 
+/** A house document is issued, and stays, with its leg range. */
+function assertHouseRange(doc: TransportDocumentRow): void {
+  if (doc.level === "HOUSE" && !(doc.fromLegId && doc.toLegId)) {
+    throw new FileDomainError("DOCUMENT_RANGE_REQUIRED", 422);
+  }
+}
+
+/**
+ * Checks the document an amendment would leave, as a patch does: the values of
+ * an issued document, and the right to edit the segment its range moves to.
+ */
+async function validateAmendment(
+  tx: DbTx,
+  file: FileRow,
+  doc: TransportDocumentRow,
+) {
+  assertHouseRange(doc);
+  await validateDocument(tx, file, doc, "ISSUED");
+  const segment = await documentSegment(tx, file, doc);
+  assertDocumentEditable(file, segment);
+  return segment;
+}
+
 // ==== 2. ISSUE AND AMEND ====
 
 /**
@@ -261,9 +286,7 @@ export async function issueDocument(
       docId,
       "issue",
     );
-    if (doc.level === "HOUSE" && !(doc.fromLegId && doc.toLegId)) {
-      throw new FileDomainError("DOCUMENT_RANGE_REQUIRED", 422);
-    }
+    assertHouseRange(doc);
     await validateDocument(db, file, doc, "ISSUED");
     const now = opts.now ?? new Date();
     const year = now.getUTCFullYear();
@@ -353,14 +376,19 @@ export async function issueDocument(
 }
 
 /**
- * Re-renders an Atlas-issued document from its current values as the next
- * revision. The number is kept, and so is the previous PDF row.
+ * Applies the changes to an Atlas-issued document and seals it as the next
+ * revision. The number is kept, and so is the previous PDF row. The changes and
+ * the revision are written together, or not at all.
  */
 export async function amendDocument(
   caller: FileCaller,
   fileId: string,
   docId: string,
+  body: AmendDocumentBody = {},
 ): Promise<TransportDocumentView> {
+  const changes = Object.fromEntries(
+    Object.entries(body).filter(([, value]) => value !== undefined),
+  ) as AmendDocumentBody;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const { file, doc } = await loadForAction(
       db,
@@ -374,7 +402,9 @@ export async function amendDocument(
       throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
     }
     const revision = doc.revision + 1;
-    const pdf = await renderRevision(caller, file, doc, {
+    const merged = { ...doc, ...changes };
+    await validateAmendment(db, file, merged);
+    const pdf = await renderRevision(caller, file, merged, {
       number: doc.number,
       revision,
       issuedAt: doc.issuedAt,
@@ -383,11 +413,22 @@ export async function amendDocument(
     const committed = await commit(async (tx) => {
       const current = await loadForAction(tx, caller, fileId, docId, "amend");
       if (!unchanged(current.doc, doc)) return null;
+      const segment = await validateAmendment(tx, file, merged);
+      const now = new Date();
       await insertPdfRow(tx, file, doc, pdf);
       await tx
         .update(transportDocuments)
-        .set({ revision, pdfDocumentId: pdf.pdfId, updatedAt: new Date() })
+        .set({
+          ...changes,
+          revision,
+          pdfDocumentId: pdf.pdfId,
+          updatedAt: now,
+        })
         .where(eq(transportDocuments.id, doc.id));
+      // A moved range takes the document's milestones with it.
+      if (merged.fromLegId !== doc.fromLegId) {
+        await moveDocumentMilestones(tx, file.id, doc.id, segment.id, now);
+      }
       await publishFileEvent(tx, caller, "file.document_amended", file, {
         ...eventPayload(doc),
         revision,

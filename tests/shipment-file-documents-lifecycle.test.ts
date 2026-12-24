@@ -468,6 +468,79 @@ describe("transport document lifecycle", () => {
     expect(await eventsOf(fileId, "file.document_amended")).toHaveLength(1);
   });
 
+  it("amend applies the changed fields to the stored document and the PDF", async () => {
+    const { caller, fileId, draft, issue } = await setup();
+    const { id } = await draft({ goodsDescription: "test_sfl_before" });
+    const issued = await issue(id);
+
+    const amended = await amendDocument(caller, fileId, id, {
+      goodsDescription: "test_sfl_after",
+      packages: 7,
+    });
+
+    expect(amended).toMatchObject({
+      revision: 1,
+      number: issued.number,
+      status: "ISSUED",
+      goodsDescription: "test_sfl_after",
+      packages: 7,
+    });
+    expect((await pdfRow(amended.pdfDocumentId!)).payloadData).toMatchObject({
+      amendment: 1,
+      commodities: [{ description: "test_sfl_after", pieces: 7 }],
+    });
+  });
+
+  it("amend refuses values an issued document cannot have and writes nothing", async () => {
+    const { caller, fileId, draft, issue } = await setup();
+    const { id } = await draft();
+    const issued = await issue(id);
+
+    await expectDomainError(
+      amendDocument(caller, fileId, id, { fromLegId: null, toLegId: null }),
+      "DOCUMENT_RANGE_REQUIRED",
+      422,
+    );
+    await expectDomainError(
+      amendDocument(caller, fileId, id, { releaseType: null }),
+      "RELEASE_TYPE_REQUIRED",
+      422,
+    );
+    await expectDomainError(
+      amendDocument(caller, fileId, id, { shipperAddressId: "test_sfl_none" }),
+      "ADDRESS_NOT_FOUND",
+      422,
+    );
+
+    expect(await pdfRowsOf(issued.number!, fileId, id)).toHaveLength(1);
+    expect(await eventsOf(fileId, "file.document_amended")).toHaveLength(0);
+  });
+
+  it("a failed render of an amendment stores none of its changes", async () => {
+    const { caller, fileId, draft, issue } = await setup();
+    const { id } = await draft();
+    const issued = await issue(id);
+    vi.spyOn(DocumentSignerService, "renderPdf").mockRejectedValueOnce(
+      new Error("test_sfl_render"),
+    );
+
+    await expectDomainError(
+      amendDocument(caller, fileId, id, { packages: 9 }),
+      "DOCUMENT_RENDER_FAILED",
+      500,
+    );
+
+    const [row] = await db
+      .select()
+      .from(transportDocuments)
+      .where(eq(transportDocuments.id, id));
+    expect(row).toMatchObject({
+      revision: 0,
+      packages: null,
+      pdfDocumentId: issued.pdfDocumentId,
+    });
+  });
+
   it("amend on a draft or a registered document is DOCUMENT_STATUS_INVALID", async () => {
     const { caller, fileId, draft } = await setup();
     const registered = await draft({

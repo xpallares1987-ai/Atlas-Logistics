@@ -8,6 +8,7 @@
 import { isSeaDocumentType, typesForLevel } from "./documents";
 import { fromDatetimeLocal, toDatetimeLocal } from "./milestones";
 import type {
+  AmendDocumentChanges,
   CreateDocumentInput,
   DocumentChanges,
   FreightTerms,
@@ -195,6 +196,20 @@ export function documentFormToPatchBody(
       ([key, value]) => value !== before[key as keyof DocumentChanges],
     ),
   );
+}
+
+/** The body of `POST /documents/:docId/amend`: the changed, amendable keys. */
+export function documentFormToAmendBody(
+  state: DocumentFormState,
+  original: TransportDocument,
+): AmendDocumentChanges {
+  const {
+    number: _number,
+    issuedAt: _issuedAt,
+    airwayBillId: _airwayBillId,
+    ...changes
+  } = documentFormToPatchBody(state, original);
+  return changes;
 }
 
 // ==== 4. VALIDATION ====

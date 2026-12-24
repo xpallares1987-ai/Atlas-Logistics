@@ -332,6 +332,26 @@ export async function recordDocumentMilestone(
   );
 }
 
+/** Moves the document's milestones to the segment its range now starts in. */
+export async function moveDocumentMilestones(
+  tx: DbTx,
+  fileId: string,
+  docId: string,
+  segmentId: string,
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(fileMilestones)
+    .set({ segmentId, updatedAt: now })
+    .where(
+      and(
+        eq(fileMilestones.fileId, fileId),
+        eq(fileMilestones.scopeType, "DOCUMENT"),
+        eq(fileMilestones.scopeRefId, docId),
+      ),
+    );
+}
+
 /**
  * A unique index refused the write: the air waybill already belongs to another
  * document, or the number is taken (per file, or per company when Atlas).
@@ -636,16 +656,7 @@ export async function patchDocument(
     }
 
     if (to.id !== from.id) {
-      await tx
-        .update(fileMilestones)
-        .set({ segmentId: to.id, updatedAt: now })
-        .where(
-          and(
-            eq(fileMilestones.fileId, file.id),
-            eq(fileMilestones.scopeType, "DOCUMENT"),
-            eq(fileMilestones.scopeRefId, doc.id),
-          ),
-        );
+      await moveDocumentMilestones(tx, file.id, doc.id, to.id, now);
     }
     if (newIssuedAt && newIssuedAt.getTime() !== doc.issuedAt?.getTime()) {
       await recordDocumentMilestone(

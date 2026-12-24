@@ -216,6 +216,28 @@ describe("Transport document routes", () => {
     });
   });
 
+  it("amends with a changed field and refuses a number in the body with 400", async () => {
+    const { url, view } = await createIssued();
+    const amended = await post(`${url}/amend`, { packages: 3 });
+    expect(amended.statusCode).toBe(200);
+    expect(amended.json()).toMatchObject({
+      revision: 1,
+      packages: 3,
+      number: view.number,
+    });
+
+    for (const body of [
+      { number: "test_tdr_other" },
+      { level: "MASTER" },
+      { documentType: "FBL" },
+      { issuedAt: "2026-01-01T00:00:00Z" },
+    ]) {
+      const refused = await post(`${url}/amend`, body);
+      expect(refused.statusCode).toBe(400);
+      expect(refused.json().error).toBe("VALIDATION_ERROR");
+    }
+  });
+
   it("answers the owner's PDF as application/pdf named after the number", async () => {
     const { url, view } = await createIssued();
     const res = await app.inject({ method: "GET", url: `${url}/pdf` });

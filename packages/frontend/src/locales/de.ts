@@ -324,9 +324,13 @@ export default {
         draftTitle: "Neuer Entwurf",
         editTitle: "Dokument bearbeiten",
         parties: "Beteiligte",
+        amendTitle: "Dokument ändern",
         cargo: "Ladung",
       },
       modal: {
+        amendTitle: "Dokument ändern",
+        amendConfirm:
+          "{{type}} {{number}} ändern? Dadurch entsteht Änderung {{n}}. Das lässt sich nicht rückgängig machen.",
         issueTitle: "Dokument ausstellen",
         releaseTitle: "Dokument freigeben",
         voidTitle: "Dokument stornieren",
@@ -334,6 +338,7 @@ export default {
           "Ohne Datum wird die Freigabe mit dem jetzigen Zeitpunkt erfasst.",
         issued: "{{type}} {{number}} ausgestellt.",
       },
+      amendment: "Änderung {{n}}",
       confirmIssue:
         "{{type}} mit der Nummer {{number}} ausstellen? Die Nummer kann nicht erneut verwendet werden.",
       voidReason: "Stornierungsgrund",

@@ -16,6 +16,7 @@ import { authFetch } from "../../../lib/api";
 import { triggerBlobDownload } from "../../../lib/download";
 import { useInvalidateFile } from "./useShipmentFile";
 import type {
+  AmendDocumentInput,
   CreateDocumentInput,
   IssuePreview,
   PatchDocumentInput,
@@ -75,13 +76,13 @@ export function usePatchDocument(fileId: string) {
   });
 }
 
-/** `POST …/:action` with the document id as the variable. */
-function useDocumentAction(fileId: string, action: "issue" | "amend") {
+/** `POST …/issue` with the document id as the variable. */
+export function useIssueDocument(fileId: string) {
   const invalidate = useInvalidateFile(fileId);
   return useMutation<TransportDocument, Error, string>({
     mutationFn: (docId) =>
       apiFetch<TransportDocument>(
-        `${documentPath(fileId, docId)}/${action}`,
+        `${documentPath(fileId, docId)}/issue`,
         // Fastify rejects an empty JSON body.
         { method: "POST", body: "{}" },
       ),
@@ -89,12 +90,17 @@ function useDocumentAction(fileId: string, action: "issue" | "amend") {
   });
 }
 
-export function useIssueDocument(fileId: string) {
-  return useDocumentAction(fileId, "issue");
-}
-
+/** `POST …/amend` with the changed fields; none seals the same content again. */
 export function useAmendDocument(fileId: string) {
-  return useDocumentAction(fileId, "amend");
+  const invalidate = useInvalidateFile(fileId);
+  return useMutation<TransportDocument, Error, AmendDocumentInput>({
+    mutationFn: ({ docId, ...body }) =>
+      apiFetch<TransportDocument>(`${documentPath(fileId, docId)}/amend`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: invalidate,
+  });
 }
 
 export function useReleaseDocument(fileId: string) {

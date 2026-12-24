@@ -29,17 +29,10 @@ const ACTIONS = ["edit", "issue", "amend", "release", "void"] as const;
 export interface DocumentRowProps {
   doc: TransportDocument;
   legs: readonly FileLeg[];
-  /** An amendment is on its way. */
-  amending: boolean;
   onAction: (action: DocumentAction, doc: TransportDocument) => void;
 }
 
-export function DocumentRow({
-  doc,
-  legs,
-  amending,
-  onAction,
-}: DocumentRowProps) {
+export function DocumentRow({ doc, legs, onAction }: DocumentRowProps) {
   const { t } = useTranslation();
   const titleId = `file-document-${doc.id}`;
   const range = legRangeText(legs, doc.fromLegId, doc.toLegId, t);
@@ -65,6 +58,11 @@ export function DocumentRow({
           >
             {t(`shipmentFile.documents.status.${doc.status}`)}
           </span>
+          {doc.revision > 0 && (
+            <span>
+              {t("shipmentFile.documents.amendment", { n: doc.revision })}
+            </span>
+          )}
           {doc.releaseType && (
             <span>
               {t(`shipmentFile.documents.releaseType.${doc.releaseType}`)}
@@ -79,9 +77,8 @@ export function DocumentRow({
             key={action}
             type="button"
             aria-describedby={titleId}
-            disabled={action === "amend" && amending}
             onClick={() => onAction(action, doc)}
-            className="rounded border border-slate-600 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-slate-800 disabled:opacity-40"
+            className="rounded border border-slate-600 px-2 py-1 text-xs font-bold text-slate-200 hover:bg-slate-800"
           >
             {t(`shipmentFile.documents.actions.${action}`)}
           </button>

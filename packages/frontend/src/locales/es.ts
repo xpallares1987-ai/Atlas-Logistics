@@ -358,15 +358,20 @@ export default {
         draftTitle: "Nuevo borrador",
         editTitle: "Editar documento",
         parties: "Partes",
+        amendTitle: "Enmendar documento",
         cargo: "Mercancía",
       },
       modal: {
+        amendTitle: "Enmendar documento",
+        amendConfirm:
+          "¿Quieres enmendar {{type}} {{number}}? Se creará la Enmienda {{n}} y no se puede deshacer.",
         issueTitle: "Emitir documento",
         releaseTitle: "Liberar documento",
         voidTitle: "Anular documento",
         releaseHelp: "Deja la fecha vacía para registrar la liberación ahora.",
         issued: "{{type}} {{number}} emitido.",
       },
+      amendment: "Enmienda {{n}}",
       confirmIssue:
         "¿Emitir {{type}} con el número {{number}}? El número no se podrá reutilizar.",
       voidReason: "Motivo de la anulación",
