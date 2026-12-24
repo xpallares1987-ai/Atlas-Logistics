@@ -16,7 +16,7 @@ ADR 0091 built the door-to-door shipment file around **phases**: 11 Incoterm-spl
 2. **Transport documents.** House and master bills could not be registered against a file, numbered or printed.
 3. **Consolidations.** The only consolidation table, the SCM `consolidation_consolidations`, keeps its members as JSON with no foreign keys. Nothing propagates a vessel's departure to every file in the box, checks capacity, or splits the master cost.
 
-The three are designed together because they reference each other. They are built in five deliveries (spec §6.0). This ADR records the decisions for all of them. Delivery 1, legs, is the part built so far.
+The three are designed together because they reference each other. They are built in five deliveries (spec §6.0). This ADR records the decisions for all of them. Delivery 1 (legs) and delivery 2 (transport documents) are built so far.
 
 ## 2. Decision
 
@@ -90,6 +90,43 @@ It differs from the spec and the plan in these points:
 | Pickers | The leg drawer's pickers use `GET /api/addresses` | This endpoint is operator-only, so other callers see a `403` error inside the picker until a scoped lookup exists |
 | Milestone rows | Extracted to `Panel/MilestoneRows.tsx` | Shared by the segment table and the leg rows |
 | `LEG_IN_USE_BY_DOCUMENT`, `LEG_LOCKED_BY_CONSOLIDATION` | Not yet raised | They belong to deliveries 2 and 4 |
+
+### 2.2 Delivery 2 as built
+
+Delivery 2 ships the transport documents of a file: third-party documents are registered with their number; Atlas-issued ones go from draft to issued with a number from a per-company series and a sealed PDF, and are then amended, released or voided.
+
+- **Tables** (migration `20261224104637_transport_documents`, schema `src/db/schema/shipment-file-transport.ts`): `transport_documents` and `document_number_series`, unique per company, document type and year.
+- **Code.** Pure rules in `src/scm/engines/transport-documents.engine.ts`. In `src/modules/shipment-files/`: `transport-documents.service.ts` (create, patch, read model), `transport-document-lifecycle.service.ts` (issue, amend, release, void), `transport-document-pdf.ts`, `transport-document-awb.ts`, `transport-pdf-id.ts`, `document-number-series.service.ts` and their routes.
+- **API.** `POST /api/files/:id/documents`, `PATCH /documents/:docId`, `GET /documents/:docId/issue-preview`, `POST /documents/:docId/{issue,amend,release,void}`, `GET /documents/:docId/pdf` and `PATCH /api/document-number-series/:id` (ADMIN). The file aggregate gains `documents`.
+- **Events.** `file.document_registered`, `file.document_issued`, `file.document_amended`, `file.document_released` and `file.document_voided`.
+- **Milestones.** `DOCUMENT_ISSUED` and `DOCUMENT_RELEASED` are `file_milestones` rows with `scope_type = 'DOCUMENT'`; they never drive the file status. The owner side is PROVIDER for HOUSE, CARRIER for MASTER and SUBMASTER.
+- **UI.** A documents panel, a document drawer and issue, release and void dialogs, in en/es/de/fr.
+- **Error codes.** `DOCUMENT_LEVEL_TYPE_MISMATCH`, `DOCUMENT_MODE_MISMATCH`, `DOCUMENT_NUMBER_REQUIRED`, `DOCUMENT_NUMBER_NOT_ALLOWED`, `DOCUMENT_RANGE_REQUIRED`, `DOCUMENT_RANGE_INVALID`, `RELEASE_TYPE_REQUIRED`, `RELEASE_TYPE_NOT_ALLOWED`, `VOID_REASON_REQUIRED` (422); `DOCUMENT_NUMBER_TAKEN`, `DOCUMENT_NUMBER_CONFLICT`, `DOCUMENT_STATUS_INVALID`, `AWB_NUMBER_TAKEN`, `LEG_IN_USE_BY_DOCUMENT` (409); `DOCUMENT_ISSUE_NOT_ALLOWED` (403); `DOCUMENT_RENDER_FAILED` (500).
+
+Decisions taken where the spec was open or contradicted itself, or where execution changed the plan:
+
+1. **AWB links are no longer operator-only** (supersedes ADR 0091 §A5). A tenant sees, searches and links an air waybill that one of its company's transport documents owns; the others stay invisible to it. `LINK_TYPE_OPERATOR_ONLY` now refuses only a tenant setting or changing a document's `airwayBillId`, or an `airwayBillId` on a type that is not HAWB or MAWB.
+2. **Company code in the HAWB prefix.** `companies` has no code column, so the code is `group_code` uppercased without non-alphanumerics, else the first 6 alphanumerics of the company id. The default prefix is `<TYPE>-<YYYY>-`, and `HAWB-<code>-<YYYY>-` for HAWB. This assumes one `group_code` per company. A series blocked by numbers held outside it, or a changed prefix that collides with used numbers (each issue then fails `DOCUMENT_NUMBER_TAKEN`), is cleared by changing the prefix with the ADMIN series `PATCH`. ADMIN is the super admin of the tenancy model and may patch any company's series.
+3. **Issue loop.** Issue peeks the number, renders, then takes that number in the writing transaction, up to 3 attempts (`DOCUMENT_NUMBER_CONFLICT`). Issue and amend transactions run one at a time in process, because the synchronous libsql driver would block the event loop on a second writer.
+4. **Held AWB numbers are skipped.** AWB numbers are global, so an issue whose HAWB number already exists in `airway_bills` takes that number on its own and tries the next one, leaving a gap in the series. `GET …/issue-preview` only peeks (`peekNextNumber`), with no look-ahead, so the previewed number can differ from the issued one in this case.
+5. **VOID keeps number and AWB.** A voided document keeps its number and its AWB link; an air waybill links to at most one document. Deleting a leg that only void documents use clears their leg range; a non-void document blocks it (`LEG_IN_USE_BY_DOCUMENT`).
+6. **Void is allowed from DRAFT, ISSUED and RELEASED.** §6.3 "after RELEASED only void remains" overrides its table row "DRAFT or ISSUED → void".
+7. **EBL** is accepted only on a registered MBL until delivery 3.
+8. **A re-rendered PDF is unsealed.** When the stored file is missing, `GET …/pdf` re-renders from the stored payload. Its hash differs from the sealed `sha256_hash`, so it is never written to the storage path, which holds only sealed bytes. A render failure before an issue or amend writes nothing and consumes no number.
+9. **The vault cannot change a sealed row.** Transport PDF rows have ids `doc_tdoc_<uuid>`. `POST /api/documents/:id/sign`, `/confirm`, `GET /api/documents/:id/pdf` and `DocumentSignerService.signDocument` answer 404 (or "not found") for them, in any letter case. `download-url` still accepts them, read only.
+10. **Amend changes content.** `POST …/amend` takes an optional strict body (no `number`, `level`, `documentType`, `issuedAt` or `airwayBillId`), validated like a patch and written in the same transaction as the revision bump and the new sealed PDF. An empty body seals the stored content again, after the same validation. The UI confirms with "Amendment N" and shows the revision on the row. Atlas-issued documents stay non-editable otherwise.
+11. **AWB airports** are the last 3 letters of the `un_locode` of the from and to addresses of the first AIR leg in range, else `---`; the flight number is that leg's `transport_ref`.
+12. **Missing values print as "—"** in the transport document PDFs, never as the renderers' sample values. This changed the shared HBL, AWB and eCMR generators; the HBL renderer now also receives `notifyParty` and `issueDate` from every caller.
+13. **Seed.** The demo file gets a registered master `DEMO-MBL-0001` (release type ORIGINAL) and a draft HBL. `createDocument` takes an optional fixed id that only the seed passes. The seed's template reset skips DOCUMENT milestones.
+
+#### Known gaps
+
+- The de, fr and es document copy has not been reviewed by a native speaker.
+- The workspace shows raw milestone codes; the `DOCUMENT_ISSUED` and `DOCUMENT_RELEASED` labels exist but are unused.
+- The generic `patchMilestone` still accepts DOCUMENT-scope rows, so a milestone can drift from `issued_at` or `released_at`, and DOCUMENT milestones appear in the segment timelines.
+- Renaming an air waybill that has `cargo_iq_milestones` rows can fail on their foreign key.
+- Release and void do not go through the issue and amend commit queue.
+- To raise separately (pre-existing, not fixed here): the vault `GET /api/documents/:id/pdf` handler and `DocumentSignerService.getDocumentPdf` apply no tenant filter of their own for other document ids. They rely on the central tenant guard (ADR 0076), as the vault list relies on `scopeToTenantShipments`; the tenant scoping of both routes should be verified end to end.
 
 ## 3. Considered Options
 

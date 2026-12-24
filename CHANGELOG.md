@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 🌟 Added: Shipment File Transport Documents, Delivery 2 (ADR 0092)
+- **Transport documents and number series**:
+  - Added `transport_documents` and `document_number_series` (migration `20261224104637_transport_documents`): house, master and submaster documents of a file, either registered with a third party's number or drafted and issued by Atlas with a per-company series number and a sealed PDF.
+  - Added the lifecycle issue, amend (with optional content changes, next revision, same number), release and void (reason required), with `DOCUMENT_ISSUED`/`DOCUMENT_RELEASED` milestones.
+  - Issuing or registering a HAWB or MAWB creates its `airway_bills` row. Tenants can now search and link the air waybills their own documents own (supersedes the operator-only rule of ADR 0091).
+- **API and events**:
+  - Added `/api/files/:id/documents` (create, patch, issue preview, issue, amend, release, void, PDF) and `PATCH /api/document-number-series/:id` (ADMIN). The file aggregate gains `documents`. New outbox events: `file.document_registered`, `file.document_issued`, `file.document_amended`, `file.document_released` and `file.document_voided`.
+  - Deleting a leg that a non-void document uses now answers `409 LEG_IN_USE_BY_DOCUMENT`.
+- **Workspace UI**:
+  - Added the documents panel, the document drawer and the issue, release and void dialogs, in en/es/de/fr. The demo file now has a registered master bill and a draft house bill.
+
+### 🔒 Changed
+- **Sealed transport PDFs**: the document vault refuses to sign, confirm or render `doc_tdoc_` rows; they are served by their file route.
+- **PDF renderers**: unknown values of a transport document print as "—" instead of sample values, and the HBL renderer now receives the notify party and issue date.
+
 ### 🌟 Added: Shipment File Legs, Delivery 1 (ADR 0092)
 - **Transport legs (`file_legs`)**:
   - Added ordered legs per file inside pre-carriage, main carriage or on-carriage, each with one mode (SEA, AIR, ROAD, RAIL, BARGE), from/to addresses, mode-matched contracting and performing carriers (`422 LEG_CARRIER_TYPE_MISMATCH`), and vessel fields for SEA and BARGE only (`422 LEG_FIELD_NOT_FOR_MODE`).

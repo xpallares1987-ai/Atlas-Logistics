@@ -1,6 +1,6 @@
 # Shipment File Transport Documents (Delivery 2) Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Give every shipment file its transport documents:
 - third-party documents are registered with their number;
@@ -185,7 +185,7 @@
   - `defaultSeriesPrefix(type: TransportDocumentType, year: number, companyCode: string): string`
   - `legRange<L extends { id: string; sequence: number }>(legs: readonly L[], fromLegId: string, toLegId: string): L[] | null`. It returns the legs with sequence in [min, max] of the two ends, ordered by sequence, or null when either end is missing.
 
-- [ ] **Step 1: Write the failing engine tests** in `tests/transport-documents-engine.test.ts`, one `describe` per function:
+- [x] **Step 1: Write the failing engine tests** in `tests/transport-documents-engine.test.ts`, one `describe` per function:
   - `levelAllowsType`: HOUSE accepts HBL, FBL, HAWB, CMR, CIM and refuses MBL; MASTER and SUBMASTER accept MBL, SWB, MAWB and refuse HBL.
   - `documentModeMatches`:
     - `("HBL",["ROAD","BARGE"])` → true; `("HBL",["AIR"])` → false;
@@ -208,10 +208,10 @@
   - `legRange`:
     - from sequence 3, to sequence 1 → legs 1, 2, 3 in order;
     - an unknown id → null.
-- [ ] **Step 2: Run them and see them fail.** Run `pnpm vitest run tests/transport-documents-engine.test.ts`. Expected: FAIL, module not found.
-- [ ] **Step 3: Add the vocabulary, `DOCUMENT_ALLOWED_CODES` and the engine.** Update `tests/shipment-file-vocabulary.test.ts`: the milestone code count becomes 47, and the two new codes are present.
-- [ ] **Step 4: Run them and see them pass.** Run `pnpm vitest run tests/transport-documents-engine.test.ts tests/shipment-file-vocabulary.test.ts tests/file-legs-engine.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** with `feat(files): transport document vocabulary and engine (ADR 0092)`.
+- [x] **Step 2: Run them and see them fail.** Run `pnpm vitest run tests/transport-documents-engine.test.ts`. Expected: FAIL, module not found.
+- [x] **Step 3: Add the vocabulary, `DOCUMENT_ALLOWED_CODES` and the engine.** Update `tests/shipment-file-vocabulary.test.ts`: the milestone code count becomes 47, and the two new codes are present.
+- [x] **Step 4: Run them and see them pass.** Run `pnpm vitest run tests/transport-documents-engine.test.ts tests/shipment-file-vocabulary.test.ts tests/file-legs-engine.test.ts`. Expected: PASS.
+- [x] **Step 5: Commit** with `feat(files): transport document vocabulary and engine (ADR 0092)`.
 
 ### Task 2: Schema and migration
 
@@ -245,7 +245,7 @@
 
 **`document_number_series`** has the columns of spec §6.3, a unique `(company_id, document_type, year)`, and `...commonAuditFields`.
 
-- [ ] **Step 1: Write the failing migration test** `tests/shipment-file-documents-migration.test.ts`. Copy the setup of `tests/shipment-file-legs-migration.test.ts`: create a `test_` file, then insert raw rows. Assertions:
+- [x] **Step 1: Write the failing migration test** `tests/shipment-file-documents-migration.test.ts`. Copy the setup of `tests/shipment-file-legs-migration.test.ts`: create a `test_` file, then insert raw rows. Assertions:
   - inserting a HOUSE row with `file_id` null rejects (CHECK);
   - a MASTER row with type HBL rejects;
   - an ISSUED row with a null number rejects;
@@ -253,17 +253,17 @@
   - two `issued_by_atlas = 1` rows with the same company, type and number reject (unique), while two `issued_by_atlas = 0` rows on different files with the same number insert;
   - deleting a `file_legs` row referenced by `from_leg_id` rejects (FK);
   - two series rows for the same company, type and year reject.
-- [ ] **Step 2: Run it and see it fail.** Run `pnpm vitest run tests/shipment-file-documents-migration.test.ts`. Expected: FAIL, table not found.
-- [ ] **Step 3: Write the schema.** Run `pnpm run db:generate`, check that the generated SQL holds exactly the two tables, their CHECKs and their indexes, then run `pnpm run db:migrate`.
-- [ ] **Step 4: Extend the cleanup.** In `deleteTestShipmentFiles`, before deleting the files, collect each `transport_documents` row of the files. Then delete, in this order:
+- [x] **Step 2: Run it and see it fail.** Run `pnpm vitest run tests/shipment-file-documents-migration.test.ts`. Expected: FAIL, table not found.
+- [x] **Step 3: Write the schema.** Run `pnpm run db:generate`, check that the generated SQL holds exactly the two tables, their CHECKs and their indexes, then run `pnpm run db:migrate`.
+- [x] **Step 4: Extend the cleanup.** In `deleteTestShipmentFiles`, before deleting the files, collect each `transport_documents` row of the files. Then delete, in this order:
   1. the documents rows;
   2. their `airway_bills` rows (`airway_bill_id`);
   3. every `documents` row whose id starts with `doc_tdoc_` and whose `url` contains `/api/files/<fileId>/documents/`;
   4. the series rows of `test_` companies only.
 
   Also delete the PDF files under `data/documents/` that those rows name (`fs.rmSync(path, { force: true })`).
-- [ ] **Step 5: Run the checks and see them pass.** Run `pnpm vitest run tests/shipment-file-documents-migration.test.ts` and `node scripts/check-ddl-drift.mjs`. Expected: PASS, and no drift.
-- [ ] **Step 6: Commit** with `feat(files): transport_documents and document_number_series tables (ADR 0092)`.
+- [x] **Step 5: Run the checks and see them pass.** Run `pnpm vitest run tests/shipment-file-documents-migration.test.ts` and `node scripts/check-ddl-drift.mjs`. Expected: PASS, and no drift.
+- [x] **Step 6: Commit** with `feat(files): transport_documents and document_number_series tables (ADR 0092)`.
 
 ### Task 3: Number series
 
@@ -284,7 +284,7 @@
   - `PatchSeriesBodySchema`: `{ prefix?: string (1..20, trimmed), padding?: int 1..10 }` with at least one key.
   - Route `PATCH /api/document-number-series/:id` with `preHandler: [authMiddleware, requireRole(["ADMIN"])]`.
 
-- [ ] **Step 1: Write the failing tests** in `tests/document-number-series.test.ts`:
+- [x] **Step 1: Write the failing tests** in `tests/document-number-series.test.ts`:
   - `first number of the year is <TYPE>-<YYYY>-00001`: peek and take on a `test_` company give `HBL-2026-00001`, then the next peek gives `HBL-2026-00002`.
   - `series are per company, type and year`: HBL 2026, HBL 2027 and MBL 2026 each start at 00001.
   - `HAWB default prefix carries the company code`.
@@ -293,10 +293,10 @@
   - `patchSeries changes prefix and padding for future numbers only`.
   - `patchSeries on another company's series is NOT_FOUND`.
   - Route test (`app.inject`, auth mocked): a non-ADMIN role gets 403.
-- [ ] **Step 2: Run them and see them fail.** Run `pnpm vitest run tests/document-number-series.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement the service, the route, the schema, the error codes table and the inventory entry.**
-- [ ] **Step 4: Run them and see them pass.** Run `pnpm vitest run tests/document-number-series.test.ts tests/security/tenant-scope-inventory.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** with `feat(files): per-company document number series (ADR 0092)`.
+- [x] **Step 2: Run them and see them fail.** Run `pnpm vitest run tests/document-number-series.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement the service, the route, the schema, the error codes table and the inventory entry.**
+- [x] **Step 4: Run them and see them pass.** Run `pnpm vitest run tests/document-number-series.test.ts tests/security/tenant-scope-inventory.test.ts`. Expected: PASS.
+- [x] **Step 5: Commit** with `feat(files): per-company document number series (ADR 0092)`.
 
 ### Task 4: Register, draft, patch and the read model
 
@@ -353,7 +353,7 @@
   - It then calls `writeMilestone(tx, caller, file, segment, row, { actualAt: at }, { source })`.
 - **`deleteLeg`:** before deleting, it refuses with 409 `LEG_IN_USE_BY_DOCUMENT` when a `transport_documents` row with status ≠ VOID has `from_leg_id` or `to_leg_id` = the leg. Before deleting a leg that only VOID documents use, it sets those documents' leg ids to null.
 
-- [ ] **Step 1: Write the failing service tests** in `tests/shipment-file-documents-service.test.ts`. Set up like `tests/shipment-file-legs-service.test.ts`: a `test_` FORWARDER file with an OWN MAIN_CARRIAGE segment, a ROAD pre-carriage leg 1 and a SEA main leg 2.
+- [x] **Step 1: Write the failing service tests** in `tests/shipment-file-documents-service.test.ts`. Set up like `tests/shipment-file-legs-service.test.ts`: a `test_` FORWARDER file with an OWN MAIN_CARRIAGE segment, a ROAD pre-carriage leg 1 and a SEA main leg 2.
   - `registers an MBL with its number`: status ISSUED, `issuedByAtlas` false, one DOCUMENT_ISSUED milestone whose actual equals `issuedAt`, scope ref = the document id, owner side CARRIER, and a `file.document_registered` outbox row.
   - `register without a number is DOCUMENT_NUMBER_REQUIRED`.
   - `creates an HBL draft without a number`; a draft with a number is `DOCUMENT_NUMBER_NOT_ALLOWED`.
@@ -369,10 +369,10 @@
   - `reordering legs keeps the range readable` (`legRange` from the view's leg ids still returns both legs).
   - `another company's caller gets NOT_FOUND on create and patch`.
   - `getFile aggregate lists documents with canEdit, canIssue and actions`.
-- [ ] **Step 2: Run them and see them fail.** Run `pnpm vitest run tests/shipment-file-documents-service.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** the schemas, the service, the `deleteLeg` guard, the event union and the aggregate field. Check that `wc -l src/modules/shipment-files/shipment-files.service.ts` stays under 930.
-- [ ] **Step 4: Run them and see them pass.** Run `pnpm vitest run tests/shipment-file-documents-service.test.ts tests/shipment-file-legs-service.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** with `feat(files): register and draft transport documents (ADR 0092)`.
+- [x] **Step 2: Run them and see them fail.** Run `pnpm vitest run tests/shipment-file-documents-service.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** the schemas, the service, the `deleteLeg` guard, the event union and the aggregate field. Check that `wc -l src/modules/shipment-files/shipment-files.service.ts` stays under 930.
+- [x] **Step 4: Run them and see them pass.** Run `pnpm vitest run tests/shipment-file-documents-service.test.ts tests/shipment-file-legs-service.test.ts`. Expected: PASS.
+- [x] **Step 5: Commit** with `feat(files): register and draft transport documents (ADR 0092)`.
 
 ### Task 5: Issue, amend, release, void and the PDF
 
@@ -446,13 +446,13 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
 - **Release** needs `actions.release`. It sets RELEASED and `released_at = releasedAt ?? now`, records DOCUMENT_RELEASED with source MANUAL when `releasedAt` is given and SYSTEM otherwise, and emits `file.document_released`.
 - **Void** needs `actions.void`. A blank reason after trimming is `VOID_REASON_REQUIRED`. It sets VOID, `voided_at` and `void_reason`, emits `file.document_voided`, and leaves the number and the milestones as they are.
 
-- [ ] **Step 1: Write the failing PDF tests** in `tests/transport-document-pdf.test.ts`:
+- [x] **Step 1: Write the failing PDF tests** in `tests/transport-document-pdf.test.ts`:
   - `renderTypeFor maps every type`.
   - `buildRenderPayload never falls back to demo values`: render a sparse HBL draft (no notify, no vessel) and check that the stringified payload contains none of `Global Shipper S.L.`, `Atlas Client Corp`, `MSC Vessel`, `001A`, `General Multimodal Cargo`, and that `blNumber` equals the given number.
   - `HAWB payload takes airports from the AIR leg un_locode`: from `ESMAD` and to `USMIA` give `MAD` and `MIA`.
   - `renders a PDF buffer for HBL, HAWB, CMR and CIM`: each result starts with `%PDF`.
   - `buildSeal hashes the bytes`: `sha256Hash` equals `crypto.createHash("sha256").update(bytes).digest("hex")`.
-- [ ] **Step 2: Write the failing lifecycle tests** in `tests/shipment-file-documents-lifecycle.test.ts`, using the Task 4 setup and a `test_` company:
+- [x] **Step 2: Write the failing lifecycle tests** in `tests/shipment-file-documents-lifecycle.test.ts`, using the Task 4 setup and a `test_` company:
   - `issues a draft with the next series number`: number `HBL-<year>-00001`, status ISSUED, `issued_at` set, a `documents` row with `document_reference` = number, `status` SIGNED and `url` under `/api/files/`, one DOCUMENT_ISSUED milestone with source SYSTEM, and a `file.document_issued` event.
   - `second issue takes 00002; a different year starts at 00001` (`opts.now`).
   - `a failed render consumes no number`: `vi.spyOn(DocumentSignerService, "renderPdf").mockRejectedValueOnce(new Error("boom"))` gives a rejection with `DOCUMENT_RENDER_FAILED` (500), the document stays DRAFT, no `documents` row exists, and the next issue still gets 00001.
@@ -464,10 +464,10 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
   - `void needs a reason`: `"  "` gives `VOID_REASON_REQUIRED`; a real reason gives VOID, with the number kept.
   - `issue a HOUSE draft without a range is DOCUMENT_RANGE_REQUIRED`.
   - `issue on a SELLER-role file is DOCUMENT_ISSUE_NOT_ALLOWED`.
-- [ ] **Step 3: Run them and see them fail.** Run `pnpm vitest run tests/transport-document-pdf.test.ts tests/shipment-file-documents-lifecycle.test.ts`. Expected: FAIL.
-- [ ] **Step 4: Implement** the HBLData extension, `buildSeal` and `storagePath`, the PDF module and the lifecycle service.
-- [ ] **Step 5: Run them and see them pass.** Run `pnpm vitest run tests/transport-document-pdf.test.ts tests/shipment-file-documents-lifecycle.test.ts`, then `pnpm vitest run pdf document-signer documents` (Vitest filters test files by those name fragments). Expected: PASS.
-- [ ] **Step 6: Commit** with `feat(files): issue, amend, release and void transport documents with sealed PDF (ADR 0092)`.
+- [x] **Step 3: Run them and see them fail.** Run `pnpm vitest run tests/transport-document-pdf.test.ts tests/shipment-file-documents-lifecycle.test.ts`. Expected: FAIL.
+- [x] **Step 4: Implement** the HBLData extension, `buildSeal` and `storagePath`, the PDF module and the lifecycle service.
+- [x] **Step 5: Run them and see them pass.** Run `pnpm vitest run tests/transport-document-pdf.test.ts tests/shipment-file-documents-lifecycle.test.ts`, then `pnpm vitest run pdf document-signer documents` (Vitest filters test files by those name fragments). Expected: PASS.
+- [x] **Step 6: Commit** with `feat(files): issue, amend, release and void transport documents with sealed PDF (ADR 0092)`.
 
 ### Task 6: Air waybill ownership
 
@@ -493,17 +493,17 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
     - `assertOwned` therefore answers NOT_FOUND for an unowned AWB and a tenant. The `LINK_TYPE_OPERATOR_ONLY` throw is removed from the link path; it stays for a tenant passing `airwayBillId` on a document (Task 4).
     - Update the JSDoc of both functions.
 
-- [ ] **Step 1: Write the failing tests** in `tests/shipment-file-documents-awb.test.ts`, on a `test_` file with an AIR main leg from `ESMAD` to `USMIA`:
+- [x] **Step 1: Write the failing tests** in `tests/shipment-file-documents-awb.test.ts`, on a `test_` file with an AIR main leg from `ESMAD` to `USMIA`:
   - `registering a HAWB creates its airway bill`: one `airway_bills` row with `awb_number` = number, type HAWB, origin MAD, destination MIA, and `transport_documents.airway_bill_id` set.
   - `issuing a HAWB draft creates the airway bill with the series number` (`HAWB-<code>-<year>-00001`).
   - `a number already in airway_bills is AWB_NUMBER_TAKEN`. Pre-insert a `test_` AWB with no document; the body contains no other company id.
   - `tenant link candidates include the owned AWB`: run `file-link-candidates` for the tenant caller with type AIRWAY_BILL and find the AWB; an unrelated `test_` AWB is absent.
   - `tenant can link the owned AWB`: `addLink` with `airwayBillId` passes; with the unrelated AWB it is NOT_FOUND.
   - `a tenant passing airwayBillId on a document is LINK_TYPE_OPERATOR_ONLY`.
-- [ ] **Step 2: Run them and see them fail.** Run `pnpm vitest run tests/shipment-file-documents-awb.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** the AWB module, the predicate and any frontend copy or lib change that still says AWB links are operator-only.
-- [ ] **Step 4: Run them and see them pass.** Run `pnpm vitest run tests/shipment-file-documents-awb.test.ts` and every existing test file under `tests/` and `src/modules/shipment-files/` that mentions `AIRWAY_BILL` (find them with `grep -rl AIRWAY_BILL tests src/modules/shipment-files`). Expected: PASS. An existing assertion that a tenant gets `LINK_TYPE_OPERATOR_ONLY` on a link changes to NOT_FOUND for an unowned AWB.
-- [ ] **Step 5: Commit** with `feat(files): air waybills owned through their transport document (ADR 0092)`.
+- [x] **Step 2: Run them and see them fail.** Run `pnpm vitest run tests/shipment-file-documents-awb.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** the AWB module, the predicate and any frontend copy or lib change that still says AWB links are operator-only.
+- [x] **Step 4: Run them and see them pass.** Run `pnpm vitest run tests/shipment-file-documents-awb.test.ts` and every existing test file under `tests/` and `src/modules/shipment-files/` that mentions `AIRWAY_BILL` (find them with `grep -rl AIRWAY_BILL tests src/modules/shipment-files`). Expected: PASS. An existing assertion that a tenant gets `LINK_TYPE_OPERATOR_ONLY` on a link changes to NOT_FOUND for an unowned AWB.
+- [x] **Step 5: Commit** with `feat(files): air waybills owned through their transport document (ADR 0092)`.
 
 ### Task 7: Routes
 
@@ -528,7 +528,7 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
 
   The `issue-preview` route is not in the spec's table. It backs the spec's "confirmation that shows the next number"; record it in the ADR.
 
-- [ ] **Step 1: Write the failing route tests.** Copy the mock setup of `file-legs.routes.test.ts`:
+- [x] **Step 1: Write the failing route tests.** Copy the mock setup of `file-legs.routes.test.ts`:
   - `POST documents registers (201)`, and an invalid body gives 400.
   - `draft → issue-preview → issue`: the preview number equals the issued number.
   - `amend, release and void answer 200`; void without a reason gives 400 (schema) or 422.
@@ -536,10 +536,10 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
   - `PDF route is 404 for another company`: with the company mocked to another `test_` company, the answer is 404 from the service, or 403 from the central guard over HTTP. Assert the status the legs route test observes for a cross-tenant call and note which one it is.
   - `vault PDF route refuses transport document ids`: `GET /api/documents/<doc_tdoc_ id>/pdf` gives 404.
   - `GET /api/files/:id includes documents` with `canEdit`, `canIssue` and `actions`.
-- [ ] **Step 2: Run them and see them fail.** Run `pnpm vitest run src/modules/shipment-files/transport-documents.routes.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** the routes, the registration, the inventory entry and the vault guard.
-- [ ] **Step 4: Run them and see them pass.** Run `pnpm vitest run src/modules/shipment-files tests/security/tenant-scope-inventory.test.ts`. Expected: PASS. Then run `pnpm run type-check`, `pnpm run lint` and `pnpm run check:file-sizes`; all must pass.
-- [ ] **Step 5: Commit** with `feat(files): transport document routes and protected PDF (ADR 0092)`.
+- [x] **Step 2: Run them and see them fail.** Run `pnpm vitest run src/modules/shipment-files/transport-documents.routes.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** the routes, the registration, the inventory entry and the vault guard.
+- [x] **Step 4: Run them and see them pass.** Run `pnpm vitest run src/modules/shipment-files tests/security/tenant-scope-inventory.test.ts`. Expected: PASS. Then run `pnpm run type-check`, `pnpm run lint` and `pnpm run check:file-sizes`; all must pass.
+- [x] **Step 5: Commit** with `feat(files): transport document routes and protected PDF (ADR 0092)`.
 
 ### Task 8: Demo seed
 
@@ -557,11 +557,11 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
   - If the demo file's role is not FORWARDER or CARRIER, the draft is created anyway, since a draft needs only the seed's system caller.
   - Check whether `createDocument` refuses a draft for a system caller on that role. If it does, give the demo file the FORWARDER role in the seed and say so in the commit body.
 
-- [ ] **Step 1: Write the failing seed test.** Extend `tests/shipment-files-seed.test.ts`: after `seedShipmentFiles`, the demo file has exactly those two documents, and a second seed run adds none.
-- [ ] **Step 2: Run it and see it fail.** Run `pnpm vitest run tests/shipment-files-seed.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement the seed.**
-- [ ] **Step 4: Run it and see it pass.** Run `pnpm vitest run tests/shipment-files-seed.test.ts`. Expected: PASS.
-- [ ] **Step 5: Commit** with `feat(files): seed demo transport documents (ADR 0092)`.
+- [x] **Step 1: Write the failing seed test.** Extend `tests/shipment-files-seed.test.ts`: after `seedShipmentFiles`, the demo file has exactly those two documents, and a second seed run adds none.
+- [x] **Step 2: Run it and see it fail.** Run `pnpm vitest run tests/shipment-files-seed.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement the seed.**
+- [x] **Step 4: Run it and see it pass.** Run `pnpm vitest run tests/shipment-files-seed.test.ts`. Expected: PASS.
+- [x] **Step 5: Commit** with `feat(files): seed demo transport documents (ADR 0092)`.
 
 ### Task 9: Frontend types, hooks, helpers and copy
 
@@ -605,15 +605,15 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
   - the range text keys;
   - one error message per new error code.
 
-- [ ] **Step 1: Write the failing helper tests:**
+- [x] **Step 1: Write the failing helper tests:**
   - `legRangeText`: range 2–3 gives `"Legs 2–3: Singapore → Valencia"`; one leg gives `"Leg 2: …"`; no range gives null; a reversed from/to gives the same text as the ordered one.
   - `groupDocumentsByLevel`: the group order, and empty groups left out.
   - `documentFormToPatchBody` sends only changed keys and null for a cleared field.
   - `validateDocumentForm`: a register without a number, an HBL register without a release type, and a single range end.
-- [ ] **Step 2: Run them and see them fail.** Run `pnpm --filter @atlas/frontend exec vitest run src/components/ShipmentFile/lib/__tests__/documents.test.ts src/components/ShipmentFile/lib/__tests__/documentForm.test.ts`. Expected: FAIL.
-- [ ] **Step 3: Implement** the types, hooks, helpers, the download move and the copy in all four locales.
-- [ ] **Step 4: Run them and see them pass.** Run the same command, then `pnpm run type-check`. Expected: PASS.
-- [ ] **Step 5: Commit** with `feat(files): frontend transport document model, hooks and copy (ADR 0092)`.
+- [x] **Step 2: Run them and see them fail.** Run `pnpm --filter @atlas/frontend exec vitest run src/components/ShipmentFile/lib/__tests__/documents.test.ts src/components/ShipmentFile/lib/__tests__/documentForm.test.ts`. Expected: FAIL.
+- [x] **Step 3: Implement** the types, hooks, helpers, the download move and the copy in all four locales.
+- [x] **Step 4: Run them and see them pass.** Run the same command, then `pnpm run type-check`. Expected: PASS.
+- [x] **Step 5: Commit** with `feat(files): frontend transport document model, hooks and copy (ADR 0092)`.
 
 ### Task 10: Documents panel, drawer, modals and E2E
 
@@ -639,24 +639,24 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
     - shows errors with `documentErrorKey`.
   - The issue modal loads `useIssuePreview` and shows the confirmation copy with the number. Confirm calls `useIssueDocument`, then offers "Download PDF".
 
-- [ ] **Step 1: Extend the E2E.** In `tests/e2e/shipment-file.spec.ts`, add `documents panel lists the seeded documents`. It opens the `sh_demo_01` file and expects the "Transport documents" region to show `DEMO-MBL-0001` and an HBL row in Draft status. It then runs the axe check the spec already runs, on the region.
-- [ ] **Step 2: Build the components and wire the page.** Keep each file under 400 lines, split as listed, and keep `ShipmentFileWorkspaceModule.tsx` under 700.
-- [ ] **Step 3: Run the frontend checks.** Run `pnpm run type-check`, `pnpm run lint`, `pnpm run audit:innerhtml` and `pnpm run check:file-sizes`. Expected: PASS.
-- [ ] **Step 4: Run the E2E** with ephemeral secrets:
+- [x] **Step 1: Extend the E2E.** In `tests/e2e/shipment-file.spec.ts`, add `documents panel lists the seeded documents`. It opens the `sh_demo_01` file and expects the "Transport documents" region to show `DEMO-MBL-0001` and an HBL row in Draft status. It then runs the axe check the spec already runs, on the region.
+- [x] **Step 2: Build the components and wire the page.** Keep each file under 400 lines, split as listed, and keep `ShipmentFileWorkspaceModule.tsx` under 700.
+- [x] **Step 3: Run the frontend checks.** Run `pnpm run type-check`, `pnpm run lint`, `pnpm run audit:innerhtml` and `pnpm run check:file-sizes`. Expected: PASS.
+- [x] **Step 4: Run the E2E** with ephemeral secrets:
   ```bash
   gen(){ node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))"; }
   export JWT_SECRET="$(gen)" COOKIE_SECRET="$(gen)"
   pnpm exec playwright test tests/e2e/shipment-file.spec.ts | sed -E 's/[0-9a-f]{40,}/[REDACTED]/g'
   ```
   Expected: 4/4 pass.
-- [ ] **Step 5: Commit** with `feat(files): documents panel, drawer and issue flow (ADR 0092)`.
+- [x] **Step 5: Commit** with `feat(files): documents panel, drawer and issue flow (ADR 0092)`.
 
 ### Task 11: ADR, changelog and full verification
 
 **Files:**
 - Modify: `docs/adr/0092-file-legs-documents-consolidations.md` (new §2.2 "Delivery 2 as built"), `CHANGELOG.md`, and this plan (tick the boxes, note deviations)
 
-- [ ] **Step 1: Write ADR §2.2.** Cover:
+- [x] **Step 1: Write ADR §2.2.** Cover:
   - the files and tables;
   - the decisions this plan made where the spec was open or self-contradictory:
     - the company code for the HAWB prefix;
@@ -668,11 +668,17 @@ throw DOCUMENT_NUMBER_CONFLICT (409)
     - AWB airports from `un_locode`;
   - the new error codes;
   - a pre-existing finding to raise separately: the vault `GET /api/documents/:id/pdf` and the list route are not tenant-scoped for other document ids. This is not fixed here.
-- [ ] **Step 2: Add the CHANGELOG entry** under Unreleased.
-- [ ] **Step 3: Run the full gate:**
+- [x] **Step 2: Add the CHANGELOG entry** under Unreleased.
+- [x] **Step 3: Run the full gate:**
   - `pnpm run type-check`, `pnpm run lint`, `node scripts/check-ddl-drift.mjs`;
   - `pnpm run audit:innerhtml`, `pnpm run check:file-sizes`, `pnpm run build`, `pnpm run test`;
   - then stage by path and run `pnpm run audit:leaks:staged`.
 
   Expected: all green. Report the real numbers.
-- [ ] **Step 4: Commit** with `docs(files): ADR 0092 delivery 2 as built`.
+- [x] **Step 4: Commit** with `docs(files): ADR 0092 delivery 2 as built`.
+
+---
+
+## Deviations
+
+Where execution differed from this plan (held AWB numbers are skipped, a re-rendered PDF is not stored, the vault refuses writes on sealed rows, amend takes content changes), [ADR 0092](../../adr/0092-file-legs-documents-consolidations.md) §2.2 "Delivery 2 as built" is the record.
