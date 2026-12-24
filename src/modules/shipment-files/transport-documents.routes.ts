@@ -165,7 +165,7 @@ export const transportDocumentsRoutes: FastifyPluginAsync = async (fastify) => {
     },
   );
 
-  // No `body` schema: the body is optional and Zod validates it.
+  // The body is optional, so Zod validates it and no body shape is declared.
   fastify.post(
     "/:id/documents/:docId/release",
     {
