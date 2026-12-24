@@ -218,6 +218,9 @@ const eventPayload = (doc: TransportDocumentRow, number = doc.number) => ({
 
 /**
  * Issues a draft: takes the next number of its series and seals its PDF.
+ * A number another air waybill already holds (AWB numbers are global) is taken
+ * on its own and skipped, so the series moves past it and keeps a gap; each
+ * skip uses one of the attempts.
  * @param opts.now - Issue time; its UTC year picks the series.
  */
 export async function issueDocument(
@@ -252,6 +255,7 @@ export async function issueDocument(
       issuedAt: now,
     });
 
+    let numberHeld = false;
     const committed = await commit(async (tx) => {
       const current = await loadForAction(tx, caller, fileId, docId, "issue");
       if (!unchanged(current.doc, doc)) return null;
@@ -299,11 +303,26 @@ export async function issueDocument(
         eventPayload(issued),
       );
       return pdf.pdfId;
+    }).catch((err: unknown) => {
+      if (
+        !(err instanceof FileDomainError) ||
+        err.code !== "AWB_NUMBER_TAKEN"
+      ) {
+        throw err;
+      }
+      numberHeld = true;
+      return null;
     });
 
     if (committed) {
       cacheDocumentPdf(committed, pdf.bytes);
       return getDocumentView(db, file, caller, doc.id);
+    }
+    // The rollback gave the number back: take it alone, or every retry gets it.
+    if (numberHeld) {
+      await commit((tx) =>
+        takeNumber(tx, file.companyId, doc.documentType, year, seq),
+      );
     }
   }
   throw new FileDomainError("DOCUMENT_NUMBER_CONFLICT", 409);

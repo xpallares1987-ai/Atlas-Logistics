@@ -15,6 +15,8 @@ import {
   addresses,
   airwayBills,
   companies,
+  documentNumberSeries,
+  documents,
   transportDocuments,
 } from "../src/db/schema/index.js";
 import { deleteTestShipmentFiles } from "./helpers/shipment-file-cleanup.js";
@@ -49,6 +51,9 @@ const caller: FileCaller = {
   isSuperAdmin: false,
 };
 const superCaller: FileCaller = { ...caller, isSuperAdmin: true };
+/** A second tenant, for the company filter of the AWB ownership. */
+const coB = `test_sfdawb_cob_${suffix}`;
+const callerB: FileCaller = { ...caller, companyId: coB };
 const createdFileIds: string[] = [];
 /** AWBs inserted without a document; the shared cleanup does not know them. */
 const looseAwbIds: string[] = [];
@@ -60,8 +65,8 @@ const addr = {
 };
 
 /** A forwarder file with one AIR main leg ESMAD -> USMIA. */
-async function makeAirFile() {
-  const agg = await createFile(caller, {
+async function makeAirFile(as: FileCaller = caller) {
+  const agg = await createFile(as, {
     role: "FORWARDER",
     actingFor: "BUYER",
     incotermRule: "EXW",
@@ -70,7 +75,7 @@ async function makeAirFile() {
   });
   const fileId = agg.file.id;
   createdFileIds.push(fileId);
-  const leg = await addLeg(caller, fileId, {
+  const leg = await addLeg(as, fileId, {
     segmentCode: "MAIN_CARRIAGE",
     mode: "AIR",
     contractingCarrierAddressId: addr.aca,
@@ -131,9 +136,9 @@ async function expectDomainError(
 }
 
 /** A registered HAWB, so the company owns one air waybill. */
-async function registered() {
-  const { fileId, legId } = await makeAirFile();
-  const doc = await createDocument(caller, fileId, hawb(legId));
+async function registered(as: FileCaller = caller) {
+  const { fileId, legId } = await makeAirFile(as);
+  const doc = await createDocument(as, fileId, hawb(legId));
   return { fileId, legId, doc, awbId: doc.airwayBillId as string };
 }
 
@@ -141,9 +146,10 @@ async function registered() {
 
 describe("air waybill ownership", () => {
   beforeAll(async () => {
-    await db
-      .insert(companies)
-      .values({ id: coA, name: "Test SFDAWB Co", groupCode: code });
+    await db.insert(companies).values([
+      { id: coA, name: "Test SFDAWB Co", groupCode: code },
+      { id: coB, name: "Test SFDAWB Co B" },
+    ]);
     const base = {
       companyId: coA,
       street1: "Test Street 1",
@@ -183,7 +189,7 @@ describe("air waybill ownership", () => {
     await db
       .delete(addresses)
       .where(inArray(addresses.id, Object.values(addr)));
-    await db.delete(companies).where(eq(companies.id, coA));
+    await db.delete(companies).where(inArray(companies.id, [coA, coB]));
   });
 
   // ---- creation ----
@@ -267,6 +273,60 @@ describe("air waybill ownership", () => {
     expect(docs).toEqual([]);
   });
 
+  it("does not name the company or document that holds a number", async () => {
+    const theirs = await registered(callerB);
+    const { fileId, legId } = await makeAirFile();
+    const err = await expectDomainError(
+      createDocument(
+        caller,
+        fileId,
+        hawb(legId, { number: theirs.doc.number as string }),
+      ),
+      "AWB_NUMBER_TAKEN",
+      409,
+    );
+    const body = JSON.stringify({ ...err, message: err.message });
+    expect(body).not.toContain(coB);
+    expect(body).not.toContain(theirs.doc.id);
+    expect(body).not.toContain(theirs.awbId);
+  });
+
+  it("issuing skips a series number another air waybill holds", async () => {
+    const { fileId, legId } = await makeAirFile();
+    const held = `HAWB-${code}-2027-00001`;
+    const heldId = `test_sfdawb_awb_${randomUUID().slice(0, 8)}`;
+    await db.insert(airwayBills).values({ id: heldId, awbNumber: held });
+    looseAwbIds.push(heldId);
+    const before = await awbById(heldId);
+    const draft = await createDocument(
+      caller,
+      fileId,
+      hawb(legId, { issuedByAtlas: true, number: undefined }),
+    );
+
+    const issued = await issueDocument(caller, fileId, draft.id, {
+      now: new Date("2027-05-01T00:00:00.000Z"),
+    });
+
+    expect(issued.number).toBe(`HAWB-${code}-2027-00002`);
+    expect((await awbById(issued.airwayBillId as string)).awbNumber).toBe(
+      issued.number,
+    );
+    const series = await db
+      .select()
+      .from(documentNumberSeries)
+      .where(eq(documentNumberSeries.companyId, coA));
+    expect(series.find((r) => r.year === 2027)?.nextNumber).toBe(3);
+    const pdfs = await db
+      .select({ id: documents.id })
+      .from(documents)
+      .where(
+        eq(documents.url, `/api/files/${fileId}/documents/${draft.id}/pdf`),
+      );
+    expect(pdfs.map((r) => r.id)).toEqual([issued.pdfDocumentId]);
+    expect(await awbById(heldId)).toEqual(before);
+  });
+
   it("linking an air waybill of another document is AWB_NUMBER_TAKEN", async () => {
     const { awbId } = await registered();
     const { fileId, legId } = await makeAirFile();
@@ -346,6 +406,27 @@ describe("air waybill ownership", () => {
     const ids = items.map((i) => i.id);
     expect(ids).toContain(awbId);
     expect(ids).not.toContain(other.id);
+  });
+
+  it("another company's owned AWB is not listed or linkable", async () => {
+    const theirs = await registered(callerB);
+    const mine = await registered();
+    const { items } = await listLinkCandidates(
+      mine.fileId,
+      LinkCandidatesQuerySchema.parse({ type: "AIRWAY_BILL", limit: 50 }),
+      caller,
+    );
+    const ids = items.map((i) => i.id);
+    expect(ids).toContain(mine.awbId);
+    expect(ids).not.toContain(theirs.awbId);
+    await expectDomainError(
+      addLink(caller, mine.fileId, {
+        linkRole: "AIRWAY_BILL",
+        airwayBillId: theirs.awbId,
+      }),
+      "NOT_FOUND",
+      404,
+    );
   });
 
   it("tenant can link the owned AWB", async () => {
