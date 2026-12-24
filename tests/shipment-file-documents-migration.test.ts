@@ -134,7 +134,9 @@ describe("transport document schema", () => {
     const cases = [
       [{ releaseType: "FOO" }, "transport_documents_release_type"],
       [{ freightTerms: "FOO" }, "transport_documents_freight_terms"],
-      [{ level: "FOO" }, "transport_documents_level"],
+      // MBL passes both level/type CHECKs, so only the level CHECK rejects it.
+      [{ level: "FOO", type: "MBL" }, "transport_documents_level"],
+      // house_type rejects it too; SQLite names the first declared CHECK.
       [{ type: "FOO" }, "transport_documents_document_type"],
       [{ status: "FOO", number: "X" }, "transport_documents_status"],
     ] as const;
@@ -142,11 +144,7 @@ describe("transport document schema", () => {
       const failure = await failureOf(
         insertDocument("test_sfdoc_enum", overrides),
       );
-      expect(failure).toContain("CHECK");
-      // A bad level or type also trips the level/type CHECKs.
-      if (!("level" in overrides) && !("type" in overrides)) {
-        expect(failure).toContain(constraint);
-      }
+      expect(failure).toContain(`CHECK constraint failed: ${constraint}`);
     }
   });
 
