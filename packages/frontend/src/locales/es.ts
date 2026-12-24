@@ -288,7 +288,7 @@ export default {
     documents: {
       title: "Documentos de transporte",
       empty:
-        "Aún no hay documentos de transporte. Registre uno recibido o cree un borrador para emitirlo.",
+        "Aún no hay documentos de transporte. Registra uno recibido o crea un borrador para emitirlo.",
       level: {
         HOUSE: "House",
         MASTER: "Máster",
@@ -330,6 +330,43 @@ export default {
         void: "Anular",
         downloadPdf: "Descargar PDF",
       },
+      field: {
+        level: "Nivel",
+        documentType: "Tipo de documento",
+        number: "Número del documento",
+        issuedAt: "Fecha de emisión",
+        releaseType: "Tipo de liberación",
+        issuer: "Emisor",
+        shipper: "Cargador",
+        consignee: "Consignatario",
+        notify: "Parte a notificar",
+        fromLeg: "Primer tramo",
+        toLeg: "Último tramo",
+        packages: "Bultos",
+        packageType: "Tipo de bulto",
+        grossWeightKg: "Peso bruto (kg)",
+        volumeCbm: "Volumen (m³)",
+        goodsDescription: "Descripción de la mercancía",
+        marksAndNumbers: "Marcas y numeración",
+        freightTerms: "Condiciones del flete",
+        placeOfIssue: "Lugar de emisión",
+        numberOfOriginals: "Número de originales",
+        releasedAt: "Fecha de liberación",
+      },
+      drawer: {
+        registerTitle: "Registrar un documento",
+        draftTitle: "Nuevo borrador",
+        editTitle: "Editar documento",
+        parties: "Partes",
+        cargo: "Mercancía",
+      },
+      modal: {
+        issueTitle: "Emitir documento",
+        releaseTitle: "Liberar documento",
+        voidTitle: "Anular documento",
+        releaseHelp: "Deja la fecha vacía para registrar la liberación ahora.",
+        issued: "{{type}} {{number}} emitido.",
+      },
       confirmIssue:
         "¿Emitir {{type}} con el número {{number}}? El número no se podrá reutilizar.",
       voidReason: "Motivo de la anulación",
@@ -342,12 +379,12 @@ export default {
         DOCUMENT_RELEASED: "Documento liberado",
       },
       validation: {
-        numberRequired: "Introduzca el número del documento.",
-        releaseTypeRequired: "Elija un tipo de liberación.",
-        rangeIncomplete: "Indique el primer y el último tramo, o ninguno.",
-        nonNegative: "Introduzca un número igual o mayor que 0.",
-        wholeNumber: "Introduzca un número entero.",
-        originalsRange: "Introduzca un número entero del 1 al 10.",
+        numberRequired: "Introduce el número del documento.",
+        releaseTypeRequired: "Elige un tipo de liberación.",
+        rangeIncomplete: "Indica el primer y el último tramo, o ninguno.",
+        nonNegative: "Introduce un número igual o mayor que 0.",
+        wholeNumber: "Introduce un número entero.",
+        originalsRange: "Introduce un número entero del 1 al 10.",
       },
       errors: {
         DOCUMENT_LEVEL_TYPE_MISMATCH:
@@ -359,9 +396,9 @@ export default {
           "Un borrador recibe su número al emitirse.",
         DOCUMENT_NUMBER_TAKEN: "Este número de documento ya está en uso.",
         DOCUMENT_NUMBER_CONFLICT:
-          "La serie de numeración no ha dejado de cambiar. Vuelva a emitir.",
+          "La serie de numeración no ha dejado de cambiar. Vuelve a emitir.",
         DOCUMENT_RANGE_REQUIRED:
-          "Indique el primer y el último tramo antes de emitir un documento house.",
+          "Indica el primer y el último tramo antes de emitir un documento house.",
         DOCUMENT_RANGE_INVALID:
           "El rango de tramos no es válido para este expediente.",
         DOCUMENT_STATUS_INVALID:
@@ -372,12 +409,12 @@ export default {
           "Un documento marítimo necesita un tipo de liberación antes de emitirse.",
         RELEASE_TYPE_NOT_ALLOWED:
           "Este tipo de liberación no está permitido en este documento.",
-        VOID_REASON_REQUIRED: "Indique un motivo para anular el documento.",
+        VOID_REASON_REQUIRED: "Indica un motivo para anular el documento.",
         DOCUMENT_RENDER_FAILED:
           "No se pudo generar el PDF. No se ha guardado nada.",
         AWB_NUMBER_TAKEN: "Ya existe un conocimiento aéreo con este número.",
         LEG_IN_USE_BY_DOCUMENT:
-          "Un documento de transporte usa este tramo. Anule el documento o cambie antes su rango.",
+          "Un documento de transporte usa este tramo. Anula el documento o cambia antes su rango.",
       },
     },
     history: {

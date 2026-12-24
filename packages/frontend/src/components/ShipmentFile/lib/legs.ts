@@ -109,6 +109,10 @@ const KNOWN_LEG_ERRORS = new Set<string>(LEG_ERROR_CODES);
 
 /** i18n key for a server error code; unknown codes get the generic message. */
 export function legErrorKey(code: string | undefined): string {
+  // Deleting a leg can be refused because of a transport document.
+  if (code === "LEG_IN_USE_BY_DOCUMENT") {
+    return `shipmentFile.documents.errors.${code}`;
+  }
   return code && KNOWN_LEG_ERRORS.has(code)
     ? `shipmentFile.legs.errors.${code}`
     : "shipmentFile.legs.errors.generic";
