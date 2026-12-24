@@ -167,6 +167,12 @@ export const LEG_ALLOWED_CODES: readonly MilestoneCode[] = [
   "ARRIVED",
 ];
 
+/** Milestone codes a transport document may carry (scope DOCUMENT). */
+export const DOCUMENT_ALLOWED_CODES: readonly MilestoneCode[] = [
+  "DOCUMENT_ISSUED",
+  "DOCUMENT_RELEASED",
+];
+
 /**
  * Codes a segment may hold, template and manual-only, regardless of mode.
  * DELIVERED_PER_INCOTERM is listed in every segment that can be a risk

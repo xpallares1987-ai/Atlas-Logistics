@@ -7,7 +7,10 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { LEG_ALLOWED_CODES } from "../src/scm/engines/file-milestone-templates.js";
+import {
+  DOCUMENT_ALLOWED_CODES,
+  LEG_ALLOWED_CODES,
+} from "../src/scm/engines/file-milestone-templates.js";
 import {
   FILE_USER_ROLES,
   FILE_PRINCIPALS,
@@ -27,6 +30,14 @@ import {
   LEG_MODES,
   LEG_LOAD_TYPES,
   TRANSPORT_SEGMENT_CODES,
+  TRANSPORT_DOCUMENT_LEVELS,
+  TRANSPORT_DOCUMENT_TYPES,
+  TRANSPORT_DOCUMENT_STATUSES,
+  RELEASE_TYPES,
+  FREIGHT_TERMS,
+  HOUSE_DOCUMENT_TYPES,
+  MASTER_DOCUMENT_TYPES,
+  SEA_DOCUMENT_TYPES,
   incotermFromLegacy,
   primaryModeFromServiceType,
 } from "../src/scm/engines/shipment-file.vocabulary.js";
@@ -49,9 +60,11 @@ describe("shipment file vocabulary tuples", () => {
     ]);
   });
 
-  it("has 45 unique milestone codes", () => {
-    expect(MILESTONE_CODES.length).toBe(45);
-    expect(new Set(MILESTONE_CODES).size).toBe(45);
+  it("has 47 unique milestone codes", () => {
+    expect(MILESTONE_CODES.length).toBe(47);
+    expect(new Set(MILESTONE_CODES).size).toBe(47);
+    expect(MILESTONE_CODES).toContain("DOCUMENT_ISSUED");
+    expect(MILESTONE_CODES).toContain("DOCUMENT_RELEASED");
   });
 
   it("has the 11 Incoterms 2020 rules", () => {
@@ -209,5 +222,39 @@ describe("transport leg vocabulary", () => {
 
   it("allows only DEPARTED and ARRIVED on a leg", () => {
     expect(LEG_ALLOWED_CODES).toEqual(["DEPARTED", "ARRIVED"]);
+  });
+});
+
+describe("transport document vocabulary", () => {
+  it("lists levels, types, statuses, release types and freight terms", () => {
+    expect(TRANSPORT_DOCUMENT_LEVELS).toEqual(["HOUSE", "MASTER", "SUBMASTER"]);
+    expect(TRANSPORT_DOCUMENT_TYPES).toEqual([
+      "HBL",
+      "FBL",
+      "HAWB",
+      "CMR",
+      "CIM",
+      "MBL",
+      "SWB",
+      "MAWB",
+    ]);
+    expect(TRANSPORT_DOCUMENT_STATUSES).toEqual([
+      "DRAFT",
+      "ISSUED",
+      "RELEASED",
+      "VOID",
+    ]);
+    expect(RELEASE_TYPES).toEqual(["ORIGINAL", "TELEX", "SEAWAY", "EBL"]);
+    expect(FREIGHT_TERMS).toEqual(["PREPAID", "COLLECT"]);
+    expect(HOUSE_DOCUMENT_TYPES).toEqual(["HBL", "FBL", "HAWB", "CMR", "CIM"]);
+    expect(MASTER_DOCUMENT_TYPES).toEqual(["MBL", "SWB", "MAWB"]);
+    expect(SEA_DOCUMENT_TYPES).toEqual(["HBL", "FBL", "MBL", "SWB"]);
+  });
+
+  it("allows only the two document milestones on a document", () => {
+    expect(DOCUMENT_ALLOWED_CODES).toEqual([
+      "DOCUMENT_ISSUED",
+      "DOCUMENT_RELEASED",
+    ]);
   });
 });
