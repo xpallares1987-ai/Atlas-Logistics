@@ -487,7 +487,7 @@
 - [ ] **Step 3: Implement `seedDemoLegs()`.**
   - Use fixed ids `fleg_demo_01_1..3`. Leave existing legs alone when the file already has its 3 legs; otherwise insert the missing ones through `insertLegInTx`.
   - The defensive parent check is per AGENTS.md: if an address is missing, `console.warn` and return.
-- [ ] **Step 4: Run the tests again.** Run the seed test, then `pnpm run db:seed:phase1`, and confirm it logs no error. Expected: PASS.
+- [ ] **Step 4: Run the tests again.** Run the seed test, then `pnpm run db:seed:phase1`, and confirm it logs no error. Expected: PASS. (Erratum: `seedShipmentFiles` runs in phase 5, so the command is `pnpm exec tsx src/db/seed-phases.ts --phase=5`. The leg-owning segments only accept leg milestones once the templates exist, so `bindDemoFile` still builds the SEA_FCL templates and then re-derives the mode from the legs.)
 - [ ] **Step 5: Commit** as `feat(files): seed demo legs for file_demo_01`.
 
 ### Task 8: Frontend types, hooks, helpers and copy

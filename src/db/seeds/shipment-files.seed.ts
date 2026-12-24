@@ -4,14 +4,18 @@
  * (`FILE-2026-00001`): a FORWARDER acting for the BUYER on FOB, linked as
  * PRIMARY_SHIPMENT to `sh_demo_01`. Milestone actuals are written through the
  * milestone services with source SYSTEM so `opsStatus` is derived, never set.
- * Idempotent: a second run changes nothing.
+ * Three demo legs (feeder, mother vessel, road on-carriage) make the file
+ * MULTIMODAL. Idempotent: a second run changes nothing.
  * @module @atlas/db/seeds/shipment-files
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
-import { and, eq, ne } from "drizzle-orm";
+import { and, count, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../index.js";
 import {
+  addresses,
   companies,
+  fileLegs,
   shipments,
   shipmentFiles,
   fileMilestones,
@@ -30,9 +34,14 @@ import {
   patchMilestone,
 } from "../../modules/shipment-files/file-milestones.service.js";
 import {
+  insertLegInTx,
+  syncDerivedMode,
+} from "../../modules/shipment-files/file-legs.service.js";
+import {
   FileDomainError,
   type AddMilestoneBody,
   type FileCaller,
+  type LegBody,
 } from "../../modules/shipment-files/shipment-files.schemas.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
 import type { DbTx } from "../../modules/shipment-files/file-backfill.service.js";
@@ -94,6 +103,45 @@ export const DEMO_ACTUALS: readonly SeedActual[] = [
 ];
 export const DEMO_ARRIVED_ESTIMATE = new Date("2026-10-25T08:00:00Z");
 
+/** Fixed demo legs (ruling 12); `null` destination means the file's own. */
+const DEMO_LEGS: ReadonlyArray<{
+  id: string;
+  body: Omit<LegBody, "toAddressId"> & { toAddressId: string | null };
+}> = [
+  {
+    id: "fleg_demo_01_1",
+    body: {
+      segmentCode: "MAIN_CARRIAGE",
+      mode: "SEA",
+      fromAddressId: "addr_pol_valencia",
+      toAddressId: "addr_port_bcn",
+      contractingCarrierAddressId: "addr_carr_maersk",
+      transportMeansName: "Feeder vessel",
+    },
+  },
+  {
+    id: "fleg_demo_01_2",
+    body: {
+      segmentCode: "MAIN_CARRIAGE",
+      mode: "SEA",
+      fromAddressId: "addr_port_bcn",
+      toAddressId: "addr_pod_rotterdam",
+      contractingCarrierAddressId: "addr_carr_maersk",
+      transportMeansName: "Mother vessel",
+    },
+  },
+  {
+    id: "fleg_demo_01_3",
+    body: {
+      segmentCode: "ON_CARRIAGE",
+      mode: "ROAD",
+      fromAddressId: "addr_pod_rotterdam",
+      toAddressId: null,
+      contractingCarrierAddressId: "addr_rca_renfe_mad",
+    },
+  },
+];
+
 // ==== 2. PARENTS ====
 
 async function ensureParents(): Promise<void> {
@@ -143,10 +191,16 @@ async function freeFileNumber(tx: DbTx): Promise<void> {
  * when any milestone or estimate has a source ranking above SYSTEM.
  */
 async function resetTemplates(tx: DbTx): Promise<void> {
+  // LEG milestones belong to the legs, not to the templates: keep them.
   const ms = await tx
     .select()
     .from(fileMilestones)
-    .where(eq(fileMilestones.fileId, FILE_ID));
+    .where(
+      and(
+        eq(fileMilestones.fileId, FILE_ID),
+        ne(fileMilestones.scopeType, "LEG"),
+      ),
+    );
   if (ms.length === 0) return;
   const ests = [];
   for (const m of ms) {
@@ -171,7 +225,12 @@ async function resetTemplates(tx: DbTx): Promise<void> {
       .delete(fileMilestoneEstimates)
       .where(eq(fileMilestoneEstimates.milestoneId, m.id));
   }
-  await tx.delete(fileMilestones).where(eq(fileMilestones.fileId, FILE_ID));
+  await tx.delete(fileMilestones).where(
+    inArray(
+      fileMilestones.id,
+      ms.map((m) => m.id),
+    ),
+  );
 }
 
 async function bindDemoFile(): Promise<void> {
@@ -189,10 +248,20 @@ async function bindDemoFile(): Promise<void> {
       .select()
       .from(shipmentFiles)
       .where(eq(shipmentFiles.id, FILE_ID));
+    // Once the file has legs its mode is derived from them (ADR 0092): the
+    // derived mode is not a rebind. Templates are still built for SEA_FCL
+    // (GATE_IN_FULL is an FCL template the seed cannot add by hand), then the
+    // mode is re-derived below; template generation is additive, so the
+    // result is the same on every run.
+    const [{ n: legCount }] = await tx
+      .select({ n: count() })
+      .from(fileLegs)
+      .where(eq(fileLegs.fileId, FILE_ID));
+    const hasLegs = legCount > 0;
     const rebound =
       before !== undefined &&
       (before.incotermRule !== binding.incotermRule ||
-        before.primaryMode !== binding.primaryMode);
+        (!hasLegs && before.primaryMode !== binding.primaryMode));
 
     await freeFileNumber(tx);
     await tx
@@ -243,6 +312,13 @@ async function bindDemoFile(): Promise<void> {
       .where(eq(filePhaseSegments.fileId, FILE_ID));
     if (rebound) await resetTemplates(tx);
     await ensureFileSegments(FILE_ID, tx);
+    if (hasLegs) {
+      const [file] = await tx
+        .select()
+        .from(shipmentFiles)
+        .where(eq(shipmentFiles.id, FILE_ID));
+      await syncDerivedMode(tx, SEED_CALLER, file);
+    }
   });
 }
 
@@ -321,7 +397,69 @@ async function writeActuals(): Promise<void> {
   }
 }
 
-// ==== 5. ENTRY POINT ====
+// ==== 5. LEGS ====
+
+/**
+ * Inserts the missing demo legs (fixed ids) and re-derives the file's mode.
+ * Leaves existing legs alone. Skips, with a warning, when a parent address
+ * is missing (e.g. the address seed has not run).
+ */
+async function seedDemoLegs(): Promise<void> {
+  const needed = [
+    ...new Set(
+      DEMO_LEGS.flatMap((l) => [
+        l.body.fromAddressId,
+        l.body.toAddressId,
+        l.body.contractingCarrierAddressId,
+      ]).filter((id): id is string => typeof id === "string"),
+    ),
+  ];
+  const found = await db
+    .select({ id: addresses.id })
+    .from(addresses)
+    .where(inArray(addresses.id, needed));
+  if (found.length !== needed.length) {
+    const have = new Set(found.map((a) => a.id));
+    console.warn(
+      `[shipment-files seed] demo legs skipped; missing addresses: ${needed
+        .filter((id) => !have.has(id))
+        .join(", ")}`,
+    );
+    return;
+  }
+
+  await db.transaction(async (tx) => {
+    const [file] = await tx
+      .select()
+      .from(shipmentFiles)
+      .where(eq(shipmentFiles.id, FILE_ID));
+    if (!file) return;
+    const existing = new Set(
+      (
+        await tx
+          .select({ id: fileLegs.id })
+          .from(fileLegs)
+          .where(eq(fileLegs.fileId, FILE_ID))
+      ).map((l) => l.id),
+    );
+    for (const leg of DEMO_LEGS) {
+      if (existing.has(leg.id)) continue;
+      await insertLegInTx(
+        tx,
+        SEED_CALLER,
+        file,
+        {
+          ...leg.body,
+          toAddressId: leg.body.toAddressId ?? file.destinationAddressId,
+        },
+        { id: leg.id },
+      );
+    }
+    await syncDerivedMode(tx, SEED_CALLER, file);
+  });
+}
+
+// ==== 6. ENTRY POINT ====
 
 /**
  * Seeds the canonical demo shipment file; safe to run repeatedly.
@@ -341,5 +479,6 @@ export async function seedShipmentFiles(
   await ensureParents();
   await bindDemoFile();
   await writeActuals();
+  await seedDemoLegs();
   if (opts.backfill ?? true) await ensureFilesForShipments();
 }

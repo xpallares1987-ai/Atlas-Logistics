@@ -73,6 +73,8 @@ export interface LegGap {
 
 /** Options of {@link insertLegInTx}. */
 export interface InsertLegOpts {
+  /** Fixed leg id for deterministic seeds; a random `fleg_` id otherwise. */
+  id?: string;
   /** Provenance of a proposed leg; display only. */
   proposedFromLinkId?: string | null;
   /** Planned dates copied into the leg's DEPARTED and ARRIVED milestones. */
@@ -462,7 +464,7 @@ export async function insertLegInTx(
   await assertLegAddresses(tx, values);
 
   const legs = await loadLegs(tx, file.id);
-  const id = `fleg_${randomUUID()}`;
+  const id = opts.id ?? `fleg_${randomUUID()}`;
   await tx.insert(fileLegs).values({
     id,
     fileId: file.id,
