@@ -13,6 +13,7 @@ import {
   addresses,
   fileLegs,
   fileMilestones,
+  shipmentFiles,
   transportDocuments,
 } from "../schema/index.js";
 import { fileIdForShipment } from "../../modules/shipment-files/file-backfill.service.js";
@@ -84,11 +85,23 @@ export async function seedDemoTransportDocuments(): Promise<void> {
     .where(eq(fileLegs.fileId, FILE_ID))
     .orderBy(asc(fileLegs.sequence));
   const sea = legs.filter((l) => l.mode === "SEA");
+  const [file] = await db
+    .select({
+      sellerId: shipmentFiles.sellerAddressId,
+      buyerId: shipmentFiles.buyerAddressId,
+    })
+    .from(shipmentFiles)
+    .where(eq(shipmentFiles.id, FILE_ID));
+  const shipperId = file?.sellerId ?? DEMO_SHIPPER_ID;
+  const consigneeId = file?.buyerId ?? DEMO_CONSIGNEE_ID;
   const found = await db
     .select({ id: addresses.id })
     .from(addresses)
-    .where(inArray(addresses.id, [DEMO_SHIPPER_ID, DEMO_CONSIGNEE_ID]));
-  if (sea.length === 0 || found.length !== 2) {
+    .where(inArray(addresses.id, [shipperId, consigneeId]));
+  if (
+    sea.length === 0 ||
+    found.length !== new Set([shipperId, consigneeId]).size
+  ) {
     console.warn(
       "[shipment-files seed] demo transport documents skipped; missing SEA legs or party addresses",
     );
@@ -112,8 +125,8 @@ export async function seedDemoTransportDocuments(): Promise<void> {
     releaseType: "ORIGINAL",
     fromLegId: legs[0].id,
     toLegId: legs[legs.length - 1].id,
-    shipperAddressId: DEMO_SHIPPER_ID,
-    consigneeAddressId: DEMO_CONSIGNEE_ID,
+    shipperAddressId: shipperId,
+    consigneeAddressId: consigneeId,
     goodsDescription: "Fresh citrus fruit",
     packages: 40,
     grossWeightKg: 28450,

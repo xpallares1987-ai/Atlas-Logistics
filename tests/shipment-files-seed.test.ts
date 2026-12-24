@@ -386,6 +386,38 @@ describe("seedShipmentFiles", () => {
     }
   });
 
+  it("takes the HBL parties from the demo file's seller and buyer", async () => {
+    const demoFile = eq(shipmentFiles.id, "file_demo_01");
+    const dropHbl = () =>
+      db
+        .delete(transportDocuments)
+        .where(eq(transportDocuments.id, "tdoc_demo_01_hbl"));
+    const [before] = await db.select().from(shipmentFiles).where(demoFile);
+    await dropHbl();
+    await db
+      .update(shipmentFiles)
+      .set({
+        sellerAddressId: "addr_cust_iberian",
+        buyerAddressId: "addr_cust_shanghai_tech",
+      })
+      .where(demoFile);
+    try {
+      await seedShipmentFiles(NO_BACKFILL);
+      const [hbl] = await demoDocuments();
+      expect(hbl.shipperAddressId).toBe("addr_cust_iberian");
+      expect(hbl.consigneeAddressId).toBe("addr_cust_shanghai_tech");
+    } finally {
+      await db
+        .update(shipmentFiles)
+        .set({
+          sellerAddressId: before.sellerAddressId,
+          buyerAddressId: before.buyerAddressId,
+        })
+        .where(demoFile);
+      await dropHbl();
+    }
+  });
+
   it("never overwrites a higher-trust actual and does not throw on re-run", async () => {
     const [original] = await db
       .select()
