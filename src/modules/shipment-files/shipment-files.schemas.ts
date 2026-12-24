@@ -57,6 +57,23 @@ export const FILE_ERROR_CODES = [
   "LEG_ORDER_INVALID",
   "PRIMARY_MODE_DERIVED",
   "LEG_FIELD_NOT_FOR_MODE",
+  // Transport documents (ADR 0092).
+  "DOCUMENT_LEVEL_TYPE_MISMATCH",
+  "DOCUMENT_MODE_MISMATCH",
+  "DOCUMENT_NUMBER_REQUIRED",
+  "DOCUMENT_NUMBER_NOT_ALLOWED",
+  "DOCUMENT_NUMBER_TAKEN",
+  "DOCUMENT_NUMBER_CONFLICT",
+  "DOCUMENT_RANGE_REQUIRED",
+  "DOCUMENT_RANGE_INVALID",
+  "DOCUMENT_STATUS_INVALID",
+  "DOCUMENT_ISSUE_NOT_ALLOWED",
+  "RELEASE_TYPE_REQUIRED",
+  "RELEASE_TYPE_NOT_ALLOWED",
+  "VOID_REASON_REQUIRED",
+  "DOCUMENT_RENDER_FAILED",
+  "AWB_NUMBER_TAKEN",
+  "LEG_IN_USE_BY_DOCUMENT",
 ] as const;
 export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 
@@ -64,7 +81,7 @@ export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 export class FileDomainError extends Error {
   constructor(
     public code: FileErrorCode,
-    public status: 403 | 404 | 409 | 422,
+    public status: 403 | 404 | 409 | 422 | 500,
   ) {
     super(code);
     this.name = "FileDomainError";
@@ -296,3 +313,16 @@ export const BulkLegsBodySchema = z.object({
     .max(20),
 });
 export type BulkLegsBody = z.infer<typeof BulkLegsBodySchema>;
+
+// ==== 6. NUMBER SERIES BODIES ====
+
+/** What an ADMIN may change on a document number series (ADR 0092). */
+export const PatchSeriesBodySchema = z
+  .object({
+    prefix: z.string().trim().min(1).max(20).optional(),
+    padding: z.number().int().min(1).max(10).optional(),
+  })
+  .refine((body) => body.prefix !== undefined || body.padding !== undefined, {
+    message: "prefix or padding is required",
+  });
+export type PatchSeriesBody = z.infer<typeof PatchSeriesBodySchema>;
