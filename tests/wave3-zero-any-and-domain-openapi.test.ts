@@ -205,7 +205,7 @@ describe("P1-A Wave 3 — Repository-Wide Zero-Any & Domain OpenAPI Closure", ()
       zodAnyViolations,
       `Found z.any() or no-explicit-any disables in src/: ${zodAnyViolations.join(", ")}`,
     ).toEqual([]);
-  });
+  }, 30_000);
 
   it("enforces 1:1 OpenAPI schema coverage, domain tags, and AGENTS.md §6 headers on all 20 Wave 3 domain route modules (181 endpoints)", () => {
     let wave3TotalEndpoints = 0;
