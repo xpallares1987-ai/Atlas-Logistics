@@ -139,7 +139,7 @@ The project's technical documentation is structured according to the **Diátaxis
 - [**Station Context & Navigation Cockpit**](docs/setup-guides/station-context-cockpit-guide.md) — Enterprise forwarding station hierarchy, role-based station switching, and dynamic navigation.
 - [**Observability & Telemetry**](docs/setup-guides/observability-monitoring.md) — Native Prometheus metrics (`/metrics`), structured Pino logging, and local telemetry benchmarking.
 - [**Security & Zero-Leak Policy**](docs/setup-guides/security-backup-policy.md) — Zero-leak pre-commit guard, credential isolation, and SQLite online backup routines.
-- [**Architectural Decision Records (ADRs)**](docs/adr/) — Complete historical registry of architectural standards (ADR 0001 through ADR 0091; 90 accepted, 0075 reserved).
+- [**Architectural Decision Records (ADRs)**](docs/adr/) — Complete historical registry of architectural standards (ADR 0001 through ADR 0092; 91 accepted, 0075 reserved).
 
 ---
 
