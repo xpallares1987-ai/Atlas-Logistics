@@ -16,6 +16,10 @@ export interface AirWaybillIssuingAgentData {
   [key: string]: unknown;
 }
 
+/** "—" (not known) prints as is; anything else as a fixed-point number. */
+const fixed = (value: unknown, digits: number): string =>
+  value === "—" ? value : Number(value || 0).toFixed(digits);
+
 export class AirCargoPdfGenerator {
   static generateAirWaybill(data: {
     awbNumber: string;
@@ -44,6 +48,7 @@ export class AirCargoPdfGenerator {
     specialHandlingCodes?: string[];
     handlingInfo?: string;
     eAwbCertified?: boolean;
+    chargesCode?: string;
   }): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       try {
@@ -191,12 +196,12 @@ export class AirCargoPdfGenerator {
         doc
           .fontSize(8)
           .text(
-            `Flight/Date: ${data.flightNumber || "IB6251"} / ${data.flightDate ? new Date(data.flightDate).toLocaleDateString("es-ES") : "SCHEDULED"}`,
+            `Flight/Date: ${data.flightNumber || "IB6251"} / ${data.flightDate ? (data.flightDate === "—" ? "—" : new Date(data.flightDate).toLocaleDateString("es-ES")) : "SCHEDULED"}`,
             300,
             currentY + 34,
           );
         doc.text(
-          `Currency: ${data.currency || "EUR"} | CHGS Code: PP (Prepaid)`,
+          `Currency: ${data.currency || "EUR"} | CHGS Code: ${data.chargesCode || "PP (Prepaid)"}`,
           300,
           currentY + 48,
         );
@@ -257,23 +262,19 @@ export class AirCargoPdfGenerator {
         doc.fillColor("#000000").rect(30, currentY, 535, 30).stroke();
         doc.fontSize(8).font("Helvetica");
         doc.text(String(data.pieces || 1), 35, currentY + 8);
-        doc.text(Number(data.grossWeightKg || 0).toFixed(1), 75, currentY + 8);
+        doc.text(fixed(data.grossWeightKg, 1), 75, currentY + 8);
         doc.text(data.rateClass || "Q", 145, currentY + 8);
-        doc.text(Number(data.volumeCbm || 0).toFixed(3), 180, currentY + 8);
+        doc.text(fixed(data.volumeCbm, 3), 180, currentY + 8);
+        doc.text(fixed(data.chargeableWeightKg, 1), 225, currentY + 8);
         doc.text(
-          Number(data.chargeableWeightKg || 0).toFixed(1),
-          225,
-          currentY + 8,
-        );
-        doc.text(
-          `${Number(data.ratePerKg || 0).toFixed(2)} ${data.currency || "EUR"}`,
+          `${fixed(data.ratePerKg, 2)} ${data.currency || "EUR"}`,
           295,
           currentY + 8,
         );
         doc
           .font("Helvetica-Bold")
           .text(
-            `${Number(data.freightCharge || 0).toFixed(2)} ${data.currency || "EUR"}`,
+            `${fixed(data.freightCharge, 2)} ${data.currency || "EUR"}`,
             360,
             currentY + 8,
           );
@@ -331,7 +332,7 @@ export class AirCargoPdfGenerator {
         doc.font("Helvetica").fontSize(8).fillColor("#334155");
         doc.text("Weight Charge (Flete Base):", 300, currentY + 20);
         doc.text(
-          `${Number(data.freightCharge || 0).toFixed(2)} ${data.currency || "EUR"}`,
+          `${fixed(data.freightCharge, 2)} ${data.currency || "EUR"}`,
           480,
           currentY + 20,
           { align: "right", width: 80 },
@@ -355,7 +356,7 @@ export class AirCargoPdfGenerator {
         doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(10);
         doc.text("TOTAL PREPAID:", 305, currentY + 58);
         doc.text(
-          `${totalPayable.toFixed(2)} ${data.currency || "EUR"}`,
+          `${fixed(totalPayable, 2)} ${data.currency || "EUR"}`,
           460,
           currentY + 58,
           { align: "right", width: 100 },

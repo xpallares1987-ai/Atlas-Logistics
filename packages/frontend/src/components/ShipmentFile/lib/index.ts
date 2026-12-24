@@ -77,3 +77,21 @@ export {
   type LegDraft,
   type LegDraftLabels,
 } from "./legForm";
+export {
+  DOCUMENT_ERROR_CODES,
+  documentErrorKey,
+  groupDocumentsByLevel,
+  isSeaDocumentType,
+  legRangeText,
+  typesForLevel,
+} from "./documents";
+export {
+  documentFormFromView,
+  documentFormToAmendBody,
+  documentFormToCreateBody,
+  documentFormToPatchBody,
+  emptyDocumentForm,
+  validateDocumentForm,
+  type DocumentFormLabels,
+  type DocumentFormState,
+} from "./documentForm";

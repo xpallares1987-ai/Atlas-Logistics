@@ -103,6 +103,7 @@ Phase 2 extends this decision; it does not change the direction. The root, the 1
 ### A5. Shared link predicates
 - `file-link-ownership.ts` exposes `linkTargetPredicate` per link target type. The link check and the new `GET /api/files/:id/link-candidates` search both use it, so every candidate returned can be linked. Search text is matched literally (`LIKE` with escaped `%`, `_`).
 - AWB candidates and links stay operator-only: a tenant caller gets `403 LINK_TYPE_OPERATOR_ONLY` on both the candidates search and adding an AWB link (a super admin is unchanged; a missing AWB is still `404`).
+  - **Superseded by [ADR 0092](0092-file-legs-documents-consolidations.md) §2.2:** a tenant now sees and links the air waybills owned by its own transport documents.
 - `attachLinkLabels` adds a `label` (the record number, using the same label expression as the candidates search) to each link in the file aggregate. It runs one `inArray` query per target type with the same ownership filter as the link check (the file's company and the real caller), and returns a null label when the record is gone, was reassigned to another company, or is an AWB seen by a tenant.
 
 ### A6. Events and error codes

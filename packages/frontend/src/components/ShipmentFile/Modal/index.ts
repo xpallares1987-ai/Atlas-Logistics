@@ -11,3 +11,7 @@ export { RoleChange } from "./RoleChange";
 export type { RoleChangeProps } from "./RoleChange";
 export { LinkSearch } from "./LinkSearch";
 export type { LinkSearchProps } from "./LinkSearch";
+export { IssueDocument } from "./IssueDocument";
+export type { IssueDocumentProps } from "./IssueDocument";
+export { DocumentStatusAction } from "./DocumentStatusAction";
+export type { DocumentStatusActionProps } from "./DocumentStatusAction";

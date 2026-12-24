@@ -19,6 +19,7 @@ import type {
   TaskActionMetadata,
 } from "../types/shipment-workspace360.types";
 import { generateClientFallbackHBL } from "../utils/hbl-generator";
+import { triggerBlobDownload } from "../lib/download";
 
 export interface ActiveActionModalState {
   type: "COMPLETE_TASK" | "RESOLVE_EXCEPTION";
@@ -39,17 +40,6 @@ const VALID_TABS: readonly TabKey[] = [
   "audit",
   "compliance_green",
 ];
-
-function triggerBlobDownload(blob: Blob, filename: string) {
-  const url = window.URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  window.URL.revokeObjectURL(url);
-}
 
 export function useShipmentWorkspace360() {
   const [searchParams, setSearchParams] = useSearchParams();

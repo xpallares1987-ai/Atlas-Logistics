@@ -2,7 +2,7 @@
  * @file shipment-files-link-candidates.test.ts
  * @description Integration tests for the shared link ownership predicates and
  * the link-candidates search (ADR 0091, spec 6.6): tenant isolation per type,
- * "every candidate can be linked", AWB operator-only, alreadyLinked, LIKE
+ * "every candidate can be linked", unowned AWBs hidden from tenants, alreadyLinked, LIKE
  * wildcards matched literally, and the limit cap. Namespaced `test_sfp2_*`
  * fixtures; deletes only its own rows.
  * @module @atlas/tests/shipment-files-link-candidates
@@ -225,7 +225,7 @@ describe("shipment file link candidates", () => {
         goodsDescription: "test goods",
       });
     }
-    // The AWB table has no owner column: a single record.
+    // A single AWB without an owning document: only a super admin sees it.
     await db.insert(airwayBills).values({
       id: recordId("AIRWAY_BILL", "a"),
       awbNumber: num("awb", "a"),
@@ -443,12 +443,13 @@ describe("shipment file link candidates", () => {
   });
 
   describe("air waybills", () => {
-    it("is operator-only for a tenant caller (403)", async () => {
-      await expectDomainError(
-        listLinkCandidates(fileId, query({ type: "AIRWAY_BILL" }), caller),
-        "LINK_TYPE_OPERATOR_ONLY",
-        403,
+    it("hides an AWB without an owning document from a tenant", async () => {
+      const { items } = await listLinkCandidates(
+        fileId,
+        query({ type: "AIRWAY_BILL" }),
+        caller,
       );
+      expect(items).toEqual([]);
     });
 
     it("lists AWBs for a super admin and the first one can be linked", async () => {

@@ -21,6 +21,7 @@ import {
   type PdfOptionalDomainRecord,
 } from "../pdf.service.js";
 import { logger } from "../../config/logger.js";
+import { isTransportPdfId } from "../../modules/shipment-files/transport-pdf-id.js";
 import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 
 export type OfficialDocumentType =
@@ -102,6 +103,47 @@ export class DocumentSignerService {
   }
 
   /**
+   * Local storage path of a document's PDF.
+   * @throws When the id could name a path outside the storage directory.
+   */
+  public static storagePath(documentId: string): string {
+    if (
+      !documentId ||
+      typeof documentId !== "string" ||
+      !/^[a-zA-Z0-9_-]+$/.test(documentId)
+    ) {
+      throw new Error("Invalid document ID format");
+    }
+    const safeId = path.basename(documentId);
+    if (safeId !== documentId) {
+      throw new Error("Invalid document ID");
+    }
+    const filePath = path.resolve(STORAGE_DIR, `${safeId}.pdf`);
+    const rootWithSep = STORAGE_DIR.endsWith(path.sep)
+      ? STORAGE_DIR
+      : `${STORAGE_DIR}${path.sep}`;
+    if (!filePath.startsWith(rootWithSep)) {
+      throw new Error("Invalid document path");
+    }
+    return filePath;
+  }
+
+  /** The SIGNED columns of a `documents` row for these PDF bytes. Pure. */
+  public static buildSeal(
+    pdf: Buffer,
+    signer: { signedBy: string; signerTitle: string },
+  ) {
+    return {
+      sha256Hash: crypto.createHash("sha256").update(pdf).digest("hex"),
+      status: "SIGNED" as const,
+      signedBy: signer.signedBy,
+      signerTitle: signer.signerTitle,
+      signerCertificate: `CERT-ATLAS-PKI-${crypto.randomInt(100000, 1000000)}`,
+      signedAt: new Date(),
+    };
+  }
+
+  /**
    * Render binary PDF for any of the 12 official multimodal document types
    */
   public static async renderPdf(
@@ -113,6 +155,12 @@ export class DocumentSignerService {
       typeof val === "string" && val.length > 0 ? val : fallback;
     const asNum = (val: unknown, fallback: number): number =>
       typeof val === "number" && !Number.isNaN(val) ? val : fallback;
+    const asText = (val: unknown): string | undefined =>
+      typeof val === "string" && val.length > 0 ? val : undefined;
+    // "—" marks a value a transport document does not know (ADR 0092); it is
+    // printed as is, never replaced by a sample value.
+    const asNumOrDash = (val: unknown, fallback: number): number | "—" =>
+      val === "—" ? val : asNum(val, fallback);
     const asIsoDate = (val: unknown, fallback?: string): string => {
       if (typeof val === "string" || val instanceof Date) {
         const parsed = new Date(val);
@@ -162,6 +210,23 @@ export class DocumentSignerService {
                     volumeCbm: 15,
                   },
                 ],
+          notifyParty: asText(d.notifyParty),
+          issueDate: asText(d.issueDate),
+          title: asText(d.title),
+          blNumber: asText(d.blNumber),
+          placeOfReceipt: asText(d.placeOfReceipt),
+          placeOfDelivery: asText(d.placeOfDelivery),
+          routing: Array.isArray(d.routing)
+            ? (d.routing as string[])
+            : undefined,
+          freightTerms: asText(d.freightTerms),
+          numberOfOriginals:
+            typeof d.numberOfOriginals === "number"
+              ? d.numberOfOriginals
+              : undefined,
+          placeOfIssue: asText(d.placeOfIssue),
+          releaseType: asText(d.releaseType),
+          amendment: typeof d.amendment === "number" ? d.amendment : undefined,
         };
         return PDFService.generateHBL(hblData);
       }
@@ -192,15 +257,16 @@ export class DocumentSignerService {
         const ecmrData = {
           ...d,
           consignmentNumber: asStr(d.consignmentNumber, "CMR-DEFAULT"),
-          pickupDate: asIsoDate(d.pickupDate),
-          deliveryDate: asIsoDate(d.deliveryDate),
+          pickupDate: d.pickupDate === "—" ? "—" : asIsoDate(d.pickupDate),
+          deliveryDate:
+            d.deliveryDate === "—" ? "—" : asIsoDate(d.deliveryDate),
           originCity: asStr(d.originCity, "Madrid"),
           destinationCity: asStr(d.destinationCity, "Paris"),
           carrier: asStr(d.carrier, "Knight-Swift Road Logistics"),
           vehicleReg: asStr(d.vehicleReg, "8812-LZB"),
           adrGoods: asStr(d.adrGoods, "NON_HAZARDOUS"),
-          grossWeightKg: asNum(d.grossWeightKg, 5000),
-          totalGrossWeightKg: asNum(
+          grossWeightKg: asNumOrDash(d.grossWeightKg, 5000),
+          totalGrossWeightKg: asNumOrDash(
             d.totalGrossWeightKg ?? d.grossWeightKg,
             5000,
           ),
@@ -216,9 +282,9 @@ export class DocumentSignerService {
           airline: asStr(d.airline, "Iberia Cargo"),
           airportOfDeparture: asStr(d.airportOfDeparture, "MAD - Madrid"),
           airportOfDestination: asStr(d.airportOfDestination, "MIA - Miami"),
-          totalPieces: asNum(d.totalPieces, 5),
-          grossWeightKg: asNum(d.grossWeightKg, 1200),
-          chargeableWeightKg: asNum(d.chargeableWeightKg, 1400),
+          totalPieces: asNumOrDash(d.totalPieces, 5),
+          grossWeightKg: asNumOrDash(d.grossWeightKg, 1200),
+          chargeableWeightKg: asNumOrDash(d.chargeableWeightKg, 1400),
           natureOfGoods: asStr(d.natureOfGoods, "General Cargo"),
         };
         return PDFService.generateAirWaybill(
@@ -444,7 +510,8 @@ export class DocumentSignerService {
       .where(eq(documents.id, documentId))
       .limit(1);
 
-    if (found.length === 0) {
+    // A sealed transport PDF row (ADR 0092) is never re-signed.
+    if (found.length === 0 || isTransportPdfId(documentId)) {
       throw new Error(`Document with ID ${documentId} not found`);
     }
 
@@ -544,24 +611,8 @@ export class DocumentSignerService {
    * Retrieve PDF binary buffer (from disk or on-the-fly regeneration)
    */
   public static async getDocumentPdf(documentId: string): Promise<Buffer> {
-    if (
-      !documentId ||
-      typeof documentId !== "string" ||
-      !/^[a-zA-Z0-9_-]+$/.test(documentId)
-    ) {
-      throw new Error("Invalid document ID format");
-    }
-    const safeId = path.basename(documentId);
-    if (safeId !== documentId) {
-      throw new Error("Invalid document ID");
-    }
-    const filePath = path.resolve(STORAGE_DIR, `${safeId}.pdf`);
-    const rootWithSep = STORAGE_DIR.endsWith(path.sep)
-      ? STORAGE_DIR
-      : `${STORAGE_DIR}${path.sep}`;
-    if (!filePath.startsWith(rootWithSep)) {
-      throw new Error("Invalid document path");
-    }
+    const filePath = this.storagePath(documentId);
+    const safeId = documentId;
     if (fs.existsSync(filePath)) {
       return fs.readFileSync(filePath);
     }

@@ -28,6 +28,7 @@ import {
   purchaseOrders,
   roadConsignments,
   shipments,
+  transportDocuments,
 } from "../../db/schema/index.js";
 import type { FileLinkRole } from "../../scm/engines/shipment-file.vocabulary.js";
 import type { DbTx } from "./file-backfill.service.js";
@@ -46,8 +47,8 @@ export type LinkTargetType =
 
 /**
  * Describes one linkable table: where to read it, which columns identify and
- * display it, and the ownership filter. `where` is undefined only for the
- * operator-only AWB type (no owner column).
+ * display it, and the ownership filter. `where` is undefined only for a super
+ * admin reading AWBs, which have no owner column.
  */
 export interface LinkTargetQuery {
   table: SQLiteTable;
@@ -81,17 +82,19 @@ function route(
  * - shipment: `company_id`; booking: `customer_id`; PO: buyer or supplier;
  * - customs clearance: importer company; contract: seller or buyer company;
  * - road consignment: through its shipment (an unlinked consignment is denied);
- * - airway bill: no owner column, so only a super admin gets a descriptor.
+ * - airway bill: through the transport document of the company that references
+ *   it (ADR 0092). An unowned AWB is visible to a super admin only, who is not
+ *   filtered at all.
  * @param type - Target type.
  * @param fileCompanyId - Company of the file (every caller is scoped to it).
  * @param isSuperAdmin - Read by the AWB type only.
- * @returns The descriptor, or null when the type is denied to the caller.
+ * @returns The descriptor.
  */
 export function linkTargetPredicate(
   type: LinkTargetType,
   fileCompanyId: string,
   isSuperAdmin: boolean,
-): LinkTargetQuery | null {
+): LinkTargetQuery {
   const company = fileCompanyId;
   switch (type) {
     case "SHIPMENT":
@@ -170,7 +173,6 @@ export function linkTargetPredicate(
         where: sql`EXISTS (SELECT 1 FROM ${shipments} WHERE ${shipments.id} = ${roadConsignments.shipmentId} AND ${shipments.companyId} = ${company})`,
       };
     case "AIRWAY_BILL":
-      if (!isSuperAdmin) return null;
       return {
         table: airwayBills,
         idColumn: airwayBills.id,
@@ -182,7 +184,9 @@ export function linkTargetPredicate(
         ),
         createdAtColumn: airwayBills.createdAt,
         linkColumn: fileLinks.airwayBillId,
-        where: undefined,
+        where: isSuperAdmin
+          ? undefined
+          : sql`EXISTS (SELECT 1 FROM ${transportDocuments} WHERE ${transportDocuments.airwayBillId} = ${airwayBills.id} AND ${transportDocuments.companyId} = ${company})`,
       };
   }
 }
@@ -215,8 +219,8 @@ function linkTarget(
  * Adds `label` (the same display number the candidates search shows) to each
  * link. One query per target type present, never one per link. The same
  * ownership filter as the link check applies (file company + real caller), so
- * a record reassigned to another company, or an AWB for a tenant caller, gets
- * no label.
+ * a record reassigned to another company, or an unowned AWB for a tenant
+ * caller, gets no label.
  * @param tx - Database handle.
  * @param links - The file's link rows.
  * @param fileCompanyId - Company of the file.
@@ -241,7 +245,6 @@ export async function attachLinkLabels(
   const labels = new Map<string, string | null>();
   for (const [type, ids] of idsByType) {
     const target = linkTargetPredicate(type, fileCompanyId, isSuperAdmin);
-    if (!target) continue;
     const rows = await tx
       .select({ id: sql<string>`${target.idColumn}`, label: target.label })
       .from(target.table)
@@ -265,7 +268,10 @@ function deny(): never {
   throw new FileDomainError("NOT_FOUND", 404);
 }
 
-/** Asserts one target id is owned; NOT_FOUND when missing, foreign or denied. */
+/**
+ * Asserts one target id is owned; NOT_FOUND when missing, foreign or (an AWB
+ * without an owning document, for a tenant) unowned.
+ */
 async function assertOwned(
   tx: DbTx,
   type: LinkTargetType,
@@ -274,9 +280,6 @@ async function assertOwned(
   caller: FileCaller,
 ): Promise<void> {
   const target = linkTargetPredicate(type, file.companyId, caller.isSuperAdmin);
-  // Only the AWB type has no descriptor for a tenant: say so, like the
-  // candidates search (ADR 0091 A5).
-  if (!target) throw new FileDomainError("LINK_TYPE_OPERATOR_ONLY", 403);
   const [row] = await tx
     .select({ id: sql<string>`${target.idColumn}` })
     .from(target.table)
@@ -287,7 +290,7 @@ async function assertOwned(
 /**
  * Asserts that each target set on the link body belongs to the file's company
  * (same predicates as the candidates search).
- * @throws FileDomainError NOT_FOUND (404) on any mismatch; LINK_TYPE_OPERATOR_ONLY (403) for an AWB and a tenant caller.
+ * @throws FileDomainError NOT_FOUND (404) on any mismatch.
  */
 export async function assertLinkTargetsOwned(
   tx: DbTx,

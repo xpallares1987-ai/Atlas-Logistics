@@ -15,12 +15,16 @@ import {
   FILE_PRIMARY_MODES,
   FILE_PRINCIPALS,
   FILE_USER_ROLES,
+  FREIGHT_TERMS,
   INCOTERM_RULES,
   LEG_LOAD_TYPES,
   LEG_MODES,
   MILESTONE_CODES,
   MILESTONE_SOURCES,
+  RELEASE_TYPES,
   SEGMENT_CODES,
+  TRANSPORT_DOCUMENT_LEVELS,
+  TRANSPORT_DOCUMENT_TYPES,
   TRANSPORT_SEGMENT_CODES,
 } from "../../scm/engines/shipment-file.vocabulary.js";
 
@@ -57,6 +61,23 @@ export const FILE_ERROR_CODES = [
   "LEG_ORDER_INVALID",
   "PRIMARY_MODE_DERIVED",
   "LEG_FIELD_NOT_FOR_MODE",
+  // Transport documents (ADR 0092).
+  "DOCUMENT_LEVEL_TYPE_MISMATCH",
+  "DOCUMENT_MODE_MISMATCH",
+  "DOCUMENT_NUMBER_REQUIRED",
+  "DOCUMENT_NUMBER_NOT_ALLOWED",
+  "DOCUMENT_NUMBER_TAKEN",
+  "DOCUMENT_NUMBER_CONFLICT",
+  "DOCUMENT_RANGE_REQUIRED",
+  "DOCUMENT_RANGE_INVALID",
+  "DOCUMENT_STATUS_INVALID",
+  "DOCUMENT_ISSUE_NOT_ALLOWED",
+  "RELEASE_TYPE_REQUIRED",
+  "RELEASE_TYPE_NOT_ALLOWED",
+  "VOID_REASON_REQUIRED",
+  "DOCUMENT_RENDER_FAILED",
+  "AWB_NUMBER_TAKEN",
+  "LEG_IN_USE_BY_DOCUMENT",
 ] as const;
 export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 
@@ -64,7 +85,7 @@ export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 export class FileDomainError extends Error {
   constructor(
     public code: FileErrorCode,
-    public status: 403 | 404 | 409 | 422,
+    public status: 403 | 404 | 409 | 422 | 500,
   ) {
     super(code);
     this.name = "FileDomainError";
@@ -296,3 +317,118 @@ export const BulkLegsBodySchema = z.object({
     .max(20),
 });
 export type BulkLegsBody = z.infer<typeof BulkLegsBodySchema>;
+
+// ==== 6. NUMBER SERIES BODIES ====
+
+/** What an ADMIN may change on a document number series (ADR 0092). */
+const seriesSettings = {
+  prefix: z.string().trim().min(1).max(20).optional(),
+  padding: z.number().int().min(1).max(10).optional(),
+};
+const hasSeriesSetting = (body: { prefix?: string; padding?: number }) =>
+  body.prefix !== undefined || body.padding !== undefined;
+const SERIES_SETTING_REQUIRED = { message: "prefix or padding is required" };
+
+export const PatchSeriesBodySchema = z
+  .object(seriesSettings)
+  .refine(hasSeriesSetting, SERIES_SETTING_REQUIRED);
+export type PatchSeriesBody = z.infer<typeof PatchSeriesBodySchema>;
+
+/** Creates or changes the series of a company, type and year. */
+export const PutSeriesBodySchema = z
+  .object({
+    /** The caller's own company when absent. */
+    companyId: z.string().min(1).optional(),
+    documentType: z.enum(TRANSPORT_DOCUMENT_TYPES),
+    year: z.number().int().min(2000).max(2100),
+    ...seriesSettings,
+  })
+  .refine(hasSeriesSetting, SERIES_SETTING_REQUIRED);
+export type PutSeriesBody = z.infer<typeof PutSeriesBodySchema>;
+
+export const ListSeriesQuerySchema = z.object({
+  companyId: z.string().min(1).optional(),
+});
+export type ListSeriesQuery = z.infer<typeof ListSeriesQuerySchema>;
+
+// ==== 7. TRANSPORT DOCUMENT BODIES ====
+
+const documentId = z.string().min(1);
+const quantity = z.number().min(0);
+const longText = z.string().max(2000);
+
+/** The fields a document create may send and a patch may change. */
+const documentFields = {
+  number: z.string().trim().min(1).max(50),
+  /** Register only: when the third party issued it. */
+  issuedAt: z.iso.datetime({ offset: true }).pipe(z.coerce.date()),
+  releaseType: z.enum(RELEASE_TYPES),
+  issuerAddressId: documentId,
+  shipperAddressId: documentId,
+  consigneeAddressId: documentId,
+  notifyAddressId: documentId,
+  fromLegId: documentId,
+  toLegId: documentId,
+  packages: z.number().int().min(0),
+  packageType: z.string().max(50),
+  grossWeightKg: quantity,
+  volumeCbm: quantity,
+  goodsDescription: longText,
+  marksAndNumbers: longText,
+  freightTerms: z.enum(FREIGHT_TERMS),
+  placeOfIssue: z.string().max(200),
+  numberOfOriginals: z.number().int().min(1).max(10),
+  airwayBillId: documentId,
+  roadConsignmentId: documentId,
+};
+
+type DocumentFields = typeof documentFields;
+
+/** The same fields, each also nullable (null clears the value on a patch). */
+const nullableDocumentFields = Object.fromEntries(
+  Object.entries(documentFields).map(([key, field]) => [key, field.nullable()]),
+) as { [K in keyof DocumentFields]: z.ZodNullable<DocumentFields[K]> };
+
+/** A registered document or an Atlas draft (ADR 0092). */
+export const CreateDocumentBodySchema = z
+  .object(documentFields)
+  .partial()
+  .extend({
+    level: z.enum(TRANSPORT_DOCUMENT_LEVELS),
+    documentType: z.enum(TRANSPORT_DOCUMENT_TYPES),
+    issuedByAtlas: z.boolean(),
+  });
+export type CreateDocumentBody = z.infer<typeof CreateDocumentBodySchema>;
+
+/** Level, type and origin of a document never change. */
+export const PatchDocumentBodySchema = z
+  .object(nullableDocumentFields)
+  .partial()
+  .refine((body) => Object.values(body).some((v) => v !== undefined), {
+    message: "at least one field is required",
+  });
+export type PatchDocumentBody = z.infer<typeof PatchDocumentBodySchema>;
+
+/**
+ * What an amendment of an Atlas-issued document may change. Its number, issue
+ * date and air waybill stay, as do level and type; any other key is refused.
+ * An empty body seals the stored content again.
+ */
+export const AmendDocumentBodySchema = z
+  .object(nullableDocumentFields)
+  .omit({ number: true, issuedAt: true, airwayBillId: true })
+  .partial()
+  .strict();
+export type AmendDocumentBody = z.infer<typeof AmendDocumentBodySchema>;
+
+/** Without a date the release is recorded now. */
+export const ReleaseDocumentBodySchema = z.object({
+  releasedAt: z.iso.datetime({ offset: true }).pipe(z.coerce.date()).optional(),
+});
+export type ReleaseDocumentBody = z.infer<typeof ReleaseDocumentBodySchema>;
+
+/** A blank or missing reason is VOID_REASON_REQUIRED in the service. */
+export const VoidDocumentBodySchema = z.object({
+  reason: z.string().max(500).default(""),
+});
+export type VoidDocumentBody = z.infer<typeof VoidDocumentBodySchema>;

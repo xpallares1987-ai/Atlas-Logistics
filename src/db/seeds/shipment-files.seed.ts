@@ -5,12 +5,13 @@
  * PRIMARY_SHIPMENT to `sh_demo_01`. Milestone actuals are written through the
  * milestone services with source SYSTEM so `opsStatus` is derived, never set.
  * Three demo legs (feeder, mother vessel, road on-carriage) make the file
- * MULTIMODAL. Idempotent: a second run changes nothing.
+ * MULTIMODAL. Two demo transport documents hang on those legs. Idempotent: a
+ * second run changes nothing.
  * @module @atlas/db/seeds/shipment-files
  * @see docs/adr/0091-role-aware-door-to-door-shipment-file.md
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
-import { and, count, eq, inArray, ne } from "drizzle-orm";
+import { and, count, eq, inArray, ne, notInArray } from "drizzle-orm";
 import { db } from "../index.js";
 import {
   addresses,
@@ -43,6 +44,7 @@ import {
   type FileCaller,
   type LegBody,
 } from "../../modules/shipment-files/shipment-files.schemas.js";
+import { seedDemoTransportDocuments } from "./transport-documents.seed.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
 import type { DbTx } from "../../modules/shipment-files/file-backfill.service.js";
 import type { MilestoneCode } from "../../scm/engines/shipment-file.vocabulary.js";
@@ -191,14 +193,15 @@ async function freeFileNumber(tx: DbTx): Promise<void> {
  * when any milestone or estimate has a source ranking above SYSTEM.
  */
 async function resetTemplates(tx: DbTx): Promise<void> {
-  // LEG milestones belong to the legs, not to the templates: keep them.
+  // LEG and DOCUMENT milestones belong to the legs and the documents, not to
+  // the templates: keep them.
   const ms = await tx
     .select()
     .from(fileMilestones)
     .where(
       and(
         eq(fileMilestones.fileId, FILE_ID),
-        ne(fileMilestones.scopeType, "LEG"),
+        notInArray(fileMilestones.scopeType, ["LEG", "DOCUMENT"]),
       ),
     );
   if (ms.length === 0) return;
@@ -480,5 +483,6 @@ export async function seedShipmentFiles(
   await bindDemoFile();
   await writeActuals();
   await seedDemoLegs();
+  await seedDemoTransportDocuments();
   if (opts.backfill ?? true) await ensureFilesForShipments();
 }

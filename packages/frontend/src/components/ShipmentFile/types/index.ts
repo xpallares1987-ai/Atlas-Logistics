@@ -6,6 +6,10 @@
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 
+import type { TransportDocument } from "./documents";
+
+export * from "./documents";
+
 // ==== 1. VOCABULARY ====
 
 export type FileUserRole =
@@ -151,7 +155,9 @@ export type MilestoneCode =
   | "OUT_FOR_DELIVERY"
   | "DELIVERED"
   | "UNLOADED"
-  | "EMPTY_RETURNED";
+  | "EMPTY_RETURNED"
+  | "DOCUMENT_ISSUED"
+  | "DOCUMENT_RELEASED";
 export type FileLinkRole =
   | "PRIMARY_SHIPMENT"
   | "HOUSE_SHIPMENT"
@@ -356,6 +362,8 @@ export interface FileAggregate {
   legGaps: LegGap[];
   /** Transport segments where the caller may add and change legs. */
   editableLegSegments: TransportSegmentCode[];
+  /** Transport documents, house first (ADR 0092). */
+  documents: TransportDocument[];
 }
 
 /**

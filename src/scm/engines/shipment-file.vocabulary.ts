@@ -148,7 +148,7 @@ export const MILESTONE_SOURCES = [
 ] as const;
 export type MilestoneSource = (typeof MILESTONE_SOURCES)[number];
 
-/** Milestone taxonomy of spec Appendix B (45 codes; DELIVERED_PER_INCOTERM once). */
+/** Milestone taxonomy of spec Appendix B (47 codes; DELIVERED_PER_INCOTERM once). */
 export const MILESTONE_CODES = [
   // COMMERCIAL_ORDER
   "ORDER_PLACED",
@@ -206,6 +206,9 @@ export const MILESTONE_CODES = [
   "DELIVERED",
   "UNLOADED",
   "EMPTY_RETURNED",
+  // TRANSPORT DOCUMENTS (scope DOCUMENT)
+  "DOCUMENT_ISSUED",
+  "DOCUMENT_RELEASED",
 ] as const;
 export type MilestoneCode = (typeof MILESTONE_CODES)[number];
 
@@ -289,3 +292,65 @@ export const TRANSPORT_SEGMENT_CODES = [
   "ON_CARRIAGE",
 ] as const satisfies readonly SegmentCode[];
 export type TransportSegmentCode = (typeof TRANSPORT_SEGMENT_CODES)[number];
+
+// ==== 9. TRANSPORT DOCUMENTS ====
+
+/** Place of a transport document in the house/master chain. */
+export const TRANSPORT_DOCUMENT_LEVELS = [
+  "HOUSE",
+  "MASTER",
+  "SUBMASTER",
+] as const;
+export type TransportDocumentLevel = (typeof TRANSPORT_DOCUMENT_LEVELS)[number];
+
+export const TRANSPORT_DOCUMENT_TYPES = [
+  "HBL",
+  "FBL",
+  "HAWB",
+  "CMR",
+  "CIM",
+  "MBL",
+  "SWB",
+  "MAWB",
+] as const;
+export type TransportDocumentType = (typeof TRANSPORT_DOCUMENT_TYPES)[number];
+
+export const TRANSPORT_DOCUMENT_STATUSES = [
+  "DRAFT",
+  "ISSUED",
+  "RELEASED",
+  "VOID",
+] as const;
+export type TransportDocumentStatus =
+  (typeof TRANSPORT_DOCUMENT_STATUSES)[number];
+
+/** How the cargo of a sea document is released to the consignee. */
+export const RELEASE_TYPES = ["ORIGINAL", "TELEX", "SEAWAY", "EBL"] as const;
+export type ReleaseType = (typeof RELEASE_TYPES)[number];
+
+export const FREIGHT_TERMS = ["PREPAID", "COLLECT"] as const;
+export type FreightTerm = (typeof FREIGHT_TERMS)[number];
+
+/** Types a HOUSE document may have. */
+export const HOUSE_DOCUMENT_TYPES = [
+  "HBL",
+  "FBL",
+  "HAWB",
+  "CMR",
+  "CIM",
+] as const satisfies readonly TransportDocumentType[];
+
+/** Types a MASTER or SUBMASTER document may have. */
+export const MASTER_DOCUMENT_TYPES = [
+  "MBL",
+  "SWB",
+  "MAWB",
+] as const satisfies readonly TransportDocumentType[];
+
+/** Sea documents, the ones that carry a release type. */
+export const SEA_DOCUMENT_TYPES = [
+  "HBL",
+  "FBL",
+  "MBL",
+  "SWB",
+] as const satisfies readonly TransportDocumentType[];

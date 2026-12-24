@@ -172,6 +172,12 @@ describe("legErrorKey", () => {
     );
   });
 
+  it("maps a leg used by a document to the document copy", () => {
+    expect(legErrorKey("LEG_IN_USE_BY_DOCUMENT")).toBe(
+      "shipmentFile.documents.errors.LEG_IN_USE_BY_DOCUMENT",
+    );
+  });
+
   it("falls back to the generic key", () => {
     expect(legErrorKey("boom")).toBe("shipmentFile.legs.errors.generic");
     expect(legErrorKey(undefined)).toBe("shipmentFile.legs.errors.generic");

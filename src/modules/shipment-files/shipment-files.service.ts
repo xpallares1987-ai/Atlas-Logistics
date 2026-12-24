@@ -75,6 +75,10 @@ import {
   type LegView,
 } from "./file-legs.service.js";
 import {
+  listDocumentsForFile,
+  type TransportDocumentView,
+} from "./transport-documents.service.js";
+import {
   FileDomainError,
   type AddLinkBody,
   type CreateFileBody,
@@ -116,6 +120,8 @@ export interface FileAggregate {
   legs: LegView[];
   /** Consecutive legs whose arrival and next departure addresses differ. */
   legGaps: LegGap[];
+  /** Transport documents, house first (ADR 0092). */
+  documents: TransportDocumentView[];
   /** Transport segments where the caller may add and change legs. */
   editableLegSegments: TransportSegmentCode[];
 }
@@ -313,6 +319,7 @@ async function loadAggregate(
     milestones,
     legs,
     legGaps,
+    documents: await listDocumentsForFile(tx, file, caller),
     editableLegSegments: editableLegSegments(file, segments),
     links: await attachLinkLabels(
       tx,

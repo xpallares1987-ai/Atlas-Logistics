@@ -108,6 +108,8 @@ import { engineEvaluationsRoutes } from "./engine-evaluations.routes.js";
 import { mobilityPackageRoutes } from "../modules/road-freight/mobility-package.routes.js";
 import { shipmentFilesRoutes } from "../modules/shipment-files/shipment-files.routes.js";
 import { fileLegsRoutes } from "../modules/shipment-files/file-legs.routes.js";
+import { transportDocumentsRoutes } from "../modules/shipment-files/transport-documents.routes.js";
+import { documentNumberSeriesRoutes } from "../modules/shipment-files/document-number-series.routes.js";
 import { epodClosureRoutes } from "../modules/road-freight/epod-closure.routes.js";
 import { bondedReleaseRoutes } from "../modules/warehouse/bonded-release.routes.js";
 import { customerDossierRoutes } from "../modules/portal/customer-dossier.routes.js";
@@ -446,6 +448,12 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   await fastify.register(shipmentFilesRoutes, { prefix: "/api/files" });
   // Transport legs of a file (ADR 0092), under the same prefix.
   await fastify.register(fileLegsRoutes, { prefix: "/api/files" });
+  // Transport documents of a file (ADR 0092), under the same prefix.
+  await fastify.register(transportDocumentsRoutes, { prefix: "/api/files" });
+  // Number series of the documents Atlas issues (ADR 0092).
+  await fastify.register(documentNumberSeriesRoutes, {
+    prefix: "/api/document-number-series",
+  });
 };
 
 export default registerAllRoutes;

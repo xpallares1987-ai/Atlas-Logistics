@@ -118,9 +118,6 @@ describe("buildAddLinkInput", () => {
 
 describe("linkErrorKey", () => {
   it("maps known server codes", () => {
-    expect(linkErrorKey("LINK_TYPE_OPERATOR_ONLY")).toBe(
-      "shipmentFile.links.errors.LINK_TYPE_OPERATOR_ONLY",
-    );
     expect(linkErrorKey("SHIPMENT_ALREADY_PRIMARY")).toBe(
       "shipmentFile.links.errors.SHIPMENT_ALREADY_PRIMARY",
     );

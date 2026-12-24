@@ -189,8 +189,6 @@ export default {
         COMMERCIAL_CONTRACT: "Contratos",
       },
       errors: {
-        LINK_TYPE_OPERATOR_ONLY:
-          "Solo el personal de operaciones puede vincular guías aéreas",
         SHIPMENT_ALREADY_PRIMARY:
           "Este envío ya es el envío principal de otro expediente.",
         PRIMARY_LINK_REQUIRED:
@@ -285,6 +283,143 @@ export default {
           "No organizas este segmento, así que no puedes cambiar sus tramos.",
         NOT_FOUND: "Este tramo ya no existe.",
         generic: "No se ha podido completar la acción. Inténtalo de nuevo.",
+      },
+    },
+    documents: {
+      title: "Documentos de transporte",
+      empty:
+        "Aún no hay documentos de transporte. Registra uno recibido o crea un borrador para emitirlo.",
+      level: {
+        HOUSE: "House",
+        MASTER: "Máster",
+        SUBMASTER: "Submáster",
+      },
+      type: {
+        HBL: "Conocimiento de embarque house (HBL)",
+        FBL: "Conocimiento de embarque FIATA (FBL)",
+        HAWB: "Conocimiento aéreo house (HAWB)",
+        CMR: "Carta de porte por carretera CMR",
+        CIM: "Carta de porte ferroviaria CIM",
+        MBL: "Conocimiento de embarque máster (MBL)",
+        SWB: "Sea waybill (SWB)",
+        MAWB: "Conocimiento aéreo máster (MAWB)",
+      },
+      status: {
+        DRAFT: "Borrador",
+        ISSUED: "Emitido",
+        RELEASED: "Liberado",
+        VOID: "Anulado",
+      },
+      releaseType: {
+        ORIGINAL: "Original",
+        TELEX: "Télex release",
+        SEAWAY: "Sea waybill",
+        EBL: "Conocimiento electrónico (eBL)",
+      },
+      freightTerms: {
+        PREPAID: "Flete pagado",
+        COLLECT: "Flete a cobrar",
+      },
+      actions: {
+        register: "Registrar",
+        newDraft: "Nuevo borrador",
+        edit: "Editar",
+        issue: "Emitir",
+        amend: "Enmendar",
+        release: "Liberar",
+        void: "Anular",
+        downloadPdf: "Descargar PDF",
+      },
+      field: {
+        level: "Nivel",
+        documentType: "Tipo de documento",
+        number: "Número del documento",
+        issuedAt: "Fecha de emisión",
+        releaseType: "Tipo de liberación",
+        issuer: "Emisor",
+        shipper: "Cargador",
+        consignee: "Consignatario",
+        notify: "Parte a notificar",
+        fromLeg: "Primer tramo",
+        toLeg: "Último tramo",
+        packages: "Bultos",
+        packageType: "Tipo de bulto",
+        grossWeightKg: "Peso bruto (kg)",
+        volumeCbm: "Volumen (m³)",
+        goodsDescription: "Descripción de la mercancía",
+        marksAndNumbers: "Marcas y numeración",
+        freightTerms: "Condiciones del flete",
+        placeOfIssue: "Lugar de emisión",
+        numberOfOriginals: "Número de originales",
+        releasedAt: "Fecha de liberación",
+      },
+      drawer: {
+        registerTitle: "Registrar un documento",
+        draftTitle: "Nuevo borrador",
+        editTitle: "Editar documento",
+        parties: "Partes",
+        amendTitle: "Enmendar documento",
+        cargo: "Mercancía",
+      },
+      modal: {
+        amendTitle: "Enmendar documento",
+        amendConfirm:
+          "¿Quieres enmendar {{type}} {{number}}? Se creará la Enmienda {{n}} y no se puede deshacer.",
+        issueTitle: "Emitir documento",
+        releaseTitle: "Liberar documento",
+        voidTitle: "Anular documento",
+        releaseHelp: "Deja la fecha vacía para registrar la liberación ahora.",
+        issued: "{{type}} {{number}} emitido.",
+      },
+      amendment: "Enmienda {{n}}",
+      confirmIssue:
+        "¿Emitir {{type}} con el número {{number}}? El número no se podrá reutilizar.",
+      voidReason: "Motivo de la anulación",
+      range: {
+        single: "Tramo {{sequence}}: {{from}} → {{to}}",
+        multiple: "Tramos {{first}}–{{last}}: {{from}} → {{to}}",
+      },
+      milestones: {
+        DOCUMENT_ISSUED: "Documento emitido",
+        DOCUMENT_RELEASED: "Documento liberado",
+      },
+      validation: {
+        numberRequired: "Introduce el número del documento.",
+        releaseTypeRequired: "Elige un tipo de liberación.",
+        rangeIncomplete: "Indica el primer y el último tramo, o ninguno.",
+        nonNegative: "Introduce un número igual o mayor que 0.",
+        wholeNumber: "Introduce un número entero.",
+        originalsRange: "Introduce un número entero del 1 al 10.",
+      },
+      errors: {
+        DOCUMENT_LEVEL_TYPE_MISMATCH:
+          "Este tipo de documento no está permitido en este nivel.",
+        DOCUMENT_MODE_MISMATCH:
+          "Ningún tramo del rango, ni el modo del expediente, corresponde a este tipo de documento.",
+        DOCUMENT_NUMBER_REQUIRED: "Un documento registrado necesita un número.",
+        DOCUMENT_NUMBER_NOT_ALLOWED:
+          "Un borrador recibe su número al emitirse.",
+        DOCUMENT_NUMBER_TAKEN: "Este número de documento ya está en uso.",
+        DOCUMENT_NUMBER_CONFLICT:
+          "La serie de numeración no ha dejado de cambiar. Vuelve a emitir.",
+        DOCUMENT_RANGE_REQUIRED:
+          "Indica el primer y el último tramo antes de emitir un documento house.",
+        DOCUMENT_RANGE_INVALID:
+          "El rango de tramos no es válido para este expediente.",
+        DOCUMENT_STATUS_INVALID:
+          "El estado del documento no permite esta acción.",
+        DOCUMENT_ISSUE_NOT_ALLOWED:
+          "Solo un expediente de transitario o transportista puede emitir o enmendar documentos.",
+        RELEASE_TYPE_REQUIRED:
+          "Un documento marítimo necesita un tipo de liberación antes de emitirse.",
+        RELEASE_TYPE_NOT_ALLOWED:
+          "Este tipo de liberación no está permitido en este documento.",
+        VOID_REASON_REQUIRED: "Indica un motivo para anular el documento.",
+        DOCUMENT_RENDER_FAILED:
+          "No se pudo generar el PDF. No se ha guardado nada.",
+        AWB_NUMBER_TAKEN: "Ya existe un conocimiento aéreo con este número.",
+        LEG_IN_USE_BY_DOCUMENT:
+          "Un documento de transporte usa este tramo. Anula el documento o cambia antes su rango.",
       },
     },
     history: {

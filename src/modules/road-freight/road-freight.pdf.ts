@@ -1,5 +1,9 @@
 import PDFDocument from "pdfkit";
 
+/** `YYYY-MM-DD`; "—" (not known) prints as is. */
+const cmrDay = (value: string | Date): string =>
+  value === "—" ? value : new Date(value).toISOString().substring(0, 10);
+
 export class RoadFreightPdfGenerator {
   /**
    * Generates official Geneva 24-Box e-CMR Consignment Note (CMR Waybill)
@@ -124,16 +128,12 @@ export class RoadFreightPdfGenerator {
           .fillColor("#334155")
           .text(c.destinationCity, 42, row2Y + 16)
           .text(
-            `Delivery Date: ${c.deliveryDate ? new Date(c.deliveryDate).toISOString().substring(0, 10) : "TBD"}`,
+            `Delivery Date: ${c.deliveryDate ? cmrDay(c.deliveryDate) : "TBD"}`,
             42,
             row2Y + 26,
           )
           .text(c.originCity, 304, row2Y + 16)
-          .text(
-            `Date: ${new Date(c.pickupDate).toISOString().substring(0, 10)}`,
-            304,
-            row2Y + 26,
-          );
+          .text(`Date: ${cmrDay(c.pickupDate)}`, 304, row2Y + 26);
 
         // Row 3: Cargo Items & ADR Particulars (Boxes 6 - 12)
         const row3Y = 204;

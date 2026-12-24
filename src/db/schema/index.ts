@@ -66,3 +66,4 @@ export * from "./edi_reconciliation.js";
 export * from "./engine_evaluations.js";
 export * from "./api_keys.js";
 export * from "./shipment-files.js";
+export * from "./shipment-file-transport.js";

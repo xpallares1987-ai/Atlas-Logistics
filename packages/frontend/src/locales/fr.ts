@@ -151,8 +151,6 @@ export default {
         COMMERCIAL_CONTRACT: "Contrats",
       },
       errors: {
-        LINK_TYPE_OPERATOR_ONLY:
-          "Seul le personnel opérateur peut lier des lettres de transport aérien",
         SHIPMENT_ALREADY_PRIMARY:
           "Cette expédition est déjà l’expédition principale d’un autre dossier.",
         PRIMARY_LINK_REQUIRED:
@@ -248,6 +246,146 @@ export default {
           "Vous n'organisez pas ce segment, vous ne pouvez donc pas modifier ses tronçons.",
         NOT_FOUND: "Ce tronçon n'existe plus.",
         generic: "Impossible de terminer l'action. Veuillez réessayer.",
+      },
+    },
+    documents: {
+      title: "Documents de transport",
+      empty:
+        "Aucun document de transport pour l'instant. Enregistrez un document reçu ou créez un brouillon à émettre.",
+      level: {
+        HOUSE: "House",
+        MASTER: "Master",
+        SUBMASTER: "Sous-master",
+      },
+      type: {
+        HBL: "Connaissement house (HBL)",
+        FBL: "Connaissement FIATA (FBL)",
+        HAWB: "Lettre de transport aérien house (HAWB)",
+        CMR: "Lettre de voiture CMR",
+        CIM: "Lettre de voiture CIM",
+        MBL: "Connaissement master (MBL)",
+        SWB: "Lettre de transport maritime (SWB)",
+        MAWB: "Lettre de transport aérien master (MAWB)",
+      },
+      status: {
+        DRAFT: "Brouillon",
+        ISSUED: "Émis",
+        RELEASED: "Libéré",
+        VOID: "Annulé",
+      },
+      releaseType: {
+        ORIGINAL: "Original",
+        TELEX: "Télex release",
+        SEAWAY: "Lettre de transport maritime",
+        EBL: "Connaissement électronique (eBL)",
+      },
+      freightTerms: {
+        PREPAID: "Fret prépayé",
+        COLLECT: "Fret payable à destination",
+      },
+      actions: {
+        register: "Enregistrer",
+        newDraft: "Nouveau brouillon",
+        edit: "Modifier",
+        issue: "Émettre",
+        amend: "Amender",
+        release: "Libérer",
+        void: "Annuler le document",
+        downloadPdf: "Télécharger le PDF",
+      },
+      field: {
+        level: "Niveau",
+        documentType: "Type de document",
+        number: "Numéro du document",
+        issuedAt: "Date d'émission",
+        releaseType: "Type de libération",
+        issuer: "Émetteur",
+        shipper: "Chargeur",
+        consignee: "Destinataire",
+        notify: "Partie à notifier",
+        fromLeg: "Premier tronçon",
+        toLeg: "Dernier tronçon",
+        packages: "Colis",
+        packageType: "Type de colis",
+        grossWeightKg: "Poids brut (kg)",
+        volumeCbm: "Volume (m³)",
+        goodsDescription: "Description des marchandises",
+        marksAndNumbers: "Marques et numéros",
+        freightTerms: "Conditions de fret",
+        placeOfIssue: "Lieu d'émission",
+        numberOfOriginals: "Nombre d'originaux",
+        releasedAt: "Date de libération",
+      },
+      drawer: {
+        registerTitle: "Enregistrer un document",
+        draftTitle: "Nouveau brouillon",
+        editTitle: "Modifier le document",
+        parties: "Parties",
+        amendTitle: "Amender le document",
+        cargo: "Marchandise",
+      },
+      modal: {
+        amendTitle: "Amender le document",
+        amendConfirm:
+          "Amender {{type}} {{number}} ? L'Amendement {{n}} sera créé, sans retour en arrière possible.",
+        issueTitle: "Émettre le document",
+        releaseTitle: "Libérer le document",
+        voidTitle: "Annuler le document",
+        releaseHelp:
+          "Laissez la date vide pour enregistrer la libération maintenant.",
+        issued: "{{type}} {{number}} émis.",
+      },
+      amendment: "Amendement {{n}}",
+      confirmIssue:
+        "Émettre le document {{type}} numéro {{number}} ? Le numéro ne pourra pas être réutilisé.",
+      voidReason: "Motif de l'annulation",
+      range: {
+        single: "Tronçon {{sequence}} : {{from}} → {{to}}",
+        multiple: "Tronçons {{first}}–{{last}} : {{from}} → {{to}}",
+      },
+      milestones: {
+        DOCUMENT_ISSUED: "Document émis",
+        DOCUMENT_RELEASED: "Document libéré",
+      },
+      validation: {
+        numberRequired: "Saisissez le numéro du document.",
+        releaseTypeRequired: "Choisissez un type de libération.",
+        rangeIncomplete: "Indiquez le premier et le dernier tronçon, ou aucun.",
+        nonNegative: "Saisissez un nombre égal ou supérieur à 0.",
+        wholeNumber: "Saisissez un nombre entier.",
+        originalsRange: "Saisissez un nombre entier de 1 à 10.",
+      },
+      errors: {
+        DOCUMENT_LEVEL_TYPE_MISMATCH:
+          "Ce type de document n'est pas autorisé à ce niveau.",
+        DOCUMENT_MODE_MISMATCH:
+          "Aucun tronçon de la plage, ni le mode du dossier, ne correspond à ce type de document.",
+        DOCUMENT_NUMBER_REQUIRED:
+          "Un document enregistré doit avoir un numéro.",
+        DOCUMENT_NUMBER_NOT_ALLOWED:
+          "Un brouillon reçoit son numéro à l'émission.",
+        DOCUMENT_NUMBER_TAKEN: "Ce numéro de document est déjà utilisé.",
+        DOCUMENT_NUMBER_CONFLICT:
+          "La série de numérotation n'a pas cessé de changer. Relancez l'émission.",
+        DOCUMENT_RANGE_REQUIRED:
+          "Indiquez le premier et le dernier tronçon avant d'émettre un document house.",
+        DOCUMENT_RANGE_INVALID:
+          "La plage de tronçons n'est pas valide pour ce dossier.",
+        DOCUMENT_STATUS_INVALID:
+          "Le statut du document n'autorise pas cette action.",
+        DOCUMENT_ISSUE_NOT_ALLOWED:
+          "Seul un dossier de commissionnaire ou de transporteur peut émettre ou amender des documents.",
+        RELEASE_TYPE_REQUIRED:
+          "Un document maritime doit avoir un type de libération avant son émission.",
+        RELEASE_TYPE_NOT_ALLOWED:
+          "Ce type de libération n'est pas autorisé sur ce document.",
+        VOID_REASON_REQUIRED: "Indiquez un motif pour annuler le document.",
+        DOCUMENT_RENDER_FAILED:
+          "Impossible de générer le PDF. Rien n'a été enregistré.",
+        AWB_NUMBER_TAKEN:
+          "Une lettre de transport aérien portant ce numéro existe déjà.",
+        LEG_IN_USE_BY_DOCUMENT:
+          "Un document de transport utilise ce tronçon. Annulez le document ou modifiez d'abord sa plage.",
       },
     },
     history: {

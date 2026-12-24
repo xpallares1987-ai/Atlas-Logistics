@@ -9,5 +9,10 @@ export { MilestoneHistoryDrawer } from "./MilestoneHistory";
 export type { MilestoneHistoryDrawerProps } from "./MilestoneHistory";
 export { LegDrawer } from "./Leg";
 export type { LegDrawerProps } from "./Leg";
+export { TransportDocumentDrawer } from "./TransportDocument";
+export type {
+  DocumentDrawerMode,
+  TransportDocumentDrawerProps,
+} from "./TransportDocument";
 export { AddressPicker, addressOptionLabel } from "./AddressPicker";
 export type { AddressPickerProps } from "./AddressPicker";

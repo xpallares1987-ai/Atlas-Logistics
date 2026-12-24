@@ -10,7 +10,7 @@
  * @see docs/superpowers/specs/2026-12-21-shipment-file-legs-documents-consolidations-design.md
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, or } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   addresses,
@@ -20,6 +20,7 @@ import {
   fileMilestones,
   filePhaseSegments,
   shipmentFiles,
+  transportDocuments,
 } from "../../db/schema/index.js";
 import type { FileLegRow } from "../../db/schema/index.js";
 import {
@@ -163,7 +164,8 @@ async function transportSegment(
   return { ...segment, segmentCode };
 }
 
-function canEditSegment(file: FileRow, segment: SegmentRow): boolean {
+/** The editing rule of a transport item in this segment (legs and documents). */
+export function canEditSegment(file: FileRow, segment: SegmentRow): boolean {
   return (
     !file.cancelledAt &&
     canEditTransportItem({
@@ -391,6 +393,30 @@ async function deleteLegMilestones(
   await tx.delete(fileMilestones).where(inArray(fileMilestones.id, ids));
 }
 
+/**
+ * Refuses a leg that a non-void document starts or ends on (409
+ * LEG_IN_USE_BY_DOCUMENT). Void documents that used it lose their whole range,
+ * so the foreign keys let the leg go and no half range remains.
+ */
+async function releaseLegFromDocuments(tx: DbTx, legId: string): Promise<void> {
+  const usesLeg = or(
+    eq(transportDocuments.fromLegId, legId),
+    eq(transportDocuments.toLegId, legId),
+  );
+  const users = await tx
+    .select({ status: transportDocuments.status })
+    .from(transportDocuments)
+    .where(usesLeg);
+  if (users.some((d) => d.status !== "VOID")) {
+    throw new FileDomainError("LEG_IN_USE_BY_DOCUMENT", 409);
+  }
+  if (users.length === 0) return;
+  await tx
+    .update(transportDocuments)
+    .set({ fromLegId: null, toLegId: null, updatedAt: new Date() })
+    .where(usesLeg);
+}
+
 // ==== 3. READ ====
 
 interface AddressLabelSource {
@@ -399,21 +425,12 @@ interface AddressLabelSource {
 }
 
 /** Display names of the given addresses, keyed by id. */
-async function loadAddressLabels(
+export async function loadAddressLabels(
   tx: DbTx,
-  legs: readonly FileLegRow[],
+  addressIds: readonly (string | null)[],
 ): Promise<Map<string, AddressLabelSource>> {
   const ids = [
-    ...new Set(
-      legs.flatMap((l) =>
-        [
-          l.fromAddressId,
-          l.toAddressId,
-          l.contractingCarrierAddressId,
-          l.performingCarrierAddressId,
-        ].filter((id): id is string => id !== null),
-      ),
-    ),
+    ...new Set(addressIds.filter((id): id is string => id !== null)),
   ];
   if (ids.length === 0) return new Map();
   const rows = await tx
@@ -433,7 +450,8 @@ async function loadAddressLabels(
   );
 }
 
-function placeLabel(
+/** `"<name>, <city>"`; null when unset or the address is gone. */
+export function placeLabel(
   labels: Map<string, AddressLabelSource>,
   id: string | null,
 ): string | null {
@@ -483,7 +501,15 @@ export async function listLegsForFile(
     .where(eq(fileMilestoneCorrections.fileId, file.id))
     .groupBy(fileMilestoneCorrections.milestoneId);
   const correctionCounts = new Map(countRows.map((r) => [r.milestoneId, r.n]));
-  const labels = await loadAddressLabels(tx, legs);
+  const labels = await loadAddressLabels(
+    tx,
+    legs.flatMap((l) => [
+      l.fromAddressId,
+      l.toAddressId,
+      l.contractingCarrierAddressId,
+      l.performingCarrierAddressId,
+    ]),
+  );
   const codeOrder = (code: string) =>
     (LEG_ALLOWED_CODES as readonly string[]).indexOf(code);
 
@@ -700,6 +726,7 @@ export async function deleteLeg(
     const segment = await transportSegment(tx, fileId, leg.segmentCode);
     assertSegmentEditable(file, segment);
 
+    await releaseLegFromDocuments(tx, legId);
     await deleteLegMilestones(tx, fileId, [legId]);
     await tx.delete(fileLegs).where(eq(fileLegs.id, legId));
     const rest = await loadLegs(tx, fileId);

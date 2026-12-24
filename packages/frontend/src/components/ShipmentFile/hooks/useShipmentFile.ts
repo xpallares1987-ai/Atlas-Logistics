@@ -113,7 +113,7 @@ export function useAddressOptions(type: string, search: string) {
 // ==== 2. MUTATIONS ====
 
 /** Shared success handler: refresh the detail key and the list prefix. */
-function useInvalidateFile(id: string) {
+export function useInvalidateFile(id: string) {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
