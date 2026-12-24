@@ -201,6 +201,9 @@ export const StationSelectorPill: React.FC = () => {
               </span>
             </div>
             <input
+              id="station-selector-filter"
+              name="stationFilter"
+              aria-label="Filter stations"
               type="text"
               placeholder="Filter by station, UN/LOCODE, city..."
               value={searchFilter}
