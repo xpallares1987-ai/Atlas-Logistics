@@ -31,9 +31,11 @@ import {
   validateLegOrder,
 } from "../../scm/engines/file-legs.engine.js";
 import { LEG_ALLOWED_CODES } from "../../scm/engines/file-milestone-templates.js";
+import { trustRankFor } from "../../scm/engines/file-status.engine.js";
 import {
   TRANSPORT_SEGMENT_CODES,
   type LegMode,
+  type MilestoneSource,
   type SegmentCode,
   type TransportSegmentCode,
 } from "../../scm/engines/shipment-file.vocabulary.js";
@@ -75,13 +77,16 @@ export interface InsertLegOpts {
   proposedFromLinkId?: string | null;
   /** Planned dates copied into the leg's DEPARTED and ARRIVED milestones. */
   planned?: { departure?: Date | null; arrival?: Date | null };
+  /**
+   * Source of the milestones that receive a planned date; the others stay
+   * SYSTEM. A saved proposal passes IMPORT (spec: proposed planned dates are
+   * saved with `source = IMPORT`).
+   */
+  plannedSource?: "IMPORT";
 }
 
 /** A leg row plus the code of its segment. */
 type LegWithSegment = FileLegRow & { segmentCode: SegmentCode };
-
-/** Trust rank of the SYSTEM source (template rows). */
-const SYSTEM_TRUST_RANK = 50;
 
 /** Temporary sequence base: far below any real sequence (ruling 1). */
 const TEMP_SEQUENCE_BASE = -100_000;
@@ -474,20 +479,29 @@ export async function insertLegInTx(
         ? (opts.planned?.arrival ?? null)
         : null;
   await tx.insert(fileMilestones).values(
-    LEG_ALLOWED_CODES.map((code) => ({
-      id: `fms_${randomUUID()}`,
-      fileId: file.id,
-      segmentId: segment.id,
-      scopeType: "LEG" as const,
-      scopeRefId: id,
-      code,
-      occurrence: 0,
-      ownerSide: "CARRIER" as const,
-      isDeadline: false,
-      plannedAt: plannedFor(code),
-      source: "SYSTEM" as const,
-      sourceTrustRank: SYSTEM_TRUST_RANK,
-    })),
+    LEG_ALLOWED_CODES.map((code) => {
+      const plannedAt = plannedFor(code);
+      const source: MilestoneSource =
+        plannedAt && opts.plannedSource ? opts.plannedSource : "SYSTEM";
+      return {
+        id: `fms_${randomUUID()}`,
+        fileId: file.id,
+        segmentId: segment.id,
+        scopeType: "LEG" as const,
+        scopeRefId: id,
+        code,
+        occurrence: 0,
+        ownerSide: "CARRIER" as const,
+        isDeadline: false,
+        plannedAt,
+        source,
+        sourceTrustRank: trustRankFor({
+          source,
+          isCorrection: false,
+          isOwner: false,
+        }),
+      };
+    }),
   );
   await renumber(
     tx,

@@ -278,3 +278,21 @@ export const ReorderLegsBodySchema = z.object({
   legIds: z.array(z.string().min(1)).min(1).max(50),
 });
 export type ReorderLegsBody = z.infer<typeof ReorderLegsBodySchema>;
+
+/**
+ * A saved proposal (ruling 9): 1 to 20 legs stored all-or-nothing, each with
+ * its provenance link and the planned dates the proposal carried.
+ */
+export const BulkLegsBodySchema = z.object({
+  legs: z
+    .array(
+      LegBodySchema.extend({
+        proposedFromLinkId: optionalId,
+        plannedDepartureAt: z.coerce.date().nullable().optional(),
+        plannedArrivalAt: z.coerce.date().nullable().optional(),
+      }),
+    )
+    .min(1)
+    .max(20),
+});
+export type BulkLegsBody = z.infer<typeof BulkLegsBodySchema>;
