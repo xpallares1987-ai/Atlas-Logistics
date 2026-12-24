@@ -20,7 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### 🔒 Changed
 - **Sealed transport PDFs**: the document vault refuses to sign, confirm or render `doc_tdoc_` rows; they are served by their file route.
-- **PDF renderers**: unknown values of a transport document print as "—" instead of sample values, and the HBL renderer now receives the notify party and issue date.
+- **PDF renderers**: unknown values of a transport document print as "—" instead of sample values, and `renderPdf` now forwards the notify party and issue date to the HBL generator.
 
 ### 🌟 Added: Shipment File Legs, Delivery 1 (ADR 0092)
 - **Transport legs (`file_legs`)**:
