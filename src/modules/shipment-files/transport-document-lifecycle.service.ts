@@ -92,6 +92,7 @@ async function loadForAction(
     issuedByAtlas: doc.issuedByAtlas,
     canEdit: true,
     canIssue: true,
+    ebl: null,
   });
   if (!allowed[action]) {
     throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);

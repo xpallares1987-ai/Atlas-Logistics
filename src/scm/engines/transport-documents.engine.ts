@@ -20,6 +20,10 @@ import {
   type TransportDocumentStatus,
   type TransportDocumentType,
 } from "./shipment-file.vocabulary.js";
+import type {
+  DcsaDocumentStatus,
+  DcsaTransferType,
+} from "./dcsa-ebl-lifecycle.engine.js";
 
 // ==== 1. TYPES ====
 
@@ -30,11 +34,21 @@ export interface DocumentActions {
   amend: boolean;
   release: boolean;
   void: boolean;
+  /** Transfer the eBL to a new holder (endorse or pledge). */
+  endorse: boolean;
+  /** Surrender the eBL to the carrier, which releases the document. */
+  surrender: boolean;
 }
+
+/** Holder roles a shipment file eBL can be transferred to. */
+export type EblTargetRole = "SHIPPER" | "BANK" | "CONSIGNEE";
 
 // ==== 2. CONSTANTS ====
 
 const SEA_MODES: readonly LegMode[] = ["SEA", "BARGE"];
+
+/** eBL record statuses in which the title can still be transferred or surrendered. */
+export const EBL_OPEN_STATUSES = ["ISSUED", "ENDORSED", "PLEDGED"] as const;
 
 /** Leg modes each document type can cover. FBL is multimodal: any of them. */
 const TYPE_MODES: Record<TransportDocumentType, readonly LegMode[]> = {
@@ -97,7 +111,8 @@ export function documentModeMatches(
 
 /**
  * Release-type rule: sea documents need one from ISSUED on, other types carry
- * none, and EBL is accepted only on a registered MBL.
+ * none, and EBL is accepted on an HBL Atlas issues (it becomes an MLETR
+ * record) or on a registered MBL (the fact is recorded only).
  * @returns The error code, or null when the combination is valid.
  */
 export function releaseTypeError(input: {
@@ -115,27 +130,52 @@ export function releaseTypeError(input: {
   }
   const allowed =
     isSeaDocument(type) &&
-    (releaseType !== "EBL" || (type === "MBL" && !issuedByAtlas));
+    (releaseType !== "EBL" ||
+      (type === "HBL" && issuedByAtlas) ||
+      (type === "MBL" && !issuedByAtlas));
   return allowed ? null : "RELEASE_TYPE_NOT_ALLOWED";
 }
 
-/** Actions a document offers in its status, given the caller's rights. */
+/**
+ * Actions a document offers in its status, given the caller's rights.
+ * With an eBL record, release happens only by surrender, amend only before the
+ * first transfer, and void is closed once the title was surrendered.
+ * @param input.ebl The linked MLETR record status, or null when there is none.
+ */
 export function documentActions(input: {
   status: TransportDocumentStatus;
   issuedByAtlas: boolean;
   canEdit: boolean;
   canIssue: boolean;
+  ebl: { status: DcsaDocumentStatus } | null;
 }): DocumentActions {
-  const { status, issuedByAtlas, canEdit, canIssue } = input;
+  const { status, issuedByAtlas, canEdit, canIssue, ebl } = input;
   const draft = status === "DRAFT";
   const issued = status === "ISSUED";
-  return {
+  const base = {
     edit: canEdit && (draft || (issued && !issuedByAtlas)),
     issue: canIssue && draft,
     amend: canIssue && issued && issuedByAtlas,
     release: canEdit && issued,
     void: canEdit && status !== "VOID",
   };
+  if (ebl === null) return { ...base, endorse: false, surrender: false };
+  const open = (EBL_OPEN_STATUSES as readonly string[]).includes(ebl.status);
+  const transferable = canIssue && issued && open;
+  const closed = ebl.status === "SURRENDERED" || ebl.status === "ACCOMPLISHED";
+  return {
+    ...base,
+    amend: base.amend && ebl.status === "ISSUED",
+    release: false,
+    void: base.void && !closed,
+    endorse: transferable,
+    surrender: transferable,
+  };
+}
+
+/** DCSA transfer type that moves an eBL to a holder of the given role. */
+export function eblTransferFor(toRole: EblTargetRole): DcsaTransferType {
+  return toRole === "BANK" ? "PLEDGE_TO_BANK" : "SPECIAL_ENDORSEMENT";
 }
 
 /** True when a file role may issue and amend Atlas documents. */

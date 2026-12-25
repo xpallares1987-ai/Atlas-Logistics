@@ -449,6 +449,7 @@ export async function listDocumentsForFile(
           issuedByAtlas: doc.issuedByAtlas,
           canEdit,
           canIssue,
+          ebl: null,
         }),
         segmentCode,
         milestones: milestoneRows
@@ -594,6 +595,7 @@ export async function patchDocument(
       issuedByAtlas: doc.issuedByAtlas,
       canEdit: true,
       canIssue: canIssueOnRole(file.userRole),
+      ebl: null,
     });
     if (!edit) throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
 
