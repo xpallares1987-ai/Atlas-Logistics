@@ -7,6 +7,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 🌟 Added: Shipment File eBL, Delivery 3 (ADR 0092)
+
+- **Electronic bill of lading**:
+  - Issuing an Atlas house bill with release type EBL now creates its MLETR transferable record in the same transaction (migration `20261225184430_transport_documents_ebl` adds `transport_documents.mletr_record_id`). The holder endorses it to another party and surrenders it, which releases the document and writes `DOCUMENT_RELEASED`.
+  - Surrender asks for a WebAuthn passkey step-up when the tenant policy `require_passkey_for_ebl_release` is on; the challenge is bound to the user, the action and the document, lasts 120 s and is single-use.
+  - An eBL document can be amended only before its first transfer and never in its release type or parties (`409 EBL_AMEND_LOCKED`); voiding a surrendered record answers `409 EBL_RECORD_SURRENDERED`.
+- **API and events**:
+  - Added `GET /api/files/:id/documents/:docId/ebl` and `POST …/ebl/{verify,endorse,surrender/options,surrender}`. New outbox events: `file.ebl_issued`, `file.ebl_endorsed`, `file.ebl_surrendered` and `file.ebl_voided`.
+  - The generic MLETR ledger refuses to move a record that a transport document owns.
+- **Workspace UI**:
+  - Added the "Electronic B/L" drawer (holder, record status, ledger, chain verification) with endorse and surrender dialogs, in en/es/de/fr.
+
 ### 🌟 Added: Shipment File Transport Documents, Delivery 2 (ADR 0092)
 
 - **Transport documents and number series**:

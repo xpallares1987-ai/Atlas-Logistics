@@ -133,6 +133,35 @@ Decisions taken where the spec was open or contradicted itself, or where executi
 - Pre-existing: a PDF on disk with no `documents` row falls through the vault tenant guard (no owner is found) and is served by `GET /api/documents/:id/pdf`.
 - To raise separately (pre-existing, not fixed here): the vault `GET /api/documents/:id/pdf` handler and `DocumentSignerService.getDocumentPdf` apply no tenant filter of their own for other document ids. They rely on the central tenant guard (ADR 0076), as the vault list relies on `scopeToTenantShipments`; the tenant scoping of both routes should be verified end to end.
 
+### 2.3 Delivery 3 as built
+
+Delivery 3 makes an Atlas-issued house bill an electronic bill of lading. Issuing an HBL with release type EBL creates its MLETR transferable record in the same transaction; the holder then endorses it to another party and finally surrenders it, which releases the document. The ledger is the existing MLETR hash chain (`src/services/mletr/`), not a new one.
+
+- **Table change** (migration `20261225184430_transport_documents_ebl`): `transport_documents.mletr_record_id`, a unique nullable foreign key to `mletr_transferable_records` (`ON DELETE RESTRICT`).
+- **Code.** Pure eBL rules in `src/scm/engines/transport-documents.engine.ts` (open statuses, transfer type per holder role, amend lock). In `src/modules/shipment-files/`: `transport-document-ebl.service.ts` (record creation at issue, read model, amend lock, void), `transport-document-ebl-actions.service.ts` (verify, endorse, surrender options, surrender) and `ebl-step-up.ts` (WebAuthn step-up check). `src/lib/webauthn.ts` gains scoped `step_up` challenges; `src/modules/passkeys/step-up-policy.ts` reads the tenant policy. `mletr-ledger.service.ts` takes an optional transaction and refuses file-managed records unless asked.
+- **API.** Under `/api/files/:id/documents/:docId`: `GET /ebl` (`{ record, blocks, verification }`), `POST /ebl/verify`, `POST /ebl/endorse` (`{ toParty, toRole }`), `POST /ebl/surrender/options` (`{ required: false }` or `{ required: true, options }`) and `POST /ebl/surrender` (`{ notes?, stepUp? }`). The document view gains an `ebl` summary (holder, holder role, record status, transfer count).
+- **Events.** `file.ebl_issued`, `file.ebl_endorsed`, `file.ebl_surrendered` and `file.ebl_voided`. Surrender also emits `file.document_released` and writes the `DOCUMENT_RELEASED` milestone.
+- **UI.** A document row of an eBL shows the holder role and an "Electronic B/L" action that opens a drawer with the holder, the record status, the ledger as an ordered list, chain verification, and endorse and surrender dialogs. Surrender asks for a passkey when the tenant policy requires one. In en/es/de/fr.
+- **Error codes.** `EBL_REQUIRES_PRIMARY_SHIPMENT` (422); `EBL_NOT_ENABLED`, `EBL_AMEND_LOCKED`, `EBL_RECORD_SURRENDERED`, `EBL_TRANSITION_INVALID`, `EBL_PASSKEY_NOT_REGISTERED` (409); `EBL_STEP_UP_REQUIRED`, `EBL_STEP_UP_FAILED` (403).
+
+Decisions (D1–D8 of the delivery 3 plan):
+
+1. **D1 — Scoped step-up.** A surrender step-up challenge is bound to `{ userId, purpose: "ebl_surrender", subjectId: docId }`, lives 120 s and is used once; login refuses it, and so does a step-up for another user, action or document. Whether it is required comes from the file owner's `tenant_security_policies.require_passkey_for_ebl_release`.
+2. **D2 — Initiator and signer.** The transfer's initiator is the record's current holder; the ledger block is signed by the calling user.
+3. **D3 — File-managed records.** Ledger writes refuse a record a transport document owns unless the caller passes `allowFileManaged`, so the generic MLETR routes cannot move a file's eBL behind its document.
+4. **D4 — Amend lock.** An eBL document can be amended only while its record is ISSUED (no transfer yet), and never in its release type, issuer, shipper or consignee; either case answers `409 EBL_AMEND_LOCKED`. Amending points the record at the new sealed PDF.
+5. **D5 — Release and void.** The generic release is not offered for an eBL (surrender releases it). Void keeps the holder and voids the record; void after SURRENDERED or ACCOMPLISHED answers `409 EBL_RECORD_SURRENDERED`.
+6. **D6 — Names.** Party names come from the address `name`; the surrender carrier is the record's `issuerName`.
+7. **D7 — Step-up failures answer 403**, including a missing, expired, reused or mis-scoped assertion.
+8. **D8 — No reuse of `EndorseTitle.tsx`.** The legacy MLETR endorse screen is left as is; the file has its own drawer and dialogs.
+
+#### Known gaps
+
+- `ACCOMPLISH_CARGO_RELEASE` is not wired: a surrendered record is never moved to ACCOMPLISHED by the file.
+- An Atlas-issued MBL cannot be an eBL; EBL stays allowed only on an Atlas-issued HBL or a registered MBL (the latter records the fact only, with no ledger record).
+- Escrow still has no server-side step-up (pre-existing; out of scope).
+- The browser passkey prompt of surrender is not exercised end to end: the E2E runs with the policy off, and the step-up path is covered by route tests with a software P-256 credential.
+
 ## 3. Considered Options
 
 | Option                                   | Summary                                                                                       | Outcome                                                                                                                                          |
