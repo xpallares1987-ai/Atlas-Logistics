@@ -48,6 +48,7 @@ import {
   assertEblAmendable,
   createEblForIssue,
   isEblClosed,
+  type EblSummary,
   loadEblSummary,
   moveEblToRevision,
   voidEblForDocument,
@@ -75,19 +76,24 @@ import {
 /** Tries of an issue or amend that another write keeps overtaking. */
 const MAX_ATTEMPTS = 3;
 
-type Action = Exclude<keyof DocumentActions, "edit">;
+export type DocumentAction = Exclude<keyof DocumentActions, "edit">;
 
 /**
- * The file and document of a lifecycle action, when the caller may run it:
- * editable segment, issuing role (issue and amend) and status.
+ * The file, document and eBL summary of a lifecycle action, when the caller
+ * may run it: editable segment, issuing role (issue and amend), an eBL record
+ * (endorse and surrender) and status.
  */
-async function loadForAction(
+export async function loadForAction(
   tx: DbTx,
   caller: FileCaller,
   fileId: string,
   docId: string,
-  action: Action,
-): Promise<{ file: FileRow; doc: TransportDocumentRow }> {
+  action: DocumentAction,
+): Promise<{
+  file: FileRow;
+  doc: TransportDocumentRow;
+  ebl: EblSummary | null;
+}> {
   const file = await loadWritableFile(tx, caller, fileId);
   const doc = await loadDocument(tx, file.id, docId);
   assertDocumentEditable(file, await documentSegment(tx, file, doc));
@@ -96,6 +102,8 @@ async function loadForAction(
     throw new FileDomainError("DOCUMENT_ISSUE_NOT_ALLOWED", 403);
   }
   const ebl = await loadEblSummary(tx, doc);
+  const needsEbl = action === "endorse" || action === "surrender";
+  if (needsEbl && !ebl) throw new FileDomainError("EBL_NOT_ENABLED", 409);
   const allowed = documentActions({
     status: doc.status,
     issuedByAtlas: doc.issuedByAtlas,
@@ -110,7 +118,7 @@ async function loadForAction(
   if (!allowed[action]) {
     throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
   }
-  return { file, doc };
+  return { file, doc, ebl };
 }
 
 /** SQLite refused the write because another transaction holds the database. */
@@ -128,7 +136,7 @@ let commitQueue: Promise<unknown> = Promise.resolve();
  * transaction in this process would block the event loop for the whole busy
  * timeout while the first one waits for it to resume.
  */
-function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
+export function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
   const next = commitQueue.then(task, task);
   commitQueue = next.catch(() => undefined);
   return next;

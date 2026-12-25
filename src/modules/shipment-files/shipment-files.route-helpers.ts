@@ -79,9 +79,11 @@ export async function respond<T>(
     return reply.code(status).send(await run(caller));
   } catch (err: unknown) {
     if (err instanceof FileDomainError) {
-      return reply
-        .code(err.status)
-        .send({ error: err.code, message: getErrorMessage(err) });
+      return reply.code(err.status).send({
+        error: err.code,
+        message: getErrorMessage(err),
+        ...(err.details ? { details: err.details } : {}),
+      });
     }
     request.log.error({ err }, "shipment file request failed");
     return reply

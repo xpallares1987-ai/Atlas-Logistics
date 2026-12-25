@@ -2,7 +2,8 @@
  * @file transport-documents.routes.ts
  * @description Fastify routes for the transport documents of a shipment file
  * under /api/files/:id/documents: register or draft, patch, issue preview,
- * issue, amend, release, void and the PDF. Registered by src/routes/index.ts
+ * issue, amend, release, void, the PDF, and the eBL title actions (read,
+ * endorse, surrender with its step-up options, verify). Registered by src/routes/index.ts
  * under the /api/files prefix. The documents themselves are listed by the file
  * aggregate (GET /api/files/:id).
  * @module @atlas/modules/shipment-files/transport-documents-routes
@@ -18,8 +19,10 @@ import {
 import {
   AmendDocumentBodySchema,
   CreateDocumentBodySchema,
+  EndorseEblBodySchema,
   PatchDocumentBodySchema,
   ReleaseDocumentBodySchema,
+  SurrenderEblBodySchema,
   VoidDocumentBodySchema,
 } from "./shipment-files.schemas.js";
 import {
@@ -36,6 +39,13 @@ import {
   releaseDocument,
   voidDocument,
 } from "./transport-document-lifecycle.service.js";
+import {
+  endorseEbl,
+  getEbl,
+  surrenderEbl,
+  surrenderEblOptions,
+  verifyEbl,
+} from "./transport-document-ebl-actions.service.js";
 import { readDocumentPdf } from "./transport-document-pdf.js";
 import {
   createDocument,
@@ -231,6 +241,110 @@ export const transportDocumentsRoutes: FastifyPluginAsync = async (fastify) => {
         );
         return bytes;
       });
+    },
+  );
+
+  // ---- eBL title (D1, D2) ----
+
+  fastify.get(
+    "/:id/documents/:docId/ebl",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...FILES_TAG],
+        summary:
+          "eBL record of a transport document, its blocks and chain check",
+        params: DOC_PARAMS,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, docId } = request.params as DocParams;
+      return respond(request, reply, 200, (caller) =>
+        getEbl(caller, id, docId),
+      );
+    },
+  );
+
+  fastify.post(
+    "/:id/documents/:docId/ebl/endorse",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...FILES_TAG],
+        summary: "Endorse the eBL title of a document to a new holder",
+        params: DOC_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, docId } = request.params as DocParams;
+      const body = parseOrReply(EndorseEblBodySchema, request.body, reply);
+      if (!body) return reply;
+      return respond(request, reply, 200, (caller) =>
+        endorseEbl(caller, id, docId, body),
+      );
+    },
+  );
+
+  fastify.post(
+    "/:id/documents/:docId/ebl/surrender/options",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...FILES_TAG],
+        summary: "WebAuthn step-up options for surrendering an eBL",
+        params: DOC_PARAMS,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, docId } = request.params as DocParams;
+      return respond(request, reply, 200, (caller) =>
+        surrenderEblOptions(caller, id, docId, request.hostname),
+      );
+    },
+  );
+
+  fastify.post(
+    "/:id/documents/:docId/ebl/surrender",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...FILES_TAG],
+        summary: "Surrender an eBL to the carrier and release its document",
+        params: DOC_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, docId } = request.params as DocParams;
+      const body = parseOrReply(SurrenderEblBodySchema, request.body, reply);
+      if (!body) return reply;
+      return respond(request, reply, 200, (caller) =>
+        surrenderEbl(caller, id, docId, body, request.hostname),
+      );
+    },
+  );
+
+  fastify.post(
+    "/:id/documents/:docId/ebl/verify",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: [...FILES_TAG],
+        summary: "Verify the hash chain of a document's eBL record",
+        params: DOC_PARAMS,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, docId } = request.params as DocParams;
+      return respond(request, reply, 200, (caller) =>
+        verifyEbl(caller, id, docId),
+      );
     },
   );
 };

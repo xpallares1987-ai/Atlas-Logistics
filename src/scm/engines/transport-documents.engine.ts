@@ -174,7 +174,9 @@ export function documentActions(input: {
 }
 
 /** DCSA transfer type that moves an eBL to a holder of the given role. */
-export function eblTransferFor(toRole: EblTargetRole): DcsaTransferType {
+export function eblTransferFor(
+  toRole: EblTargetRole,
+): Extract<DcsaTransferType, "PLEDGE_TO_BANK" | "SPECIAL_ENDORSEMENT"> {
   return toRole === "BANK" ? "PLEDGE_TO_BANK" : "SPECIAL_ENDORSEMENT";
 }
 

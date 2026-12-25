@@ -95,6 +95,8 @@ export class FileDomainError extends Error {
   constructor(
     public code: FileErrorCode,
     public status: 403 | 404 | 409 | 422 | 500,
+    /** Why the domain refused, when the code alone does not say it. */
+    public details?: string,
   ) {
     super(code);
     this.name = "FileDomainError";
@@ -441,3 +443,32 @@ export const VoidDocumentBodySchema = z.object({
   reason: z.string().max(500).default(""),
 });
 export type VoidDocumentBody = z.infer<typeof VoidDocumentBodySchema>;
+
+/** Body of an eBL endorsement: the new holder and their role (ADR 0092 D2). */
+export const EndorseEblBodySchema = z
+  .object({
+    toParty: z.string().trim().min(1).max(200),
+    toRole: z.enum(["SHIPPER", "BANK", "CONSIGNEE"]),
+  })
+  .strict();
+export type EndorseEblBody = z.infer<typeof EndorseEblBodySchema>;
+
+const assertionPart = z.string().min(1).max(4096);
+
+/** Body of an eBL surrender, with the WebAuthn step-up assertion (D1). */
+export const SurrenderEblBodySchema = z
+  .object({
+    notes: z.string().max(500).optional(),
+    stepUp: z
+      .object({
+        credentialId: assertionPart,
+        challenge: assertionPart,
+        clientDataJSON: assertionPart,
+        authenticatorData: assertionPart,
+        signature: assertionPart,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type SurrenderEblBody = z.infer<typeof SurrenderEblBodySchema>;
