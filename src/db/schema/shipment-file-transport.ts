@@ -24,6 +24,7 @@ import { documents } from "./support.js";
 import { airwayBills } from "./air_cargo.js";
 import { roadConsignments } from "./road_freight.js";
 import { fileLegs, shipmentFiles } from "./shipment-files.js";
+import { mletrTransferableRecords } from "./smart_contracts.js";
 import {
   FREIGHT_TERMS,
   HOUSE_DOCUMENT_TYPES,
@@ -103,6 +104,11 @@ export const transportDocuments = sqliteTable(
       () => roadConsignments.id,
       { onDelete: "restrict" },
     ),
+    /** eBL: the MLETR transferable record an Atlas-issued HBL is bound to. */
+    mletrRecordId: text("mletr_record_id").references(
+      () => mletrTransferableRecords.id,
+      { onDelete: "restrict" },
+    ),
     ...commonAuditFields,
   },
   (table) => ({
@@ -116,6 +122,9 @@ export const transportDocuments = sqliteTable(
     ),
     airwayBillUnique: uniqueIndex("idx_transport_documents_airway_bill").on(
       table.airwayBillId,
+    ),
+    mletrRecordUnique: uniqueIndex("transport_documents_mletr_record_idx").on(
+      table.mletrRecordId,
     ),
     fileIdx: index("idx_transport_documents_file").on(table.fileId),
     fileRequired: check("transport_documents_file", sql`file_id IS NOT NULL`),

@@ -1,0 +1,2 @@
+ALTER TABLE `transport_documents` ADD `mletr_record_id` text REFERENCES mletr_transferable_records(id) ON DELETE RESTRICT;--> statement-breakpoint
+CREATE UNIQUE INDEX `transport_documents_mletr_record_idx` ON `transport_documents` (`mletr_record_id`);

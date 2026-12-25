@@ -3,7 +3,7 @@
  * @description Shared, scoped teardown for tests that create shipment files
  * (ADR 0091, ADR 0092). Deletes exactly the files a test names plus everything
  * hanging off them (estimates, milestones, transport documents with their air
- * waybills and PDFs, legs, segments, links), the number series of their `test_`
+ * waybills, PDFs and MLETR eBL records, legs, segments, links), the number series of their `test_`
  * companies and their outbox events,
  * so test suites never leave orphans in the shared SQLite WAL database and
  * never run unconstrained table wipes that would destroy seed fixtures.
@@ -24,6 +24,7 @@ import {
   fileMilestoneEstimates,
   fileMilestones,
   filePhaseSegments,
+  mletrTransferableRecords,
   shipmentFiles,
   transportDocuments,
 } from "../../src/db/schema/index.js";
@@ -33,11 +34,16 @@ import { scmOutboxMessages } from "../../src/db/schema/scm_foundation.js";
 
 /**
  * Deletes the transport documents of the files, then their air waybills, their
- * PDF rows and files, and the number series of the files' `test_` companies.
+ * MLETR records (the ledger blocks cascade), their PDF rows and files, and the
+ * number series of the files' `test_` companies. Documents go first because
+ * they restrict both the air waybills and the MLETR records.
  */
 async function deleteTestTransportDocuments(ids: string[]): Promise<void> {
   const rows = await db
-    .select({ airwayBillId: transportDocuments.airwayBillId })
+    .select({
+      airwayBillId: transportDocuments.airwayBillId,
+      mletrRecordId: transportDocuments.mletrRecordId,
+    })
     .from(transportDocuments)
     .where(inArray(transportDocuments.fileId, ids));
   await db
@@ -47,6 +53,14 @@ async function deleteTestTransportDocuments(ids: string[]): Promise<void> {
   const awbIds = rows.flatMap((r) => (r.airwayBillId ? [r.airwayBillId] : []));
   if (awbIds.length > 0) {
     await db.delete(airwayBills).where(inArray(airwayBills.id, awbIds));
+  }
+  const recordIds = rows.flatMap((r) =>
+    r.mletrRecordId ? [r.mletrRecordId] : [],
+  );
+  if (recordIds.length > 0) {
+    await db
+      .delete(mletrTransferableRecords)
+      .where(inArray(mletrTransferableRecords.id, recordIds));
   }
 
   const pdfRows = await db
