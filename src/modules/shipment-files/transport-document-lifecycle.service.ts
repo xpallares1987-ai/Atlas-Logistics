@@ -45,6 +45,14 @@ import {
 } from "./shipment-files.schemas.js";
 import { ensureAirwayBill } from "./transport-document-awb.js";
 import {
+  assertEblAmendable,
+  createEblForIssue,
+  isEblClosed,
+  loadEblSummary,
+  moveEblToRevision,
+  voidEblForDocument,
+} from "./transport-document-ebl.service.js";
+import {
   cacheDocumentPdf,
   loadRenderParts,
   renderDocumentPdf,
@@ -87,13 +95,18 @@ async function loadForAction(
   if (needsIssuer && !canIssueOnRole(file.userRole)) {
     throw new FileDomainError("DOCUMENT_ISSUE_NOT_ALLOWED", 403);
   }
+  const ebl = await loadEblSummary(tx, doc);
   const allowed = documentActions({
     status: doc.status,
     issuedByAtlas: doc.issuedByAtlas,
     canEdit: true,
     canIssue: true,
-    ebl: null,
+    ebl: ebl && { status: ebl.status },
   });
+  // A surrendered eBL is why the void is refused: say so (D5).
+  if (!allowed[action] && action === "void" && isEblClosed(ebl)) {
+    throw new FileDomainError("EBL_RECORD_SURRENDERED", 409);
+  }
   if (!allowed[action]) {
     throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
   }
@@ -195,19 +208,11 @@ async function insertPdfRow(
   file: FileRow,
   doc: TransportDocumentRow,
   pdf: Awaited<ReturnType<typeof renderRevision>>,
-): Promise<void> {
-  const [primary] = await tx
-    .select({ shipmentId: fileLinks.shipmentId })
-    .from(fileLinks)
-    .where(
-      and(
-        eq(fileLinks.fileId, file.id),
-        eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
-      ),
-    );
+): Promise<string | null> {
+  const primary = await primaryShipmentId(tx, file);
   await tx.insert(documents).values({
     id: pdf.pdfId,
-    shipmentId: primary?.shipmentId ?? null,
+    shipmentId: primary,
     name: pdf.number,
     type: doc.documentType,
     documentReference: pdf.number,
@@ -220,7 +225,29 @@ async function insertPdfRow(
     uploadedBy: pdf.uploadedBy,
     ...pdf.seal,
   });
+  return primary;
 }
+
+/** The file's primary shipment; null without a primary link. */
+async function primaryShipmentId(
+  tx: DbTx,
+  file: FileRow,
+): Promise<string | null> {
+  const [primary] = await tx
+    .select({ shipmentId: fileLinks.shipmentId })
+    .from(fileLinks)
+    .where(
+      and(
+        eq(fileLinks.fileId, file.id),
+        eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
+      ),
+    );
+  return primary?.shipmentId ?? null;
+}
+
+/** An Atlas eBL is issued with an MLETR record, which needs a shipment. */
+const issuesEbl = (doc: TransportDocumentRow) =>
+  doc.issuedByAtlas && doc.releaseType === "EBL";
 
 /** Payload of the document events. */
 const eventPayload = (doc: TransportDocumentRow, number = doc.number) => ({
@@ -301,6 +328,9 @@ export async function issueDocument(
     );
     assertHouseRange(doc);
     await validateDocument(db, file, doc, "ISSUED");
+    if (issuesEbl(doc) && !(await primaryShipmentId(db, file))) {
+      throw new FileDomainError("EBL_REQUIRES_PRIMARY_SHIPMENT", 422);
+    }
     const now = opts.now ?? new Date();
     const year = now.getUTCFullYear();
     const { number, seq } = await peekNextNumber(
@@ -331,7 +361,10 @@ export async function issueDocument(
         if (taken !== null) throw new TransactionRollbackError();
         return null;
       }
-      await insertPdfRow(tx, file, doc, pdf);
+      const primary = await insertPdfRow(tx, file, doc, pdf);
+      if (issuesEbl(doc) && !primary) {
+        throw new FileDomainError("EBL_REQUIRES_PRIMARY_SHIPMENT", 422);
+      }
       await tx
         .update(transportDocuments)
         .set({
@@ -359,6 +392,9 @@ export async function issueDocument(
       );
       if (doc.documentType === "HAWB" || doc.documentType === "MAWB") {
         await ensureAirwayBill(tx, caller, file, issued);
+      }
+      if (issuesEbl(doc) && primary) {
+        await createEblForIssue(tx, caller, file, issued, pdf.pdfId, primary);
       }
       await publishFileEvent(
         tx,
@@ -419,6 +455,7 @@ export async function amendDocument(
     if (!doc.number || !doc.issuedAt) {
       throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
     }
+    assertEblAmendable(doc, changes);
     const revision = doc.revision + 1;
     const merged = { ...doc, ...changes };
     await validateAmendment(db, file, merged);
@@ -434,6 +471,7 @@ export async function amendDocument(
       const segment = await validateAmendment(tx, file, merged);
       const now = new Date();
       await insertPdfRow(tx, file, doc, pdf);
+      await moveEblToRevision(tx, doc, pdf.pdfId);
       await tx
         .update(transportDocuments)
         .set({
@@ -521,6 +559,7 @@ export async function voidDocument(
     );
     const reason = body.reason.trim();
     if (!reason) throw new FileDomainError("VOID_REASON_REQUIRED", 422);
+    await voidEblForDocument(tx, caller, file, doc, reason);
     const now = new Date();
     await tx
       .update(transportDocuments)
