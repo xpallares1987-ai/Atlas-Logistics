@@ -97,7 +97,13 @@ export async function loadForAction(
   const file = await loadWritableFile(tx, caller, fileId);
   const doc = await loadDocument(tx, file.id, docId);
   assertDocumentEditable(file, await documentSegment(tx, file, doc));
-  const needsIssuer = action === "issue" || action === "amend";
+  // Only a party that issues on this file may issue, amend, transfer or
+  // surrender its title; the view applies the same rule to its buttons.
+  const needsIssuer =
+    action === "issue" ||
+    action === "amend" ||
+    action === "endorse" ||
+    action === "surrender";
   if (needsIssuer && !canIssueOnRole(file.userRole)) {
     throw new FileDomainError("DOCUMENT_ISSUE_NOT_ALLOWED", 403);
   }

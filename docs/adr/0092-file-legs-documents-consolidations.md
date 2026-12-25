@@ -147,7 +147,7 @@ Delivery 3 makes an Atlas-issued house bill an electronic bill of lading. Issuin
 Decisions (D1–D8 of the delivery 3 plan):
 
 1. **D1 — Scoped step-up.** A surrender step-up challenge is bound to `{ userId, purpose: "ebl_surrender", subjectId: docId }`, lives 120 s and is used once; login refuses it, and so does a step-up for another user, action or document. Whether it is required comes from the file owner's `tenant_security_policies.require_passkey_for_ebl_release`.
-2. **D2 — Initiator and signer.** The transfer's initiator is the record's current holder; the ledger block is signed by the calling user.
+2. **D2 — Initiator and signer.** The transfer's initiator is the record's current holder; the ledger block is signed by the calling user. Each endorse and surrender block stores `{ recordedBy, onBehalfOf }` in its metadata: the Atlas user who recorded it and the holder it was recorded for. Only a file role that may issue (forwarder or carrier) may endorse or surrender, as for issue and amend.
 3. **D3 — File-managed records.** Ledger writes refuse a record a transport document owns unless the caller passes `allowFileManaged`, so the generic MLETR routes cannot move a file's eBL behind its document.
 4. **D4 — Amend lock.** An eBL document can be amended only while its record is ISSUED (no transfer yet), and never in its release type, issuer, shipper or consignee; either case answers `409 EBL_AMEND_LOCKED`. Amending points the record at the new sealed PDF.
 5. **D5 — Release and void.** The generic release is not offered for an eBL (surrender releases it). Void keeps the holder and voids the record; void after SURRENDERED or ACCOMPLISHED answers `409 EBL_RECORD_SURRENDERED`.

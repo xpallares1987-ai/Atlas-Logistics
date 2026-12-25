@@ -361,6 +361,7 @@ export class MletrLedgerService {
     signerName: string,
     notes?: string,
     opts?: LedgerWriteOptions,
+    metadata?: Record<string, unknown>,
   ) {
     return this.endorseRecord(
       {
@@ -373,6 +374,7 @@ export class MletrLedgerService {
         details:
           notes ||
           `Negotiable e-Title formally surrendered to carrier '${carrierName}' for physical delivery release at POD.`,
+        metadata,
       },
       opts,
     );

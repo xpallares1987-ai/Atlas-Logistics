@@ -32,7 +32,9 @@ import {
   companies,
   fileLinks,
   fileMilestones,
+  mletrEndorsementsLedger,
   mletrTransferableRecords,
+  shipmentFiles,
   shipments,
   transportDocuments,
   userPasskeys,
@@ -332,5 +334,59 @@ describe("Transport document eBL routes", () => {
       toRole: "CARRIER",
     });
     expect(carrier.statusCode).toBe(400);
+  });
+
+  it("refuses endorse and surrender when the file role cannot issue", async () => {
+    const { fileId, ebl } = await createIssued();
+    await db
+      .update(shipmentFiles)
+      .set({ userRole: "SELLER" })
+      .where(eq(shipmentFiles.id, fileId));
+
+    const endorse = await post(`${ebl}/endorse`, {
+      toParty: "Test Bank",
+      toRole: "BANK",
+    });
+    expect(endorse.statusCode).toBe(403);
+    expect(endorse.json().error).toBe("DOCUMENT_ISSUE_NOT_ALLOWED");
+    const options = await post(`${ebl}/surrender/options`);
+    expect(options.statusCode).toBe(403);
+    const surrender = await post(`${ebl}/surrender`, { notes: "test" });
+    expect(surrender.statusCode).toBe(403);
+    expect(surrender.json().error).toBe("DOCUMENT_ISSUE_NOT_ALLOWED");
+
+    const read = await get(ebl);
+    expect(read.json().blocks).toHaveLength(1);
+  });
+
+  it("records who acted on whose behalf in each transfer block (D2)", async () => {
+    const { ebl } = await createIssued();
+    const before = await get(ebl);
+    const recordId = before.json().record.id as string;
+    const shipper = before.json().record.currentHolder as string;
+
+    await post(`${ebl}/endorse`, { toParty: "Test Bank", toRole: "BANK" });
+    await post(`${ebl}/endorse`, {
+      toParty: "Test Consignee",
+      toRole: "CONSIGNEE",
+    });
+    const stepUp = await signedStepUp(ebl);
+    const done = await post(`${ebl}/surrender`, { stepUp });
+    expect(done.statusCode).toBe(200);
+
+    const blocks = await db
+      .select()
+      .from(mletrEndorsementsLedger)
+      .where(eq(mletrEndorsementsLedger.recordId, recordId))
+      .orderBy(mletrEndorsementsLedger.blockNumber);
+    const meta = blocks.slice(1).map((b) => JSON.parse(b.metadataJson ?? "{}"));
+    expect(meta).toEqual([
+      expect.objectContaining({ recordedBy: userId, onBehalfOf: shipper }),
+      expect.objectContaining({ recordedBy: userId, onBehalfOf: "Test Bank" }),
+      expect.objectContaining({
+        recordedBy: userId,
+        onBehalfOf: "Test Consignee",
+      }),
+    ]);
   });
 });

@@ -99,6 +99,12 @@ const precheck = (
   action: DocumentAction,
 ) => db.transaction((tx) => loadForAction(tx, caller, fileId, docId, action));
 
+/** Block metadata: the Atlas user who recorded the transfer for the holder (D2). */
+const onBehalfOf = (caller: FileCaller, holder: string) => ({
+  recordedBy: caller.userId,
+  onBehalfOf: holder,
+});
+
 // ==== 2. ENDORSE ====
 
 /**
@@ -133,6 +139,7 @@ export async function endorseEbl(
           toRole: body.toRole,
           transferType: transfer,
           signerName: eblSigner(caller),
+          metadata: onBehalfOf(caller, ebl.currentHolder),
         },
         fileWrite(tx),
       ),
@@ -205,6 +212,7 @@ export async function surrenderEbl(
         eblSigner(caller),
         body.notes,
         fileWrite(tx),
+        onBehalfOf(caller, ebl.currentHolder),
       ),
     );
     await tx
