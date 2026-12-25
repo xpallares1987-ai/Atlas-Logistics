@@ -13,7 +13,6 @@ import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import {
   PasskeyDeviceType,
   RegisteredPasskeyDevice,
-  StepUpSecurityPolicy,
   DEFAULT_STEP_UP_POLICY,
   SAMPLE_REGISTERED_PASSKEYS,
   createWebAuthnRegistrationOptions,
@@ -29,6 +28,7 @@ import {
   OPENAPI_ID_PARAMS_SCHEMA,
   buildErrorResponses,
 } from "../../routes/openapi.schemas.js";
+import { getStepUpPolicy } from "./step-up-policy.js";
 
 // ============================================================================
 // 1. IN-MEMORY PASSKEY MOCK STATE & ZOD VALIDATION SCHEMAS
@@ -68,18 +68,6 @@ async function resolvePolicyCompanyId(
   }
 
   return null;
-}
-
-function toPolicyDto(
-  row?: typeof tenantSecurityPolicies.$inferSelect,
-): StepUpSecurityPolicy {
-  if (!row) return { ...DEFAULT_STEP_UP_POLICY };
-  return {
-    requirePasskeyForCustomsClearance: row.requirePasskeyForCustomsClearance,
-    requirePasskeyForEblRelease: row.requirePasskeyForEblRelease,
-    requirePasskeyForHighValuePayouts: row.requirePasskeyForHighValuePayouts,
-    payoutThresholdEur: row.payoutThresholdEur,
-  };
 }
 
 const RegisterOptionsSchema = z.object({
@@ -484,15 +472,9 @@ export const passkeysRoutes: FastifyPluginAsync = async (fastify) => {
         });
       }
 
-      const [row] = await db
-        .select()
-        .from(tenantSecurityPolicies)
-        .where(eq(tenantSecurityPolicies.companyId, companyId))
-        .limit(1);
-
       return reply.status(200).send({
         success: true,
-        policy: toPolicyDto(row),
+        policy: await getStepUpPolicy(companyId),
       });
     },
   );
