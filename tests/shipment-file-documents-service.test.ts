@@ -624,6 +624,8 @@ describe("transport documents service", () => {
       amend: false,
       release: true,
       void: true,
+      endorse: false,
+      surrender: false,
     });
   });
 

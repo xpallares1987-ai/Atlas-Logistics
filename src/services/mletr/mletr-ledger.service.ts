@@ -1,3 +1,12 @@
+/**
+ * @file mletr-ledger.service.ts
+ * @description UNCITRAL MLETR transferable record registry with a SHA-256
+ * chained endorsement ledger. Writes can join a caller's transaction, and
+ * records bound to a shipment file transport document are fenced off from the
+ * generic ledger endpoints (ADR 0092, delivery 3).
+ * @module @atlas/services/mletr/mletr-ledger.service
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
+ */
 import crypto from "node:crypto";
 import { v4 as uuidv4 } from "uuid";
 import { db } from "../../db/index.js";
@@ -5,10 +14,10 @@ import {
   mletrTransferableRecords,
   mletrEndorsementsLedger,
   shipments,
-  documents,
+  transportDocuments,
 } from "../../db/schema/index.js";
-import { sql, eq, asc, desc } from "drizzle-orm";
-import { outboxBus } from "../../scm/kernel/outbox-bus.js";
+import { and, asc, desc, eq, notExists } from "drizzle-orm";
+import { outboxBus, type DbOrTx } from "../../scm/kernel/outbox-bus.js";
 import { logger } from "../../config/logger.js";
 
 export type MletrRegistryType =
@@ -50,6 +59,18 @@ export interface EndorseMletrParams {
   metadata?: Record<string, unknown>;
 }
 
+/**
+ * Options for ledger writes.
+ * - `tx`: run every read and write in the caller's transaction (an outbox
+ *   failure then rolls the caller back instead of being swallowed).
+ * - `allowFileManaged`: let the shipment file services write to a record that
+ *   is bound to a transport document; everyone else is refused.
+ */
+export type LedgerWriteOptions = { tx?: DbOrTx; allowFileManaged?: boolean };
+
+/** Error message of a write refused because the record is file-managed. */
+export const FILE_MANAGED_RECORD = "FILE_MANAGED_RECORD";
+
 export interface ChainVerificationResult {
   isValid: boolean;
   totalBlocks: number;
@@ -71,9 +92,11 @@ export class MletrLedgerService {
    */
   public static async createTransferableRecord(
     params: CreateMletrRecordParams,
+    opts?: LedgerWriteOptions,
   ) {
+    const q = opts?.tx ?? db;
     // Verify foreign key for shipment
-    const shp = await db
+    const shp = await q
       .select({ id: shipments.id })
       .from(shipments)
       .where(eq(shipments.id, params.shipmentId))
@@ -81,7 +104,7 @@ export class MletrLedgerService {
 
     if (shp.length === 0) {
       // Defensive stub in shipments table if needed
-      await db
+      await q
         .insert(shipments)
         .values({
           id: params.shipmentId,
@@ -114,7 +137,7 @@ export class MletrLedgerService {
     const block1Id = `blk_${uuidv4().replace(/-/g, "").slice(0, 16)}`;
 
     // Persist Record
-    await db.insert(mletrTransferableRecords).values({
+    await q.insert(mletrTransferableRecords).values({
       id: recordId,
       documentId: params.documentId,
       shipmentId: params.shipmentId,
@@ -134,7 +157,7 @@ export class MletrLedgerService {
     });
 
     // Persist Block 1
-    await db.insert(mletrEndorsementsLedger).values({
+    await q.insert(mletrEndorsementsLedger).values({
       id: block1Id,
       recordId,
       blockNumber: 1,
@@ -174,9 +197,14 @@ export class MletrLedgerService {
   /**
    * Endorse an electronic transferable record to a new legitimate holder
    */
-  public static async endorseRecord(params: EndorseMletrParams) {
+  public static async endorseRecord(
+    params: EndorseMletrParams,
+    opts?: LedgerWriteOptions,
+  ) {
+    const q = opts?.tx ?? db;
+    await this.assertWritable(params.recordId, q, opts);
     // 1. Fetch current record
-    const records = await db
+    const records = await q
       .select()
       .from(mletrTransferableRecords)
       .where(eq(mletrTransferableRecords.id, params.recordId))
@@ -198,7 +226,7 @@ export class MletrLedgerService {
     }
 
     // 2. Fetch last block in ledger
-    const lastBlocks = await db
+    const lastBlocks = await q
       .select()
       .from(mletrEndorsementsLedger)
       .where(eq(mletrEndorsementsLedger.recordId, params.recordId))
@@ -240,7 +268,7 @@ export class MletrLedgerService {
     }
 
     // 4. Insert new block
-    await db.insert(mletrEndorsementsLedger).values({
+    await q.insert(mletrEndorsementsLedger).values({
       id: blockId,
       recordId: params.recordId,
       blockNumber: nextBlockNumber,
@@ -260,7 +288,7 @@ export class MletrLedgerService {
     });
 
     // 5. Update transferable record
-    await db
+    await q
       .update(mletrTransferableRecords)
       .set({
         currentHolder: params.toParty,
@@ -276,43 +304,40 @@ export class MletrLedgerService {
       .where(eq(mletrTransferableRecords.id, params.recordId));
 
     // 6. Enqueue Outbox Message
-    try {
-      await outboxBus.enqueueEvents([
-        {
-          eventId: `evt_${uuidv4()}`,
-          eventType: "mletr.TitleEndorsed.v1",
-          schemaVersion: 1,
-          producerContext: "smart_contracts",
-          aggregateType: "MletrTransferableRecord",
-          aggregateId: params.recordId,
-          aggregateVersion: nextBlockNumber,
-          correlationId: `corr_${uuidv4()}`,
-          causationId: `cmd_endorse_${params.recordId}`,
-          actor: {
-            userId: params.signerName,
-            organizationId: "org_atlas_global",
-            legalEntityId: "le_atlas_iberia",
-            branchId: "br_esbcn",
-            teamIds: ["team_trade_finance"],
-            roles: ["TRADE_FINANCE_OFFICER", "CARRIER_AGENT"],
-          },
-          occurredAt: now.toISOString(),
-          payload: {
-            recordId: params.recordId,
-            shipmentId: record.shipmentId,
-            transferType: params.transferType,
-            fromParty: record.currentHolder,
-            toParty: params.toParty,
-            newHolderRole: params.toRole,
-            blockNumber: nextBlockNumber,
-            txHash,
-            status: nextStatus,
-          },
+    const events = [
+      {
+        eventId: `evt_${uuidv4()}`,
+        eventType: "mletr.TitleEndorsed.v1",
+        schemaVersion: 1,
+        producerContext: "smart_contracts",
+        aggregateType: "MletrTransferableRecord",
+        aggregateId: params.recordId,
+        aggregateVersion: nextBlockNumber,
+        correlationId: `corr_${uuidv4()}`,
+        causationId: `cmd_endorse_${params.recordId}`,
+        actor: {
+          userId: params.signerName,
+          organizationId: "org_atlas_global",
+          legalEntityId: "le_atlas_iberia",
+          branchId: "br_esbcn",
+          teamIds: ["team_trade_finance"],
+          roles: ["TRADE_FINANCE_OFFICER", "CARRIER_AGENT"],
         },
-      ]);
-    } catch {
-      // Outbox warning safe
-    }
+        occurredAt: now.toISOString(),
+        payload: {
+          recordId: params.recordId,
+          shipmentId: record.shipmentId,
+          transferType: params.transferType,
+          fromParty: record.currentHolder,
+          toParty: params.toParty,
+          newHolderRole: params.toRole,
+          blockNumber: nextBlockNumber,
+          txHash,
+          status: nextStatus,
+        },
+      },
+    ];
+    await this.enqueue(events, opts?.tx);
 
     return {
       success: true,
@@ -335,18 +360,151 @@ export class MletrLedgerService {
     carrierName: string,
     signerName: string,
     notes?: string,
+    opts?: LedgerWriteOptions,
+    metadata?: Record<string, unknown>,
   ) {
-    return this.endorseRecord({
+    return this.endorseRecord(
+      {
+        recordId,
+        toParty: carrierName || "Ocean Carrier Release Desk",
+        toRole: "CARRIER",
+        transferType: "SURRENDER_FOR_RELEASE",
+        signerName,
+        signerTitle: "IMPORT_CONSIGNEE_AGENT",
+        details:
+          notes ||
+          `Negotiable e-Title formally surrendered to carrier '${carrierName}' for physical delivery release at POD.`,
+        metadata,
+      },
+      opts,
+    );
+  }
+
+  /**
+   * Void a record: appends a VOID_RECORD block and sets status VOIDED. The
+   * holder stays as it was, so the ledger shows who held the title when it
+   * was cancelled.
+   */
+  public static async voidRecord(
+    recordId: string,
+    signerName: string,
+    reason: string,
+    opts?: LedgerWriteOptions,
+  ): Promise<{ recordId: string; newBlockNumber: number; status: "VOIDED" }> {
+    const q = opts?.tx ?? db;
+    await this.assertWritable(recordId, q, opts);
+    const record = (
+      await q
+        .select()
+        .from(mletrTransferableRecords)
+        .where(eq(mletrTransferableRecords.id, recordId))
+        .limit(1)
+    )[0];
+    if (!record) throw new Error(`MLETR Record '${recordId}' not found`);
+    if (record.status === "VOIDED") {
+      throw new Error(`MLETR Record '${recordId}' is VOIDED`);
+    }
+    if (record.isSurrendered || record.status === "SURRENDERED") {
+      throw new Error(
+        `MLETR Record '${recordId}' has already been SURRENDERED and cannot be voided`,
+      );
+    }
+    const lastBlock = (
+      await q
+        .select()
+        .from(mletrEndorsementsLedger)
+        .where(eq(mletrEndorsementsLedger.recordId, recordId))
+        .orderBy(desc(mletrEndorsementsLedger.blockNumber))
+        .limit(1)
+    )[0];
+    if (!lastBlock) {
+      throw new Error(`Corrupted ledger: No blocks found for '${recordId}'`);
+    }
+
+    const now = new Date();
+    const timestampMs = now.getTime();
+    const newBlockNumber = lastBlock.blockNumber + 1;
+    const previousHash = lastBlock.txHash;
+    const holder = record.currentHolder;
+    const signature = `SIG_PKI_${this.computeHash(`${signerName}:VOID:${recordId}:${timestampMs}`).slice(0, 32)}`;
+    const txHash = this.computeHash(
+      `${newBlockNumber}:${previousHash}:VOID_RECORD:${holder}:${holder}:${timestampMs}:${signature}`,
+    );
+
+    await q.insert(mletrEndorsementsLedger).values({
+      id: `blk_${uuidv4().replace(/-/g, "").slice(0, 16)}`,
       recordId,
-      toParty: carrierName || "Ocean Carrier Release Desk",
-      toRole: "CARRIER",
-      transferType: "SURRENDER_FOR_RELEASE",
+      blockNumber: newBlockNumber,
+      previousHash,
+      txHash,
+      transferType: "VOID_RECORD",
+      fromParty: holder,
+      toParty: holder,
       signerName,
-      signerTitle: "IMPORT_CONSIGNEE_AGENT",
-      details:
-        notes ||
-        `Negotiable e-Title formally surrendered to carrier '${carrierName}' for physical delivery release at POD.`,
+      signerTitle: "DOCUMENT_ISSUER",
+      signerCertificate: `CERT-ATLAS-PKI-VOID-${timestampMs}`,
+      signature,
+      details: `e-Title voided: ${reason}`,
+      metadataJson: JSON.stringify({ reason }),
+      timestamp: now,
+      createdAt: now,
     });
+    await q
+      .update(mletrTransferableRecords)
+      .set({
+        status: "VOIDED",
+        latestTxHash: txHash,
+        totalEndorsements: record.totalEndorsements + 1,
+        updatedAt: now,
+      })
+      .where(eq(mletrTransferableRecords.id, recordId));
+
+    return { recordId, newBlockNumber, status: "VOIDED" };
+  }
+
+  /** True when a shipment file transport document is bound to the record. */
+  public static async isFileManaged(
+    recordId: string,
+    tx?: DbOrTx,
+  ): Promise<boolean> {
+    const q = tx ?? db;
+    const rows = await q
+      .select({ id: transportDocuments.id })
+      .from(transportDocuments)
+      .where(eq(transportDocuments.mletrRecordId, recordId))
+      .limit(1);
+    return rows.length > 0;
+  }
+
+  /** Refuses writes to file-managed records unless the caller opted in. */
+  private static async assertWritable(
+    recordId: string,
+    q: DbOrTx,
+    opts?: LedgerWriteOptions,
+  ): Promise<void> {
+    if (opts?.allowFileManaged) return;
+    if (await this.isFileManaged(recordId, q)) {
+      throw new Error(FILE_MANAGED_RECORD);
+    }
+  }
+
+  /**
+   * Enqueues ledger events. Inside a caller's transaction a failure must roll
+   * the caller back, so it is rethrown; standalone it is logged and swallowed.
+   */
+  private static async enqueue(
+    events: Parameters<typeof outboxBus.enqueueEvents>[0],
+    tx?: DbOrTx,
+  ): Promise<void> {
+    if (tx) {
+      await outboxBus.enqueueEvents(events, tx);
+      return;
+    }
+    try {
+      await outboxBus.enqueueEvents(events);
+    } catch (err) {
+      logger.warn({ err }, "MLETR outbox enqueue failed");
+    }
   }
 
   /**
@@ -354,8 +512,10 @@ export class MletrLedgerService {
    */
   public static async verifyChainIntegrity(
     recordId: string,
+    tx?: DbOrTx,
   ): Promise<ChainVerificationResult> {
-    const records = await db
+    const q = tx ?? db;
+    const records = await q
       .select()
       .from(mletrTransferableRecords)
       .where(eq(mletrTransferableRecords.id, recordId))
@@ -372,7 +532,7 @@ export class MletrLedgerService {
 
     const record = records[0];
 
-    const blocks = await db
+    const blocks = await q
       .select()
       .from(mletrEndorsementsLedger)
       .where(eq(mletrEndorsementsLedger.recordId, recordId))
@@ -445,8 +605,9 @@ export class MletrLedgerService {
   /**
    * Fetch full record and chronological ledger blocks
    */
-  public static async getRecordWithLedger(recordId: string) {
-    const records = await db
+  public static async getRecordWithLedger(recordId: string, tx?: DbOrTx) {
+    const q = tx ?? db;
+    const records = await q
       .select()
       .from(mletrTransferableRecords)
       .where(eq(mletrTransferableRecords.id, recordId))
@@ -455,13 +616,13 @@ export class MletrLedgerService {
     if (records.length === 0) return null;
 
     const record = records[0];
-    const blocks = await db
+    const blocks = await q
       .select()
       .from(mletrEndorsementsLedger)
       .where(eq(mletrEndorsementsLedger.recordId, recordId))
       .orderBy(asc(mletrEndorsementsLedger.blockNumber));
 
-    const verification = await this.verifyChainIntegrity(recordId);
+    const verification = await this.verifyChainIntegrity(recordId, tx);
 
     return {
       record,
@@ -471,13 +632,29 @@ export class MletrLedgerService {
   }
 
   /**
-   * Find transferable record by shipmentId
+   * Find the newest transferable record of a shipment that no shipment file
+   * transport document manages (those are reached through the file).
    */
   public static async findRecordByShipmentId(shipmentId: string) {
     const records = await db
       .select()
       .from(mletrTransferableRecords)
-      .where(eq(mletrTransferableRecords.shipmentId, shipmentId))
+      .where(
+        and(
+          eq(mletrTransferableRecords.shipmentId, shipmentId),
+          notExists(
+            db
+              .select({ id: transportDocuments.id })
+              .from(transportDocuments)
+              .where(
+                eq(
+                  transportDocuments.mletrRecordId,
+                  mletrTransferableRecords.id,
+                ),
+              ),
+          ),
+        ),
+      )
       .orderBy(desc(mletrTransferableRecords.createdAt))
       .limit(1);
 

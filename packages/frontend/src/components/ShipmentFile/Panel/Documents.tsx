@@ -12,6 +12,7 @@ import {
   TransportDocumentDrawer,
   type DocumentDrawerMode,
 } from "../Drawer/TransportDocument";
+import { EblDrawer } from "../Drawer/Ebl";
 import { downloadDocumentPdf } from "../hooks/index";
 import { documentErrorKey, groupDocumentsByLevel } from "../lib/index";
 import { DocumentStatusAction } from "../Modal/DocumentStatusAction";
@@ -23,7 +24,9 @@ const TITLE_ID = "file-documents-title";
 
 type Dialog =
   | { kind: "drawer"; mode: DocumentDrawerMode; doc?: TransportDocument }
-  | { kind: "issue" | "release" | "void"; doc: TransportDocument };
+  | { kind: "issue" | "release" | "void"; doc: TransportDocument }
+  /** By id, so the drawer shows the document as the aggregate refreshes. */
+  | { kind: "ebl"; docId: string };
 
 export interface DocumentsProps {
   aggregate: FileAggregate;
@@ -44,9 +47,15 @@ export function Documents({ aggregate }: DocumentsProps) {
   const fail = (err: Error) =>
     pushToast(t(documentErrorKey(err.message)), "error");
   const close = () => setDialog(null);
+  const eblDoc =
+    dialog?.kind === "ebl"
+      ? documents.find((d) => d.id === dialog.docId && d.ebl)
+      : undefined;
 
   const onAction = (action: DocumentAction, doc: TransportDocument) => {
-    if (action === "edit" || action === "amend") {
+    if (action === "ebl") {
+      setDialog({ kind: "ebl", docId: doc.id });
+    } else if (action === "edit" || action === "amend") {
       setDialog({ kind: "drawer", mode: action, doc });
     } else if (action === "downloadPdf") {
       downloadDocumentPdf(
@@ -141,6 +150,14 @@ export function Documents({ aggregate }: DocumentsProps) {
           fileId={file.id}
           doc={dialog.doc}
           kind={dialog.kind}
+          returnFocusId={TITLE_ID}
+          onClose={close}
+        />
+      )}
+      {eblDoc && (
+        <EblDrawer
+          fileId={file.id}
+          doc={eblDoc}
           returnFocusId={TITLE_ID}
           onClose={close}
         />

@@ -17,11 +17,15 @@ import {
 // 1. IN-MEMORY CHALLENGE STORE (2-MINUTE TTL)
 // ============================================================================
 
-interface ChallengeRecord {
+export interface ChallengeRecord {
   challenge: string;
   userId?: string;
   email?: string;
-  type: "register" | "login";
+  type: "register" | "login" | "step_up";
+  /** Step-up only: the action the assertion authorizes. */
+  purpose?: "ebl_surrender";
+  /** Step-up only: the entity the action targets (e.g. a document id). */
+  subjectId?: string;
   expiresAt: number;
 }
 
@@ -302,6 +306,36 @@ export function createAuthenticationOptions(
       type: "public-key",
       id,
     })),
+  };
+}
+
+/** Scope a step-up challenge is bound to: one user, one action, one subject. */
+export interface StepUpScope {
+  userId: string;
+  purpose: "ebl_surrender";
+  subjectId: string;
+}
+
+const STEP_UP_TTL_MS = 120000;
+
+/**
+ * Assertion options for a transaction step-up. The challenge is stored as
+ * `step_up` with its scope, so login refuses it and a step-up for another
+ * user, action or subject refuses it too. Valid for 120 s, usable once.
+ */
+export function createStepUpOptions(
+  rpId: string,
+  scope: StepUpScope,
+  credentialIds: string[],
+): WebAuthnAuthenticationOptions {
+  const challenge = generateRandomChallenge();
+  storeChallenge(challenge, { type: "step_up", ...scope }, STEP_UP_TTL_MS);
+  return {
+    challenge,
+    rpId,
+    timeout: STEP_UP_TTL_MS,
+    userVerification: "preferred",
+    allowCredentials: credentialIds.map((id) => ({ type: "public-key", id })),
   };
 }
 

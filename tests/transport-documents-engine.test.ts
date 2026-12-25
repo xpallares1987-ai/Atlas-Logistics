@@ -21,6 +21,7 @@ import {
   companySeriesCode,
   defaultSeriesPrefix,
   legRange,
+  eblTransferFor,
   type DocumentActions,
 } from "../src/scm/engines/transport-documents.engine.js";
 import {
@@ -102,7 +103,8 @@ describe("releaseTypeError", () => {
     ["CMR", "ORIGINAL", false, "DRAFT", "RELEASE_TYPE_NOT_ALLOWED"],
     ["HAWB", null, true, "ISSUED", null],
     ["MBL", "EBL", false, "ISSUED", null],
-    ["HBL", "EBL", true, "ISSUED", "RELEASE_TYPE_NOT_ALLOWED"],
+    ["HBL", "EBL", true, "ISSUED", null],
+    ["HBL", "EBL", false, "ISSUED", "RELEASE_TYPE_NOT_ALLOWED"],
     ["MBL", "EBL", true, "DRAFT", "RELEASE_TYPE_NOT_ALLOWED"],
     ["SWB", "EBL", false, "ISSUED", "RELEASE_TYPE_NOT_ALLOWED"],
   ] as const)(
@@ -122,6 +124,8 @@ describe("documentActions", () => {
     amend: on.includes("amend"),
     release: on.includes("release"),
     void: on.includes("void"),
+    endorse: on.includes("endorse"),
+    surrender: on.includes("surrender"),
   });
 
   it.each([
@@ -140,6 +144,7 @@ describe("documentActions", () => {
         issuedByAtlas,
         canEdit: true,
         canIssue: true,
+        ebl: null,
       }),
     ).toEqual(actions([...expected]));
   });
@@ -152,6 +157,7 @@ describe("documentActions", () => {
           issuedByAtlas: true,
           canEdit: false,
           canIssue: false,
+          ebl: null,
         }),
       ).toEqual(actions([]));
     }
@@ -164,11 +170,69 @@ describe("documentActions", () => {
         issuedByAtlas: true,
         canEdit,
         canIssue: !canEdit,
+        ebl: null,
       });
     expect(run("DRAFT", true)).toEqual(actions(["edit", "void"]));
     expect(run("DRAFT", false)).toEqual(actions(["issue"]));
     expect(run("ISSUED", true)).toEqual(actions(["release", "void"]));
     expect(run("ISSUED", false)).toEqual(actions(["amend"]));
+  });
+});
+
+describe("documentActions — eBL", () => {
+  const base = {
+    status: "ISSUED",
+    issuedByAtlas: true,
+    canEdit: true,
+    canIssue: true,
+  } as const;
+  it("without a record, endorse and surrender are off", () =>
+    expect(documentActions({ ...base, ebl: null })).toMatchObject({
+      endorse: false,
+      surrender: false,
+      release: true,
+    }));
+  it("ISSUED record: endorse, surrender, amend, void on; release off", () =>
+    expect(documentActions({ ...base, ebl: { status: "ISSUED" } })).toEqual({
+      edit: false,
+      issue: false,
+      amend: true,
+      release: false,
+      void: true,
+      endorse: true,
+      surrender: true,
+    }));
+  it("ENDORSED record: amend off", () =>
+    expect(
+      documentActions({ ...base, ebl: { status: "ENDORSED" } }).amend,
+    ).toBe(false));
+  it("SURRENDERED record on a RELEASED document: everything off", () =>
+    expect(
+      documentActions({
+        ...base,
+        status: "RELEASED",
+        ebl: { status: "SURRENDERED" },
+      }),
+    ).toEqual({
+      edit: false,
+      issue: false,
+      amend: false,
+      release: false,
+      void: false,
+      endorse: false,
+      surrender: false,
+    }));
+  it("a caller who cannot issue cannot endorse or surrender", () =>
+    expect(
+      documentActions({ ...base, canIssue: false, ebl: { status: "ISSUED" } }),
+    ).toMatchObject({ endorse: false, surrender: false }));
+});
+
+describe("eblTransferFor", () => {
+  it("maps roles", () => {
+    expect(eblTransferFor("BANK")).toBe("PLEDGE_TO_BANK");
+    expect(eblTransferFor("CONSIGNEE")).toBe("SPECIAL_ENDORSEMENT");
+    expect(eblTransferFor("SHIPPER")).toBe("SPECIAL_ENDORSEMENT");
   });
 });
 

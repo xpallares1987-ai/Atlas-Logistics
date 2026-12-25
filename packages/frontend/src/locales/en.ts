@@ -323,6 +323,9 @@ export default {
         release: "Release",
         void: "Void",
         downloadPdf: "Download PDF",
+        endorse: "Endorse",
+        surrender: "Surrender",
+        ebl: "Electronic B/L",
       },
       field: {
         level: "Level",
@@ -373,6 +376,53 @@ export default {
         single: "Leg {{sequence}}: {{from}} → {{to}}",
         multiple: "Legs {{first}}–{{last}}: {{from}} → {{to}}",
       },
+      ebl: {
+        title: "Electronic B/L",
+        holder: "Current holder",
+        holderRole: "Holder role",
+        recordStatus: "Record status",
+        endorsements: "Transfers",
+        ledger: "Ledger",
+        loading: "Loading the ledger…",
+        verify: "Verify chain",
+        verifying: "Verifying…",
+        verified: "Chain verified: {{n}} blocks intact.",
+        corrupted: "The chain is broken at block {{n}}.",
+        invalid: "The chain could not be verified.",
+        role: {
+          SHIPPER: "Shipper",
+          BANK: "Bank",
+          CONSIGNEE: "Consignee",
+          CARRIER: "Carrier",
+        },
+        status: {
+          ISSUED: "Issued",
+          PLEDGED: "Pledged",
+          ENDORSED: "Endorsed",
+          SURRENDERED: "Surrendered",
+          ACCOMPLISHED: "Accomplished",
+          VOIDED: "Voided",
+        },
+        transfer: {
+          ORIGINAL_ISSUE: "Original issue",
+          PLEDGE_TO_BANK: "Pledged to bank",
+          SPECIAL_ENDORSEMENT: "Endorsed",
+          SURRENDER_FOR_RELEASE: "Surrendered for release",
+          ACCOMPLISH_CARGO_RELEASE: "Cargo released",
+          VOID_RECORD: "Voided",
+        },
+        endorseTitle: "Endorse the eBL",
+        toParty: "New holder",
+        toRole: "New holder's role",
+        surrenderTitle: "Surrender the eBL",
+        surrenderHelp:
+          "Surrendering hands the eBL back to the carrier and releases the document. You may be asked to confirm with your passkey.",
+        notes: "Notes (optional)",
+        passkeyHint: "Register a passkey before you surrender an eBL.",
+        passkeyLink: "Open security settings",
+        stepUpCancelled:
+          "The passkey confirmation was cancelled. Nothing was surrendered.",
+      },
       milestones: {
         DOCUMENT_ISSUED: "Document issued",
         DOCUMENT_RELEASED: "Document released",
@@ -386,6 +436,20 @@ export default {
         originalsRange: "Enter a whole number from 1 to 10.",
       },
       errors: {
+        EBL_REQUIRES_PRIMARY_SHIPMENT:
+          "Link the file to a shipment before issuing an eBL.",
+        EBL_NOT_ENABLED: "This document has no eBL record.",
+        EBL_TRANSITION_INVALID:
+          "The eBL's current state does not allow this transfer.",
+        EBL_RECORD_SURRENDERED:
+          "The eBL has been surrendered, so the document cannot be voided.",
+        EBL_AMEND_LOCKED:
+          "The eBL has been transferred, so these fields can no longer be amended.",
+        EBL_STEP_UP_REQUIRED: "Confirm with your passkey to surrender the eBL.",
+        EBL_STEP_UP_FAILED:
+          "The passkey confirmation failed or expired. Try again.",
+        EBL_PASSKEY_NOT_REGISTERED:
+          "You have no passkey registered. Add one in Settings → Security.",
         DOCUMENT_LEVEL_TYPE_MISMATCH:
           "This document type is not allowed at this level.",
         DOCUMENT_MODE_MISMATCH:

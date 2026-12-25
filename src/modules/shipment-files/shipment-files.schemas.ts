@@ -78,6 +78,15 @@ export const FILE_ERROR_CODES = [
   "DOCUMENT_RENDER_FAILED",
   "AWB_NUMBER_TAKEN",
   "LEG_IN_USE_BY_DOCUMENT",
+  // eBL of a transport document (ADR 0092, delivery 3).
+  "EBL_REQUIRES_PRIMARY_SHIPMENT",
+  "EBL_NOT_ENABLED",
+  "EBL_TRANSITION_INVALID",
+  "EBL_RECORD_SURRENDERED",
+  "EBL_AMEND_LOCKED",
+  "EBL_STEP_UP_REQUIRED",
+  "EBL_STEP_UP_FAILED",
+  "EBL_PASSKEY_NOT_REGISTERED",
 ] as const;
 export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 
@@ -86,6 +95,8 @@ export class FileDomainError extends Error {
   constructor(
     public code: FileErrorCode,
     public status: 403 | 404 | 409 | 422 | 500,
+    /** Why the domain refused, when the code alone does not say it. */
+    public details?: string,
   ) {
     super(code);
     this.name = "FileDomainError";
@@ -432,3 +443,32 @@ export const VoidDocumentBodySchema = z.object({
   reason: z.string().max(500).default(""),
 });
 export type VoidDocumentBody = z.infer<typeof VoidDocumentBodySchema>;
+
+/** Body of an eBL endorsement: the new holder and their role (ADR 0092 D2). */
+export const EndorseEblBodySchema = z
+  .object({
+    toParty: z.string().trim().min(1).max(200),
+    toRole: z.enum(["SHIPPER", "BANK", "CONSIGNEE"]),
+  })
+  .strict();
+export type EndorseEblBody = z.infer<typeof EndorseEblBodySchema>;
+
+const assertionPart = z.string().min(1).max(4096);
+
+/** Body of an eBL surrender, with the WebAuthn step-up assertion (D1). */
+export const SurrenderEblBodySchema = z
+  .object({
+    notes: z.string().max(500).optional(),
+    stepUp: z
+      .object({
+        credentialId: assertionPart,
+        challenge: assertionPart,
+        clientDataJSON: assertionPart,
+        authenticatorData: assertionPart,
+        signature: assertionPart,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+export type SurrenderEblBody = z.infer<typeof SurrenderEblBodySchema>;

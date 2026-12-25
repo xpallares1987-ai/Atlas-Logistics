@@ -47,6 +47,10 @@ import {
 } from "./file-legs.service.js";
 import { linkTargetPredicate } from "./file-link-ownership.js";
 import {
+  loadEblSummaries,
+  type EblSummary,
+} from "./transport-document-ebl.service.js";
+import {
   loadWritableFile,
   milestoneFlags,
   publishFileEvent,
@@ -81,6 +85,8 @@ export type TransportDocumentView = TransportDocumentRow & {
   shipperLabel: string | null;
   consigneeLabel: string | null;
   notifyLabel: string | null;
+  /** The MLETR record of an eBL document; null for every other document. */
+  ebl: EblSummary | null;
 };
 
 /** The columns {@link validateDocument} checks; a stored row is one. */
@@ -420,6 +426,10 @@ export async function listDocumentsForFile(
       d.notifyAddressId,
     ]),
   );
+  const eblByDoc = await loadEblSummaries(
+    tx,
+    docs.filter((d) => d.mletrRecordId).map((d) => d.id),
+  );
   const codeOrder = (code: string) =>
     (DOCUMENT_ALLOWED_CODES as readonly string[]).indexOf(code);
   const levelOrder = (d: TransportDocumentRow) =>
@@ -440,6 +450,7 @@ export async function listDocumentsForFile(
       }
       const canEdit = canEditSegment(file, segment);
       const canIssue = canEdit && canIssueOnRole(file.userRole);
+      const ebl = eblByDoc.get(doc.id) ?? null;
       return {
         ...doc,
         canEdit,
@@ -449,6 +460,7 @@ export async function listDocumentsForFile(
           issuedByAtlas: doc.issuedByAtlas,
           canEdit,
           canIssue,
+          ebl: ebl && { status: ebl.status },
         }),
         segmentCode,
         milestones: milestoneRows
@@ -467,6 +479,7 @@ export async function listDocumentsForFile(
         shipperLabel: placeLabel(labels, doc.shipperAddressId),
         consigneeLabel: placeLabel(labels, doc.consigneeAddressId),
         notifyLabel: placeLabel(labels, doc.notifyAddressId),
+        ebl,
       };
     });
 }
@@ -594,6 +607,7 @@ export async function patchDocument(
       issuedByAtlas: doc.issuedByAtlas,
       canEdit: true,
       canIssue: canIssueOnRole(file.userRole),
+      ebl: null,
     });
     if (!edit) throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
 

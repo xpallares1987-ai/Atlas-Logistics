@@ -292,6 +292,9 @@ export default {
         release: "Libérer",
         void: "Annuler le document",
         downloadPdf: "Télécharger le PDF",
+        endorse: "Endosser",
+        surrender: "Restituer",
+        ebl: "B/L électronique",
       },
       field: {
         level: "Niveau",
@@ -343,6 +346,53 @@ export default {
         single: "Tronçon {{sequence}} : {{from}} → {{to}}",
         multiple: "Tronçons {{first}}–{{last}} : {{from}} → {{to}}",
       },
+      ebl: {
+        title: "B/L électronique",
+        holder: "Détenteur actuel",
+        holderRole: "Rôle du détenteur",
+        recordStatus: "Statut de l'enregistrement",
+        endorsements: "Transferts",
+        ledger: "Registre",
+        loading: "Chargement du registre…",
+        verify: "Vérifier la chaîne",
+        verifying: "Vérification…",
+        verified: "Chaîne vérifiée : {{n}} blocs intacts.",
+        corrupted: "La chaîne est rompue au bloc {{n}}.",
+        invalid: "La chaîne n'a pas pu être vérifiée.",
+        role: {
+          SHIPPER: "Chargeur",
+          BANK: "Banque",
+          CONSIGNEE: "Destinataire",
+          CARRIER: "Transporteur",
+        },
+        status: {
+          ISSUED: "Émis",
+          PLEDGED: "Nanti",
+          ENDORSED: "Endossé",
+          SURRENDERED: "Restitué",
+          ACCOMPLISHED: "Accompli",
+          VOIDED: "Annulé",
+        },
+        transfer: {
+          ORIGINAL_ISSUE: "Émission originale",
+          PLEDGE_TO_BANK: "Nanti auprès de la banque",
+          SPECIAL_ENDORSEMENT: "Endossé",
+          SURRENDER_FOR_RELEASE: "Restitué pour mainlevée",
+          ACCOMPLISH_CARGO_RELEASE: "Marchandise libérée",
+          VOID_RECORD: "Annulé",
+        },
+        endorseTitle: "Endosser l'eBL",
+        toParty: "Nouveau détenteur",
+        toRole: "Rôle du nouveau détenteur",
+        surrenderTitle: "Restituer l'eBL",
+        surrenderHelp:
+          "La restitution rend l'eBL au transporteur et libère le document. Une confirmation par passkey peut vous être demandée.",
+        notes: "Notes (facultatif)",
+        passkeyHint: "Enregistrez une passkey avant de restituer un eBL.",
+        passkeyLink: "Ouvrir les paramètres de sécurité",
+        stepUpCancelled:
+          "La confirmation par passkey a été annulée. Rien n'a été restitué.",
+      },
       milestones: {
         DOCUMENT_ISSUED: "Document émis",
         DOCUMENT_RELEASED: "Document libéré",
@@ -356,6 +406,21 @@ export default {
         originalsRange: "Saisissez un nombre entier de 1 à 10.",
       },
       errors: {
+        EBL_REQUIRES_PRIMARY_SHIPMENT:
+          "Liez le dossier à une expédition avant d'émettre un eBL.",
+        EBL_NOT_ENABLED: "Ce document n'a pas d'enregistrement eBL.",
+        EBL_TRANSITION_INVALID:
+          "L'état actuel de l'eBL ne permet pas ce transfert.",
+        EBL_RECORD_SURRENDERED:
+          "L'eBL a été restitué, le document ne peut donc pas être annulé.",
+        EBL_AMEND_LOCKED:
+          "L'eBL a été transféré, ces champs ne peuvent donc plus être modifiés.",
+        EBL_STEP_UP_REQUIRED:
+          "Confirmez avec votre passkey pour restituer l'eBL.",
+        EBL_STEP_UP_FAILED:
+          "La confirmation par passkey a échoué ou a expiré. Réessayez.",
+        EBL_PASSKEY_NOT_REGISTERED:
+          "Vous n'avez aucune passkey enregistrée. Ajoutez-en une dans Paramètres → Sécurité.",
         DOCUMENT_LEVEL_TYPE_MISMATCH:
           "Ce type de document n'est pas autorisé à ce niveau.",
         DOCUMENT_MODE_MISMATCH:

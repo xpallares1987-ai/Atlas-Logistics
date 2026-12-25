@@ -99,7 +99,11 @@ export async function publishFileEvent(
     | "file.document_issued"
     | "file.document_amended"
     | "file.document_released"
-    | "file.document_voided",
+    | "file.document_voided"
+    | "file.ebl_issued"
+    | "file.ebl_endorsed"
+    | "file.ebl_surrendered"
+    | "file.ebl_voided",
   file: Pick<FileRow, "id" | "companyId">,
   payload: Record<string, unknown>,
 ): Promise<void> {
