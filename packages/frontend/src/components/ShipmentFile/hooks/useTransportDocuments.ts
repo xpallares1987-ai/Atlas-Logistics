@@ -1,6 +1,6 @@
 /**
  * @file useTransportDocuments.ts
- * @description TanStack Query hooks and the PDF download for the transport documents of one shipment file. The documents are read from the file aggregate.
+ * @description TanStack Query hooks and the PDF download for the transport documents of one shipment file, and the eBL ledger, endorse, surrender (with passkey step-up) and verify calls. The documents are read from the file aggregate.
  * @module @atlas/frontend/components/ShipmentFile/hooks/useTransportDocuments
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
@@ -14,13 +14,21 @@ import {
 } from "../../../hooks/useApiQuery";
 import { authFetch } from "../../../lib/api";
 import { triggerBlobDownload } from "../../../lib/download";
+import {
+  getStepUpAssertion,
+  type StepUpRequestOptions,
+} from "../../../lib/webauthnClient";
 import { useInvalidateFile } from "./useShipmentFile";
 import type {
   AmendDocumentInput,
   CreateDocumentInput,
+  EblChainVerification,
+  EblLedger,
+  EndorseEblInput,
   IssuePreview,
   PatchDocumentInput,
   ReleaseDocumentInput,
+  SurrenderEblInput,
   TransportDocument,
   VoidDocumentInput,
 } from "../types/index";
@@ -127,7 +135,76 @@ export function useVoidDocument(fileId: string) {
   });
 }
 
-// ==== 4. PDF ====
+// ==== 4. eBL ====
+
+const eblPath = (fileId: string, docId: string) =>
+  `${documentPath(fileId, docId)}/ebl`;
+
+/** The eBL record and its ledger blocks; fetched only while `enabled`. */
+export function useEbl(fileId: string, docId: string, enabled = true) {
+  return useApiQuery<EblLedger>(
+    ["/api/files", fileId, "documents", docId, "ebl"],
+    enabled ? eblPath(fileId, docId) : "",
+  );
+}
+
+/** `POST …/ebl/endorse`: hands the eBL to a new holder. */
+export function useEndorseEbl(fileId: string) {
+  const invalidate = useInvalidateFile(fileId);
+  return useMutation<TransportDocument, Error, EndorseEblInput>({
+    mutationFn: ({ docId, ...body }) =>
+      apiFetch<TransportDocument>(`${eblPath(fileId, docId)}/endorse`, {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    onSuccess: invalidate,
+  });
+}
+
+type SurrenderOptions =
+  { required: false } | { required: true; options: StepUpRequestOptions };
+
+/**
+ * Surrenders the eBL: asks the server whether a passkey step-up is required,
+ * signs its challenge when it is, then surrenders. A cancelled passkey prompt
+ * rejects with `NotAllowedError` and sends nothing.
+ */
+export function useSurrenderEbl(fileId: string) {
+  const invalidate = useInvalidateFile(fileId);
+  return useMutation<TransportDocument, Error, SurrenderEblInput>({
+    mutationFn: async ({ docId, notes }) => {
+      const path = `${eblPath(fileId, docId)}/surrender`;
+      const stepUp = await apiFetch<SurrenderOptions>(`${path}/options`, {
+        method: "POST",
+        body: "{}",
+      });
+      const assertion = stepUp.required
+        ? await getStepUpAssertion(stepUp.options)
+        : undefined;
+      return apiFetch<TransportDocument>(path, {
+        method: "POST",
+        body: JSON.stringify({
+          ...(notes ? { notes } : {}),
+          ...(assertion ? { stepUp: assertion } : {}),
+        }),
+      });
+    },
+    onSuccess: invalidate,
+  });
+}
+
+/** `POST …/ebl/verify` with the document id as the variable. */
+export function useVerifyEbl(fileId: string) {
+  return useMutation<EblChainVerification, Error, string>({
+    mutationFn: (docId) =>
+      apiFetch<EblChainVerification>(`${eblPath(fileId, docId)}/verify`, {
+        method: "POST",
+        body: "{}",
+      }),
+  });
+}
+
+// ==== 5. PDF ====
 
 /**
  * Downloads the PDF of a document Atlas issued. Throws an Error carrying the

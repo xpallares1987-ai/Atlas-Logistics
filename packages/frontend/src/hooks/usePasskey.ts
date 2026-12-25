@@ -8,34 +8,10 @@
 import { useState, useCallback } from "react";
 import { resolveApiUrl } from "./useApiQuery";
 import { useAuth } from "../contexts/AuthContext";
+import { base64UrlToBuffer, bufferToBase64Url } from "../lib/webauthnClient";
 
 // ============================================================================
-// 1. BASE64URL CONVERSION HELPERS
-// ============================================================================
-
-function base64UrlToBuffer(base64Url: string): Uint8Array {
-  const padding = "=".repeat((4 - (base64Url.length % 4)) % 4);
-  const base64 = (base64Url + padding).replace(/-/g, "+").replace(/_/g, "/");
-  const rawData = atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-
-function bufferToBase64Url(buffer: ArrayBuffer | Uint8Array): string {
-  const bytes = buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
-  let binary = "";
-  for (let i = 0; i < bytes.byteLength; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  const base64 = btoa(binary);
-  return base64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-// ============================================================================
-// 2. HOOK IMPLEMENTATION
+// 1. HOOK IMPLEMENTATION
 // ============================================================================
 
 export function usePasskey() {

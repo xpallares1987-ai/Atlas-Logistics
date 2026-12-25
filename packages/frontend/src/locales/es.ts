@@ -329,6 +329,9 @@ export default {
         release: "Liberar",
         void: "Anular",
         downloadPdf: "Descargar PDF",
+        endorse: "Endosar",
+        surrender: "Entregar",
+        ebl: "B/L electrónico",
       },
       field: {
         level: "Nivel",
@@ -379,6 +382,53 @@ export default {
         single: "Tramo {{sequence}}: {{from}} → {{to}}",
         multiple: "Tramos {{first}}–{{last}}: {{from}} → {{to}}",
       },
+      ebl: {
+        title: "B/L electrónico",
+        holder: "Tenedor actual",
+        holderRole: "Rol del tenedor",
+        recordStatus: "Estado del registro",
+        endorsements: "Transferencias",
+        ledger: "Registro",
+        loading: "Cargando el registro…",
+        verify: "Verificar cadena",
+        verifying: "Verificando…",
+        verified: "Cadena verificada: {{n}} bloques intactos.",
+        corrupted: "La cadena está rota en el bloque {{n}}.",
+        invalid: "No se pudo verificar la cadena.",
+        role: {
+          SHIPPER: "Cargador",
+          BANK: "Banco",
+          CONSIGNEE: "Destinatario",
+          CARRIER: "Transportista",
+        },
+        status: {
+          ISSUED: "Emitido",
+          PLEDGED: "Pignorado",
+          ENDORSED: "Endosado",
+          SURRENDERED: "Entregado",
+          ACCOMPLISHED: "Cumplido",
+          VOIDED: "Anulado",
+        },
+        transfer: {
+          ORIGINAL_ISSUE: "Emisión original",
+          PLEDGE_TO_BANK: "Pignorado al banco",
+          SPECIAL_ENDORSEMENT: "Endosado",
+          SURRENDER_FOR_RELEASE: "Entregado para liberación",
+          ACCOMPLISH_CARGO_RELEASE: "Mercancía liberada",
+          VOID_RECORD: "Anulado",
+        },
+        endorseTitle: "Endosar el eBL",
+        toParty: "Nuevo tenedor",
+        toRole: "Rol del nuevo tenedor",
+        surrenderTitle: "Entregar el eBL",
+        surrenderHelp:
+          "Al entregarlo, el eBL vuelve al transportista y el documento queda liberado. Puede que se te pida confirmar con tu passkey.",
+        notes: "Notas (opcional)",
+        passkeyHint: "Registra una passkey antes de entregar un eBL.",
+        passkeyLink: "Abrir ajustes de seguridad",
+        stepUpCancelled:
+          "Se canceló la confirmación con passkey. No se entregó nada.",
+      },
       milestones: {
         DOCUMENT_ISSUED: "Documento emitido",
         DOCUMENT_RELEASED: "Documento liberado",
@@ -392,6 +442,20 @@ export default {
         originalsRange: "Introduce un número entero del 1 al 10.",
       },
       errors: {
+        EBL_REQUIRES_PRIMARY_SHIPMENT:
+          "Vincula el expediente a un embarque antes de emitir un eBL.",
+        EBL_NOT_ENABLED: "Este documento no tiene registro eBL.",
+        EBL_TRANSITION_INVALID:
+          "El estado actual del eBL no permite esta transferencia.",
+        EBL_RECORD_SURRENDERED:
+          "El eBL ya se entregó, así que el documento no se puede anular.",
+        EBL_AMEND_LOCKED:
+          "El eBL ya se transfirió, así que estos campos no se pueden enmendar.",
+        EBL_STEP_UP_REQUIRED: "Confirma con tu passkey para entregar el eBL.",
+        EBL_STEP_UP_FAILED:
+          "La confirmación con passkey falló o caducó. Inténtalo de nuevo.",
+        EBL_PASSKEY_NOT_REGISTERED:
+          "No tienes ninguna passkey registrada. Añade una en Ajustes → Seguridad.",
         DOCUMENT_LEVEL_TYPE_MISMATCH:
           "Este tipo de documento no está permitido en este nivel.",
         DOCUMENT_MODE_MISMATCH:

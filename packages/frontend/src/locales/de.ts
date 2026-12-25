@@ -295,6 +295,9 @@ export default {
         release: "Freigeben",
         void: "Stornieren",
         downloadPdf: "PDF herunterladen",
+        endorse: "Indossieren",
+        surrender: "Zurückgeben",
+        ebl: "Elektronisches B/L",
       },
       field: {
         level: "Ebene",
@@ -346,6 +349,54 @@ export default {
         single: "Abschnitt {{sequence}}: {{from}} → {{to}}",
         multiple: "Abschnitte {{first}}–{{last}}: {{from}} → {{to}}",
       },
+      ebl: {
+        title: "Elektronisches B/L",
+        holder: "Aktueller Inhaber",
+        holderRole: "Rolle des Inhabers",
+        recordStatus: "Status des Datensatzes",
+        endorsements: "Übertragungen",
+        ledger: "Register",
+        loading: "Register wird geladen…",
+        verify: "Kette prüfen",
+        verifying: "Wird geprüft…",
+        verified: "Kette geprüft: {{n}} Blöcke intakt.",
+        corrupted: "Die Kette ist bei Block {{n}} unterbrochen.",
+        invalid: "Die Kette konnte nicht geprüft werden.",
+        role: {
+          SHIPPER: "Versender",
+          BANK: "Bank",
+          CONSIGNEE: "Empfänger",
+          CARRIER: "Frachtführer",
+        },
+        status: {
+          ISSUED: "Ausgestellt",
+          PLEDGED: "Verpfändet",
+          ENDORSED: "Indossiert",
+          SURRENDERED: "Zurückgegeben",
+          ACCOMPLISHED: "Erfüllt",
+          VOIDED: "Storniert",
+        },
+        transfer: {
+          ORIGINAL_ISSUE: "Erstausstellung",
+          PLEDGE_TO_BANK: "An Bank verpfändet",
+          SPECIAL_ENDORSEMENT: "Indossiert",
+          SURRENDER_FOR_RELEASE: "Zur Freigabe zurückgegeben",
+          ACCOMPLISH_CARGO_RELEASE: "Ware freigegeben",
+          VOID_RECORD: "Storniert",
+        },
+        endorseTitle: "eBL indossieren",
+        toParty: "Neuer Inhaber",
+        toRole: "Rolle des neuen Inhabers",
+        surrenderTitle: "eBL zurückgeben",
+        surrenderHelp:
+          "Mit der Rückgabe geht das eBL an den Frachtführer zurück und das Dokument wird freigegeben. Eventuell müssen Sie mit Ihrem Passkey bestätigen.",
+        notes: "Notizen (optional)",
+        passkeyHint:
+          "Registrieren Sie einen Passkey, bevor Sie ein eBL zurückgeben.",
+        passkeyLink: "Sicherheitseinstellungen öffnen",
+        stepUpCancelled:
+          "Die Passkey-Bestätigung wurde abgebrochen. Es wurde nichts zurückgegeben.",
+      },
       milestones: {
         DOCUMENT_ISSUED: "Dokument ausgestellt",
         DOCUMENT_RELEASED: "Dokument freigegeben",
@@ -360,6 +411,21 @@ export default {
         originalsRange: "Geben Sie eine ganze Zahl von 1 bis 10 ein.",
       },
       errors: {
+        EBL_REQUIRES_PRIMARY_SHIPMENT:
+          "Verknüpfen Sie die Akte mit einer Sendung, bevor Sie ein eBL ausstellen.",
+        EBL_NOT_ENABLED: "Dieses Dokument hat keinen eBL-Datensatz.",
+        EBL_TRANSITION_INVALID:
+          "Der aktuelle Status des eBL erlaubt diese Übertragung nicht.",
+        EBL_RECORD_SURRENDERED:
+          "Das eBL wurde zurückgegeben, daher kann das Dokument nicht storniert werden.",
+        EBL_AMEND_LOCKED:
+          "Das eBL wurde übertragen, daher können diese Felder nicht mehr geändert werden.",
+        EBL_STEP_UP_REQUIRED:
+          "Bestätigen Sie mit Ihrem Passkey, um das eBL zurückzugeben.",
+        EBL_STEP_UP_FAILED:
+          "Die Passkey-Bestätigung ist fehlgeschlagen oder abgelaufen. Bitte erneut versuchen.",
+        EBL_PASSKEY_NOT_REGISTERED:
+          "Sie haben keinen Passkey registriert. Fügen Sie einen unter Einstellungen → Sicherheit hinzu.",
         DOCUMENT_LEVEL_TYPE_MISMATCH:
           "Diese Dokumentart ist auf dieser Ebene nicht zulässig.",
         DOCUMENT_MODE_MISMATCH:

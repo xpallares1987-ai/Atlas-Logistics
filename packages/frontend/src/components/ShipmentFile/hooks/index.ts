@@ -32,9 +32,13 @@ export {
   downloadDocumentPdf,
   useAmendDocument,
   useCreateDocument,
+  useEbl,
+  useEndorseEbl,
   useIssueDocument,
   useIssuePreview,
   usePatchDocument,
   useReleaseDocument,
+  useSurrenderEbl,
+  useVerifyEbl,
   useVoidDocument,
 } from "./useTransportDocuments";

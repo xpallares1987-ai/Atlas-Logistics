@@ -21,6 +21,24 @@ export type TransportDocumentType =
 export type TransportDocumentStatus = "DRAFT" | "ISSUED" | "RELEASED" | "VOID";
 export type ReleaseType = "ORIGINAL" | "TELEX" | "SEAWAY" | "EBL";
 export type FreightTerms = "PREPAID" | "COLLECT";
+/** State of the MLETR record behind an eBL. */
+export type EblRecordStatus =
+  "ISSUED" | "PLEDGED" | "ENDORSED" | "SURRENDERED" | "ACCOMPLISHED" | "VOIDED";
+export type EblHolderRole = "SHIPPER" | "BANK" | "CONSIGNEE" | "CARRIER";
+/** Roles an endorsement may hand the eBL to. */
+export type EblTargetRole = "SHIPPER" | "BANK" | "CONSIGNEE";
+export const EBL_TARGET_ROLES: readonly EblTargetRole[] = [
+  "BANK",
+  "CONSIGNEE",
+  "SHIPPER",
+];
+export type EblTransferType =
+  | "ORIGINAL_ISSUE"
+  | "PLEDGE_TO_BANK"
+  | "SPECIAL_ENDORSEMENT"
+  | "SURRENDER_FOR_RELEASE"
+  | "ACCOMPLISH_CARGO_RELEASE"
+  | "VOID_RECORD";
 
 // ==== 2. READ MODEL ====
 
@@ -31,6 +49,19 @@ export interface DocumentActions {
   amend: boolean;
   release: boolean;
   void: boolean;
+  /** Hand the eBL to another holder (eBL documents only). */
+  endorse: boolean;
+  /** Surrender the eBL to the carrier, which releases the document. */
+  surrender: boolean;
+}
+
+/** The eBL record behind a document (server `EblSummary`). */
+export interface EblSummary {
+  recordId: string;
+  status: EblRecordStatus;
+  currentHolder: string;
+  currentHolderRole: EblHolderRole;
+  totalEndorsements: number;
 }
 
 /** One transport document of the read model (server `TransportDocumentView`). */
@@ -86,6 +117,34 @@ export interface TransportDocument {
   shipperLabel: string | null;
   consigneeLabel: string | null;
   notifyLabel: string | null;
+  /** The eBL record; null unless an Atlas-issued eBL document. */
+  ebl: EblSummary | null;
+}
+
+/** One block of the eBL ledger (dates are ISO strings). */
+export interface EblBlock {
+  id: string;
+  blockNumber: number;
+  transferType: EblTransferType;
+  fromParty: string;
+  toParty: string;
+  timestamp: string;
+}
+
+/** Result of `POST …/ebl/verify`: the hash chain checked end to end. */
+export interface EblChainVerification {
+  isValid: boolean;
+  totalBlocks: number;
+  corruptedBlockNumber?: number;
+  reason?: string;
+  verifiedAt: string;
+}
+
+/** `GET /api/files/:id/documents/:docId/ebl`: the record and its ledger. */
+export interface EblLedger {
+  record: { id: string; status: EblRecordStatus };
+  blocks: EblBlock[];
+  verification: EblChainVerification;
 }
 
 // ==== 3. REQUESTS ====
@@ -148,6 +207,17 @@ export interface ReleaseDocumentInput {
 export interface VoidDocumentInput {
   docId: string;
   reason: string;
+}
+
+export interface EndorseEblInput {
+  docId: string;
+  toParty: string;
+  toRole: EblTargetRole;
+}
+
+export interface SurrenderEblInput {
+  docId: string;
+  notes?: string;
 }
 
 /** `GET /api/files/:id/documents/:docId/issue-preview`. */

@@ -15,3 +15,7 @@ export { IssueDocument } from "./IssueDocument";
 export type { IssueDocumentProps } from "./IssueDocument";
 export { DocumentStatusAction } from "./DocumentStatusAction";
 export type { DocumentStatusActionProps } from "./DocumentStatusAction";
+export { EblEndorse } from "./EblEndorse";
+export type { EblEndorseProps } from "./EblEndorse";
+export { EblSurrender } from "./EblSurrender";
+export type { EblSurrenderProps } from "./EblSurrender";

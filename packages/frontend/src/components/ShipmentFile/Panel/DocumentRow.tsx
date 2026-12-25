@@ -1,6 +1,6 @@
 /**
  * @file DocumentRow.tsx
- * @description One transport document of the documents panel: type, number, status, release type, leg range and the actions the server allows on it.
+ * @description One transport document of the documents panel: type, number, status, release type, eBL holder role, leg range and the actions the server allows on it.
  * @module @atlas/frontend/components/ShipmentFile/Panel/DocumentRow
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
@@ -21,9 +21,9 @@ const STATUS_TONE: Record<TransportDocumentStatus, string> = {
 };
 
 export type DocumentAction =
-  "edit" | "issue" | "amend" | "release" | "void" | "downloadPdf";
+  "edit" | "issue" | "amend" | "release" | "void" | "ebl" | "downloadPdf";
 
-/** Button order of a row; `downloadPdf` is not a server action. */
+/** Button order of a row; `ebl` and `downloadPdf` are not server actions. */
 const ACTIONS = ["edit", "issue", "amend", "release", "void"] as const;
 
 export interface DocumentRowProps {
@@ -38,6 +38,7 @@ export function DocumentRow({ doc, legs, onAction }: DocumentRowProps) {
   const range = legRangeText(legs, doc.fromLegId, doc.toLegId, t);
   const actions: DocumentAction[] = [
     ...ACTIONS.filter((action) => doc.actions[action]),
+    ...(doc.ebl ? (["ebl"] as const) : []),
     ...(doc.pdfDocumentId ? (["downloadPdf"] as const) : []),
   ];
   return (
@@ -61,6 +62,13 @@ export function DocumentRow({ doc, legs, onAction }: DocumentRowProps) {
           {doc.revision > 0 && (
             <span>
               {t("shipmentFile.documents.amendment", { n: doc.revision })}
+            </span>
+          )}
+          {doc.ebl && (
+            <span className="rounded-full border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+              {t(
+                `shipmentFile.documents.ebl.role.${doc.ebl.currentHolderRole}`,
+              )}
             </span>
           )}
           {doc.releaseType && (
