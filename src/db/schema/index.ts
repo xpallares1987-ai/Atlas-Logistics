@@ -69,3 +69,4 @@ export * from "./shipment-files.js";
 export * from "./shipment-file-transport.js";
 export * from "./consolidations.js";
 export * from "./consolidation-members.js";
+export * from "./einvoicing.js";

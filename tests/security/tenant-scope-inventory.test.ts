@@ -97,6 +97,10 @@ const SCOPED_IN_SERVICE: Readonly<Record<string, string>> = {
   // loadConsolidationForCaller, which asserts tenant access (ADR 0092).
   "src/modules/consolidations/consolidations.routes.ts":
     "src/modules/consolidations/consolidation-access.ts",
+  // The profile is one row per company: every read and write takes the
+  // company from the caller (callerOf) and never from the request body.
+  "src/modules/einvoicing/einvoicing.routes.ts":
+    "src/modules/einvoicing/einvoicing-profile.service.ts",
 };
 
 /**
