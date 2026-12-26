@@ -114,16 +114,22 @@ export function pruneWorktrees(options) {
       decision = { remove: false, reason: `could not inspect (${error.message})` };
     }
     let done = false;
+    let reason = decision.reason;
     if (decision.remove && options.apply) {
-      removeDirectory(record.path);
-      if (record.branch) {
+      // A locked or unremovable folder must not abort the whole run: keep it and report.
+      try {
+        removeDirectory(record.path);
+        done = true;
+      } catch (error) {
+        reason = `removal failed, kept (${error.message.split(/\r?\n/)[0]})`;
+      }
+      if (done && record.branch) {
         run("git", ["branch", "-D", record.branch], { cwd: REPO_ROOT, allowFailure: true });
         const remote = run("git", ["ls-remote", "--heads", "origin", record.branch], { cwd: REPO_ROOT, allowFailure: true });
         if (remote !== "") run("git", ["push", "origin", "--delete", record.branch], { cwd: REPO_ROOT, allowFailure: true });
       }
-      done = true;
     }
-    return { path: record.path, remove: decision.remove, reason: decision.reason, done };
+    return { path: record.path, remove: decision.remove, reason, done };
   });
 }
 
