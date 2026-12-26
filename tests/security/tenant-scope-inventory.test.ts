@@ -93,6 +93,10 @@ const SCOPED_IN_SERVICE: Readonly<Record<string, string>> = {
     "src/modules/shipment-files/file-milestones.service.ts",
   "src/modules/shipment-files/document-number-series.routes.ts":
     "src/modules/shipment-files/document-number-series.service.ts",
+  // Every consolidation read and write loads it through
+  // loadConsolidationForCaller, which asserts tenant access (ADR 0092).
+  "src/modules/consolidations/consolidations.routes.ts":
+    "src/modules/consolidations/consolidation-access.ts",
 };
 
 /**

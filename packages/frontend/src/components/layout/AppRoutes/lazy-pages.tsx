@@ -29,6 +29,12 @@ export const ShipmentFilesModule = React.lazy(
 export const ShipmentFileWorkspaceModule = React.lazy(
   () => import("../../../pages/ShipmentFileWorkspaceModule"),
 );
+export const ConsolidationsModule = React.lazy(
+  () => import("../../../pages/ConsolidationsModule"),
+);
+export const ConsolidationWorkspaceModule = React.lazy(
+  () => import("../../../pages/ConsolidationWorkspaceModule"),
+);
 export const ExceptionCenterModule = React.lazy(
   () => import("../../../pages/ExceptionCenterModule"),
 );

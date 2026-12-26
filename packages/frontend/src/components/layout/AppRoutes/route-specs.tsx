@@ -14,6 +14,8 @@ import {
   ShipmentWorkspace360Module,
   ShipmentFilesModule,
   ShipmentFileWorkspaceModule,
+  ConsolidationsModule,
+  ConsolidationWorkspaceModule,
   ExceptionCenterModule,
   ControlPlaneModule,
   RateComparerContainer,
@@ -173,6 +175,16 @@ export const APP_ROUTE_SPECS: readonly AppRouteSpec[] = [
   {
     path: "/files/:id",
     Component: ShipmentFileWorkspaceModule,
+    allowedRoles: ROLE_CORE_STAFF,
+  },
+  {
+    path: "/consolidations",
+    Component: ConsolidationsModule,
+    allowedRoles: ROLE_CORE_STAFF,
+  },
+  {
+    path: "/consolidations/:id",
+    Component: ConsolidationWorkspaceModule,
     allowedRoles: ROLE_CORE_STAFF,
   },
   {

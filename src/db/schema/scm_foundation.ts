@@ -331,36 +331,6 @@ export const scmQualityAssessments = sqliteTable("data_quality_assessments", {
 });
 
 // ============================================================================
-// 09. CONSOLIDATION BOUNDED CONTEXT SCHEMA (consolidation_*)
-// Many-to-Many House <-> Master Shared Transport Execution
-// ============================================================================
-
-export const scmConsolidations = sqliteTable("consolidation_consolidations", {
-  id: text("id").primaryKey(),
-  consolidationReference: text("consolidation_reference").notNull().unique(),
-  consolidationType: text("consolidation_type").notNull(), // LCL_CONSOLE | AIR_CONSOLE | ROAD_GROUPAGE | BUYERS_CONSOLIDATION
-  mode: text("mode").notNull(), // SEA | AIR | ROAD
-  originLocode: text("origin_locode").notNull(),
-  destinationLocode: text("destination_locode").notNull(),
-  carrierName: text("carrier_name").notNull(),
-  vesselOrFlight: text("vessel_or_flight"),
-  voyageNumber: text("voyage_number"),
-  masterDocumentNumber: text("master_document_number").notNull(),
-  maxCapacityWeightKg: real("max_capacity_weight_kg").notNull().default(26000),
-  maxCapacityVolumeCbm: real("max_capacity_volume_cbm").notNull().default(68),
-  allocatedWeightKg: real("allocated_weight_kg").notNull().default(0),
-  allocatedVolumeCbm: real("allocated_volume_cbm").notNull().default(0),
-  status: text("status").notNull().default("OPEN_FOR_STUFFING"), // PLANNING | OPEN_FOR_STUFFING | LOCKED_MANIFEST | DEPARTED | DECONSOLIDATED | CLOSED
-  membersJson: text("members_json").notNull().default("[]"), // ConsolidationMember[]
-  equipmentIdsJson: text("equipment_ids_json").notNull().default("[]"),
-  organizationId: text("organization_id").notNull(),
-  branchId: text("branch_id").notNull(),
-  version: integer("version").notNull().default(1),
-  createdAt: integer("created_at", { mode: "timestamp" }).notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
-});
-
-// ============================================================================
 // 14. DOCUMENT MANAGEMENT BOUNDED CONTEXT SCHEMA (document_mgmt_*)
 // Immutable Document Versions, SHA-256 Hashes & Mandatory Approval Gates
 // ============================================================================

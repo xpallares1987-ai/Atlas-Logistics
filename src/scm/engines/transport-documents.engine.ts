@@ -19,6 +19,7 @@ import {
   type TransportDocumentLevel,
   type TransportDocumentStatus,
   type TransportDocumentType,
+  type NumberSeriesType,
 } from "./shipment-file.vocabulary.js";
 import type {
   DcsaDocumentStatus,
@@ -220,12 +221,14 @@ export function companySeriesCode(company: {
 /**
  * Default prefix of a company's series. HAWB and MAWB carry the company code:
  * their numbers become air waybill numbers, which are unique across companies.
+ * CONSOLIDATION numbers read `CONS-<year>-`.
  */
 export function defaultSeriesPrefix(
-  type: TransportDocumentType,
+  type: NumberSeriesType,
   year: number,
   companyCode: string,
 ): string {
+  if (type === "CONSOLIDATION") return `CONS-${year}-`;
   return type === "HAWB" || type === "MAWB"
     ? `${type}-${companyCode}-${year}-`
     : `${type}-${year}-`;

@@ -179,6 +179,7 @@ describe("trustRankFor", () => {
     expect(rank("EDI")).toBe(70);
     expect(rank("SYSTEM")).toBe(50);
     expect(rank("IMPORT")).toBe(40);
+    expect(rank("CONSOLIDATION")).toBe(50);
   });
 
   it("ranks MANUAL by ownership", () => {

@@ -7,6 +7,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 🌟 Added: Shipment File Consolidations, Delivery 4 (ADR 0092)
+
+- **Consolidations**:
+  - Added `consolidations`, `consolidation_members` and `consolidation_milestones`, plus `file_legs.consolidation_id` and `transport_documents.consolidation_id` (migration `20261226005726_consolidations`; run `pnpm run db:migrate`). A consolidation (LCL console, air console, road groupage or buyer's consolidation) owns a shared leg, its master document and the shared-leg milestones, numbered `CONS-<year>-…`.
+  - Joining copies the shared leg and its milestones onto the member leg and locks it: patch, delete and milestone edits answer `409 LEG_LOCKED_BY_CONSOLIDATION`. A shared-leg milestone propagates to every member and reports the files it skipped. Up to 200 members (`413 CONSOLIDATION_TOO_LARGE`).
+- **API and events**:
+  - Added `/api/consolidations` (list, create, read, patch and status, master document, members, milestones, member candidates). File legs gain `consolidation`, and Shipment 360 gains a consolidation summary. New outbox events: `consolidation.created`, `consolidation.changed`, `consolidation.document_registered`, `consolidation.member_joined`, `consolidation.member_left` and `consolidation.milestone_recorded`.
+- **Workspace UI**:
+  - Added the `/consolidations` list and `/consolidations/:id` workspace, an "Add to consolidation" dialog on file legs and a badge on consolidated legs, in en/es/de/fr.
+
+### ⚠️ Breaking
+
+- **SCM v1 consolidations retired**: `GET`/`POST /api/scm/v1/consolidations`, `POST /api/scm/v1/consolidations/:id/members` and `POST /api/scm/v1/consolidations/:id/lock` are removed, and the table `consolidation_consolidations` is dropped without copying its data.
+- **Shipment delete**: `DELETE /api/shipments/:id` now answers `409 FILE_HAS_ISSUED_DOCUMENTS` (instead of deleting or answering 500) when the shipment's file has issued documents or belongs to a closed consolidation; a member of an open consolidation leaves it first.
+
 ### 🌟 Added: Shipment File eBL, Delivery 3 (ADR 0092)
 
 - **Electronic bill of lading**:

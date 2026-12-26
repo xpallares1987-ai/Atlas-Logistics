@@ -145,6 +145,8 @@ export const MILESTONE_SOURCES = [
   "PCS",
   "AEAT",
   "IMPORT",
+  /** Propagated from a consolidation milestone (ADR 0092 delivery 4). */
+  "CONSOLIDATION",
 ] as const;
 export type MilestoneSource = (typeof MILESTONE_SOURCES)[number];
 
@@ -354,3 +356,40 @@ export const SEA_DOCUMENT_TYPES = [
   "MBL",
   "SWB",
 ] as const satisfies readonly TransportDocumentType[];
+
+/**
+ * Series types of `document_number_series`: every transport document type
+ * plus CONSOLIDATION, which numbers consolidations (`CONS-2026-00012`).
+ */
+export const NUMBER_SERIES_TYPES = [
+  ...TRANSPORT_DOCUMENT_TYPES,
+  "CONSOLIDATION",
+] as const;
+export type NumberSeriesType = (typeof NUMBER_SERIES_TYPES)[number];
+
+// ==== 10. CONSOLIDATIONS ====
+
+export const CONSOLIDATION_TYPES = [
+  "LCL_CONSOLE",
+  "AIR_CONSOLE",
+  "ROAD_GROUPAGE",
+  "BUYERS_CONSOLIDATION",
+] as const;
+export type ConsolidationType = (typeof CONSOLIDATION_TYPES)[number];
+
+export const CONSOLIDATION_STATUSES = [
+  "OPEN",
+  "CLOSED",
+  "COMPLETED",
+  "CANCELLED",
+] as const;
+export type ConsolidationStatus = (typeof CONSOLIDATION_STATUSES)[number];
+
+/** Milestones a consolidation records and propagates to its member legs. */
+export const CONSOLIDATION_MILESTONE_CODES = [
+  "DEPARTED",
+  "ARRIVED",
+  "TRANSHIPPED",
+] as const satisfies readonly MilestoneCode[];
+export type ConsolidationMilestoneCode =
+  (typeof CONSOLIDATION_MILESTONE_CODES)[number];

@@ -106,10 +106,12 @@ describe("transport document schema", () => {
   });
 
   it("rejects a HOUSE document without a file", async () => {
+    // Delivery 4 replaced `transport_documents_file` with the owner CHECK:
+    // exactly one of file_id and consolidation_id.
     const failure = await failureOf(
       insertDocument("test_sfdoc_nofile", { fileId: null }),
     );
-    expect(failure).toContain("transport_documents_file");
+    expect(failure).toContain("transport_documents_owner");
   });
 
   it("rejects a type that does not match the level", async () => {

@@ -46,6 +46,7 @@ function leg(
     toLabel: null,
     contractingCarrierLabel: null,
     performingCarrierLabel: null,
+    consolidation: null,
     createdAt: null,
     updatedAt: null,
     ...extra,
@@ -169,6 +170,12 @@ describe("legErrorKey", () => {
   it("maps a known leg code to its copy key", () => {
     expect(legErrorKey("LEG_ORDER_INVALID")).toBe(
       "shipmentFile.legs.errors.LEG_ORDER_INVALID",
+    );
+  });
+
+  it("maps a leg locked by a consolidation to its copy key", () => {
+    expect(legErrorKey("LEG_LOCKED_BY_CONSOLIDATION")).toBe(
+      "shipmentFile.legs.errors.LEG_LOCKED_BY_CONSOLIDATION",
     );
   });
 

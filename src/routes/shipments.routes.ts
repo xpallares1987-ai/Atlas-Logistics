@@ -28,6 +28,7 @@ import {
 import { resolveTenantFromRequest } from "../lib/tenancy/tenancy-context.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../scm/kernel/primitives.js";
 import { deleteFilesForShipment } from "../modules/shipment-files/file-shipment-cascade.service.js";
+import { FileDomainError } from "../modules/shipment-files/shipment-files.schemas.js";
 
 const SHIPMENT_RECORD_PROPERTIES = {
   id: { type: "string" },
@@ -243,7 +244,7 @@ const shipmentsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         params: OPENAPI_ID_PARAMS_SCHEMA,
         response: {
           200: OPENAPI_SUCCESS_FLAG_SCHEMA,
-          ...buildErrorResponses([400, 401, 403, 404, 500]),
+          ...buildErrorResponses([400, 401, 403, 404, 409, 413, 422, 500]),
         },
       },
     },
@@ -278,6 +279,10 @@ const shipmentsRoutes: FastifyPluginAsync = async (fastify, _opts) => {
       } catch (error: unknown) {
         if (error instanceof TenantAccessDeniedError) {
           return reply.code(403).send({ error: error.message });
+        }
+        // ADR 0092 D10: the file cascade refuses with a domain code.
+        if (error instanceof FileDomainError) {
+          return reply.code(error.status).send({ error: error.code });
         }
         const message =
           error instanceof Error ? error.message : "Failed to delete shipment";

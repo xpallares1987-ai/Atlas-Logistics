@@ -28,11 +28,11 @@ import {
   getDecisionEvaluationsForShipment,
 } from "../../automation/workflow-rules.context.js";
 import {
-  getConsolidationsForShipment,
   getDocumentsForShipment,
   getCustomsCasesForShipment,
 } from "../../trade-consolidation/trade-consolidation.context.js";
 import { getShipmentFinanceReadModel } from "../../finance-billing/finance-billing.context.js";
+import { listConsolidationsForShipment } from "../../../../modules/consolidations/consolidation-read.service.js";
 import { Shipment360ReadModel } from "./types.js";
 import { registerShipment360Projectors } from "./projectors.js";
 
@@ -87,7 +87,7 @@ export async function enrichShipment360Model(
     db.select().from(scmOperationalIncidents),
     getWorkflowStateForShipment(shipmentId),
     getDecisionEvaluationsForShipment(shipmentId),
-    getConsolidationsForShipment(shipmentId),
+    listConsolidationsForShipment(shipmentId),
     getDocumentsForShipment(shipmentId),
     getCustomsCasesForShipment(shipmentId),
     getShipmentFinanceReadModel(shipmentId),

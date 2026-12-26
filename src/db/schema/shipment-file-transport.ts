@@ -24,11 +24,13 @@ import { documents } from "./support.js";
 import { airwayBills } from "./air_cargo.js";
 import { roadConsignments } from "./road_freight.js";
 import { fileLegs, shipmentFiles } from "./shipment-files.js";
+import { consolidations } from "./consolidations.js";
 import { mletrTransferableRecords } from "./smart_contracts.js";
 import {
   FREIGHT_TERMS,
   HOUSE_DOCUMENT_TYPES,
   MASTER_DOCUMENT_TYPES,
+  NUMBER_SERIES_TYPES,
   RELEASE_TYPES,
   TRANSPORT_DOCUMENT_LEVELS,
   TRANSPORT_DOCUMENT_STATUSES,
@@ -54,10 +56,15 @@ export const transportDocuments = sqliteTable(
     companyId: text("company_id")
       .notNull()
       .references(() => companies.id),
-    /** Required by CHECK until consolidations can own a document (delivery 4). */
+    /** Owner when the document belongs to a file (exactly one owner, CHECK). */
     fileId: text("file_id").references(() => shipmentFiles.id, {
       onDelete: "cascade",
     }),
+    /** Owner of a consolidation's MASTER or SUBMASTER document. */
+    consolidationId: text("consolidation_id").references(
+      () => consolidations.id,
+      { onDelete: "cascade" },
+    ),
     level: text("level", { enum: TRANSPORT_DOCUMENT_LEVELS }).notNull(),
     documentType: text("document_type", {
       enum: TRANSPORT_DOCUMENT_TYPES,
@@ -127,7 +134,17 @@ export const transportDocuments = sqliteTable(
       table.mletrRecordId,
     ),
     fileIdx: index("idx_transport_documents_file").on(table.fileId),
-    fileRequired: check("transport_documents_file", sql`file_id IS NOT NULL`),
+    consolidationIdx: index("idx_transport_documents_consolidation").on(
+      table.consolidationId,
+    ),
+    ownerCheck: check(
+      "transport_documents_owner",
+      sql`(file_id IS NULL) <> (consolidation_id IS NULL)`,
+    ),
+    consolidationLevelCheck: check(
+      "transport_documents_consolidation_level",
+      sql`consolidation_id IS NULL OR level IN ('MASTER','SUBMASTER')`,
+    ),
     levelCheck: check(
       "transport_documents_level",
       sql`level IN (${sqlList(TRANSPORT_DOCUMENT_LEVELS)})`,
@@ -178,7 +195,7 @@ export const documentNumberSeries = sqliteTable(
       .notNull()
       .references(() => companies.id),
     documentType: text("document_type", {
-      enum: TRANSPORT_DOCUMENT_TYPES,
+      enum: NUMBER_SERIES_TYPES,
     }).notNull(),
     year: integer("year").notNull(),
     prefix: text("prefix").notNull(),

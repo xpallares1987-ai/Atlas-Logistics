@@ -27,6 +27,7 @@ import { airwayBills } from "./air_cargo.js";
 import { roadConsignments } from "./road_freight.js";
 import { customsClearances } from "./customs_brokerage.js";
 import { commercialContracts } from "./incoterms.js";
+import { consolidations } from "./consolidations.js";
 import {
   CORRECTION_FIELDS,
   FILE_FINANCIAL_STATUSES,
@@ -389,9 +390,17 @@ export const fileLegs = sqliteTable(
       () => fileLinks.id,
       { onDelete: "set null" },
     ),
+    /** Set while the leg is a consolidation member; the leg is then locked. */
+    consolidationId: text("consolidation_id").references(
+      () => consolidations.id,
+      { onDelete: "set null" },
+    ),
     ...commonAuditFields,
   },
   (table) => ({
+    consolidationIdx: index("idx_file_legs_consolidation").on(
+      table.consolidationId,
+    ),
     fileSequenceUnique: uniqueIndex("idx_file_legs_file_sequence").on(
       table.fileId,
       table.sequence,

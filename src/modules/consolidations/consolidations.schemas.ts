@@ -1,0 +1,163 @@
+/**
+ * @file consolidations.schemas.ts
+ * @description Zod request schemas of the /api/consolidations routes: create,
+ * patch (shared leg fields and status), list query and the registered master
+ * document. Field rules match the file leg bodies (ids, 100-char texts,
+ * 7-digit IMO). Milestone bodies match the file milestone patch body.
+ * @module @atlas/modules/consolidations/schemas
+ * @see docs/adr/0092-file-legs-documents-consolidations.md
+ */
+import { z } from "zod";
+import {
+  CONSOLIDATION_MILESTONE_CODES,
+  CONSOLIDATION_STATUSES,
+  CONSOLIDATION_TYPES,
+  LEG_MODES,
+  TRANSPORT_SEGMENT_CODES,
+  MASTER_DOCUMENT_TYPES,
+  RELEASE_TYPES,
+} from "../../scm/engines/shipment-file.vocabulary.js";
+
+// ==== 1. SHARED LEG FIELDS ====
+
+const optionalId = z.string().min(1).nullable().optional();
+const shortText = z.string().max(100).nullable().optional();
+
+/** The shared-leg fields a consolidation copies onto every member leg. */
+const sharedLegFields = {
+  mode: z.enum(LEG_MODES),
+  parentConsolidationId: optionalId,
+  fromAddressId: optionalId,
+  toAddressId: optionalId,
+  contractingCarrierAddressId: optionalId,
+  performingCarrierAddressId: optionalId,
+  transportMeansName: shortText,
+  transportRef: shortText,
+  imoNumber: z
+    .string()
+    .regex(/^\d{7}$/)
+    .nullable()
+    .optional(),
+};
+
+// ==== 2. CONSOLIDATION BODIES ====
+
+export const CreateConsolidationBodySchema = z.object({
+  type: z.enum(CONSOLIDATION_TYPES),
+  ...sharedLegFields,
+});
+export type CreateConsolidationBody = z.infer<
+  typeof CreateConsolidationBodySchema
+>;
+
+/** The type never changes; status moves through the engine's transitions. */
+export const PatchConsolidationBodySchema = z
+  .object({
+    ...sharedLegFields,
+    status: z.enum(CONSOLIDATION_STATUSES),
+  })
+  .partial()
+  .refine((body) => Object.values(body).some((v) => v !== undefined), {
+    message: "at least one field is required",
+  });
+export type PatchConsolidationBody = z.infer<
+  typeof PatchConsolidationBodySchema
+>;
+
+export const ListConsolidationsQuerySchema = z.object({
+  type: z.enum(CONSOLIDATION_TYPES).optional(),
+  status: z.enum(CONSOLIDATION_STATUSES).optional(),
+  q: z.string().trim().min(1).max(100).optional(),
+});
+export type ListConsolidationsQuery = z.infer<
+  typeof ListConsolidationsQuerySchema
+>;
+
+// ==== 3. MASTER DOCUMENT ====
+
+const issuedAt = z.iso.datetime({ offset: true }).pipe(z.coerce.date());
+
+/** A master document a carrier issued; Atlas only registers it. */
+export const MasterDocumentBodySchema = z.object({
+  level: z.enum(["MASTER", "SUBMASTER"]),
+  documentType: z.enum(MASTER_DOCUMENT_TYPES),
+  number: z.string().trim().min(1).max(50),
+  status: z.enum(["ISSUED", "RELEASED"]),
+  issuerAddressId: z.string().min(1).optional(),
+  releaseType: z.enum(RELEASE_TYPES).optional(),
+  issuedAt: issuedAt.optional(),
+});
+export type MasterDocumentBody = z.infer<typeof MasterDocumentBodySchema>;
+
+/** Corrections of a registered master document, or its release or void. */
+export const PatchMasterDocumentBodySchema = z
+  .object({
+    number: z.string().trim().min(1).max(50),
+    status: z.enum(["ISSUED", "RELEASED", "VOID"]),
+    issuerAddressId: z.string().min(1).nullable(),
+    releaseType: z.enum(RELEASE_TYPES).nullable(),
+    issuedAt,
+  })
+  .partial()
+  .refine((body) => Object.values(body).some((v) => v !== undefined), {
+    message: "at least one field is required",
+  });
+export type PatchMasterDocumentBody = z.infer<
+  typeof PatchMasterDocumentBodySchema
+>;
+
+// ==== 4. MEMBERS ====
+
+const cargoAmount = z.number().positive().max(1_000_000_000);
+
+/**
+ * Joins a file to a consolidation: an existing leg, or a new one at the end
+ * of `segmentCode` (MAIN_CARRIAGE by default). Cargo is required unless a
+ * house document carries it.
+ */
+export const JoinConsolidationBodySchema = z.object({
+  fileId: z.string().min(1),
+  legId: z.string().min(1).optional(),
+  segmentCode: z.enum(TRANSPORT_SEGMENT_CODES).optional(),
+  houseDocumentId: z.string().min(1).optional(),
+  cargo: z
+    .object({
+      packages: z.number().int().positive().max(1_000_000).optional(),
+      grossWeightKg: cargoAmount.optional(),
+      volumeCbm: cargoAmount.optional(),
+    })
+    .optional(),
+});
+export type JoinConsolidationBody = z.infer<typeof JoinConsolidationBodySchema>;
+
+export const MemberCandidatesQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100).optional(),
+});
+
+// ==== 5. MILESTONES ====
+
+/** Date fields of a consolidation milestone; null clears (actual needs a reason). */
+const milestoneDateFields = {
+  plannedAt: z.coerce.date().nullable().optional(),
+  actualAt: z.coerce.date().nullable().optional(),
+  correctionReason: z.string().max(500).optional(),
+};
+
+export const RecordConsolidationMilestoneBodySchema = z.object({
+  code: z.enum(CONSOLIDATION_MILESTONE_CODES),
+  occurrence: z.number().int().min(0).optional(),
+  ...milestoneDateFields,
+});
+export type RecordConsolidationMilestoneBody = z.infer<
+  typeof RecordConsolidationMilestoneBodySchema
+>;
+
+export const PatchConsolidationMilestoneBodySchema = z
+  .object(milestoneDateFields)
+  .refine(
+    (body) => body.plannedAt !== undefined || body.actualAt !== undefined,
+    { message: "plannedAt or actualAt is required" },
+  );
+export type PatchConsolidationMilestoneBody = z.infer<
+  typeof PatchConsolidationMilestoneBodySchema
+>;

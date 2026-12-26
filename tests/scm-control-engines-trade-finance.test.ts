@@ -1,7 +1,7 @@
 /**
  * @file scm-control-engines-trade-finance.test.ts
  * @description Integration suite for SCM Architecture Blueprint v1 Vertical Slices 5 & 6
- * (House/Master Consolidation, SHA-256 Document Versioning, Multi-Procedure Customs,
+ * (SHA-256 Document Versioning, Multi-Procedure Customs,
  * Operational Finance Decision 20B, SalesInvoice/CreditNote, and 3-Way Match Billing).
  * @module @atlas/tests/scm-control-engines-trade-finance
  */
@@ -105,137 +105,6 @@ describe("SCM Architecture Blueprint v1 — Vertical Slices 5 & 6 (Trade & Finan
 
   afterAll(async () => {
     await app.close();
-  });
-
-  it("Slice 5 (09. Consolidation — House/Master N:M): groups multiple House shipments under a Master Consolidation and enforces corridor, capacity, and manifest lock invariants", async () => {
-    // 1. Create a Master Consolidation on SEA leg CNSHA -> MAPTM (26,000 kg / 68 m³ capacity)
-    const createCnsRes = await app.inject({
-      method: "POST",
-      url: "/api/scm/v1/consolidations",
-      payload: {
-        consolidationType: "BUYERS_CONSOLIDATION",
-        mode: "SEA",
-        originLocode: "CNSHA",
-        destinationLocode: "MAPTM",
-        carrierName: "Maersk",
-        vesselOrFlight: "MAERSK MC-KINNEY",
-        voyageNumber: "501W",
-        masterDocumentNumber: "MAEU990182731",
-        maxCapacityWeightKg: 26000,
-        maxCapacityVolumeCbm: 68,
-      },
-    });
-    expect(createCnsRes.statusCode).toBe(201);
-    const cns = createCnsRes.json();
-    const consolidationId = cns.consolidationId;
-    expect(consolidationId).toBeTruthy();
-
-    // 2. Add Shipment #1 (12,000 kg / 33 m³) on Leg #1 (CNSHA -> MAPTM)
-    const addShp1Res = await app.inject({
-      method: "POST",
-      url: `/api/scm/v1/consolidations/${consolidationId}/members`,
-      payload: {
-        shipmentId: shipment1Id,
-        transportLegSequenceNo: 1,
-        legMode: "SEA",
-        legOriginLocode: "CNSHA",
-        legDestinationLocode: "MAPTM",
-        houseDocumentNumber: "HBL-ATLS-SHP1",
-        allocatedPackages: 60,
-        allocatedWeightKg: 12000,
-        allocatedVolumeCbm: 33,
-      },
-    });
-    expect(addShp1Res.statusCode).toBe(200);
-    expect(addShp1Res.json().allocatedWeightKg).toBe(12000);
-    expect(addShp1Res.json().members.length).toBe(1);
-
-    // 3. Corridor/Mode Mismatch Invariant: attempting to add a House with destination NLRTM instead of MAPTM must fail with 422
-    const mismatchRes = await app.inject({
-      method: "POST",
-      url: `/api/scm/v1/consolidations/${consolidationId}/members`,
-      payload: {
-        shipmentId: shipment2Id,
-        transportLegSequenceNo: 1,
-        legMode: "SEA",
-        legOriginLocode: "CNSHA",
-        legDestinationLocode: "NLRTM",
-        houseDocumentNumber: "HBL-ATLS-SHP2",
-        allocatedPackages: 40,
-        allocatedWeightKg: 8000,
-        allocatedVolumeCbm: 22,
-      },
-    });
-    expect(mismatchRes.statusCode).toBe(422);
-    expect(mismatchRes.json().code).toBe(
-      "CONSOLIDATION_CORRIDOR_OR_MODE_MISMATCH",
-    );
-
-    // 4. Capacity Guard Invariant: attempting to add 18,000 kg (12,000 + 18,000 = 30,000 > 26,000) must fail with 422
-    const overCapRes = await app.inject({
-      method: "POST",
-      url: `/api/scm/v1/consolidations/${consolidationId}/members`,
-      payload: {
-        shipmentId: shipment2Id,
-        transportLegSequenceNo: 1,
-        legMode: "SEA",
-        legOriginLocode: "CNSHA",
-        legDestinationLocode: "MAPTM",
-        houseDocumentNumber: "HBL-ATLS-SHP2",
-        allocatedPackages: 40,
-        allocatedWeightKg: 18000,
-        allocatedVolumeCbm: 22,
-      },
-    });
-    expect(overCapRes.statusCode).toBe(422);
-    expect(overCapRes.json().code).toBe("CONSOLIDATION_CAPACITY_EXCEEDED");
-
-    // 5. Add Shipment #2 with valid 8,000 kg / 22 m³ -> succeeds (total 20,000 kg / 55 m³ across 2 Houses)
-    const addShp2Res = await app.inject({
-      method: "POST",
-      url: `/api/scm/v1/consolidations/${consolidationId}/members`,
-      payload: {
-        shipmentId: shipment2Id,
-        transportLegSequenceNo: 1,
-        legMode: "SEA",
-        legOriginLocode: "CNSHA",
-        legDestinationLocode: "MAPTM",
-        houseDocumentNumber: "HBL-ATLS-SHP2",
-        allocatedPackages: 40,
-        allocatedWeightKg: 8000,
-        allocatedVolumeCbm: 22,
-      },
-    });
-    expect(addShp2Res.statusCode).toBe(200);
-    expect(addShp2Res.json().allocatedWeightKg).toBe(20000);
-    expect(addShp2Res.json().members.length).toBe(2);
-
-    // 6. Lock Consolidation Manifest -> any subsequent attempt to add/modify members fails with 422 CONSOLIDATION_LOCKED_FOR_CHANGES
-    const lockRes = await app.inject({
-      method: "POST",
-      url: `/api/scm/v1/consolidations/${consolidationId}/lock`,
-      payload: { targetStatus: "LOCKED_MANIFEST" },
-    });
-    expect(lockRes.statusCode).toBe(200);
-    expect(lockRes.json().status).toBe("LOCKED_MANIFEST");
-
-    const afterLockRes = await app.inject({
-      method: "POST",
-      url: `/api/scm/v1/consolidations/${consolidationId}/members`,
-      payload: {
-        shipmentId: shipment1Id,
-        transportLegSequenceNo: 1,
-        legMode: "SEA",
-        legOriginLocode: "CNSHA",
-        legDestinationLocode: "MAPTM",
-        houseDocumentNumber: "HBL-ATLS-SHP1-MOD",
-        allocatedPackages: 60,
-        allocatedWeightKg: 12000,
-        allocatedVolumeCbm: 33,
-      },
-    });
-    expect(afterLockRes.statusCode).toBe(422);
-    expect(afterLockRes.json().code).toBe("CONSOLIDATION_LOCKED_FOR_CHANGES");
   });
 
   it("Slice 5 (14. Document Management): enforces SHA-256 immutable versioning, mandatory approval before ISSUED, and post-issue amendment versioning (v2)", async () => {
@@ -430,16 +299,13 @@ describe("SCM Architecture Blueprint v1 — Vertical Slices 5 & 6 (Trade & Finan
     expect(releaseRes.json().state).toBe("RELEASED");
     expect(releaseRes.json().openHoldsCount).toBe(0);
 
-    // Verify Shipment360ReadModel includes all Slice 5 aggregates (Consolidation, Documents, CustomsCases)
+    // Verify Shipment360ReadModel includes the Slice 5 aggregates (Documents, CustomsCases)
     const view360 = (
       await app.inject({
         method: "GET",
         url: `/api/scm/v1/shipments/${shipment1Id}/360`,
       })
     ).json();
-    expect(
-      view360.tradeAndConsolidation.consolidations.length,
-    ).toBeGreaterThanOrEqual(1);
     expect(
       view360.tradeAndConsolidation.documents.length,
     ).toBeGreaterThanOrEqual(1);

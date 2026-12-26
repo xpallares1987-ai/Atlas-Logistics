@@ -221,6 +221,20 @@ export async function recomputeFileStatus(
 
 // ==== 4. MILESTONE WRITES ====
 
+/**
+ * Write options of `writeMilestone`. `trustRankOverride` is server-internal:
+ * a consolidation propagates the rank its own source earned (ADR 0092 D3).
+ * It is never part of `MilestoneSourceOptsSchema`, so no request can set it.
+ */
+export type WriteMilestoneOpts = MilestoneSourceOpts & {
+  trustRankOverride?: number;
+  /**
+   * Skips the segment-ownership check. Only consolidation propagation sets
+   * it: members passed the phase check when they joined (spec §6.6).
+   */
+  skipOwnershipCheck?: boolean;
+};
+
 function canEditRow(
   file: FileRow,
   segment: SegmentRow | undefined,
@@ -287,9 +301,11 @@ export async function writeMilestone(
   segment: SegmentRow | undefined,
   row: MilestoneRow,
   body: PatchMilestoneBody,
-  opts: MilestoneSourceOpts,
+  opts: WriteMilestoneOpts,
 ): Promise<MilestoneRow> {
-  const canEdit = canEditRow(file, segment, row.ownerSide);
+  const canEdit =
+    opts.skipOwnershipCheck === true ||
+    canEditRow(file, segment, row.ownerSide);
   if (body.plannedAt !== undefined && !canEdit) {
     throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
   }
@@ -314,11 +330,13 @@ export async function writeMilestone(
   if (body.plannedAt !== undefined) updates.plannedAt = body.plannedAt;
 
   if (body.actualAt !== undefined) {
-    const incoming = trustRankFor({
-      source,
-      isCorrection: Boolean(reason),
-      isOwner: canEdit,
-    });
+    const incoming =
+      opts.trustRankOverride ??
+      trustRankFor({
+        source,
+        isCorrection: Boolean(reason),
+        isOwner: canEdit,
+      });
     const existing = row.actualAt ? row.sourceTrustRank : null;
     if (!canOverwriteActual(existing, incoming)) {
       throw new FileDomainError("LOWER_TRUST_SOURCE", 409);
@@ -422,7 +440,8 @@ export async function writeMilestone(
   return updated;
 }
 
-async function segmentOf(
+/** Loads a segment of the file, or undefined when the id is null or foreign. */
+export async function segmentOf(
   tx: DbTx,
   fileId: string,
   segmentId: string | null,
@@ -571,6 +590,16 @@ export async function patchMilestone(
         ),
       );
     if (!row) throw new FileDomainError("NOT_FOUND", 404);
+    if (row.scopeType === "LEG" && row.scopeRefId) {
+      // A consolidation owns its member legs' milestones (ADR 0092 D7).
+      const [leg] = await tx
+        .select({ consolidationId: fileLegs.consolidationId })
+        .from(fileLegs)
+        .where(eq(fileLegs.id, row.scopeRefId));
+      if (leg?.consolidationId) {
+        throw new FileDomainError("LEG_LOCKED_BY_CONSOLIDATION", 409);
+      }
+    }
     const segment = await segmentOf(tx, fileId, row.segmentId);
     const milestone = await writeMilestone(
       tx,
@@ -601,7 +630,7 @@ function isTransportSegmentCode(
  * with source SYSTEM, only when that segment actual is still empty. It never
  * overwrites a recorded actual, so later leg corrections leave it untouched.
  */
-async function rollUpLegActual(
+export async function rollUpLegActual(
   tx: DbTx,
   caller: FileCaller,
   file: FileRow,

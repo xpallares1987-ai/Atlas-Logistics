@@ -12,11 +12,11 @@ import {
   DecisionEvaluationRecord,
 } from "../../automation/workflow-rules.context.js";
 import {
-  ConsolidationReadModel,
   DocumentReadModel,
   CustomsCaseReadModel,
 } from "../../trade-consolidation/trade-consolidation.context.js";
 import { ShipmentFinanceReadModel } from "../../finance-billing/finance-billing.context.js";
+import type { ShipmentConsolidationSummary } from "../../../../modules/consolidations/consolidation-read.service.js";
 
 export interface Shipment360ReadModel {
   shipmentId: string;
@@ -163,7 +163,7 @@ export interface Shipment360ReadModel {
   decisionExplainability?: DecisionEvaluationRecord[];
 
   tradeAndConsolidation?: {
-    consolidations: ConsolidationReadModel[];
+    consolidations: ShipmentConsolidationSummary[];
     documents: DocumentReadModel[];
     customsCases: CustomsCaseReadModel[];
   };

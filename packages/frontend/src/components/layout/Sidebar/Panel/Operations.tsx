@@ -30,6 +30,7 @@ import {
   ClipboardList,
   Barcode,
   FolderOpen,
+  Layers,
 } from "lucide-react";
 import { NavLink } from "../../../NavLink";
 import type { PersonaPanelProps } from "../types";
@@ -70,6 +71,9 @@ export const OperationsPanel = ({
             </NavLink>
             <NavLink onClick={closeMobile} to="/files" icon={FolderOpen}>
               {t("sidebar.files")}
+            </NavLink>
+            <NavLink onClick={closeMobile} to="/consolidations" icon={Layers}>
+              {t("sidebar.consolidations")}
             </NavLink>
             <NavLink
               onClick={closeMobile}

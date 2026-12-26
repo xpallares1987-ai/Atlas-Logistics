@@ -20,6 +20,7 @@ export default {
     customerPortal: "Customer Portal",
     settings: "Settings",
     files: "Shipment files",
+    consolidations: "Consolidations",
   },
   settings: {
     title: "Settings",
@@ -249,6 +250,17 @@ export default {
         RAIL: "Rail",
         BARGE: "Barge",
       },
+      consolidatedIn: "Consolidated in {{number}}",
+      cargoHint:
+        "Cargo hint: weight and volume are required to add a leg without a house document.",
+      cargoGross: "Gross weight (kg)",
+      cargoVolume: "Volume (m³)",
+      cargoPackages: "Packages (optional)",
+      addToConsolidation: "Add to consolidation",
+      addToConsolidationLabel: "Add leg {{sequence}} to a consolidation",
+      addToConsolidationTitle: "Add leg {{sequence}} to a consolidation",
+      noCompatible:
+        "No open consolidation carries this leg's mode. Create one from the consolidations list.",
       field: {
         segment: "Segment",
         mode: "Mode",
@@ -263,6 +275,8 @@ export default {
         vehicle: "Vehicle",
       },
       errors: {
+        LEG_LOCKED_BY_CONSOLIDATION:
+          "This leg belongs to a consolidation; change it from the consolidation.",
         LEGS_ALREADY_EXIST:
           "This file already has legs; the proposal is only available once.",
         LEG_SEGMENT_INVALID:
@@ -560,6 +574,106 @@ export default {
       CUSTOMS_BROKER: "Customs broker",
       CARRIER: "Carrier",
       WAREHOUSE: "Warehouse",
+    },
+  },
+  consolidations: {
+    title: "Consolidations",
+    subtitle:
+      "Groupage of shipment files on a shared leg: LCL and air consoles, road groupage and buyer's consolidations.",
+    new: "New consolidation",
+    type: "Type",
+    mode: "Mode",
+    status: "Status",
+    all: "All",
+    search: "Search",
+    searchPlaceholder: "Number, vessel or voyage",
+    loading: "Loading…",
+    empty: "No consolidations match these filters.",
+    notFound: "This consolidation does not exist or is not visible to you.",
+    number: "Number",
+    sharedLeg: "Shared leg",
+    members: "Member files",
+    create: "Create",
+    created: "Consolidation created.",
+    types: {
+      LCL_CONSOLE: "LCL console",
+      AIR_CONSOLE: "Air console",
+      ROAD_GROUPAGE: "Road groupage",
+      BUYERS_CONSOLIDATION: "Buyer's consolidation",
+    },
+    statuses: {
+      OPEN: "Open",
+      CLOSED: "Closed",
+      COMPLETED: "Completed",
+      CANCELLED: "Cancelled",
+    },
+    action: {
+      OPEN: "Reopen",
+      CLOSED: "Close",
+      COMPLETED: "Complete",
+      CANCELLED: "Cancel",
+    },
+    confirmStatus: "Move this consolidation to {{status}}?",
+    masterDocument: "Master document",
+    noMaster: "No master document yet.",
+    documentType: "Document type",
+    documentNumber: "Document number",
+    registerMaster: "Register master document",
+    masterSaved: "Master document saved.",
+    addMember: "Add file",
+    noMembers: "No files in this consolidation yet.",
+    file: "File",
+    houseDocument: "House document",
+    packages: "Packages",
+    grossWeightKg: "Gross weight (kg)",
+    volumeCbm: "Volume (m³)",
+    removeMember: "Remove",
+    removeMemberLabel: "Remove file {{file}} from the consolidation",
+    confirmRemove:
+      "Remove file {{file}} from this consolidation? Its leg becomes editable again.",
+    memberRemoved: "File removed from the consolidation.",
+    memberAdded: "File added to the consolidation.",
+    searchFile: "Search files",
+    pickFile: "File",
+    noCandidates: "No file can join this consolidation.",
+    milestones: "Shared-leg milestones",
+    noMilestones: "No milestones recorded yet.",
+    milestoneCode: {
+      DEPARTED: "Departed",
+      ARRIVED: "Arrived",
+      TRANSHIPPED: "Transhipped",
+    },
+    skippedTitle: "Files not updated",
+    skipReason: {
+      HIGHER_TRUST_ACTUAL:
+        "{{file}}: already has an actual from a more trusted source.",
+      FILE_CANCELLED: "{{file}}: the file is cancelled.",
+    },
+    recordMilestone: "Record milestone",
+    milestoneRecorded: "Milestone applied to {{count}} file(s).",
+    errors: {
+      CONSOLIDATION_NOT_OPEN: "The consolidation is not open.",
+      CONSOLIDATION_READ_ONLY:
+        "The consolidation is completed or cancelled and can no longer change.",
+      CONSOLIDATION_HAS_MEMBERS:
+        "Remove every file before cancelling the consolidation.",
+      CONSOLIDATION_STATUS_INVALID: "That status change is not allowed.",
+      CONSOLIDATION_MODE_MISMATCH:
+        "The leg's mode does not fit this consolidation type.",
+      CONSOLIDATION_PARENT_INVALID: "The parent consolidation is not valid.",
+      CONSOLIDATION_TOO_LARGE:
+        "The consolidation has reached its member limit.",
+      CONSOLIDATION_MASTER_EXISTS:
+        "This consolidation already has a master document.",
+      FILE_ALREADY_IN_CONSOLIDATION:
+        "This file is already in the consolidation.",
+      LEG_ALREADY_CONSOLIDATED: "This leg is already in a consolidation.",
+      LEG_LOCKED_BY_CONSOLIDATION:
+        "This leg belongs to a consolidation; change it from the consolidation.",
+      FILE_HAS_ISSUED_DOCUMENTS:
+        "The file has issued documents and cannot be changed.",
+      MEMBER_CARGO_REQUIRED: "Enter the member's cargo before closing.",
+      GENERIC: "The consolidation could not be updated. Try again.",
     },
   },
 };
