@@ -176,6 +176,10 @@ export async function joinConsolidation(
     return await db.transaction(async (tx) => {
       const cons = await loadOpenConsolidation(tx, caller, id);
       const file = await loadWritableFile(tx, caller, body.fileId);
+      // A super admin passes both tenant checks: members share the company.
+      if (file.companyId !== cons.companyId) {
+        throw new FileDomainError("NOT_FOUND", 404);
+      }
       const [already] = await tx
         .select({ id: consolidationMembers.id })
         .from(consolidationMembers)

@@ -228,6 +228,11 @@ export async function recomputeFileStatus(
  */
 export type WriteMilestoneOpts = MilestoneSourceOpts & {
   trustRankOverride?: number;
+  /**
+   * Skips the segment-ownership check. Only consolidation propagation sets
+   * it: members passed the phase check when they joined (spec §6.6).
+   */
+  skipOwnershipCheck?: boolean;
 };
 
 function canEditRow(
@@ -298,7 +303,9 @@ export async function writeMilestone(
   body: PatchMilestoneBody,
   opts: WriteMilestoneOpts,
 ): Promise<MilestoneRow> {
-  const canEdit = canEditRow(file, segment, row.ownerSide);
+  const canEdit =
+    opts.skipOwnershipCheck === true ||
+    canEditRow(file, segment, row.ownerSide);
   if (body.plannedAt !== undefined && !canEdit) {
     throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
   }

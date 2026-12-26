@@ -172,6 +172,7 @@ export async function applyToMemberLeg(
     source: "CONSOLIDATION",
     sourceCode: cons.id,
     trustRankOverride: rank,
+    skipOwnershipCheck: true,
   });
   if (written.actualAt) await rollUpLegActual(tx, caller, file, written);
   await recomputeFileStatus(tx, caller, file.id);

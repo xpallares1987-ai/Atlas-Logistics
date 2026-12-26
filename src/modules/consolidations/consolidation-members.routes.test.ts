@@ -311,6 +311,31 @@ describe("Consolidation member routes", () => {
     expect(res.statusCode).toBe(404);
   });
 
+  it("refuses a super admin joining a file into another company's consolidation (404)", async () => {
+    const superAdmin = {
+      userId: "test-cmem-super",
+      companyId: "c-1",
+      role: "SUPER_ADMIN",
+      isSuperAdmin: true,
+    };
+    const { createConsolidation: createAs } =
+      await import("./consolidations.service.js");
+    const { joinConsolidation } =
+      await import("./consolidation-members.service.js");
+    const foreignCons = await createAs(
+      { ...superAdmin, companyId: FOREIGN_CO },
+      { type: "LCL_CONSOLE", mode: "SEA" },
+    );
+    createdConsolidationIds.push(foreignCons.id);
+    const ownFile = await createFile();
+    await expect(
+      joinConsolidation(superAdmin, foreignCons.id, {
+        fileId: ownFile.id,
+        cargo: CARGO,
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", status: 404 });
+  });
+
   it("answers two parallel joins of one leg with one 201 and one 409 (Review Focus 1)", async () => {
     const file = await createFile();
     const legId = await addSeaLeg(file.id);

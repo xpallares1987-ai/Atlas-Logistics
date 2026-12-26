@@ -345,6 +345,29 @@ describe("Consolidation milestone routes", () => {
     expect((await legMilestone(b.id, "ARRIVED"))?.actualAt).toBeNull();
   });
 
+  it("propagates to a member whose segment ownership changed after joining", async () => {
+    const { cons, a, b } = await consolidationWithTwoMembers();
+    const repartition = await app.inject({
+      method: "PATCH",
+      url: `/api/files/${b.id}`,
+      payload: { role: "SELLER", incotermRule: "FOB" },
+    });
+    expect(repartition.statusCode).toBe(200);
+
+    const res = await record(cons.id, {
+      code: "DEPARTED",
+      actualAt: DEPARTED_AT,
+      plannedAt: DEPARTED_AT,
+    });
+    expect(res.statusCode).toBe(201);
+    const body = res.json() as Propagation;
+    expect(body.applied.sort()).toEqual([a.id, b.id].sort());
+    expect(body.skipped).toEqual([]);
+    const leg = await legMilestone(b.id, "DEPARTED");
+    expect(leg?.actualAt?.toISOString()).toBe(DEPARTED_AT);
+    expect(leg?.plannedAt?.toISOString()).toBe(DEPARTED_AT);
+  });
+
   it("gives a late joiner the milestones already recorded", async () => {
     const { cons } = await consolidationWithTwoMembers();
     await record(cons.id, { code: "DEPARTED", actualAt: DEPARTED_AT });
