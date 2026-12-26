@@ -277,6 +277,12 @@ describe("defaultSeriesPrefix", () => {
     // AWB numbers are global, so both air types carry the company code.
     expect(defaultSeriesPrefix("MAWB", 2026, "ACME")).toBe("MAWB-ACME-2026-");
   });
+
+  it("numbers consolidations CONS-<year>-", () => {
+    expect(defaultSeriesPrefix("CONSOLIDATION", 2026, "ATL")).toBe(
+      "CONS-2026-",
+    );
+  });
 });
 
 describe("legRange", () => {

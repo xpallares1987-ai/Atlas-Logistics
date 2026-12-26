@@ -167,6 +167,16 @@ export const LEG_ALLOWED_CODES: readonly MilestoneCode[] = [
   "ARRIVED",
 ];
 
+/**
+ * Codes a leg may carry once consolidation milestones are propagated to it,
+ * in display order. TRANSHIPPED reaches a leg only by propagation.
+ */
+export const PROPAGATED_LEG_CODES: readonly MilestoneCode[] = [
+  "DEPARTED",
+  "ARRIVED",
+  "TRANSHIPPED",
+];
+
 /** Milestone codes a transport document may carry (scope DOCUMENT). */
 export const DOCUMENT_ALLOWED_CODES: readonly MilestoneCode[] = [
   "DOCUMENT_ISSUED",

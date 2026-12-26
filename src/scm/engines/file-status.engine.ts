@@ -145,7 +145,8 @@ export function deriveOpsStatus(
 /**
  * Trust rank of a milestone report (spec 6.7): correction 100, AEAT 90,
  * DCSA/IATA 80, PCS 75, EDI 70, owner MANUAL 60, SYSTEM 50, IMPORT 40,
- * counterparty MANUAL 10.
+ * counterparty MANUAL 10. CONSOLIDATION is 50, a fallback only: propagated
+ * rows copy the rank of the consolidation milestone.
  */
 export function trustRankFor(input: {
   source: MilestoneSource;
@@ -166,6 +167,7 @@ export function trustRankFor(input: {
     case "MANUAL":
       return input.isOwner ? 60 : 10;
     case "SYSTEM":
+    case "CONSOLIDATION":
       return 50;
     case "IMPORT":
       return 40;
