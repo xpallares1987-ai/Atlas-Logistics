@@ -586,6 +586,19 @@ export default {
       WAREHOUSE: "Almacén",
     },
   },
+  einvoicing: {
+    notice: {
+      title: "Factura electrónica (B2B)",
+      incomplete:
+        "Indica el volumen de IVA del año anterior y el tipo de entidad para saber cuándo te aplica la factura electrónica B2B obligatoria.",
+      issueFrom:
+        "La factura electrónica B2B obligatoria (emisión y recepción) te aplica desde el {{date}}.",
+      reportingFrom:
+        "La comunicación de estados y pagos te aplica desde el {{date}}.",
+      pdfUntil:
+        "Hasta el {{date}} cada factura debe acompañarse de un PDF legible.",
+    },
+  },
   consolidations: {
     title: "Consolidaciones",
     subtitle:

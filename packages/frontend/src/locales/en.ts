@@ -576,6 +576,17 @@ export default {
       WAREHOUSE: "Warehouse",
     },
   },
+  einvoicing: {
+    notice: {
+      title: "E-invoicing (B2B)",
+      incomplete:
+        "Enter your prior-year VAT turnover and entity type to see when mandatory B2B e-invoicing applies to you.",
+      issueFrom:
+        "Mandatory B2B e-invoicing (issue and receive) applies from {{date}}.",
+      reportingFrom: "Status and payment reporting applies from {{date}}.",
+      pdfUntil: "A readable PDF must accompany each invoice until {{date}}.",
+    },
+  },
   consolidations: {
     title: "Consolidations",
     subtitle:

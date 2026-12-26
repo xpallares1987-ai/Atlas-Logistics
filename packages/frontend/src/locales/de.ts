@@ -557,6 +557,19 @@ export default {
       WAREHOUSE: "Lager",
     },
   },
+  einvoicing: {
+    notice: {
+      title: "E-Rechnung (B2B)",
+      incomplete:
+        "Gib den Vorjahres-Umsatz für die Umsatzsteuer und die Art deiner Gesellschaft an, um zu sehen, ab wann die E-Rechnung im B2B-Bereich gilt.",
+      issueFrom:
+        "Die verpflichtende B2B-E-Rechnung (Ausstellung und Empfang) gilt ab dem {{date}}.",
+      reportingFrom:
+        "Die Meldung von Status und Zahlungen gilt ab dem {{date}}.",
+      pdfUntil:
+        "Bis zum {{date}} muss jeder Rechnung ein lesbares PDF beiliegen.",
+    },
+  },
   consolidations: {
     title: "Sammelsendungen",
     subtitle:
