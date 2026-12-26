@@ -12,6 +12,7 @@ import {
   CONSOLIDATION_STATUSES,
   CONSOLIDATION_TYPES,
   LEG_MODES,
+  TRANSPORT_SEGMENT_CODES,
   MASTER_DOCUMENT_TYPES,
   RELEASE_TYPES,
 } from "../../scm/engines/shipment-file.vocabulary.js";
@@ -103,3 +104,31 @@ export const PatchMasterDocumentBodySchema = z
 export type PatchMasterDocumentBody = z.infer<
   typeof PatchMasterDocumentBodySchema
 >;
+
+// ==== 4. MEMBERS ====
+
+const cargoAmount = z.number().positive().max(1_000_000_000);
+
+/**
+ * Joins a file to a consolidation: an existing leg, or a new one at the end
+ * of `segmentCode` (MAIN_CARRIAGE by default). Cargo is required unless a
+ * house document carries it.
+ */
+export const JoinConsolidationBodySchema = z.object({
+  fileId: z.string().min(1),
+  legId: z.string().min(1).optional(),
+  segmentCode: z.enum(TRANSPORT_SEGMENT_CODES).optional(),
+  houseDocumentId: z.string().min(1).optional(),
+  cargo: z
+    .object({
+      packages: z.number().int().positive().max(1_000_000).optional(),
+      grossWeightKg: cargoAmount.optional(),
+      volumeCbm: cargoAmount.optional(),
+    })
+    .optional(),
+});
+export type JoinConsolidationBody = z.infer<typeof JoinConsolidationBodySchema>;
+
+export const MemberCandidatesQuerySchema = z.object({
+  q: z.string().trim().min(1).max(100).optional(),
+});

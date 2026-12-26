@@ -571,6 +571,16 @@ export async function patchMilestone(
         ),
       );
     if (!row) throw new FileDomainError("NOT_FOUND", 404);
+    if (row.scopeType === "LEG" && row.scopeRefId) {
+      // A consolidation owns its member legs' milestones (ADR 0092 D7).
+      const [leg] = await tx
+        .select({ consolidationId: fileLegs.consolidationId })
+        .from(fileLegs)
+        .where(eq(fileLegs.id, row.scopeRefId));
+      if (leg?.consolidationId) {
+        throw new FileDomainError("LEG_LOCKED_BY_CONSOLIDATION", 409);
+      }
+    }
     const segment = await segmentOf(tx, fileId, row.segmentId);
     const milestone = await writeMilestone(
       tx,

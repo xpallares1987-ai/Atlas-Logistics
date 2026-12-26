@@ -119,7 +119,7 @@ export interface ConsolidationAggregate {
 }
 
 /** The shared-leg columns, copied from the header onto every member leg. */
-type SharedLegValues = Pick<
+export type SharedLegValues = Pick<
   ConsolidationRow,
   | "mode"
   | "fromAddressId"
@@ -132,6 +132,20 @@ type SharedLegValues = Pick<
 >;
 
 const NUMBER_ATTEMPTS = 3;
+
+/** The shared leg of a consolidation header, as copied onto member legs. */
+export function sharedLegOf(cons: ConsolidationRow): SharedLegValues {
+  return {
+    mode: cons.mode,
+    fromAddressId: cons.fromAddressId,
+    toAddressId: cons.toAddressId,
+    contractingCarrierAddressId: cons.contractingCarrierAddressId,
+    performingCarrierAddressId: cons.performingCarrierAddressId,
+    transportMeansName: cons.transportMeansName,
+    transportRef: cons.transportRef,
+    imoNumber: cons.imoNumber,
+  };
+}
 
 // ==== 2. VALIDATION ====
 

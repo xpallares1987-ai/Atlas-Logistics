@@ -1,0 +1,381 @@
+/**
+ * @file consolidation-members.service.ts
+ * @description Members of a consolidation (ADR 0092, delivery 4): a file joins
+ * with one of its legs (existing or new), which takes the shared leg and is
+ * locked (`file_legs.consolidation_id`); leaving unlocks it. Also lists the
+ * files that could join.
+ * @module @atlas/modules/consolidations/members-service
+ * @see docs/superpowers/specs/2026-12-21-shipment-file-legs-documents-consolidations-design.md
+ */
+import { randomUUID } from "node:crypto";
+import { and, count, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { db } from "../../db/index.js";
+import {
+  consolidationMembers,
+  type ConsolidationMemberRow,
+} from "../../db/schema/consolidation-members.js";
+import type { ConsolidationRow } from "../../db/schema/consolidations.js";
+import {
+  fileLegs,
+  filePhaseSegments,
+  shipmentFiles,
+  type FileLegRow,
+} from "../../db/schema/shipment-files.js";
+import { transportDocuments } from "../../db/schema/shipment-file-transport.js";
+import {
+  CONSOLIDATION_MAX_MEMBERS,
+  canChangeMembers,
+  isModeAllowed,
+} from "../../scm/engines/consolidations.engine.js";
+import { modeAllowsVesselFields } from "../../scm/engines/file-legs.engine.js";
+import type { TransportSegmentCode } from "../../scm/engines/shipment-file.vocabulary.js";
+import { scopeByTenant } from "../../lib/tenancy/tenancy-context.js";
+import {
+  isUniqueViolation,
+  type DbTx,
+} from "../shipment-files/file-backfill.service.js";
+import {
+  canEditSegment,
+  editableLegSegments,
+  insertLegInTx,
+  syncDerivedMode,
+} from "../shipment-files/file-legs.service.js";
+import {
+  loadWritableFile,
+  publishFileEvent,
+  type FileRow,
+} from "../shipment-files/file-milestones.service.js";
+import {
+  FileDomainError,
+  type FileCaller,
+} from "../shipment-files/shipment-files.schemas.js";
+import {
+  loadConsolidationForCaller,
+  loadWritableConsolidation,
+  publishConsolidationEvent,
+} from "./consolidation-access.js";
+import type { JoinConsolidationBody } from "./consolidations.schemas.js";
+import { sharedLegOf, type MemberView } from "./consolidations.service.js";
+
+// ==== 1. TYPES ====
+
+export interface MemberCandidate {
+  fileId: string;
+  fileNumber: string;
+  editableSegments: TransportSegmentCode[];
+}
+
+interface MemberCargo {
+  packages: number | null;
+  grossWeightKg: number | null;
+  volumeCbm: number | null;
+}
+
+const CANDIDATE_LIMIT = 50;
+
+// ==== 2. JOIN ====
+
+/** Loads a consolidation that still accepts members (409 otherwise). */
+async function loadOpenConsolidation(
+  tx: DbTx,
+  caller: FileCaller,
+  id: string,
+): Promise<ConsolidationRow> {
+  const cons = await loadWritableConsolidation(tx, caller, id);
+  if (!canChangeMembers(cons.status)) {
+    throw new FileDomainError("CONSOLIDATION_NOT_OPEN", 409);
+  }
+  return cons;
+}
+
+/**
+ * The member cargo: the sent figures, else the house document's. Without a
+ * house document both weight and volume are required (422).
+ */
+async function resolveCargo(
+  tx: DbTx,
+  file: FileRow,
+  body: JoinConsolidationBody,
+): Promise<{ cargo: MemberCargo; houseNumber: string | null }> {
+  let house: MemberCargo & { number: string | null } = {
+    packages: null,
+    grossWeightKg: null,
+    volumeCbm: null,
+    number: null,
+  };
+  if (body.houseDocumentId) {
+    const [doc] = await tx
+      .select({
+        packages: transportDocuments.packages,
+        grossWeightKg: transportDocuments.grossWeightKg,
+        volumeCbm: transportDocuments.volumeCbm,
+        number: transportDocuments.number,
+      })
+      .from(transportDocuments)
+      .where(
+        and(
+          eq(transportDocuments.id, body.houseDocumentId),
+          eq(transportDocuments.fileId, file.id),
+          eq(transportDocuments.level, "HOUSE"),
+        ),
+      );
+    if (!doc) throw new FileDomainError("NOT_FOUND", 404);
+    house = doc;
+  }
+  const cargo: MemberCargo = {
+    packages: body.cargo?.packages ?? house.packages,
+    grossWeightKg: body.cargo?.grossWeightKg ?? house.grossWeightKg,
+    volumeCbm: body.cargo?.volumeCbm ?? house.volumeCbm,
+  };
+  if (
+    !body.houseDocumentId &&
+    (cargo.grossWeightKg === null || cargo.volumeCbm === null)
+  ) {
+    throw new FileDomainError("MEMBER_CARGO_REQUIRED", 422);
+  }
+  return { cargo, houseNumber: house.number };
+}
+
+/** An existing leg of the file the caller may hand to the consolidation. */
+async function loadJoinableLeg(
+  tx: DbTx,
+  cons: ConsolidationRow,
+  file: FileRow,
+  legId: string,
+): Promise<FileLegRow> {
+  const [found] = await tx
+    .select({ leg: fileLegs, segment: filePhaseSegments })
+    .from(fileLegs)
+    .innerJoin(filePhaseSegments, eq(filePhaseSegments.id, fileLegs.segmentId))
+    .where(and(eq(fileLegs.id, legId), eq(fileLegs.fileId, file.id)));
+  if (!found) throw new FileDomainError("NOT_FOUND", 404);
+  if (!canEditSegment(file, found.segment)) {
+    throw new FileDomainError("FILE_SEGMENT_NOT_OWNED", 403);
+  }
+  if (found.leg.consolidationId !== null) {
+    throw new FileDomainError("LEG_ALREADY_CONSOLIDATED", 409);
+  }
+  if (!isModeAllowed(cons.type, found.leg.mode)) {
+    throw new FileDomainError("CONSOLIDATION_MODE_MISMATCH", 422);
+  }
+  return found.leg;
+}
+
+/**
+ * Joins a file: its leg (given, or new at the end of the segment) takes the
+ * shared leg and is locked; the member row records the cargo. A leg another
+ * request locks first answers 409 LEG_ALREADY_CONSOLIDATED.
+ */
+export async function joinConsolidation(
+  caller: FileCaller,
+  id: string,
+  body: JoinConsolidationBody,
+): Promise<MemberView> {
+  try {
+    return await db.transaction(async (tx) => {
+      const cons = await loadOpenConsolidation(tx, caller, id);
+      const file = await loadWritableFile(tx, caller, body.fileId);
+      const [already] = await tx
+        .select({ id: consolidationMembers.id })
+        .from(consolidationMembers)
+        .where(
+          and(
+            eq(consolidationMembers.consolidationId, cons.id),
+            eq(consolidationMembers.fileId, file.id),
+          ),
+        );
+      if (already) {
+        throw new FileDomainError("FILE_ALREADY_IN_CONSOLIDATION", 409);
+      }
+      const [{ members }] = await tx
+        .select({ members: count() })
+        .from(consolidationMembers)
+        .where(eq(consolidationMembers.consolidationId, cons.id));
+      if (members >= CONSOLIDATION_MAX_MEMBERS) {
+        throw new FileDomainError("CONSOLIDATION_TOO_LARGE", 413);
+      }
+      const { cargo, houseNumber } = await resolveCargo(tx, file, body);
+
+      const shared = sharedLegOf(cons);
+      const legId = body.legId
+        ? (await loadJoinableLeg(tx, cons, file, body.legId)).id
+        : (
+            await insertLegInTx(
+              tx,
+              caller,
+              file,
+              { segmentCode: body.segmentCode ?? "MAIN_CARRIAGE", ...shared },
+              {},
+            )
+          ).id;
+      const locked = await tx
+        .update(fileLegs)
+        .set({
+          ...shared,
+          ...(modeAllowsVesselFields(shared.mode) ? {} : { loadType: null }),
+          consolidationId: cons.id,
+          updatedAt: new Date(),
+        })
+        .where(and(eq(fileLegs.id, legId), isNull(fileLegs.consolidationId)))
+        .returning({ id: fileLegs.id });
+      if (locked.length === 0) {
+        throw new FileDomainError("LEG_ALREADY_CONSOLIDATED", 409);
+      }
+
+      const member: ConsolidationMemberRow = {
+        id: `cmem_${randomUUID()}`,
+        consolidationId: cons.id,
+        fileId: file.id,
+        legId,
+        houseDocumentId: body.houseDocumentId ?? null,
+        ...cargo,
+        joinedAt: new Date(),
+      };
+      await tx.insert(consolidationMembers).values(member);
+      // Consolidation milestones are copied onto the leg once Task 5 adds
+      // their write path (applyToMemberLeg); none can exist before it.
+      await syncDerivedMode(tx, caller, file);
+      await publishConsolidationEvent(
+        tx,
+        caller,
+        "consolidation.member_joined",
+        cons,
+        { memberId: member.id, fileId: file.id, legId },
+      );
+      await publishFileEvent(tx, caller, "file.leg_changed", file, {
+        legIds: [legId],
+        consolidationId: cons.id,
+      });
+      return {
+        ...member,
+        fileNumber: file.fileNumber,
+        houseDocumentNumber: houseNumber,
+      };
+    });
+  } catch (err) {
+    if (isUniqueViolation(err)) {
+      throw new FileDomainError("LEG_ALREADY_CONSOLIDATED", 409);
+    }
+    throw err;
+  }
+}
+
+// ==== 3. LEAVE ====
+
+/**
+ * Removes a member inside the caller's transaction: unlocks its leg (which
+ * keeps the shared values and its milestones) and deletes the member row.
+ */
+export async function leaveConsolidationInTx(
+  tx: DbTx,
+  caller: FileCaller,
+  member: ConsolidationMemberRow,
+): Promise<void> {
+  const cons = await loadConsolidationForCaller(
+    tx,
+    caller,
+    member.consolidationId,
+  );
+  await tx
+    .update(fileLegs)
+    .set({ consolidationId: null, updatedAt: new Date() })
+    .where(eq(fileLegs.id, member.legId));
+  await tx
+    .delete(consolidationMembers)
+    .where(eq(consolidationMembers.id, member.id));
+  await publishConsolidationEvent(
+    tx,
+    caller,
+    "consolidation.member_left",
+    cons,
+    { memberId: member.id, fileId: member.fileId, legId: member.legId },
+  );
+  const [file] = await tx
+    .select()
+    .from(shipmentFiles)
+    .where(eq(shipmentFiles.id, member.fileId));
+  if (file) {
+    await publishFileEvent(tx, caller, "file.leg_changed", file, {
+      legIds: [member.legId],
+      consolidationId: null,
+    });
+  }
+}
+
+/** Removes a member while the consolidation is OPEN (409 otherwise). */
+export async function leaveConsolidation(
+  caller: FileCaller,
+  id: string,
+  memberId: string,
+): Promise<{ left: true }> {
+  return db.transaction(async (tx) => {
+    const cons = await loadOpenConsolidation(tx, caller, id);
+    const [member] = await tx
+      .select()
+      .from(consolidationMembers)
+      .where(
+        and(
+          eq(consolidationMembers.id, memberId),
+          eq(consolidationMembers.consolidationId, cons.id),
+        ),
+      );
+    if (!member) throw new FileDomainError("NOT_FOUND", 404);
+    await leaveConsolidationInTx(tx, caller, member);
+    return { left: true as const };
+  });
+}
+
+// ==== 4. CANDIDATES ====
+
+/**
+ * Files of the consolidation's company that could join: not cancelled, not
+ * yet members, with at least one segment the caller edits. Up to 50, newest
+ * first, filtered by file number or title.
+ */
+export async function listMemberCandidates(
+  caller: FileCaller,
+  id: string,
+  q?: string,
+): Promise<MemberCandidate[]> {
+  return db.transaction(async (tx) => {
+    const cons = await loadConsolidationForCaller(tx, caller, id);
+    const memberFileIds = tx
+      .select({ fileId: consolidationMembers.fileId })
+      .from(consolidationMembers)
+      .where(eq(consolidationMembers.consolidationId, cons.id));
+    const conditions = [
+      scopeByTenant(shipmentFiles.companyId, cons.companyId),
+      isNull(shipmentFiles.cancelledAt),
+      notInArray(shipmentFiles.id, memberFileIds),
+    ];
+    const needle = q?.toLowerCase();
+    if (needle) {
+      conditions.push(
+        sql`(instr(lower(${shipmentFiles.fileNumber}), ${needle}) > 0
+          or instr(lower(coalesce(${shipmentFiles.title}, '')), ${needle}) > 0)`,
+      );
+    }
+    const files = await tx
+      .select()
+      .from(shipmentFiles)
+      .where(and(...conditions))
+      .orderBy(desc(shipmentFiles.createdAt), desc(shipmentFiles.id))
+      .limit(CANDIDATE_LIMIT);
+    const candidates: MemberCandidate[] = [];
+    for (const file of files) {
+      const segments = await tx
+        .select()
+        .from(filePhaseSegments)
+        .where(eq(filePhaseSegments.fileId, file.id));
+      const editableSegments = editableLegSegments(file, segments);
+      if (editableSegments.length > 0) {
+        candidates.push({
+          fileId: file.id,
+          fileNumber: file.fileNumber,
+          editableSegments,
+        });
+      }
+    }
+    return candidates;
+  });
+}

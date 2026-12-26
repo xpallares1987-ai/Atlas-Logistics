@@ -14,6 +14,7 @@ import { and, asc, count, eq, inArray, or } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   addresses,
+  consolidations,
   fileLegs,
   fileMilestoneCorrections,
   fileMilestoneEstimates,
@@ -31,10 +32,14 @@ import {
   modeAllowsVesselFields,
   validateLegOrder,
 } from "../../scm/engines/file-legs.engine.js";
-import { LEG_ALLOWED_CODES } from "../../scm/engines/file-milestone-templates.js";
+import {
+  LEG_ALLOWED_CODES,
+  PROPAGATED_LEG_CODES,
+} from "../../scm/engines/file-milestone-templates.js";
 import { trustRankFor } from "../../scm/engines/file-status.engine.js";
 import {
   TRANSPORT_SEGMENT_CODES,
+  type ConsolidationType,
   type LegMode,
   type MilestoneSource,
   type SegmentCode,
@@ -74,6 +79,8 @@ export type LegView = FileLegRow & {
   /** Carrier name; null when unset or the address is gone. */
   contractingCarrierLabel: string | null;
   performingCarrierLabel: string | null;
+  /** The consolidation that locks this leg (ADR 0092 D7); null when free. */
+  consolidation: { id: string; number: string; type: ConsolidationType } | null;
 };
 
 /** Two consecutive legs whose end and next start differ. */
@@ -173,6 +180,31 @@ export function canEditSegment(file: FileRow, segment: SegmentRow): boolean {
       lockedByConsolidation: false,
     })
   );
+}
+
+/**
+ * The editing rule of one leg: its segment's rule, and no consolidation lock
+ * (D7). Reordering ignores the lock; the other leg writes honour it.
+ */
+export function canEditLeg(
+  file: FileRow,
+  segment: SegmentRow,
+  leg: Pick<FileLegRow, "consolidationId">,
+): boolean {
+  return (
+    !file.cancelledAt &&
+    canEditTransportItem({
+      segmentOwnership: segment.ownership,
+      lockedByConsolidation: leg.consolidationId !== null,
+    })
+  );
+}
+
+/** Refuses a write on a leg a consolidation owns (409, D7). */
+function assertLegUnlocked(leg: Pick<FileLegRow, "consolidationId">): void {
+  if (leg.consolidationId !== null) {
+    throw new FileDomainError("LEG_LOCKED_BY_CONSOLIDATION", 409);
+  }
 }
 
 /**
@@ -514,7 +546,24 @@ export async function listLegsForFile(
     ]),
   );
   const codeOrder = (code: string) =>
-    (LEG_ALLOWED_CODES as readonly string[]).indexOf(code);
+    (PROPAGATED_LEG_CODES as readonly string[]).indexOf(code);
+  const consolidationIds = [
+    ...new Set(
+      legs.flatMap((l) => (l.consolidationId ? [l.consolidationId] : [])),
+    ),
+  ];
+  const consolidationRows =
+    consolidationIds.length === 0
+      ? []
+      : await tx
+          .select({
+            id: consolidations.id,
+            number: consolidations.consolidationNumber,
+            type: consolidations.type,
+          })
+          .from(consolidations)
+          .where(inArray(consolidations.id, consolidationIds));
+  const consolidationById = new Map(consolidationRows.map((c) => [c.id, c]));
 
   const views = legs.flatMap((leg): LegView[] => {
     if (!isTransportSegmentCode(leg.segmentCode)) return [];
@@ -534,7 +583,7 @@ export async function listLegsForFile(
       {
         ...leg,
         segmentCode: leg.segmentCode,
-        canEdit: segment ? canEditSegment(file, segment) : false,
+        canEdit: segment ? canEditLeg(file, segment, leg) : false,
         milestones,
         fromLabel: placeLabel(labels, leg.fromAddressId),
         toLabel: placeLabel(labels, leg.toAddressId),
@@ -546,6 +595,9 @@ export async function listLegsForFile(
           labels,
           leg.performingCarrierAddressId,
         ),
+        consolidation: leg.consolidationId
+          ? (consolidationById.get(leg.consolidationId) ?? null)
+          : null,
       },
     ];
   });
@@ -669,6 +721,7 @@ export async function patchLeg(
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, fileId);
     const leg = await loadLeg(tx, fileId, legId);
+    assertLegUnlocked(leg);
     const from = await transportSegment(tx, fileId, leg.segmentCode);
     assertSegmentEditable(file, from);
     const to =
@@ -726,6 +779,7 @@ export async function deleteLeg(
   return db.transaction(async (tx) => {
     const file = await loadWritableFile(tx, caller, fileId);
     const leg = await loadLeg(tx, fileId, legId);
+    assertLegUnlocked(leg);
     const segment = await transportSegment(tx, fileId, leg.segmentCode);
     assertSegmentEditable(file, segment);
 

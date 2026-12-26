@@ -1,7 +1,8 @@
 /**
  * @file consolidations.routes.ts
  * @description Routes of consolidations (ADR 0092, delivery 4): create, list,
- * read, patch, and the registered master document. Registered by
+ * read, patch, the registered master document, and members (join, leave,
+ * candidates). Registered by
  * src/routes/index.ts under the /api/consolidations prefix; the central tenant
  * guard answers 403 for another company's consolidation id.
  * @module @atlas/modules/consolidations/routes
@@ -20,12 +21,19 @@ import {
   respond,
 } from "../shipment-files/shipment-files.route-helpers.js";
 import {
+  joinConsolidation,
+  leaveConsolidation,
+  listMemberCandidates,
+} from "./consolidation-members.service.js";
+import {
   patchMasterDocument,
   registerMasterDocument,
 } from "./consolidation-master-document.service.js";
 import {
   CreateConsolidationBodySchema,
+  JoinConsolidationBodySchema,
   ListConsolidationsQuerySchema,
+  MemberCandidatesQuerySchema,
   MasterDocumentBodySchema,
   PatchConsolidationBodySchema,
   PatchMasterDocumentBodySchema,
@@ -44,6 +52,10 @@ const ID_PARAMS = buildParamsSchema({ id: "Consolidation id." });
 const DOC_PARAMS = buildParamsSchema({
   id: "Consolidation id.",
   docId: "Master transport document id.",
+});
+const MEMBER_PARAMS = buildParamsSchema({
+  id: "Consolidation id.",
+  memberId: "Consolidation member id.",
 });
 
 // ==== 2. ROUTES ====
@@ -185,6 +197,78 @@ export const consolidationsRoutes: FastifyPluginAsync = async (fastify) => {
       if (!body) return reply;
       return respond(request, reply, 200, (caller) =>
         patchMasterDocument(caller, id, docId, body),
+      );
+    },
+  );
+  fastify.post(
+    "/:id/members",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Join a file to a consolidation with one of its legs",
+        params: ID_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = parseOrReply(
+        JoinConsolidationBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      return respond(request, reply, 201, (caller) =>
+        joinConsolidation(caller, id, body),
+      );
+    },
+  );
+
+  fastify.delete(
+    "/:id/members/:memberId",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Remove a member and unlock its leg",
+        params: MEMBER_PARAMS,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, memberId } = request.params as {
+        id: string;
+        memberId: string;
+      };
+      return respond(request, reply, 200, (caller) =>
+        leaveConsolidation(caller, id, memberId),
+      );
+    },
+  );
+
+  fastify.get(
+    "/:id/member-candidates",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "List the files that could join a consolidation",
+        params: ID_PARAMS,
+        response: { 200: OPENAPI_FLEXIBLE_ARRAY_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const query = parseOrReply(
+        MemberCandidatesQuerySchema,
+        request.query,
+        reply,
+      );
+      if (!query) return reply;
+      return respond(request, reply, 200, (caller) =>
+        listMemberCandidates(caller, id, query.q),
       );
     },
   );
