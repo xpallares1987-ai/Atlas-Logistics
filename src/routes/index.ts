@@ -111,6 +111,7 @@ import { fileLegsRoutes } from "../modules/shipment-files/file-legs.routes.js";
 import { transportDocumentsRoutes } from "../modules/shipment-files/transport-documents.routes.js";
 import { documentNumberSeriesRoutes } from "../modules/shipment-files/document-number-series.routes.js";
 import { consolidationsRoutes } from "../modules/consolidations/consolidations.routes.js";
+import { einvoicingRoutes } from "../modules/einvoicing/einvoicing.routes.js";
 import { epodClosureRoutes } from "../modules/road-freight/epod-closure.routes.js";
 import { bondedReleaseRoutes } from "../modules/warehouse/bonded-release.routes.js";
 import { customerDossierRoutes } from "../modules/portal/customer-dossier.routes.js";
@@ -458,6 +459,10 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   // Consolidations of file legs (ADR 0092, delivery 4).
   await fastify.register(consolidationsRoutes, {
     prefix: "/api/consolidations",
+  });
+  // E-invoicing profile and applicability (roadmap phase 1).
+  await fastify.register(einvoicingRoutes, {
+    prefix: "/api/einvoicing",
   });
 };
 
