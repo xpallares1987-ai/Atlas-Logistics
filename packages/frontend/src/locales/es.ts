@@ -256,6 +256,11 @@ export default {
         BARGE: "Fluvial",
       },
       consolidatedIn: "Consolidado en {{number}}",
+      cargoHint:
+        "Para unir un tramo sin documento house indica el peso y el volumen de la carga.",
+      cargoGross: "Peso bruto (kg)",
+      cargoVolume: "Volumen (m³)",
+      cargoPackages: "Bultos (opcional)",
       addToConsolidation: "Añadir a consolidación",
       addToConsolidationLabel:
         "Añadir el tramo {{sequence}} a una consolidación",

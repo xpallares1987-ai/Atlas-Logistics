@@ -220,6 +220,11 @@ export default {
         BARGE: "Binnenschiff",
       },
       consolidatedIn: "Konsolidiert in {{number}}",
+      cargoHint:
+        "Ohne House-Dokument sind Gewicht und Volumen der Ladung erforderlich.",
+      cargoGross: "Bruttogewicht (kg)",
+      cargoVolume: "Volumen (m³)",
+      cargoPackages: "Packstücke (optional)",
       addToConsolidation: "Zu Sammelsendung hinzufügen",
       addToConsolidationLabel:
         "Abschnitt {{sequence}} zu einer Sammelsendung hinzufügen",

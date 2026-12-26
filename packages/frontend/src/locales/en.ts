@@ -251,6 +251,11 @@ export default {
         BARGE: "Barge",
       },
       consolidatedIn: "Consolidated in {{number}}",
+      cargoHint:
+        "Cargo hint: weight and volume are required to add a leg without a house document.",
+      cargoGross: "Gross weight (kg)",
+      cargoVolume: "Volume (m³)",
+      cargoPackages: "Packages (optional)",
       addToConsolidation: "Add to consolidation",
       addToConsolidationLabel: "Add leg {{sequence}} to a consolidation",
       addToConsolidationTitle: "Add leg {{sequence}} to a consolidation",

@@ -16,9 +16,38 @@ import {
   compatibleConsolidations,
   consolidationErrorKey,
   formatSharedLeg,
+  toMemberCargo,
 } from "../../Consolidation/lib/consolidations";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import type { FileLeg } from "../types/index";
+
+interface CargoFieldProps {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}
+
+/** One numeric cargo input of the join dialog; the value is parsed by toMemberCargo. */
+function CargoField({ id, label, value, onChange }: CargoFieldProps) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-xs text-slate-300">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="number"
+        min="0"
+        step="any"
+        inputMode="decimal"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100"
+      />
+    </div>
+  );
+}
 
 export interface AddToConsolidationProps {
   fileId: string;
@@ -37,6 +66,12 @@ export function AddToConsolidation({
   const join = useJoinConsolidation();
   const options = compatibleConsolidations(leg.mode, open.data ?? []);
   const [consolidationId, setConsolidationId] = useState("");
+  const [cargoFields, setCargoFields] = useState({
+    grossWeightKg: "",
+    volumeCbm: "",
+    packages: "",
+  });
+  const cargo = toMemberCargo(cargoFields);
   const { panelRef, initialRef } = useDialogFocus<HTMLFormElement>({
     onClose,
   });
@@ -44,9 +79,9 @@ export function AddToConsolidation({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!chosen) return;
+    if (!chosen || !cargo) return;
     join.mutate(
-      { consolidationId: chosen, fileId, legId: leg.id },
+      { consolidationId: chosen, fileId, legId: leg.id, cargo },
       {
         onSuccess: () => {
           pushToast(t("consolidations.memberAdded"), "success");
@@ -107,6 +142,33 @@ export function AddToConsolidation({
                 );
               })}
             </select>
+            <p className="pt-1 text-xs text-slate-400">
+              {t("shipmentFile.legs.cargoHint")}
+            </p>
+            <div className="grid grid-cols-3 gap-2">
+              <CargoField
+                id="leg-consolidate-gross"
+                label={t("shipmentFile.legs.cargoGross")}
+                value={cargoFields.grossWeightKg}
+                onChange={(v) =>
+                  setCargoFields((f) => ({ ...f, grossWeightKg: v }))
+                }
+              />
+              <CargoField
+                id="leg-consolidate-volume"
+                label={t("shipmentFile.legs.cargoVolume")}
+                value={cargoFields.volumeCbm}
+                onChange={(v) =>
+                  setCargoFields((f) => ({ ...f, volumeCbm: v }))
+                }
+              />
+              <CargoField
+                id="leg-consolidate-packages"
+                label={t("shipmentFile.legs.cargoPackages")}
+                value={cargoFields.packages}
+                onChange={(v) => setCargoFields((f) => ({ ...f, packages: v }))}
+              />
+            </div>
           </div>
         )}
         {join.error && (
@@ -124,7 +186,7 @@ export function AddToConsolidation({
           </button>
           <button
             type="submit"
-            disabled={!chosen || join.isPending}
+            disabled={!chosen || !cargo || join.isPending}
             className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-50"
           >
             {t("shipmentFile.legs.addToConsolidation")}

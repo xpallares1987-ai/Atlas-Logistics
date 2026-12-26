@@ -13,6 +13,7 @@ import {
   consolidationErrorKey,
   formatSharedLeg,
   nextStatuses,
+  toMemberCargo,
 } from "./consolidations";
 
 function item(
@@ -98,5 +99,37 @@ describe("nextStatuses", () => {
     expect(nextStatuses("CLOSED", 2)).toEqual(["OPEN", "COMPLETED"]);
     expect(nextStatuses("COMPLETED", 2)).toEqual([]);
     expect(nextStatuses("CANCELLED", 0)).toEqual([]);
+  });
+});
+
+describe("toMemberCargo", () => {
+  it("returns the cargo when weight and volume are positive numbers", () => {
+    expect(
+      toMemberCargo({ grossWeightKg: "800", volumeCbm: "2.5", packages: "4" }),
+    ).toEqual({ grossWeightKg: 800, volumeCbm: 2.5, packages: 4 });
+  });
+
+  it("leaves packages out when the field is empty", () => {
+    expect(
+      toMemberCargo({ grossWeightKg: "800", volumeCbm: "2.5", packages: "" }),
+    ).toEqual({ grossWeightKg: 800, volumeCbm: 2.5 });
+  });
+
+  it("returns null while weight or volume is missing or not positive", () => {
+    expect(
+      toMemberCargo({ grossWeightKg: "", volumeCbm: "2.5", packages: "" }),
+    ).toBeNull();
+    expect(
+      toMemberCargo({ grossWeightKg: "800", volumeCbm: "0", packages: "" }),
+    ).toBeNull();
+    expect(
+      toMemberCargo({ grossWeightKg: "abc", volumeCbm: "2", packages: "" }),
+    ).toBeNull();
+  });
+
+  it("returns null when packages is given but not a positive whole number", () => {
+    expect(
+      toMemberCargo({ grossWeightKg: "800", volumeCbm: "2", packages: "1.5" }),
+    ).toBeNull();
   });
 });

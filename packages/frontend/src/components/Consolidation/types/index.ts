@@ -146,6 +146,7 @@ export interface JoinInput {
   fileId: string;
   legId?: string;
   segmentCode?: TransportSegmentCode;
+  cargo?: { grossWeightKg: number; volumeCbm: number; packages?: number };
 }
 
 export interface RecordMilestoneInput {

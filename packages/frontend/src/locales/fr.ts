@@ -218,6 +218,11 @@ export default {
         BARGE: "Fluvial",
       },
       consolidatedIn: "Groupé dans {{number}}",
+      cargoHint:
+        "Sans document house, indiquez le poids et le volume de la marchandise.",
+      cargoGross: "Poids brut (kg)",
+      cargoVolume: "Volume (m³)",
+      cargoPackages: "Colis (facultatif)",
       addToConsolidation: "Ajouter à un groupage",
       addToConsolidationLabel: "Ajouter le tronçon {{sequence}} à un groupage",
       addToConsolidationTitle: "Ajouter le tronçon {{sequence}} à un groupage",

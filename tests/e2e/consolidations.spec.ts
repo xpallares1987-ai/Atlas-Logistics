@@ -112,14 +112,14 @@ test.describe.serial("ADR 0092 Consolidations E2E", () => {
     await dialog
       .locator("#leg-consolidate-pick")
       .selectOption(consolidationId ?? "");
+    await dialog.locator("#leg-consolidate-gross").fill("800");
+    await dialog.locator("#leg-consolidate-volume").fill("2.5");
     await dialog.getByRole("button", { name: "Add to consolidation" }).click();
     await expect(dialog).toBeHidden({ timeout: 20_000 });
 
-    const locked = legs
-      .getByTestId("file-leg-row")
-      .filter({
-        has: page.getByRole("link", { name: /^Consolidated in CONS-/ }),
-      });
+    const locked = legs.getByTestId("file-leg-row").filter({
+      has: page.getByRole("link", { name: /^Consolidated in CONS-/ }),
+    });
     await expect(locked).toHaveCount(1);
     await expect(locked.getByRole("button", { name: /^Edit leg/ })).toHaveCount(
       0,

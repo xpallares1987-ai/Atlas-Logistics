@@ -69,6 +69,40 @@ export function consolidationErrorKey(code: string | undefined): string {
     : "consolidations.errors.GENERIC";
 }
 
+// ==== 2B. MEMBER CARGO ====
+
+/** Raw text of the member cargo fields in the join dialog. */
+export interface MemberCargoFields {
+  grossWeightKg: string;
+  volumeCbm: string;
+  packages: string;
+}
+
+/** Cargo a member join carries: weight and volume are required by the server. */
+export interface MemberCargo {
+  grossWeightKg: number;
+  volumeCbm: number;
+  packages?: number;
+}
+
+/**
+ * Parses the join dialog's cargo fields. Returns null while the weight or
+ * the volume is not a positive number, or the packages field is filled with
+ * something other than a positive whole number. The server rejects a join
+ * without a house document and without these two values (422).
+ */
+export function toMemberCargo(fields: MemberCargoFields): MemberCargo | null {
+  const weight = Number(fields.grossWeightKg);
+  const volume = Number(fields.volumeCbm);
+  if (fields.grossWeightKg.trim() === "" || !(weight > 0)) return null;
+  if (fields.volumeCbm.trim() === "" || !(volume > 0)) return null;
+  const raw = fields.packages.trim();
+  if (raw === "") return { grossWeightKg: weight, volumeCbm: volume };
+  const packages = Number(raw);
+  if (!Number.isInteger(packages) || packages <= 0) return null;
+  return { grossWeightKg: weight, volumeCbm: volume, packages };
+}
+
 // ==== 3. LABELS ====
 
 /** `"<from> → <to> · <transportRef>"`, leaving out the parts that are missing. */
