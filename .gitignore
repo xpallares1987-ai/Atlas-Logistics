@@ -118,5 +118,5 @@ data/backups/
 .vitest-reports/
 
 # Local working folders (not part of the repo)
-reports/
-research_notes/
+/reports/
+/research_notes/
