@@ -551,6 +551,19 @@ export default {
       WAREHOUSE: "Entrepôt",
     },
   },
+  einvoicing: {
+    notice: {
+      title: "Facturation électronique (B2B)",
+      incomplete:
+        "Indiquez le chiffre d'affaires TVA de l'année précédente et le type d'entité pour savoir à partir de quand la facturation électronique B2B obligatoire s'applique.",
+      issueFrom:
+        "La facturation électronique B2B obligatoire (émission et réception) s'applique à partir du {{date}}.",
+      reportingFrom:
+        "La transmission des statuts et paiements s'applique à partir du {{date}}.",
+      pdfUntil:
+        "Jusqu'au {{date}}, chaque facture doit être accompagnée d'un PDF lisible.",
+    },
+  },
   consolidations: {
     title: "Groupages",
     subtitle:

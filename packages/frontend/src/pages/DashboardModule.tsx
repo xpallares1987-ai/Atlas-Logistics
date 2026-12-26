@@ -9,6 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useDashboardStore } from "../features/dashboard/store";
 import { useAppWebSocket } from "../hooks/useAppWebSocket";
 import { UneceTransportBenchmarkWidget } from "../components/Analytics";
+import { EinvoicingNotice } from "../components/Einvoicing/EinvoicingNotice";
 
 interface DashboardStatsPayload {
   type?: string;
@@ -74,6 +75,10 @@ function DashboardContent() {
         {/* Top Row: Stats (Spans full width) */}
         <div className="col-span-1 md:col-span-12">
           <StatCards />
+        </div>
+
+        <div className="col-span-1 md:col-span-12">
+          <EinvoicingNotice />
         </div>
 
         {/* Second Row: 3D Globe */}
