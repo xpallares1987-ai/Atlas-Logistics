@@ -116,3 +116,7 @@ data/backups/
 # Cloud Storage Sync Temp
 .tmp.drivedownload/
 .vitest-reports/
+
+# Local working folders (not part of the repo)
+/reports/
+/research_notes/
