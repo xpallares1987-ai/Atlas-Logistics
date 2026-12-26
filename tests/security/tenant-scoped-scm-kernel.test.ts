@@ -90,7 +90,6 @@ describe("SCM v1 back office refuses tenant-bound callers", () => {
   const reads = [
     "/cockpit",
     "/shipments-360",
-    "/consolidations",
     "/decisions",
     "/outbox",
     "/operational/exceptions",

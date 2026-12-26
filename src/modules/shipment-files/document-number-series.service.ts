@@ -20,7 +20,7 @@ import {
   assertTenantAccess,
   TenantAccessDeniedError,
 } from "../../lib/tenancy/tenancy-context.js";
-import type { TransportDocumentType } from "../../scm/engines/shipment-file.vocabulary.js";
+import type { NumberSeriesType } from "../../scm/engines/shipment-file.vocabulary.js";
 import {
   companySeriesCode,
   defaultSeriesPrefix,
@@ -41,11 +41,7 @@ const FIRST_NUMBER = 1;
 const DEFAULT_PADDING = 5;
 
 /** The single series of a company, type and year. */
-const seriesKey = (
-  companyId: string,
-  type: TransportDocumentType,
-  year: number,
-) =>
+const seriesKey = (companyId: string, type: NumberSeriesType, year: number) =>
   and(
     eq(documentNumberSeries.companyId, companyId),
     eq(documentNumberSeries.documentType, type),
@@ -56,7 +52,7 @@ const seriesKey = (
 async function defaultPrefixFor(
   tx: DbTx,
   companyId: string,
-  type: TransportDocumentType,
+  type: NumberSeriesType,
   year: number,
 ): Promise<string> {
   const [company] = await tx
@@ -79,7 +75,7 @@ async function defaultPrefixFor(
 export async function peekNextNumber(
   tx: DbTx,
   companyId: string,
-  type: TransportDocumentType,
+  type: NumberSeriesType,
   year: number,
 ): Promise<{ number: string; seq: number }> {
   const [row] = await tx
@@ -101,7 +97,7 @@ export async function peekNextNumber(
 export async function takeNumber(
   tx: DbTx,
   companyId: string,
-  type: TransportDocumentType,
+  type: NumberSeriesType,
   year: number,
   expectedSeq: number,
 ): Promise<string | null> {

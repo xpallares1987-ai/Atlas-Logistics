@@ -12,7 +12,6 @@ import {
   DecisionEvaluationRecord,
 } from "../../automation/workflow-rules.context.js";
 import {
-  ConsolidationReadModel,
   DocumentReadModel,
   CustomsCaseReadModel,
 } from "../../trade-consolidation/trade-consolidation.context.js";
@@ -163,7 +162,8 @@ export interface Shipment360ReadModel {
   decisionExplainability?: DecisionEvaluationRecord[];
 
   tradeAndConsolidation?: {
-    consolidations: ConsolidationReadModel[];
+    // TODO(delivery-4 task 7): type with the file consolidation read model.
+    consolidations: unknown[];
     documents: DocumentReadModel[];
     customsCases: CustomsCaseReadModel[];
   };

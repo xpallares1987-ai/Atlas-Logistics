@@ -16,6 +16,9 @@ import { and, inArray, or, sql } from "drizzle-orm";
 import { db } from "../../src/db/index.js";
 import {
   airwayBills,
+  consolidationMembers,
+  consolidationMilestones,
+  consolidations,
   documentNumberSeries,
   documents,
   fileLegs,
@@ -131,12 +134,55 @@ export async function deleteTestShipmentFiles(
   await db.delete(fileMilestones).where(inArray(fileMilestones.fileId, ids));
   // Links first (they restrict air waybills), documents before the legs they use.
   await db.delete(fileLinks).where(inArray(fileLinks.fileId, ids));
+  // Memberships restrict their legs and point at the files' house documents.
+  await db
+    .delete(consolidationMembers)
+    .where(inArray(consolidationMembers.fileId, ids));
   await deleteTestTransportDocuments(ids);
   await db.delete(fileLegs).where(inArray(fileLegs.fileId, ids));
   await db
     .delete(filePhaseSegments)
     .where(inArray(filePhaseSegments.fileId, ids));
   await db.delete(shipmentFiles).where(inArray(shipmentFiles.id, ids));
+  await db
+    .delete(scmOutboxMessages)
+    .where(inArray(scmOutboxMessages.aggregateId, ids));
+}
+
+// ==== 3. CONSOLIDATIONS ====
+
+/**
+ * Deletes the given consolidations with their milestones, members and master
+ * documents, and clears `file_legs.consolidation_id` on their member legs.
+ * Child consolidations must be listed too (the parent FK restricts); they are
+ * detached from their parent first. Unknown ids are ignored.
+ *
+ * @param consolidationIds - Ids of the consolidations the test created.
+ */
+export async function deleteTestConsolidations(
+  consolidationIds: readonly string[],
+): Promise<void> {
+  const ids = [...new Set(consolidationIds)];
+  if (ids.length === 0) return;
+
+  await db
+    .delete(consolidationMilestones)
+    .where(inArray(consolidationMilestones.consolidationId, ids));
+  await db
+    .delete(consolidationMembers)
+    .where(inArray(consolidationMembers.consolidationId, ids));
+  await db
+    .update(fileLegs)
+    .set({ consolidationId: null })
+    .where(inArray(fileLegs.consolidationId, ids));
+  await db
+    .delete(transportDocuments)
+    .where(inArray(transportDocuments.consolidationId, ids));
+  await db
+    .update(consolidations)
+    .set({ parentConsolidationId: null })
+    .where(inArray(consolidations.id, ids));
+  await db.delete(consolidations).where(inArray(consolidations.id, ids));
   await db
     .delete(scmOutboxMessages)
     .where(inArray(scmOutboxMessages.aggregateId, ids));

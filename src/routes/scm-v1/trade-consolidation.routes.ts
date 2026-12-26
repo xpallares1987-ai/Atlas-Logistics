@@ -1,6 +1,8 @@
 /**
  * @file trade-consolidation.routes.ts
- * @description SCM v1 kernel: Consolidations, shipment documents and customs cases (slice 5).
+ * @description SCM v1 kernel: shipment documents and customs cases (slice 5).
+ * The SCM consolidation routes were retired in delivery 4 of ADR 0092; the
+ * consolidations of shipment files live under /api/consolidations.
  * Registered only by the scm-v1 plugin (../scm-v1.routes.ts), whose preHandler
  * refuses tenant-bound callers; do not register this module on its own.
  * @module @atlas/routes/scm-v1/trade-consolidation
@@ -9,10 +11,6 @@
 import type { FastifyInstance } from "fastify";
 import { actorFromRequest as extractActorFromRequest } from "../../lib/request-actor.js";
 import {
-  createConsolidation,
-  addShipmentToConsolidation,
-  lockOrCloseConsolidation,
-  listConsolidations,
   generateOrUploadDocumentVersion,
   reviewAndApproveDocument,
   issueDocument,
@@ -34,128 +32,8 @@ export function registerScmV1TradeConsolidationRoutes(
   fastify: FastifyInstance,
 ): void {
   // ==========================================================================
-  // 09, 14 & 15. SLICE 5 ENDPOINTS — CONSOLIDATION, DOCUMENTS & CUSTOMS
+  // 14 & 15. SLICE 5 ENDPOINTS — DOCUMENTS & CUSTOMS
   // ==========================================================================
-  fastify.get(
-    "/consolidations",
-    {
-      schema: {
-        tags: [...SCM_TAG],
-        summary: "List LCL/FCL shipment consolidations",
-        response: {
-          200: OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
-          ...SCM_ERROR_RESPONSES,
-        },
-      },
-    },
-    async (_request, reply) => {
-      try {
-        const list = await listConsolidations();
-        return reply.send(list);
-      } catch (err) {
-        return handleDomainError(err, reply);
-      }
-    },
-  );
-
-  fastify.post(
-    "/consolidations",
-    {
-      schema: {
-        tags: [...SCM_TAG],
-        summary: "Create a new freight consolidation group",
-        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-        response: {
-          201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...SCM_ERROR_RESPONSES,
-        },
-      },
-    },
-    async (request, reply) => {
-      try {
-        const actor = extractActorFromRequest(request);
-        const body =
-          (request.body as Parameters<typeof createConsolidation>[0]) || {};
-        const cns = await createConsolidation(body, actor);
-        return reply.code(201).send(cns);
-      } catch (err) {
-        return handleDomainError(err, reply);
-      }
-    },
-  );
-
-  fastify.post(
-    "/consolidations/:id/members",
-    {
-      schema: {
-        tags: [...SCM_TAG],
-        summary: "Add a house shipment to a freight consolidation",
-        params: OPENAPI_ID_PARAMS_SCHEMA,
-        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-        response: {
-          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...SCM_ERROR_RESPONSES,
-        },
-      },
-    },
-    async (request, reply) => {
-      try {
-        const actor = extractActorFromRequest(request);
-        const { id } = request.params as { id: string };
-        const body =
-          (request.body as Omit<
-            Parameters<typeof addShipmentToConsolidation>[0],
-            "consolidationId"
-          >) || {};
-        const cns = await addShipmentToConsolidation(
-          {
-            ...body,
-            consolidationId: id,
-          },
-          actor,
-        );
-        return reply.send(cns);
-      } catch (err) {
-        return handleDomainError(err, reply);
-      }
-    },
-  );
-
-  fastify.post(
-    "/consolidations/:id/lock",
-    {
-      schema: {
-        tags: [...SCM_TAG],
-        summary: "Lock or close a freight consolidation manifest",
-        params: OPENAPI_ID_PARAMS_SCHEMA,
-        response: {
-          200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
-          ...SCM_ERROR_RESPONSES,
-        },
-      },
-    },
-    async (request, reply) => {
-      try {
-        const actor = extractActorFromRequest(request);
-        const { id } = request.params as { id: string };
-        const body =
-          (request.body as {
-            targetStatus?: "LOCKED_MANIFEST" | "CLOSED";
-          }) || {};
-        const cns = await lockOrCloseConsolidation(
-          {
-            consolidationId: id,
-            targetStatus: body.targetStatus || "LOCKED_MANIFEST",
-          },
-          actor,
-        );
-        return reply.send(cns);
-      } catch (err) {
-        return handleDomainError(err, reply);
-      }
-    },
-  );
-
   fastify.get(
     "/shipments/:id/documents",
     {
