@@ -7,6 +7,7 @@
  */
 
 import type { TransportDocument } from "./documents";
+import type { ConsolidationType } from "../../Consolidation/types/index";
 
 export * from "./documents";
 
@@ -303,6 +304,12 @@ export interface FileLeg extends AuditFields {
   /** Server-computed carrier names; null when unset. */
   contractingCarrierLabel: string | null;
   performingCarrierLabel: string | null;
+  /** The consolidation that locks this leg's shared fields; null when the leg travels alone. */
+  consolidation: {
+    id: string;
+    number: string;
+    type: ConsolidationType;
+  } | null;
 }
 
 /** One row of `GET /api/addresses`, as the leg pickers read it. */

@@ -1,6 +1,6 @@
 /**
  * @file LegRow.tsx
- * @description One transport leg of the legs panel: mode, start and end, carrier and vehicle, the leg's DEPARTED / ARRIVED milestones with inline editing, and move / edit actions on legs the caller arranges. Legs of other parties' segments show locked.
+ * @description One transport leg of the legs panel: mode, start and end, carrier and vehicle, the leg's DEPARTED / ARRIVED milestones with inline editing, and move / edit / add-to-consolidation actions on legs the caller arranges. Legs of other parties' segments show locked; a consolidated leg shows a link to its consolidation and its fields and milestones read-only.
  * @module @atlas/frontend/components/ShipmentFile/Panel/LegRow
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
@@ -8,6 +8,7 @@
 import {
   ArrowDown,
   ArrowUp,
+  Layers,
   Lock,
   Pencil,
   Plane,
@@ -18,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
 import { legVehicleLabel } from "../lib/index";
 import type { FileLeg, FileMilestone, LegMode } from "../types/index";
 import { EditableRow, ReadOnlyRow } from "./MilestoneRows";
@@ -40,6 +42,8 @@ export interface LegRowProps {
   onEdit: (leg: FileLeg) => void;
   onHistory: (milestone: FileMilestone) => void;
   onReport?: (milestone: FileMilestone) => void;
+  /** Offered on editable legs that travel alone. */
+  onAddToConsolidation?: (leg: FileLeg) => void;
 }
 
 export function LegRow({
@@ -52,10 +56,12 @@ export function LegRow({
   onEdit,
   onHistory,
   onReport,
+  onAddToConsolidation,
 }: LegRowProps) {
   const { t } = useTranslation();
   const Icon = MODE_ICONS[leg.mode];
   const mode = t(`shipmentFile.legs.mode.${leg.mode}`);
+  const locked = leg.consolidation !== null;
   const iconBtn =
     "rounded border border-slate-600 p-1 text-slate-200 hover:bg-slate-800 disabled:opacity-40";
   return (
@@ -106,7 +112,17 @@ export function LegRow({
             </p>
           </div>
         </div>
-        {leg.canEdit ? (
+        {leg.consolidation ? (
+          <Link
+            to={`/consolidations/${encodeURIComponent(leg.consolidation.id)}`}
+            className="inline-flex items-center gap-1 rounded-full border border-indigo-500/50 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-200 hover:bg-indigo-500/20"
+          >
+            <Lock aria-hidden="true" className="h-3 w-3" />
+            {t("shipmentFile.legs.consolidatedIn", {
+              number: leg.consolidation.number,
+            })}
+          </Link>
+        ) : leg.canEdit ? (
           <div className="flex gap-1">
             <button
               type="button"
@@ -140,6 +156,19 @@ export function LegRow({
             >
               <Pencil aria-hidden="true" className="h-4 w-4" />
             </button>
+            {onAddToConsolidation && (
+              <button
+                type="button"
+                onClick={() => onAddToConsolidation(leg)}
+                aria-label={t("shipmentFile.legs.addToConsolidationLabel", {
+                  sequence: leg.sequence,
+                })}
+                title={t("shipmentFile.legs.addToConsolidation")}
+                className={iconBtn}
+              >
+                <Layers aria-hidden="true" className="h-4 w-4" />
+              </button>
+            )}
           </div>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full border border-slate-700 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
@@ -179,7 +208,7 @@ export function LegRow({
             </thead>
             <tbody>
               {leg.milestones.map((m) =>
-                m.editable ? (
+                m.editable && !locked ? (
                   <EditableRow
                     key={m.id}
                     fileId={fileId}

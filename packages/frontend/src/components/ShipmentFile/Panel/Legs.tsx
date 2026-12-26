@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { LegDrawer } from "../Drawer/Leg";
 import { MilestoneHistoryDrawer } from "../Drawer/MilestoneHistory";
+import { AddToConsolidation } from "../Modal/AddToConsolidation";
 import { useReorderLegs } from "../hooks/index";
 import {
   draftFromLeg,
@@ -49,6 +50,7 @@ export function Legs({ aggregate, onReport }: LegsProps) {
   const [drawer, setDrawer] = useState<DrawerState | null>(null);
   const [proposing, setProposing] = useState(false);
   const [historyFor, setHistoryFor] = useState<FileMilestone | null>(null);
+  const [consolidating, setConsolidating] = useState<FileLeg | null>(null);
 
   const canAdd = editableLegSegments.length > 0;
   if (legs.length === 0 && !canAdd) return null;
@@ -134,6 +136,7 @@ export function Legs({ aggregate, onReport }: LegsProps) {
                     }
                     onHistory={setHistoryFor}
                     onReport={onReport}
+                    onAddToConsolidation={setConsolidating}
                   />
                   {isGapAfter(leg.id, legGaps) && (
                     <li
@@ -157,6 +160,13 @@ export function Legs({ aggregate, onReport }: LegsProps) {
           initial={drawer.initial}
           segments={editableLegSegments}
           onClose={() => setDrawer(null)}
+        />
+      )}
+      {consolidating && (
+        <AddToConsolidation
+          fileId={fileId}
+          leg={consolidating}
+          onClose={() => setConsolidating(null)}
         />
       )}
       {historyFor && (

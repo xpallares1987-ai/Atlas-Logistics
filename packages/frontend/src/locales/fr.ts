@@ -20,6 +20,7 @@ export default {
     customerPortal: "Portail Client",
     settings: "Paramètres",
     files: "Dossiers d'expédition",
+    consolidations: "Groupages",
   },
   settings: {
     title: "Paramètres",
@@ -216,6 +217,12 @@ export default {
         RAIL: "Ferroviaire",
         BARGE: "Fluvial",
       },
+      consolidatedIn: "Groupé dans {{number}}",
+      addToConsolidation: "Ajouter à un groupage",
+      addToConsolidationLabel: "Ajouter le tronçon {{sequence}} à un groupage",
+      addToConsolidationTitle: "Ajouter le tronçon {{sequence}} à un groupage",
+      noCompatible:
+        "Aucun groupage ouvert n'accepte le mode de ce tronçon. Créez-en un depuis la liste des groupages.",
       field: {
         segment: "Segment",
         mode: "Mode",
@@ -230,6 +237,8 @@ export default {
         vehicle: "Véhicule",
       },
       errors: {
+        LEG_LOCKED_BY_CONSOLIDATION:
+          "Ce tronçon appartient à un groupage ; modifiez-le depuis le groupage.",
         LEGS_ALREADY_EXIST:
           "Ce dossier a déjà des tronçons ; la proposition n'est disponible qu'une fois.",
         LEG_SEGMENT_INVALID:
@@ -535,6 +544,105 @@ export default {
       CUSTOMS_BROKER: "Commissionnaire en douane",
       CARRIER: "Transporteur",
       WAREHOUSE: "Entrepôt",
+    },
+  },
+  consolidations: {
+    title: "Groupages",
+    subtitle:
+      "Dossiers d'expédition sur un tronçon partagé : consoles LCL et aériennes, groupage routier et consolidations acheteur.",
+    new: "Nouveau groupage",
+    type: "Type",
+    mode: "Mode",
+    status: "Statut",
+    all: "Tous",
+    search: "Rechercher",
+    searchPlaceholder: "Numéro, navire ou voyage",
+    loading: "Chargement…",
+    empty: "Aucun groupage ne correspond à ces filtres.",
+    notFound: "Ce groupage n'existe pas ou ne vous est pas visible.",
+    number: "Numéro",
+    sharedLeg: "Tronçon partagé",
+    members: "Dossiers membres",
+    create: "Créer",
+    created: "Groupage créé.",
+    types: {
+      LCL_CONSOLE: "Console LCL",
+      AIR_CONSOLE: "Console aérienne",
+      ROAD_GROUPAGE: "Groupage routier",
+      BUYERS_CONSOLIDATION: "Consolidation acheteur",
+    },
+    statuses: {
+      OPEN: "Ouvert",
+      CLOSED: "Clôturé",
+      COMPLETED: "Terminé",
+      CANCELLED: "Annulé",
+    },
+    action: {
+      OPEN: "Rouvrir",
+      CLOSED: "Clôturer",
+      COMPLETED: "Terminer",
+      CANCELLED: "Annuler",
+    },
+    confirmStatus: "Passer ce groupage à {{status}} ?",
+    masterDocument: "Document master",
+    noMaster: "Pas encore de document master.",
+    documentType: "Type de document",
+    documentNumber: "Numéro de document",
+    registerMaster: "Enregistrer le document master",
+    masterSaved: "Document master enregistré.",
+    addMember: "Ajouter un dossier",
+    noMembers: "Aucun dossier dans ce groupage pour l'instant.",
+    file: "Dossier",
+    houseDocument: "Document house",
+    packages: "Colis",
+    grossWeightKg: "Poids brut (kg)",
+    volumeCbm: "Volume (m³)",
+    removeMember: "Retirer",
+    removeMemberLabel: "Retirer le dossier {{file}} du groupage",
+    confirmRemove:
+      "Retirer le dossier {{file}} de ce groupage ? Son tronçon redeviendra modifiable.",
+    memberRemoved: "Dossier retiré du groupage.",
+    memberAdded: "Dossier ajouté au groupage.",
+    searchFile: "Rechercher des dossiers",
+    pickFile: "Dossier",
+    noCandidates: "Aucun dossier ne peut rejoindre ce groupage.",
+    milestones: "Jalons du tronçon partagé",
+    noMilestones: "Aucun jalon enregistré pour l'instant.",
+    milestoneCode: {
+      DEPARTED: "Parti",
+      ARRIVED: "Arrivé",
+      TRANSHIPPED: "Transbordé",
+    },
+    skippedTitle: "Dossiers non mis à jour",
+    skipReason: {
+      HIGHER_TRUST_ACTUAL:
+        "{{file}} : a déjà une date réelle d'une source plus fiable.",
+      FILE_CANCELLED: "{{file}} : le dossier est annulé.",
+    },
+    recordMilestone: "Enregistrer le jalon",
+    milestoneRecorded: "Jalon appliqué à {{count}} dossier(s).",
+    errors: {
+      CONSOLIDATION_NOT_OPEN: "Le groupage n'est pas ouvert.",
+      CONSOLIDATION_READ_ONLY:
+        "Le groupage est terminé ou annulé et ne peut plus changer.",
+      CONSOLIDATION_HAS_MEMBERS:
+        "Retirez tous les dossiers avant d'annuler le groupage.",
+      CONSOLIDATION_STATUS_INVALID:
+        "Ce changement de statut n'est pas autorisé.",
+      CONSOLIDATION_MODE_MISMATCH:
+        "Le mode du tronçon ne correspond pas à ce type de groupage.",
+      CONSOLIDATION_PARENT_INVALID: "Le groupage parent n'est pas valide.",
+      CONSOLIDATION_TOO_LARGE: "Le groupage a atteint sa limite de membres.",
+      CONSOLIDATION_MASTER_EXISTS: "Ce groupage a déjà un document master.",
+      FILE_ALREADY_IN_CONSOLIDATION: "Ce dossier est déjà dans le groupage.",
+      LEG_ALREADY_CONSOLIDATED: "Ce tronçon est déjà dans un groupage.",
+      LEG_LOCKED_BY_CONSOLIDATION:
+        "Ce tronçon appartient à un groupage ; modifiez-le depuis le groupage.",
+      FILE_HAS_ISSUED_DOCUMENTS:
+        "Le dossier a des documents émis et ne peut pas être modifié.",
+      MEMBER_CARGO_REQUIRED:
+        "Saisissez la marchandise du membre avant de clôturer.",
+      GENERIC: "Le groupage n'a pas pu être mis à jour. Réessayez.",
     },
   },
 };

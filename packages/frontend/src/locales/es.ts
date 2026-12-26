@@ -20,6 +20,7 @@ export default {
     customerPortal: "Portal de Clientes",
     settings: "Configuración",
     files: "Expedientes",
+    consolidations: "Consolidaciones",
   },
   settings: {
     title: "Configuración",
@@ -254,6 +255,14 @@ export default {
         RAIL: "Ferrocarril",
         BARGE: "Fluvial",
       },
+      consolidatedIn: "Consolidado en {{number}}",
+      addToConsolidation: "Añadir a consolidación",
+      addToConsolidationLabel:
+        "Añadir el tramo {{sequence}} a una consolidación",
+      addToConsolidationTitle:
+        "Añadir el tramo {{sequence}} a una consolidación",
+      noCompatible:
+        "Ninguna consolidación abierta admite el modo de este tramo. Crea una desde la lista de consolidaciones.",
       field: {
         segment: "Segmento",
         mode: "Modo",
@@ -268,6 +277,8 @@ export default {
         vehicle: "Vehículo",
       },
       errors: {
+        LEG_LOCKED_BY_CONSOLIDATION:
+          "Este tramo pertenece a una consolidación; modifícalo desde la consolidación.",
         LEGS_ALREADY_EXIST:
           "Este expediente ya tiene tramos; la propuesta solo está disponible una vez.",
         LEG_SEGMENT_INVALID:
@@ -568,6 +579,106 @@ export default {
       CUSTOMS_BROKER: "Agente de aduanas",
       CARRIER: "Transportista",
       WAREHOUSE: "Almacén",
+    },
+  },
+  consolidations: {
+    title: "Consolidaciones",
+    subtitle:
+      "Grupaje de expedientes sobre un tramo compartido: consolas LCL y aéreas, grupaje por carretera y consolidaciones de comprador.",
+    new: "Nueva consolidación",
+    type: "Tipo",
+    mode: "Modo",
+    status: "Estado",
+    all: "Todos",
+    search: "Buscar",
+    searchPlaceholder: "Número, buque o viaje",
+    loading: "Cargando…",
+    empty: "Ninguna consolidación coincide con estos filtros.",
+    notFound: "Esta consolidación no existe o no la puedes ver.",
+    number: "Número",
+    sharedLeg: "Tramo compartido",
+    members: "Expedientes miembro",
+    create: "Crear",
+    created: "Consolidación creada.",
+    types: {
+      LCL_CONSOLE: "Consola LCL",
+      AIR_CONSOLE: "Consola aérea",
+      ROAD_GROUPAGE: "Grupaje por carretera",
+      BUYERS_CONSOLIDATION: "Consolidación de comprador",
+    },
+    statuses: {
+      OPEN: "Abierta",
+      CLOSED: "Cerrada",
+      COMPLETED: "Completada",
+      CANCELLED: "Cancelada",
+    },
+    action: {
+      OPEN: "Reabrir",
+      CLOSED: "Cerrar",
+      COMPLETED: "Completar",
+      CANCELLED: "Cancelar",
+    },
+    confirmStatus: "¿Pasar esta consolidación a {{status}}?",
+    masterDocument: "Documento máster",
+    noMaster: "Aún no hay documento máster.",
+    documentType: "Tipo de documento",
+    documentNumber: "Número de documento",
+    registerMaster: "Registrar documento máster",
+    masterSaved: "Documento máster guardado.",
+    addMember: "Añadir expediente",
+    noMembers: "Aún no hay expedientes en esta consolidación.",
+    file: "Expediente",
+    houseDocument: "Documento house",
+    packages: "Bultos",
+    grossWeightKg: "Peso bruto (kg)",
+    volumeCbm: "Volumen (m³)",
+    removeMember: "Quitar",
+    removeMemberLabel: "Quitar el expediente {{file}} de la consolidación",
+    confirmRemove:
+      "¿Quitar el expediente {{file}} de esta consolidación? Su tramo volverá a ser editable.",
+    memberRemoved: "Expediente quitado de la consolidación.",
+    memberAdded: "Expediente añadido a la consolidación.",
+    searchFile: "Buscar expedientes",
+    pickFile: "Expediente",
+    noCandidates: "Ningún expediente puede unirse a esta consolidación.",
+    milestones: "Hitos del tramo compartido",
+    noMilestones: "Aún no hay hitos registrados.",
+    milestoneCode: {
+      DEPARTED: "Salida",
+      ARRIVED: "Llegada",
+      TRANSHIPPED: "Transbordo",
+    },
+    skippedTitle: "Expedientes no actualizados",
+    skipReason: {
+      HIGHER_TRUST_ACTUAL:
+        "{{file}}: ya tiene un dato real de una fuente más fiable.",
+      FILE_CANCELLED: "{{file}}: el expediente está cancelado.",
+    },
+    recordMilestone: "Registrar hito",
+    milestoneRecorded: "Hito aplicado a {{count}} expediente(s).",
+    errors: {
+      CONSOLIDATION_NOT_OPEN: "La consolidación no está abierta.",
+      CONSOLIDATION_READ_ONLY:
+        "La consolidación está completada o cancelada y ya no puede cambiar.",
+      CONSOLIDATION_HAS_MEMBERS:
+        "Quita todos los expedientes antes de cancelar la consolidación.",
+      CONSOLIDATION_STATUS_INVALID: "Ese cambio de estado no está permitido.",
+      CONSOLIDATION_MODE_MISMATCH:
+        "El modo del tramo no encaja con este tipo de consolidación.",
+      CONSOLIDATION_PARENT_INVALID: "La consolidación padre no es válida.",
+      CONSOLIDATION_TOO_LARGE:
+        "La consolidación ha alcanzado su límite de miembros.",
+      CONSOLIDATION_MASTER_EXISTS:
+        "Esta consolidación ya tiene documento máster.",
+      FILE_ALREADY_IN_CONSOLIDATION:
+        "Este expediente ya está en la consolidación.",
+      LEG_ALREADY_CONSOLIDATED: "Este tramo ya está en una consolidación.",
+      LEG_LOCKED_BY_CONSOLIDATION:
+        "Este tramo pertenece a una consolidación; modifícalo desde la consolidación.",
+      FILE_HAS_ISSUED_DOCUMENTS:
+        "El expediente tiene documentos emitidos y no se puede cambiar.",
+      MEMBER_CARGO_REQUIRED: "Indica la carga del miembro antes de cerrar.",
+      GENERIC: "No se pudo actualizar la consolidación. Inténtalo de nuevo.",
     },
   },
 };

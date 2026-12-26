@@ -20,6 +20,7 @@ export default {
     customerPortal: "Kundenportal",
     settings: "Einstellungen",
     files: "Sendungsakten",
+    consolidations: "Sammelsendungen",
   },
   settings: {
     title: "Einstellungen",
@@ -218,6 +219,14 @@ export default {
         RAIL: "Schiene",
         BARGE: "Binnenschiff",
       },
+      consolidatedIn: "Konsolidiert in {{number}}",
+      addToConsolidation: "Zu Sammelsendung hinzufügen",
+      addToConsolidationLabel:
+        "Abschnitt {{sequence}} zu einer Sammelsendung hinzufügen",
+      addToConsolidationTitle:
+        "Abschnitt {{sequence}} zu einer Sammelsendung hinzufügen",
+      noCompatible:
+        "Keine offene Sammelsendung passt zum Modus dieses Abschnitts. Lege eine in der Liste der Sammelsendungen an.",
       field: {
         segment: "Segment",
         mode: "Verkehrsträger",
@@ -232,6 +241,8 @@ export default {
         vehicle: "Fahrzeug",
       },
       errors: {
+        LEG_LOCKED_BY_CONSOLIDATION:
+          "Dieser Abschnitt gehört zu einer Sammelsendung; ändere ihn dort.",
         LEGS_ALREADY_EXIST:
           "Diese Akte hat bereits Abschnitte; der Vorschlag ist nur einmal verfügbar.",
         LEG_SEGMENT_INVALID:
@@ -539,6 +550,111 @@ export default {
       CUSTOMS_BROKER: "Zollagent",
       CARRIER: "Frachtführer",
       WAREHOUSE: "Lager",
+    },
+  },
+  consolidations: {
+    title: "Sammelsendungen",
+    subtitle:
+      "Sendungsakten auf einem gemeinsamen Abschnitt: LCL- und Luftfracht-Konsolen, Straßensammelgut und Käuferkonsolidierungen.",
+    new: "Neue Sammelsendung",
+    type: "Typ",
+    mode: "Modus",
+    status: "Status",
+    all: "Alle",
+    search: "Suche",
+    searchPlaceholder: "Nummer, Schiff oder Reise",
+    loading: "Wird geladen…",
+    empty: "Keine Sammelsendung entspricht diesen Filtern.",
+    notFound:
+      "Diese Sammelsendung existiert nicht oder ist für dich nicht sichtbar.",
+    number: "Nummer",
+    sharedLeg: "Gemeinsamer Abschnitt",
+    members: "Mitgliedsakten",
+    create: "Anlegen",
+    created: "Sammelsendung angelegt.",
+    types: {
+      LCL_CONSOLE: "LCL-Konsole",
+      AIR_CONSOLE: "Luftfracht-Konsole",
+      ROAD_GROUPAGE: "Straßensammelgut",
+      BUYERS_CONSOLIDATION: "Käuferkonsolidierung",
+    },
+    statuses: {
+      OPEN: "Offen",
+      CLOSED: "Geschlossen",
+      COMPLETED: "Abgeschlossen",
+      CANCELLED: "Storniert",
+    },
+    action: {
+      OPEN: "Wieder öffnen",
+      CLOSED: "Schließen",
+      COMPLETED: "Abschließen",
+      CANCELLED: "Stornieren",
+    },
+    confirmStatus: "Diese Sammelsendung auf {{status}} setzen?",
+    masterDocument: "Master-Dokument",
+    noMaster: "Noch kein Master-Dokument.",
+    documentType: "Dokumenttyp",
+    documentNumber: "Dokumentnummer",
+    registerMaster: "Master-Dokument erfassen",
+    masterSaved: "Master-Dokument gespeichert.",
+    addMember: "Akte hinzufügen",
+    noMembers: "Noch keine Akten in dieser Sammelsendung.",
+    file: "Akte",
+    houseDocument: "House-Dokument",
+    packages: "Packstücke",
+    grossWeightKg: "Bruttogewicht (kg)",
+    volumeCbm: "Volumen (m³)",
+    removeMember: "Entfernen",
+    removeMemberLabel: "Akte {{file}} aus der Sammelsendung entfernen",
+    confirmRemove:
+      "Akte {{file}} aus dieser Sammelsendung entfernen? Ihr Abschnitt wird wieder bearbeitbar.",
+    memberRemoved: "Akte aus der Sammelsendung entfernt.",
+    memberAdded: "Akte zur Sammelsendung hinzugefügt.",
+    searchFile: "Akten suchen",
+    pickFile: "Akte",
+    noCandidates: "Keine Akte kann dieser Sammelsendung beitreten.",
+    milestones: "Meilensteine des gemeinsamen Abschnitts",
+    noMilestones: "Noch keine Meilensteine erfasst.",
+    milestoneCode: {
+      DEPARTED: "Abgefahren",
+      ARRIVED: "Angekommen",
+      TRANSHIPPED: "Umgeschlagen",
+    },
+    skippedTitle: "Nicht aktualisierte Akten",
+    skipReason: {
+      HIGHER_TRUST_ACTUAL:
+        "{{file}}: hat bereits einen Ist-Wert aus einer vertrauenswürdigeren Quelle.",
+      FILE_CANCELLED: "{{file}}: die Akte ist storniert.",
+    },
+    recordMilestone: "Meilenstein erfassen",
+    milestoneRecorded: "Meilenstein auf {{count}} Akte(n) angewendet.",
+    errors: {
+      CONSOLIDATION_NOT_OPEN: "Die Sammelsendung ist nicht offen.",
+      CONSOLIDATION_READ_ONLY:
+        "Die Sammelsendung ist abgeschlossen oder storniert und kann nicht mehr geändert werden.",
+      CONSOLIDATION_HAS_MEMBERS:
+        "Entferne alle Akten, bevor du die Sammelsendung stornierst.",
+      CONSOLIDATION_STATUS_INVALID: "Dieser Statuswechsel ist nicht erlaubt.",
+      CONSOLIDATION_MODE_MISMATCH:
+        "Der Modus des Abschnitts passt nicht zu diesem Sammelsendungstyp.",
+      CONSOLIDATION_PARENT_INVALID:
+        "Die übergeordnete Sammelsendung ist ungültig.",
+      CONSOLIDATION_TOO_LARGE:
+        "Die Sammelsendung hat ihre Mitgliedergrenze erreicht.",
+      CONSOLIDATION_MASTER_EXISTS:
+        "Diese Sammelsendung hat bereits ein Master-Dokument.",
+      FILE_ALREADY_IN_CONSOLIDATION:
+        "Diese Akte ist bereits in der Sammelsendung.",
+      LEG_ALREADY_CONSOLIDATED:
+        "Dieser Abschnitt ist bereits in einer Sammelsendung.",
+      LEG_LOCKED_BY_CONSOLIDATION:
+        "Dieser Abschnitt gehört zu einer Sammelsendung; ändere ihn dort.",
+      FILE_HAS_ISSUED_DOCUMENTS:
+        "Die Akte hat ausgestellte Dokumente und kann nicht geändert werden.",
+      MEMBER_CARGO_REQUIRED:
+        "Erfasse die Ladung des Mitglieds vor dem Schließen.",
+      GENERIC:
+        "Die Sammelsendung konnte nicht aktualisiert werden. Versuche es erneut.",
     },
   },
 };

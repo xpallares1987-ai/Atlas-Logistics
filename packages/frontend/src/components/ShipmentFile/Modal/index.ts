@@ -19,3 +19,5 @@ export { EblEndorse } from "./EblEndorse";
 export type { EblEndorseProps } from "./EblEndorse";
 export { EblSurrender } from "./EblSurrender";
 export type { EblSurrenderProps } from "./EblSurrender";
+export { AddToConsolidation } from "./AddToConsolidation";
+export type { AddToConsolidationProps } from "./AddToConsolidation";

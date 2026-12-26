@@ -42,6 +42,7 @@ const seaLeg: FileLeg = {
   toLabel: "Test POD, Test City",
   contractingCarrierLabel: "Test Ocean Carrier",
   performingCarrierLabel: null,
+  consolidation: null,
   createdAt: null,
   updatedAt: null,
 };
