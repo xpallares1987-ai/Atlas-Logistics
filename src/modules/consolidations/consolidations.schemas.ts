@@ -3,12 +3,13 @@
  * @description Zod request schemas of the /api/consolidations routes: create,
  * patch (shared leg fields and status), list query and the registered master
  * document. Field rules match the file leg bodies (ids, 100-char texts,
- * 7-digit IMO).
+ * 7-digit IMO). Milestone bodies match the file milestone patch body.
  * @module @atlas/modules/consolidations/schemas
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 import { z } from "zod";
 import {
+  CONSOLIDATION_MILESTONE_CODES,
   CONSOLIDATION_STATUSES,
   CONSOLIDATION_TYPES,
   LEG_MODES,
@@ -132,3 +133,31 @@ export type JoinConsolidationBody = z.infer<typeof JoinConsolidationBodySchema>;
 export const MemberCandidatesQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
 });
+
+// ==== 5. MILESTONES ====
+
+/** Date fields of a consolidation milestone; null clears (actual needs a reason). */
+const milestoneDateFields = {
+  plannedAt: z.coerce.date().nullable().optional(),
+  actualAt: z.coerce.date().nullable().optional(),
+  correctionReason: z.string().max(500).optional(),
+};
+
+export const RecordConsolidationMilestoneBodySchema = z.object({
+  code: z.enum(CONSOLIDATION_MILESTONE_CODES),
+  occurrence: z.number().int().min(0).optional(),
+  ...milestoneDateFields,
+});
+export type RecordConsolidationMilestoneBody = z.infer<
+  typeof RecordConsolidationMilestoneBodySchema
+>;
+
+export const PatchConsolidationMilestoneBodySchema = z
+  .object(milestoneDateFields)
+  .refine(
+    (body) => body.plannedAt !== undefined || body.actualAt !== undefined,
+    { message: "plannedAt or actualAt is required" },
+  );
+export type PatchConsolidationMilestoneBody = z.infer<
+  typeof PatchConsolidationMilestoneBodySchema
+>;

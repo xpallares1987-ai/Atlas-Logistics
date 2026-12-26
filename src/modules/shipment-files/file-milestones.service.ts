@@ -221,6 +221,15 @@ export async function recomputeFileStatus(
 
 // ==== 4. MILESTONE WRITES ====
 
+/**
+ * Write options of `writeMilestone`. `trustRankOverride` is server-internal:
+ * a consolidation propagates the rank its own source earned (ADR 0092 D3).
+ * It is never part of `MilestoneSourceOptsSchema`, so no request can set it.
+ */
+export type WriteMilestoneOpts = MilestoneSourceOpts & {
+  trustRankOverride?: number;
+};
+
 function canEditRow(
   file: FileRow,
   segment: SegmentRow | undefined,
@@ -287,7 +296,7 @@ export async function writeMilestone(
   segment: SegmentRow | undefined,
   row: MilestoneRow,
   body: PatchMilestoneBody,
-  opts: MilestoneSourceOpts,
+  opts: WriteMilestoneOpts,
 ): Promise<MilestoneRow> {
   const canEdit = canEditRow(file, segment, row.ownerSide);
   if (body.plannedAt !== undefined && !canEdit) {
@@ -314,11 +323,13 @@ export async function writeMilestone(
   if (body.plannedAt !== undefined) updates.plannedAt = body.plannedAt;
 
   if (body.actualAt !== undefined) {
-    const incoming = trustRankFor({
-      source,
-      isCorrection: Boolean(reason),
-      isOwner: canEdit,
-    });
+    const incoming =
+      opts.trustRankOverride ??
+      trustRankFor({
+        source,
+        isCorrection: Boolean(reason),
+        isOwner: canEdit,
+      });
     const existing = row.actualAt ? row.sourceTrustRank : null;
     if (!canOverwriteActual(existing, incoming)) {
       throw new FileDomainError("LOWER_TRUST_SOURCE", 409);
@@ -422,7 +433,8 @@ export async function writeMilestone(
   return updated;
 }
 
-async function segmentOf(
+/** Loads a segment of the file, or undefined when the id is null or foreign. */
+export async function segmentOf(
   tx: DbTx,
   fileId: string,
   segmentId: string | null,
@@ -611,7 +623,7 @@ function isTransportSegmentCode(
  * with source SYSTEM, only when that segment actual is still empty. It never
  * overwrites a recorded actual, so later leg corrections leave it untouched.
  */
-async function rollUpLegActual(
+export async function rollUpLegActual(
   tx: DbTx,
   caller: FileCaller,
   file: FileRow,

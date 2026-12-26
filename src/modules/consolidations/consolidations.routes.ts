@@ -26,6 +26,10 @@ import {
   listMemberCandidates,
 } from "./consolidation-members.service.js";
 import {
+  patchConsolidationMilestone,
+  recordConsolidationMilestone,
+} from "./consolidation-milestones.service.js";
+import {
   patchMasterDocument,
   registerMasterDocument,
 } from "./consolidation-master-document.service.js";
@@ -36,7 +40,9 @@ import {
   MemberCandidatesQuerySchema,
   MasterDocumentBodySchema,
   PatchConsolidationBodySchema,
+  PatchConsolidationMilestoneBodySchema,
   PatchMasterDocumentBodySchema,
+  RecordConsolidationMilestoneBodySchema,
 } from "./consolidations.schemas.js";
 import {
   createConsolidation,
@@ -56,6 +62,10 @@ const DOC_PARAMS = buildParamsSchema({
 const MEMBER_PARAMS = buildParamsSchema({
   id: "Consolidation id.",
   memberId: "Consolidation member id.",
+});
+const MILESTONE_PARAMS = buildParamsSchema({
+  id: "Consolidation id.",
+  milestoneId: "Consolidation milestone id.",
 });
 
 // ==== 2. ROUTES ====
@@ -244,6 +254,61 @@ export const consolidationsRoutes: FastifyPluginAsync = async (fastify) => {
       };
       return respond(request, reply, 200, (caller) =>
         leaveConsolidation(caller, id, memberId),
+      );
+    },
+  );
+
+  fastify.post(
+    "/:id/milestones",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Record a shared-leg milestone and propagate it to members",
+        params: ID_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = parseOrReply(
+        RecordConsolidationMilestoneBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      return respond(request, reply, 201, (caller) =>
+        recordConsolidationMilestone(caller, id, body),
+      );
+    },
+  );
+
+  fastify.patch(
+    "/:id/milestones/:milestoneId",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Patch a shared-leg milestone and propagate it to members",
+        params: MILESTONE_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, milestoneId } = request.params as {
+        id: string;
+        milestoneId: string;
+      };
+      const body = parseOrReply(
+        PatchConsolidationMilestoneBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      return respond(request, reply, 200, (caller) =>
+        patchConsolidationMilestone(caller, id, milestoneId, body),
       );
     },
   );

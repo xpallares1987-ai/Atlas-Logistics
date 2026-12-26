@@ -54,6 +54,7 @@ import {
   loadWritableConsolidation,
   publishConsolidationEvent,
 } from "./consolidation-access.js";
+import { copyMilestonesToMemberLeg } from "./consolidation-milestones.service.js";
 import type { JoinConsolidationBody } from "./consolidations.schemas.js";
 import { sharedLegOf, type MemberView } from "./consolidations.service.js";
 
@@ -232,8 +233,8 @@ export async function joinConsolidation(
         joinedAt: new Date(),
       };
       await tx.insert(consolidationMembers).values(member);
-      // Consolidation milestones are copied onto the leg once Task 5 adds
-      // their write path (applyToMemberLeg); none can exist before it.
+      // The joining leg takes every milestone the consolidation recorded.
+      await copyMilestonesToMemberLeg(tx, caller, cons, member);
       await syncDerivedMode(tx, caller, file);
       await publishConsolidationEvent(
         tx,
