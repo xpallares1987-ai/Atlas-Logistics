@@ -150,6 +150,7 @@ describe("shipment file vocabulary tuples", () => {
       "PCS",
       "AEAT",
       "IMPORT",
+      "CONSOLIDATION",
     ]);
     expect([...FILE_LINK_ROLES]).toEqual([
       "PRIMARY_SHIPMENT",
