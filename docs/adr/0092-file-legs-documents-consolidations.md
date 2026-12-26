@@ -91,7 +91,7 @@ It differs from the spec and the plan in these points:
 | Add-leg permission                                      | The aggregate carries `editableLegSegments`                                     | The UI hides Add and Propose with the server's own rule                                                           |
 | Pickers                                                 | The leg drawer's pickers use `GET /api/addresses`                               | This endpoint is operator-only, so other callers see a `403` error inside the picker until a scoped lookup exists |
 | Milestone rows                                          | Extracted to `Panel/MilestoneRows.tsx`                                          | Shared by the segment table and the leg rows                                                                      |
-| `LEG_IN_USE_BY_DOCUMENT`, `LEG_LOCKED_BY_CONSOLIDATION` | Not yet raised                                                                  | They belong to deliveries 2 and 4                                                                                 |
+| `LEG_IN_USE_BY_DOCUMENT`, `LEG_LOCKED_BY_CONSOLIDATION` | Not raised in delivery 1                                                        | Raised since deliveries 2 and 4 (see §2.2 and §2.4)                                                               |
 
 ### 2.2 Delivery 2 as built
 
@@ -161,6 +161,40 @@ Decisions (D1–D8 of the delivery 3 plan):
 - An Atlas-issued MBL cannot be an eBL; EBL stays allowed only on an Atlas-issued HBL or a registered MBL (the latter records the fact only, with no ledger record).
 - Escrow still has no server-side step-up (pre-existing; out of scope).
 - The browser passkey prompt of surrender is not exercised end to end: the E2E runs with the policy off, and the step-up path is covered by route tests with a software P-256 credential.
+
+### 2.4 Delivery 4 as built
+
+Delivery 4 adds consolidations: a shared leg (one vessel, flight or truck run) that several files join with one of their own legs. The consolidation owns the shared fields, its master document and the shared-leg milestones; joining copies them onto the member leg and locks it.
+
+- **Tables** (migration `20261226005726_consolidations`): `consolidations` (`src/db/schema/consolidations.ts`), `consolidation_members` and `consolidation_milestones` (`src/db/schema/consolidation-members.ts`); `file_legs.consolidation_id` and `transport_documents.consolidation_id`. The SCM v1 table `consolidation_consolidations` is dropped without copying data.
+- **Code.** Pure rules in `src/scm/engines/consolidations.engine.ts` (type ↔ mode map, status transitions, compatibility). In `src/modules/consolidations/`: `consolidations.service.ts` (CRUD, status, shared leg), `consolidation-members.service.ts` (join, leave, candidates), `consolidation-milestones.service.ts` (record and propagate), `consolidation-master-document.service.ts`, `consolidation-read.service.ts` (Shipment 360 summary) and `consolidation-access.ts`. The central tenant guard knows the `consolidation` kind.
+- **API.** `/api/consolidations` (`GET` list with `type`, `status`, `q`; `POST`), `/:id` (`GET`, `PATCH` including status), `/:id/master-document` (`POST`, `PATCH /:docId`), `/:id/members` (`POST` join, `DELETE /:memberId` leave), `/:id/milestones` (`POST`, `PATCH /:milestoneId`; the answer lists the members that took the write and those skipped with a reason) and `/:id/member-candidates`. A file leg view gains `consolidation: { id, number, type } | null`; Shipment 360 gains a consolidation summary.
+- **Events.** `consolidation.created`, `consolidation.changed`, `consolidation.document_registered`, `consolidation.member_joined`, `consolidation.member_left` and `consolidation.milestone_recorded`.
+- **Shipment delete.** Deleting a shipment whose file is a member leaves an OPEN consolidation first; a member of a CLOSED or COMPLETED consolidation, or a file with issued documents, answers `409 FILE_HAS_ISSUED_DOCUMENTS` and deletes nothing.
+- **UI.** `/consolidations` (filters, list, create dialog) and `/consolidations/:id` (shared leg, master document, members, shared-leg milestones with skipped-file notes, status actions). On the file workspace, an editable leg offers "Add to consolidation", and a consolidated leg shows a badge linking to its consolidation, with read-only milestones. In en/es/de/fr.
+
+Decisions (D1–D10 of the delivery 4 plan):
+
+1. **D1 — Document owner.** `transport_documents.consolidation_id` (`ON DELETE CASCADE`). A document has exactly one owner, a file or a consolidation (`transport_documents_owner`), and a consolidation owns only MASTER or SUBMASTER documents (`transport_documents_consolidation_level`).
+2. **D2 — Number series.** The series type `CONSOLIDATION` numbers consolidations `CONS-<year>-…`. Creation peeks and takes the number inside its transaction, up to 3 attempts, then answers `409 DOCUMENT_NUMBER_CONFLICT`.
+3. **D3 — `CONSOLIDATION` milestone source.** Trust rank 50 as a fallback; propagated member rows copy the consolidation milestone's own rank. The rank override is internal to `writeMilestone` and never accepted from a request body.
+4. **D4 — Schema files** split so the new tables import without cycles.
+5. **D5 — Type ↔ mode in SQL.** `consolidations_type_mode` mirrors the engine: LCL console on SEA or BARGE, air console on AIR, road groupage on ROAD, buyer's consolidation on any mode.
+6. **D6 — Error codes.** `CONSOLIDATION_NOT_OPEN`, `CONSOLIDATION_READ_ONLY`, `CONSOLIDATION_HAS_MEMBERS`, `CONSOLIDATION_STATUS_INVALID`, `CONSOLIDATION_MODE_MISMATCH`, `CONSOLIDATION_PARENT_INVALID`, `CONSOLIDATION_TOO_LARGE` (413), `CONSOLIDATION_MASTER_EXISTS`, `FILE_ALREADY_IN_CONSOLIDATION`, `LEG_ALREADY_CONSOLIDATED`, `LEG_LOCKED_BY_CONSOLIDATION`, `FILE_HAS_ISSUED_DOCUMENTS` and `MEMBER_CARGO_REQUIRED`, part of `FILE_ERROR_CODES`.
+7. **D7 — Leg lock.** A consolidated leg refuses patch, delete and direct milestone edits with `409 LEG_LOCKED_BY_CONSOLIDATION`; it can still be reordered and referenced by house documents. Two concurrent joins of one leg give one member and one `409 LEG_ALREADY_CONSOLIDATED`. After leaving, the leg keeps its milestones (source CONSOLIDATION) and is editable again.
+8. **D8 — Retired SCM routes.** The 4 SCM v1 routes that used `consolidation_consolidations` (`GET`/`POST /api/scm/v1/consolidations`, `POST …/:id/members`, `POST …/:id/lock`) are removed; the 8 trade document and customs routes stay.
+9. **D9 — Size limit.** 200 members; the 201st join, or a propagation over a larger consolidation, answers `413 CONSOLIDATION_TOO_LARGE` before writing anything.
+10. **D10 — Cascade error over HTTP.** `DELETE /api/shipments/:id` maps a `FileDomainError` to its status and `{ error: code }` instead of 500.
+
+A milestone propagated to a cancelled member file is skipped with reason `FILE_CANCELLED`; clearing an actual date (`actualAt: null`) requires a `correctionReason` (422).
+
+#### Known gaps
+
+- Capacity and cost allocation across members is delivery 5.
+- Master documents of a consolidation are registered only; Atlas does not issue them.
+- The create dialog asks only type, mode, vehicle and reference; shared-leg places and carrier are set through `PATCH` until the workspace gains an editor.
+- The workspace does not offer reorder on a consolidated leg, although the API allows it.
+- The Playwright spec `tests/e2e/consolidations.spec.ts` runs in CI; it was not run against the local workstation backend.
 
 ## 3. Considered Options
 
