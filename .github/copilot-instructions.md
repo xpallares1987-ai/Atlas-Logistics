@@ -16,7 +16,7 @@ These instructions guide GitHub Copilot across the `Atlas-Logistics` monorepo (`
   - `@atlas/ui`: Shared React UI component library (`Modal/`, `Toast/`, `auth/`, `layout/`, `hooks/`, `utils/` with canonical `index.ts` barrels).
   - `@atlas/shared`: Shared domain types, Zod contracts, crypto, and offline sync utilities.
 - **Backend (`src/`)**: Fastify v5 (`src/server.ts`, `src/app.ts`), TypeScript strict mode (**0 explicit `any`** across non-test `src/**/*.ts`), Zod validation, **100% OpenAPI 3.x schema coverage** across all 90 `*.routes.ts` files (`src/routes/openapi.schemas.ts`), native `@prometheus-io/client` telemetry, BullMQ workers (`src/bpm/workers/`).
-- **Database & ORM (`src/db/`)**: SQLite in WAL mode (`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;`) via **Drizzle ORM `1.0.0-rc.5`** (`better-sqlite3` / `@libsql/client`). PostgreSQL, MongoDB, Grafana Cloud SaaS, Codecov, and Camunda 8 are strictly prohibited.
+- **Database & ORM (`src/db/`)**: SQLite in WAL mode (`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;`) via **Drizzle ORM `1.0.0-rc.6`** (`better-sqlite3` / `@libsql/client`). PostgreSQL, MongoDB, Grafana Cloud SaaS, Codecov, and Camunda 8 are strictly prohibited.
 - **Deployments**:
   - **GitHub Pages SPA**: Deployed via `.github/workflows/pages-deploy.yml` (`actions/deploy-pages@v4` with `VITE_BASE_PATH="/Atlas-Logistics/"`).
   - **Vite 8 (Rolldown) + Module Federation Safety**: `packages/frontend/vite.config.ts` MUST keep `federation-runtime`, `react-core` (`react` + `scheduler`), and `react-dom-core` isolated in `manualChunks` so `__federation_shared_*` chunks never statically import TLA vendor chunks (`recharts-vendor`, `lucide-icons`, etc.), preventing silent circular Top-Level `await` deadlocks in production builds.
@@ -52,7 +52,7 @@ pnpm run test:backup-restore     # SQLite VACUUM INTO backup & disaster recovery
 
 ## 3. Core Guardrails & Development Principles
 
-### 3.1 Database Integrity & Seeders (SQLite WAL + Drizzle `1.0.0-rc.5`)
+### 3.1 Database Integrity & Seeders (SQLite WAL + Drizzle `1.0.0-rc.6`)
 - Always import foreign-key target tables from their canonical `src/db/schema/` submodule (e.g., `documents` lives in `./support.js`, not `./core.js`).
 - Migrations under `drizzle/` must be folder-based (`drizzle/<timestamp>_<tag>/migration.sql` + `drizzle/meta/_journal.json`).
 - Seeders in `src/db/seeds/` must be idempotent using `.onConflictDoUpdate()`. Canonical demo shipment: `sh_demo_01` (`BK-2026-67116`, company `c-1`, container `MSKU9284712`).
