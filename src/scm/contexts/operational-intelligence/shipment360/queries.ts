@@ -32,6 +32,7 @@ import {
   getCustomsCasesForShipment,
 } from "../../trade-consolidation/trade-consolidation.context.js";
 import { getShipmentFinanceReadModel } from "../../finance-billing/finance-billing.context.js";
+import { listConsolidationsForShipment } from "../../../../modules/consolidations/consolidation-read.service.js";
 import { Shipment360ReadModel } from "./types.js";
 import { registerShipment360Projectors } from "./projectors.js";
 
@@ -86,8 +87,7 @@ export async function enrichShipment360Model(
     db.select().from(scmOperationalIncidents),
     getWorkflowStateForShipment(shipmentId),
     getDecisionEvaluationsForShipment(shipmentId),
-    // TODO(delivery-4 task 7): read the shipment's file consolidations.
-    Promise.resolve([] as unknown[]),
+    listConsolidationsForShipment(shipmentId),
     getDocumentsForShipment(shipmentId),
     getCustomsCasesForShipment(shipmentId),
     getShipmentFinanceReadModel(shipmentId),
