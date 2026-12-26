@@ -30,6 +30,23 @@ import {
 
 // ==== 1. ERRORS ====
 
+/** Consolidation error codes (ADR 0092, delivery 4, D6). */
+export const CONSOLIDATION_ERROR_CODES = [
+  "CONSOLIDATION_NOT_OPEN",
+  "CONSOLIDATION_READ_ONLY",
+  "CONSOLIDATION_HAS_MEMBERS",
+  "CONSOLIDATION_STATUS_INVALID",
+  "CONSOLIDATION_MODE_MISMATCH",
+  "CONSOLIDATION_PARENT_INVALID",
+  "CONSOLIDATION_TOO_LARGE",
+  "CONSOLIDATION_MASTER_EXISTS",
+  "FILE_ALREADY_IN_CONSOLIDATION",
+  "LEG_ALREADY_CONSOLIDATED",
+  "LEG_LOCKED_BY_CONSOLIDATION",
+  "FILE_HAS_ISSUED_DOCUMENTS",
+  "MEMBER_CARGO_REQUIRED",
+] as const;
+
 /**
  * Error codes of spec 6.7, plus NOT_FOUND (also cross-tenant),
  * MILESTONE_ALREADY_EXISTS (duplicate add), the manual-add validation codes,
@@ -87,6 +104,7 @@ export const FILE_ERROR_CODES = [
   "EBL_STEP_UP_REQUIRED",
   "EBL_STEP_UP_FAILED",
   "EBL_PASSKEY_NOT_REGISTERED",
+  ...CONSOLIDATION_ERROR_CODES,
 ] as const;
 export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 
@@ -94,7 +112,7 @@ export type FileErrorCode = (typeof FILE_ERROR_CODES)[number];
 export class FileDomainError extends Error {
   constructor(
     public code: FileErrorCode,
-    public status: 403 | 404 | 409 | 422 | 500,
+    public status: 403 | 404 | 409 | 413 | 422 | 500,
     /** Why the domain refused, when the code alone does not say it. */
     public details?: string,
   ) {

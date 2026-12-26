@@ -18,6 +18,7 @@ import { invoices } from "../../db/schema/finance.js";
 import { documents } from "../../db/schema/support.js";
 import { cargoClaims } from "../../db/schema/claims.js";
 import { shipmentFiles } from "../../db/schema/shipment-files.js";
+import { consolidations } from "../../db/schema/consolidations.js";
 import { scmLogicalShipments } from "../../db/schema/scm_entities_sqlite.js";
 import {
   getCurrentTenant,
@@ -32,7 +33,14 @@ import {
 
 /** Tenant-owned resource kinds the guard knows how to resolve. */
 export type TenantResourceKind =
-  "shipment" | "booking" | "quote" | "invoice" | "document" | "claim" | "file";
+  | "shipment"
+  | "booking"
+  | "quote"
+  | "invoice"
+  | "document"
+  | "claim"
+  | "file"
+  | "consolidation";
 
 /**
  * Owner lookup result: `undefined` when the record does not exist (the route
@@ -128,6 +136,14 @@ export const TENANT_RESOURCE_OWNERS: Record<TenantResourceKind, OwnerLookup> = {
       .limit(1);
     return rows[0] ? rows[0].owner : undefined;
   },
+  consolidation: async (id) => {
+    const rows = await db
+      .select({ owner: consolidations.companyId })
+      .from(consolidations)
+      .where(eq(consolidations.id, id))
+      .limit(1);
+    return rows[0] ? rows[0].owner : undefined;
+  },
 };
 
 /**
@@ -151,6 +167,8 @@ export const TENANT_REFERENCE_FIELDS: Readonly<
   claim_id: "claim",
   fileId: "file",
   file_id: "file",
+  consolidationId: "consolidation",
+  consolidation_id: "consolidation",
 };
 
 /**
@@ -171,6 +189,7 @@ export const TENANT_ID_ROUTE_PREFIXES: ReadonlyArray<
   ["/api/documents/:id", "document"],
   ["/api/claims/:id", "claim"],
   ["/api/files/:id", "file"],
+  ["/api/consolidations/:id", "consolidation"],
 ];
 
 // ============================================================================

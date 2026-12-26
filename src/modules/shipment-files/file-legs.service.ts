@@ -256,7 +256,10 @@ function resolveValues(
  * LEG_CARRIER_TYPE_MISMATCH, ruling 5). Existence only: `addresses` is the
  * shared partner registry, so it is not tenant-filtered.
  */
-async function assertLegAddresses(tx: DbTx, v: LegValues): Promise<void> {
+export async function assertLegAddresses(
+  tx: DbTx,
+  v: Omit<LegValues, "loadType">,
+): Promise<void> {
   const ids = [
     ...new Set(
       [

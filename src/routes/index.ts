@@ -110,6 +110,7 @@ import { shipmentFilesRoutes } from "../modules/shipment-files/shipment-files.ro
 import { fileLegsRoutes } from "../modules/shipment-files/file-legs.routes.js";
 import { transportDocumentsRoutes } from "../modules/shipment-files/transport-documents.routes.js";
 import { documentNumberSeriesRoutes } from "../modules/shipment-files/document-number-series.routes.js";
+import { consolidationsRoutes } from "../modules/consolidations/consolidations.routes.js";
 import { epodClosureRoutes } from "../modules/road-freight/epod-closure.routes.js";
 import { bondedReleaseRoutes } from "../modules/warehouse/bonded-release.routes.js";
 import { customerDossierRoutes } from "../modules/portal/customer-dossier.routes.js";
@@ -453,6 +454,10 @@ export const registerAllRoutes: FastifyPluginAsync = async (fastify) => {
   // Number series of the documents Atlas issues (ADR 0092).
   await fastify.register(documentNumberSeriesRoutes, {
     prefix: "/api/document-number-series",
+  });
+  // Consolidations of file legs (ADR 0092, delivery 4).
+  await fastify.register(consolidationsRoutes, {
+    prefix: "/api/consolidations",
   });
 };
 
