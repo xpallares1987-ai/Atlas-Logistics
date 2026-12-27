@@ -1,7 +1,7 @@
 /**
- * @file EinvoicingNotice.tsx
+ * @file Notice.tsx
  * @description Dashboard notice that tells the company when mandatory B2B e-invoicing applies to it, or asks for the inputs when they are missing. Reads GET /api/einvoicing/profile; renders nothing while loading or on error.
- * @module @atlas/frontend/components/Einvoicing/EinvoicingNotice
+ * @module @atlas/frontend/components/Einvoicing/Notice
  * @see docs/superpowers/specs/2026-12-26-b2b-einvoicing-phase-1-scope-design.md
  */
 import { useTranslation } from "react-i18next";
@@ -18,7 +18,7 @@ function formatDate(iso: string, locale: string): string {
   });
 }
 
-export function EinvoicingNotice() {
+export function Notice() {
   const { t, i18n } = useTranslation();
   const query = useApiQuery<EinvoicingProfileView>(
     ["einvoicing", "profile"],
@@ -71,4 +71,4 @@ export function EinvoicingNotice() {
   );
 }
 
-export default EinvoicingNotice;
+export default Notice;

@@ -24,7 +24,8 @@ export {
   type RecordPodResponse,
   type PodBlockerItem,
 } from "./Modal/RecordPod";
-export { QuotesHandoffPanel } from "./QuotesHandoffPanel";
+export { QuotesHandoff } from "./Panel/QuotesHandoff";
+export { QuotesHandoff as QuotesHandoffPanel } from "./Panel/QuotesHandoff";
 export {
   JobPnlClosurePanel,
   type JobPnlClosurePanelProps,

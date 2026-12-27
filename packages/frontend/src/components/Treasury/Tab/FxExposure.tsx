@@ -1,7 +1,7 @@
 /**
- * @file FxTreasury.tsx
+ * @file FxExposure.tsx
  * @description FX risk & treasury monitor tab: spot/forward rate matrix, 30/60/90-day cash-flow forecast and per-currency net exposure.
- * @module @atlas/frontend/components/Treasury/Tab
+ * @module @atlas/frontend/components/Treasury/Tab/FxExposure
  * @see {@link docs/adr/0020-frontend-modular-decomposition.md}
  */
 
@@ -13,11 +13,11 @@ import type {
   CashFlowForecastRecord,
 } from "../types";
 
-interface FxTreasuryProps {
+interface FxExposureProps {
   treasury: TreasurySettlementsState;
 }
 
-export function FxTreasury({ treasury }: FxTreasuryProps) {
+export function FxExposure({ treasury }: FxExposureProps) {
   const { fxData, cashFlowData } = treasury;
 
   return (
