@@ -14,7 +14,7 @@ import {
 import {
   CarbonPdfService,
   CarbonCertificatePdfData,
-} from "../../../services/carbon/carbon-pdf.service.js";
+} from "../../../services/carbon/pdf.service.js";
 import { CbamCalculatorService } from "../../../modules/cbam/calculator.service.js";
 import { CbamFinancialService } from "../../../modules/cbam/financial.service.js";
 import { CbamXmlService } from "../../../modules/cbam/xml.service.js";

@@ -1,8 +1,8 @@
 /**
- * @file customs-cbam-release.service.ts
+ * @file cbam-release.service.ts
  * @description ADR 0086 Customs & EU CBAM Automated Duty Accrual, Annex I CN
  * Verification, Zero-Markup Disbursement Audit, and Cargo Release Orchestrator.
- * @module @atlas/services/customs/customs-cbam-release
+ * @module @atlas/services/customs/cbam-release
  * @see {@link docs/adr/0086-customs-cbam-duty-accrual-and-cargo-release-cohesion.md}
  */
 

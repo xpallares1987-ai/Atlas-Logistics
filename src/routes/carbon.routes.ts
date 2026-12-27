@@ -20,8 +20,8 @@ import {
   GlecCalculatorService,
   LegCalculationInput,
 } from "../services/carbon/glec-calculator.service.js";
-import { CarbonOffsetService } from "../services/carbon/carbon-offset.service.js";
-import { CarbonPdfService } from "../services/carbon/carbon-pdf.service.js";
+import { CarbonOffsetService } from "../services/carbon/offset.service.js";
+import { CarbonPdfService } from "../services/carbon/pdf.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,

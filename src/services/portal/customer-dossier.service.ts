@@ -1,9 +1,9 @@
 /**
- * @file portal-customer-dossier.service.ts
+ * @file customer-dossier.service.ts
  * @description ADR 0089 Zero-Trust Customer Portal Shipment Dossier Service.
  * Aggregates e-POD delivery proof, Customs/CBAM clearance badges, and
  * non-DRAFT AR invoices without querying internal costs, AP invoices, or margins.
- * @module @atlas/services/portal/portal-customer-dossier
+ * @module @atlas/services/portal/customer-dossier
  * @see {@link docs/adr/0089-zero-trust-customer-portal-delivery-proof-and-ar-visibility.md}
  */
 

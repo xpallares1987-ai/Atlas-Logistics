@@ -10,7 +10,7 @@ import { generateKeyPairSync, createSign, createHash } from "node:crypto";
 import {
   CustomsKeystoreService,
   customsKeystoreService,
-} from "../../src/services/customs/customs-keystore.service.js";
+} from "../../src/services/customs/keystore.service.js";
 
 describe("CustomsKeystoreService (Cryptographic Vault)", () => {
   const samplePkcs12Buffer = Buffer.from(

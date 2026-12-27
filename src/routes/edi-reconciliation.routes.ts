@@ -13,7 +13,7 @@ import {
   ediReconciliationService,
   type IngestMilestoneInput,
   type ProcessInvoice310Input,
-} from "../services/edi/edi-reconciliation.service.js";
+} from "../services/edi/reconciliation.service.js";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,

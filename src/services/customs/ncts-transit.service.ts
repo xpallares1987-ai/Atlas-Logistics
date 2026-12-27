@@ -19,7 +19,7 @@ import {
   parseNctsResponseXml,
   NctsDeclarationType,
 } from "../../scm/engines/ncts-p5.engine.js";
-import { customsSimulatorService } from "./customs-simulator.service.js";
+import { customsSimulatorService } from "./simulator.service.js";
 import { assertSandboxIntegrationEnabled } from "../../lib/demo-data.js";
 
 export interface CreateTransitOperationDto {

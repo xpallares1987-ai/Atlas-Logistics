@@ -1,7 +1,7 @@
 /**
- * @file customs-clearance.service.ts
+ * @file clearance.service.ts
  * @description Application service for Customs Brokerage (DUA/MRN), 1:N shipment grouping, zero-markup disbursements (suplidos), and T1 transit guarantees.
- * @module @atlas/services/customs/customs-clearance
+ * @module @atlas/services/customs/clearance
  * @see {@link docs/adr/0028-customs-brokerage-dua-mrn-disbursements-and-cbam-compliance.md}
  */
 

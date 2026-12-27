@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect } from "vitest";
-import { customsSimulatorService } from "../../src/services/customs/customs-simulator.service.js";
+import { customsSimulatorService } from "../../src/services/customs/simulator.service.js";
 import {
   synthesizeCustomsDeclaration,
   parseCusresResponse,

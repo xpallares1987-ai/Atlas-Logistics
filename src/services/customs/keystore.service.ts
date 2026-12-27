@@ -1,5 +1,5 @@
 /**
- * @file customs-keystore.service.ts
+ * @file keystore.service.ts
  * @description Tenant-scoped encrypted cryptographic keystore service for Sovereign Customs Gateways.
  * Encrypts and decrypts PKCS#12 bundles using AES-256-GCM with PBKDF2/scrypt key derivation,
  * extracts X.509 certificate metadata, and computes canonical SHA-256 thumbprints.

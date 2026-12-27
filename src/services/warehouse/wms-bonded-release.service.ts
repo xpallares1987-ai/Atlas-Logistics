@@ -32,7 +32,7 @@ import {
 import {
   CustomsReleaseError,
   evaluateShipmentReleaseReadiness,
-} from "../customs/customs-cbam-release.service.js";
+} from "../customs/cbam-release.service.js";
 
 // ==== 1. ERRORS & CONTRACTS ====
 

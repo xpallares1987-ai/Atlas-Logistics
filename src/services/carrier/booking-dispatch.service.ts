@@ -1,7 +1,7 @@
 /**
- * @file carrier-booking-dispatch.service.ts
+ * @file booking-dispatch.service.ts
  * @description Outbox-driven electronic booking dispatch (DCSA JSON / EDI 301), confirmation handling, and Dead-Letter Queue alerting.
- * @module @atlas/services/carrier/carrier-booking-dispatch
+ * @module @atlas/services/carrier/booking-dispatch
  * @see {@link docs/adr/0027-carrier-integrations-ocean-schedules-ebl-lifecycle.md}
  */
 

@@ -1,5 +1,5 @@
 /**
- * @file customs-simulator.service.ts
+ * @file simulator.service.ts
  * @description Sovereign In-App Customs Authority Gateway Simulator for Atlas-Logistics.
  * Emulates AEAT SOAP, NCTS Phase 5 REST, and ATLAS Zoll gateways with 100% offline-first
  * deterministic CUSRES responses (GREEN, ORANGE, RED, ERROR) to satisfy the $0.00 zero-cost CI invariant.

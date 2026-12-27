@@ -20,7 +20,7 @@ import {
 import {
   getCustomerShipmentDossier,
   PortalDossierError,
-} from "../../services/portal/portal-customer-dossier.service.js";
+} from "../../services/portal/customer-dossier.service.js";
 
 // ==== 1. REQUEST VALIDATION ====
 

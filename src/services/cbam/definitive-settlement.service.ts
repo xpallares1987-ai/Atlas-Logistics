@@ -1,9 +1,9 @@
 /**
- * @file cbam-definitive-settlement.service.ts
+ * @file definitive-settlement.service.ts
  * @description ADR 0090 EU CBAM Definitive Quarterly Reconciliation, 50 t De
  * Minimis Guard, Atomic FIFO Certificate Surrender, and Art. 8 Verifier
  * SHA-256 Seal Orchestrator.
- * @module @atlas/services/cbam/cbam-definitive-settlement
+ * @module @atlas/services/cbam/definitive-settlement
  * @see {@link docs/adr/0090-cbam-definitive-quarterly-reconciliation-fifo-surrender.md}
  */
 

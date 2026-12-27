@@ -4,7 +4,7 @@
  */
 
 import { EdifactIftstaEvent, EdifactService } from "./edifact.service.js";
-import { EdiTokenizer } from "./edi-tokenizer.js";
+import { EdiTokenizer } from "./tokenizer.js";
 
 export class EdifactIftstaService {
   /**

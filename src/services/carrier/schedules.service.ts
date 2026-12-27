@@ -1,7 +1,7 @@
 /**
- * @file carrier-schedules.service.ts
+ * @file schedules.service.ts
  * @description Master domain service for carrier vessel schedules, voyage port rotations, cut-offs, and corridor transit calculation.
- * @module @atlas/services/carrier/carrier-schedules
+ * @module @atlas/services/carrier/schedules
  * @see {@link docs/adr/0027-carrier-integrations-ocean-schedules-ebl-lifecycle.md}
  */
 

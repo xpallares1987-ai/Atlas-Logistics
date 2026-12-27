@@ -28,7 +28,7 @@ import {
   type PurchaseInvoiceReadModel,
   type SalesInvoiceReadModel,
 } from "./types-and-metrics.js";
-import { getShipmentFinanceReadModel } from "./shipment-finance.js";
+import { getShipmentFinanceReadModel } from "./shipment.js";
 
 export async function issueSalesInvoice(
   input: {

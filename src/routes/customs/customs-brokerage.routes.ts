@@ -15,8 +15,8 @@ import {
   customsClearanceShipments,
 } from "../../db/schema/customs_brokerage.js";
 import { shipments } from "../../db/schema/operations.js";
-import { CustomsClearanceService } from "../../services/customs/customs-clearance.service.js";
-import { CbamComplianceService } from "../../services/cbam/cbam-compliance.service.js";
+import { CustomsClearanceService } from "../../services/customs/clearance.service.js";
+import { CbamComplianceService } from "../../services/cbam/compliance.service.js";
 import { authMiddleware, requireRole } from "../../middleware/auth.js";
 import {
   assertTenantAccess,

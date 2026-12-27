@@ -21,7 +21,7 @@ import {
   authorizeShipmentCargoRelease,
   CustomsReleaseError,
   evaluateShipmentReleaseReadiness,
-} from "../../services/customs/customs-cbam-release.service.js";
+} from "../../services/customs/cbam-release.service.js";
 
 // ==== 1. REQUEST VALIDATION SCHEMAS ====
 

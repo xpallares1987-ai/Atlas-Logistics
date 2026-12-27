@@ -31,7 +31,7 @@ import {
   calculateAgentProfitShare,
   calculateAgentPeriodNetting,
 } from "@atlas/shared";
-import { AirCargoMessagingService } from "../src/services/air-cargo/air-cargo-messaging.service.js";
+import { AirCargoMessagingService } from "../src/services/air-cargo/messaging.service.js";
 import { AgentNetworkClearingService } from "../src/services/clearing/agent-network-clearing.service.js";
 import airCargoClearingRoutes from "../src/routes/air-cargo/air-cargo-clearing.routes.js";
 import { eq } from "drizzle-orm";

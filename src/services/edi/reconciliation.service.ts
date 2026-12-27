@@ -1,8 +1,8 @@
 /**
- * @file edi-reconciliation.service.ts
+ * @file reconciliation.service.ts
  * @description Fastify service for managing B2B EDI 310/315/214 carrier events,
  * milestone telemetry ingestion, automated invoice reconciliation, and dispute resolution.
- * @module @atlas/services/edi/edi-reconciliation
+ * @module @atlas/services/edi/reconciliation
  * @see {@link docs/adr/0058-b2b-edi-310-315-214-gateway-and-discrepancy-reconciliation.md}
  */
 

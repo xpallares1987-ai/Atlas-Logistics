@@ -4,14 +4,14 @@ import crypto from "crypto";
 import dcsaRoutes from "../src/routes/dcsa.routes.js";
 import ediRoutes from "../src/routes/edi.routes.js";
 import scmV1Routes from "../src/routes/scm-v1.routes.js";
-import { DcsaHubService } from "../src/services/dcsa/dcsa-hub.service.js";
-import { EdiDispatcherService } from "../src/services/edi/edi-dispatcher.service.js";
+import { DcsaHubService } from "../src/services/dcsa/hub.service.js";
+import { EdiDispatcherService } from "../src/services/edi/dispatcher.service.js";
 import {
   X12Service,
   X12OceanShippingInstruction,
   X12OceanInvoice,
 } from "../src/services/edi/x12.service.js";
-import { EdiTokenizer } from "../src/services/edi/edi-tokenizer.js";
+import { EdiTokenizer } from "../src/services/edi/tokenizer.js";
 import { createOperationalShipment } from "../src/scm/contexts/operational-core/operational-core.context.js";
 import { listOperationalExceptionsForShipment } from "../src/scm/contexts/operational-intelligence/operational-exceptions.context.js";
 
