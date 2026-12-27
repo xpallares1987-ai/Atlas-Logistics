@@ -12,6 +12,8 @@ export interface WorktreeFacts {
   isClean: boolean;
   hasUntracked: boolean;
   hasUnpushedCommits: boolean;
+  /** Optional; defaults to false. */
+  hasIgnoredUserFiles?: boolean;
 }
 
 export function decideRemoval(facts: WorktreeFacts): { remove: boolean; reason: string };

@@ -5,8 +5,13 @@
  * @description Removes local worktrees whose pull request is merged and that carry no work
  * that exists nowhere else. Dry-run by default; pass --apply to delete. Decisions come from
  * the pure decideRemoval() in decide.mjs. Long Windows paths are removed with pwsh
- * Remove-Item when git refuses ("Filename too long").
- * Usage: node scripts/worktree/prune.mjs [--apply]
+ * Remove-Item only when git reports a path-length or read-only error.
+ *
+ * Exit codes: 0 ok (keeps by policy included); 1 fatal (uncaught, e.g. git unavailable);
+ * 2 partial (a removal failed, or a managed worktree's state could not be determined);
+ * 3 another --apply run holds the lock (nothing deleted).
+ *
+ * Usage: node scripts/worktree/prune.mjs [--apply] [--whatif] [--dry-run]
  * @module scripts/worktree/prune
  * @see scripts/worktree/decide.mjs
  */
@@ -17,6 +22,11 @@ import { fileURLToPath } from "node:url";
 
 import { decideRemoval } from "./decide.mjs";
 import { parseWorktreeList, run } from "./git.mjs";
+import { LOCK_NAME, acquireLock, releaseLock } from "./lock.mjs";
+
+export const EXIT_OK = 0;
+export const EXIT_PARTIAL = 2;
+export const EXIT_LOCKED = 3;
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const WT_ROOT = process.env.ATLAS_WT_ROOT ?? "C:/Users/xpall/Source/Atlas-Logistics-wt";
@@ -33,95 +43,174 @@ export function normalizePath(p) {
 }
 
 /**
- * Gathers the facts decideRemoval() needs for one worktree.
+ * @param {string} p Any path.
+ * @returns {boolean} True when the path lies under a managed worktree root.
+ */
+function isManagedPath(p) {
+  const norm = normalizePath(p);
+  return MANAGED_ROOTS.some((root) => norm.startsWith(`${normalizePath(root)}/`));
+}
+
+/**
+ * @param {unknown} error Any thrown value.
+ * @returns {string} First line of its message, so a reason always fits on one output line.
+ */
+function firstLine(error) {
+  return String(error?.message ?? error).split(/\r?\n/)[0];
+}
+
+/**
+ * Gathers the facts decideRemoval() needs for one worktree. Any state git cannot report
+ * throws, so the caller keeps the worktree (unknown state is unsafe).
  *
  * @param {{ path: string, branch: string | null }} record Parsed worktree record.
  * @returns {import("./decide.mjs").WorktreeFacts} Facts for the decision.
  */
 export function gatherFacts(record) {
   const norm = normalizePath(record.path);
+  const isMainWorktree = norm === normalizePath(REPO_ROOT);
+  const isManagedRoot = isManagedPath(record.path);
   // A stray folder makes `git -C` climb to the main checkout; only trust a path that is its own toplevel.
   const toplevel = fs.existsSync(record.path)
     ? run("git", ["-C", record.path, "rev-parse", "--show-toplevel"], { allowFailure: true })
     : "";
   const isValidWorktree = toplevel !== "" && normalizePath(toplevel) === norm;
-  // No allowFailure here: an unreadable status must abort the decision, never read as "clean".
-  const status = (isValidWorktree ? run("git", ["-C", record.path, "status", "--porcelain", "-uall"]) : "")
+
+  const facts = {
+    isMainWorktree,
+    isManagedRoot,
+    isValidWorktree,
+    prState: "NONE",
+    isClean: true,
+    hasUntracked: false,
+    hasIgnoredUserFiles: false,
+    hasUnpushedCommits: false,
+  };
+  if (!isValidWorktree || !isManagedRoot || isMainWorktree) return facts;
+
+  // No allowFailure: an unreadable status must abort the decision, never read as "clean".
+  const status = run("git", ["-C", record.path, "status", "--porcelain", "--ignored", "-uall"])
     .split(/\r?\n/)
     .filter(Boolean);
-  const untracked = status.filter((line) => line.startsWith("??"));
-  const modified = status.filter((line) => !line.startsWith("??"));
+  const untracked = status.filter((line) => line.startsWith("?? "));
+  const ignored = status.filter((line) => line.startsWith("!! "));
+  const modified = status.filter((line) => !line.startsWith("?? ") && !line.startsWith("!! "));
+  facts.isClean = modified.length === 0;
+  facts.hasUntracked = untracked.length > 0;
+  // Ignored files block removal, except node_modules/ which is rebuildable.
+  facts.hasIgnoredUserFiles = ignored.some((line) => !/^"?node_modules\//.test(line.slice(3)));
 
-  // No upstream means the branch was deleted or never pushed; a merged PR is the evidence then.
-  const ahead = isValidWorktree
-    ? run("git", ["-C", record.path, "rev-list", "--count", "@{u}..HEAD"], { allowFailure: true })
-    : "";
-  const hasUnpushedCommits = ahead !== "" && Number(ahead) > 0;
+  // Remote state must be known: without origin, nothing can be verified as pushed.
+  const origin = run("git", ["-C", record.path, "remote", "get-url", "origin"], { allowFailure: true });
+  if (origin === "") throw new Error("remote state unknown: no origin remote");
 
-  let prState = "NONE";
+  // With an upstream, unpushed = commits ahead of it. Without one (never pushed), unpushed =
+  // commits reachable from HEAD but from no remote-tracking ref. Any failure throws (unknown).
+  const hasUpstream = run("git", ["-C", record.path, "rev-parse", "--verify", "--quiet", "@{u}"], { allowFailure: true }) !== "";
+  const count = hasUpstream
+    ? run("git", ["-C", record.path, "rev-list", "--count", "@{u}..HEAD"])
+    : run("git", ["-C", record.path, "rev-list", "--count", "HEAD", "--not", "--remotes"]);
+  if (!/^\d+$/.test(count)) throw new Error(`unpushed state unknown (got "${count}")`);
+  facts.hasUnpushedCommits = Number(count) > 0;
+
   if (record.branch) {
+    // No allowFailure: a gh failure must not read as "no PR".
     const prs = JSON.parse(
       run("gh", ["pr", "list", "--head", record.branch, "--state", "all", "--json", "state", "--limit", "1"], {
         cwd: REPO_ROOT,
-        allowFailure: true,
       }) || "[]",
     );
-    if (prs.length > 0) prState = prs[0].state;
+    if (prs.length > 0) facts.prState = prs[0].state;
   }
-
-  return {
-    isMainWorktree: norm === normalizePath(REPO_ROOT),
-    isManagedRoot: MANAGED_ROOTS.some((root) => norm.startsWith(`${normalizePath(root)}/`)),
-    isValidWorktree,
-    prState,
-    isClean: modified.length === 0,
-    hasUntracked: untracked.length > 0,
-    hasUnpushedCommits,
-  };
+  return facts;
 }
 
 /**
- * Deletes a worktree directory. Falls back to pwsh Remove-Item when git hits MAX_PATH.
+ * Drops the administrative entry under <git-common-dir>/worktrees/ whose gitdir points at dir.
+ * Only that entry is touched: other stale entries (e.g. an interrupted worktree) stay visible.
+ * Best effort: a leftover entry is harmless, so failures here are ignored.
+ *
+ * @param {string} dir Worktree directory that no longer exists.
+ * @returns {void}
+ */
+function forgetWorktreeMetadata(dir) {
+  try {
+    const common = path.resolve(REPO_ROOT, run("git", ["rev-parse", "--git-common-dir"], { cwd: REPO_ROOT }));
+    const entries = path.join(common, "worktrees");
+    if (!fs.existsSync(entries)) return;
+    for (const name of fs.readdirSync(entries)) {
+      const gitdirFile = path.join(entries, name, "gitdir");
+      if (!fs.existsSync(gitdirFile)) continue;
+      const target = fs.readFileSync(gitdirFile, "utf8").trim();
+      if (normalizePath(path.dirname(target)) === normalizePath(dir)) {
+        fs.rmSync(path.join(entries, name), { recursive: true, force: true });
+      }
+    }
+  } catch {
+    // Best effort, see above.
+  }
+}
+
+/**
+ * Deletes a worktree directory, then verifies the directory is gone. Falls back to pwsh
+ * Remove-Item only for path-length or read-only failures reported by git.
  *
  * @param {string} dir Worktree directory.
  * @returns {void}
+ * @throws {Error} When the directory still exists afterwards.
  */
 export function removeDirectory(dir) {
   try {
     run("git", ["worktree", "remove", dir]);
-  } catch {
+  } catch (error) {
     if (fs.existsSync(dir)) {
+      const detail = `${error.stderr ?? ""} ${error.message}`;
+      // Only MAX_PATH failures use the fallback. "Permission denied" usually means the folder is
+      // in use; deleting its contents then would be partial and destructive.
+      if (!/Filename too long/i.test(detail)) throw error;
       run("pwsh", ["-NoProfile", "-Command", `Remove-Item -LiteralPath '${dir.replace(/'/g, "''")}' -Recurse -Force`]);
     }
   }
-  run("git", ["worktree", "prune"], { cwd: REPO_ROOT });
+  if (fs.existsSync(dir)) throw new Error("removal failed: directory still exists");
+  forgetWorktreeMetadata(dir);
 }
 
 /**
- * Lists worktrees, decides each one, and (with apply) removes the approved ones.
+ * Lists worktrees, decides each one, and (with apply) removes the approved ones. One folder's
+ * failure never stops the rest.
  *
  * @param {{ apply: boolean }} options Dry-run unless apply is true.
- * @returns {{ path: string, remove: boolean, reason: string, done: boolean }[]} One row per worktree.
+ * @returns {{ path: string, remove: boolean, reason: string, done: boolean, failed: boolean, unknown: boolean }[]}
+ *   One row per worktree. failed: removal was attempted and did not succeed. unknown: a managed
+ *   worktree whose state could not be determined.
  */
 export function pruneWorktrees(options) {
   const records = parseWorktreeList(run("git", ["worktree", "list", "--porcelain"], { cwd: REPO_ROOT }));
   return records.map((record) => {
+    const managed = isManagedPath(record.path);
+    let unknown = false;
+    let facts = null;
     let decision;
     try {
-      decision = decideRemoval(gatherFacts(record));
+      facts = gatherFacts(record);
+      decision = decideRemoval(facts);
     } catch (error) {
       // Could not inspect: keep it. Deleting on an unknown state is the failure this guards against.
-      decision = { remove: false, reason: `could not inspect (${error.message})` };
+      decision = { remove: false, reason: `could not inspect (${firstLine(error)})` };
+      unknown = managed;
     }
+    if (facts && managed && !facts.isValidWorktree) unknown = true;
+
     let done = false;
+    let failed = false;
     let reason = decision.reason;
     if (decision.remove && options.apply) {
-      // A locked or unremovable folder must not abort the whole run: keep it and report.
       try {
         removeDirectory(record.path);
         done = true;
       } catch (error) {
-        reason = `removal failed, kept (${error.message.split(/\r?\n/)[0]})`;
+        failed = true;
+        reason = `removal failed, kept (${firstLine(error)})`;
       }
       if (done && record.branch) {
         run("git", ["branch", "-D", record.branch], { cwd: REPO_ROOT, allowFailure: true });
@@ -129,15 +218,41 @@ export function pruneWorktrees(options) {
         if (remote !== "") run("git", ["push", "origin", "--delete", record.branch], { cwd: REPO_ROOT, allowFailure: true });
       }
     }
-    return { path: record.path, remove: decision.remove, reason, done };
+    return { path: record.path, remove: decision.remove, reason, done, failed, unknown };
   });
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const apply = process.argv.includes("--apply");
-  for (const row of pruneWorktrees({ apply })) {
-    const verdict = row.done ? "REMOVED" : row.remove ? "would remove" : "keep";
+/**
+ * CLI body. Apply mode holds the exclusive lock for the whole run.
+ *
+ * @param {string[]} argv Command-line arguments after the script name.
+ * @returns {number} Process exit code.
+ */
+export function main(argv) {
+  const apply = argv.includes("--apply") && !argv.includes("--whatif") && !argv.includes("--dry-run");
+  let lock = null;
+  if (apply) {
+    const gitCommonDir = run("git", ["rev-parse", "--git-common-dir"], { cwd: REPO_ROOT });
+    lock = acquireLock(path.resolve(REPO_ROOT, gitCommonDir, LOCK_NAME));
+    if (!lock.acquired) {
+      console.log(`LOCKED        another prune run holds ${lock.path} (pid ${lock.holder ?? "unknown"}); nothing deleted`);
+      return EXIT_LOCKED;
+    }
+  }
+  let rows;
+  try {
+    rows = pruneWorktrees({ apply });
+  } finally {
+    releaseLock(lock);
+  }
+  for (const row of rows) {
+    const verdict = row.done ? "REMOVED" : row.failed ? "FAILED" : row.remove ? "would remove" : "keep";
     console.log(`${verdict.padEnd(13)} ${row.path} — ${row.reason}`);
   }
   if (!apply) console.log("dry-run: pass --apply to delete the approved worktrees.");
+  return rows.some((row) => row.failed || row.unknown) ? EXIT_PARTIAL : EXIT_OK;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
 }
