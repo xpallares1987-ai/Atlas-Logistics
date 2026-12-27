@@ -28,6 +28,7 @@ jobs:
       - name: Install Pester 5
         run: |
           Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          New-Item -ItemType Directory -Force -Path "$env:TEMP\pester-tools" | Out-Null
           Save-Module -Name Pester -MinimumVersion 5.5.0 -MaximumVersion 5.99.99 -Path "$env:TEMP\pester-tools" -Repository PSGallery
 
       - name: Run prune.mjs integration tests
