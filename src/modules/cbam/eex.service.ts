@@ -1,7 +1,7 @@
 /**
- * @file cbam-eex.service.ts
+ * @file eex.service.ts
  * @description Service for fetching, recording, and resolving official weekly European Energy Exchange (EEX) EUA carbon auction benchmark quotes under Regulation (EU) 2023/956.
- * @module @atlas/api/modules/cbam/services/cbam-eex
+ * @module @atlas/api/modules/cbam/services/eex
  * @see {@link docs/adr/0042-maritime-decarbonization-and-cbam-financial-ledger.md}
  */
 

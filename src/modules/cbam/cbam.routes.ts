@@ -30,7 +30,7 @@ import {
   handleListCbamDeclarations,
   handleListCbamInstallations,
   handleUpdateCbamDeclarationStatus,
-} from "./cbam-declarations.handlers.js";
+} from "./declarations.handlers.js";
 import {
   handleGenerateLotPaymentOrder,
   handleGenerateSurrenderPaymentOrder,
@@ -41,7 +41,7 @@ import {
   handleRecordEexQuote,
   handleResolveActiveEexQuote,
   handleSurrenderCbamCertificates,
-} from "./cbam-certificates.handlers.js";
+} from "./certificates.handlers.js";
 
 // ============================================================================
 // 1. FASTIFY ROUTE PLUGIN REGISTRATION

@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   FuelEuCalculatorService,
   FuelConsumptionItem,
-} from "./fueleu-calculator.service.js";
+} from "./calculator.service.js";
 
 describe("FuelEuCalculatorService (Regulation (EU) 2023/1805)", () => {
   it("should calculate target GHG intensity for years across regulatory trajectory", () => {

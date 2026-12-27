@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CbamXmlService } from "./cbam-xml.service.js";
+import { CbamXmlService } from "./xml.service.js";
 
 describe("CbamXmlService (EU CBAM Transitional Registry XML)", () => {
   it("should generate valid XML structure with header, declarant and imported goods", () => {

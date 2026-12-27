@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   CbamCalculatorService,
   CbamEmissionInput,
-} from "./cbam-calculator.service.js";
+} from "./calculator.service.js";
 
 describe("CbamCalculatorService (Embedded Emissions & Precursors)", () => {
   it("should calculate simple direct and indirect emissions accurately", () => {
