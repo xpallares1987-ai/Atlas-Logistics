@@ -1,5 +1,5 @@
 /**
- * @file fueleu-pool.service.ts
+ * @file pool.service.ts
  * @description Domain service for FuelEU Maritime Article 21 Fleet Compliance Pooling and Penalty Neutralization.
  * Enforces multilateral GHG compliance balance aggregation across enrolled vessels, verification of net pool balance,
  * and atomic SQLite WAL transactional settlement offsetting statutory penalties to €0.00 in the ledger.
@@ -14,7 +14,7 @@ import {
   FuelEuCalculatorService,
   FleetPoolVesselInput,
   FleetPoolResult,
-} from "./fueleu-calculator.service.js";
+} from "./calculator.service.js";
 
 export interface CreatePoolInput {
   poolCode: string;

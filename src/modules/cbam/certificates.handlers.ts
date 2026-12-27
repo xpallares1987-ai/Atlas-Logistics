@@ -1,5 +1,5 @@
 /**
- * @file cbam-certificates.handlers.ts
+ * @file certificates.handlers.ts
  * @description Fastify route handlers for definitive CBAM EEX carbon auction benchmark quotes, certificate lots, FIFO surrenders, and ISO 20022 pain.001 wire generation.
  * @module @atlas/api/modules/cbam/certificates-handlers
  */
@@ -9,8 +9,8 @@ import { desc } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { cbamCertificateSurrenders } from "../../db/schema/index.js";
 import { getErrorMessage } from "../../routes/openapi.schemas.js";
-import { CbamCertificateService } from "./cbam-certificate.service.js";
-import { CbamEexService } from "./cbam-eex.service.js";
+import { CbamCertificateService } from "./certificate.service.js";
+import { CbamEexService } from "./eex.service.js";
 
 export async function handleListEexQuotes(
   req: FastifyRequest,

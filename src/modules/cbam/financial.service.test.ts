@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   CbamFinancialService,
   CbamLiabilityInput,
-} from "./cbam-financial.service.js";
+} from "./financial.service.js";
 
 describe("CbamFinancialService (EU ETS Valuation & Art. 9 Foreign Deductions)", () => {
   it("should calculate gross liability under default EU ETS benchmark price", () => {

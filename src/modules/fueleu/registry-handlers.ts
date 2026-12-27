@@ -13,14 +13,14 @@ import { eq, desc } from "drizzle-orm";
 import {
   FuelEuCalculatorService,
   FuelConsumptionItem,
-} from "./fueleu-calculator.service.js";
+} from "./calculator.service.js";
 import { EtsMaritimeService, MaritimeScope } from "./ets-maritime.service.js";
 import { ThetisMrvXmlService } from "./thetis-mrv-xml.service.js";
 import { PDFService } from "../../services/pdf.service.js";
-import { CarbonInsettingLedgerService } from "../carbon-insetting/carbon-insetting-ledger.service.js";
+import { CarbonInsettingLedgerService } from "../carbon-insetting/ledger.service.js";
 import { EtsGreenBafSettlementService } from "./ets-green-baf-settlement.service.js";
-import { FuelEuPoolService } from "./fueleu-pool.service.js";
-import { FuelEuFlexibilityService } from "./fueleu-flexibility.service.js";
+import { FuelEuPoolService } from "./pool.service.js";
+import { FuelEuFlexibilityService } from "./flexibility.service.js";
 import { UnionRegistrySurrenderService } from "./union-registry-surrender.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,

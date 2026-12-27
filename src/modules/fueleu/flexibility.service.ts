@@ -1,5 +1,5 @@
 /**
- * @file fueleu-flexibility.service.ts
+ * @file flexibility.service.ts
  * @description Domain service for FuelEU Maritime Articles 20(1) & 20(2) Flexibility Mechanisms:
  * Surplus Banking to next reporting year and Deficit Borrowing with 1.10 statutory penalty surcharge.
  * Enforces atomic SQLite WAL transactions and automatic Year+1 rolling ledger synchronization.
@@ -10,7 +10,7 @@
 import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
 import { eq, and } from "drizzle-orm";
-import { FuelEuCalculatorService } from "./fueleu-calculator.service.js";
+import { FuelEuCalculatorService } from "./calculator.service.js";
 
 export interface BankingResult {
   vesselId: string;

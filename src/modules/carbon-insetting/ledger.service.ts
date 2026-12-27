@@ -1,5 +1,5 @@
 /**
- * @file carbon-insetting-ledger.service.ts
+ * @file ledger.service.ts
  * @description Cryptographic Book-and-Claim Ledger Service for Scope 3 Carbon Insetting
  * (ISO 14083 / GLEC Framework v3.0 & FuelEU Maritime Mass-Balance).
  *

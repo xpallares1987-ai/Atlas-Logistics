@@ -15,9 +15,9 @@ import {
   CarbonPdfService,
   CarbonCertificatePdfData,
 } from "../../../services/carbon/carbon-pdf.service.js";
-import { CbamCalculatorService } from "../../../modules/cbam/cbam-calculator.service.js";
-import { CbamFinancialService } from "../../../modules/cbam/cbam-financial.service.js";
-import { CbamXmlService } from "../../../modules/cbam/cbam-xml.service.js";
+import { CbamCalculatorService } from "../../../modules/cbam/calculator.service.js";
+import { CbamFinancialService } from "../../../modules/cbam/financial.service.js";
+import { CbamXmlService } from "../../../modules/cbam/xml.service.js";
 import { CbamPdfGenerator } from "../../../modules/cbam/cbam.pdf.js";
 import { CustomsPdfGenerator } from "../../../modules/customs/customs.pdf.js";
 import {

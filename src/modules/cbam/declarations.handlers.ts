@@ -1,5 +1,5 @@
 /**
- * @file cbam-declarations.handlers.ts
+ * @file declarations.handlers.ts
  * @description Fastify route handlers for EU CBAM CN goods catalog, verified installations, quarterly declarations, embedded emission/liability simulators, and XML/PDF exports.
  * @module @atlas/api/modules/cbam/declarations-handlers
  */
@@ -18,12 +18,12 @@ import { PDFService } from "../../services/pdf.service.js";
 import {
   CbamCalculatorService,
   type CbamEmissionInput,
-} from "./cbam-calculator.service.js";
+} from "./calculator.service.js";
 import {
   CbamFinancialService,
   type CbamLiabilityInput,
-} from "./cbam-financial.service.js";
-import { CbamXmlService } from "./cbam-xml.service.js";
+} from "./financial.service.js";
+import { CbamXmlService } from "./xml.service.js";
 
 export async function handleListCbamCatalog(
   req: FastifyRequest,

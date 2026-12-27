@@ -1,5 +1,5 @@
 import { describe, it, expect, afterAll } from "vitest";
-import { CarbonInsettingLedgerService } from "../src/modules/carbon-insetting/carbon-insetting-ledger.service.js";
+import { CarbonInsettingLedgerService } from "../src/modules/carbon-insetting/ledger.service.js";
 import { db } from "../src/db/index.js";
 import * as schema from "../src/db/schema/index.js";
 import { ne } from "drizzle-orm";

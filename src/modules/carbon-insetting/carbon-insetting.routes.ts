@@ -13,7 +13,7 @@ import {
   CarbonInsettingLedgerService,
   IssueTokenDTO,
   AllocateTokenDTO,
-} from "./carbon-insetting-ledger.service.js";
+} from "./ledger.service.js";
 import { FuelType, TransportMode, PoolVesselInput } from "@atlas/shared";
 import {
   OPENAPI_FLEXIBLE_OBJECT_SCHEMA,

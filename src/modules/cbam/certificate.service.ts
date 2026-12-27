@@ -1,7 +1,7 @@
 /**
- * @file cbam-certificate.service.ts
+ * @file certificate.service.ts
  * @description Service for managing CBAM electronic certificates (inventory, FIFO consumption, ISO 20022 settlement payments, and cryptographically verified surrender under EU Reg. 2023/956 Art. 8 & 22).
- * @module @atlas/api/modules/cbam/services/cbam-certificate
+ * @module @atlas/api/modules/cbam/services/certificate
  * @see {@link docs/adr/0042-maritime-decarbonization-and-cbam-financial-ledger.md}
  */
 
