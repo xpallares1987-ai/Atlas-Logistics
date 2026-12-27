@@ -4,7 +4,7 @@
  */
 
 export * from "./swift-message.service.js";
-export * from "./trade-finance-fee.service.js";
+export * from "./fee.service.js";
 export * from "./ucp-discrepancy-validator.service.js";
 export * from "./trade-finance.pdf.js";
 export * from "./trade-finance.routes.js";

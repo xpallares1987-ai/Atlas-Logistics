@@ -1,5 +1,5 @@
 /**
- * @file consolidation-milestones.service.ts
+ * @file milestones.service.ts
  * @description Milestones of a consolidation's shared leg (ADR 0092, delivery
  * 4). A recorded milestone is written through to the leg of every member
  * file with source CONSOLIDATION and the rank the consolidation's own source

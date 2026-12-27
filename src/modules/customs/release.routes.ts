@@ -1,8 +1,8 @@
 /**
- * @file customs-release.routes.ts
+ * @file release.routes.ts
  * @description Fastify v5 routes for ADR 0086 Customs & EU CBAM Automated Duty
  * Accrual, Annex I CN Verification, and Cargo Release Readiness Authorization.
- * @module @atlas/modules/customs/customs-release
+ * @module @atlas/modules/customs/release
  * @see {@link docs/adr/0086-customs-cbam-duty-accrual-and-cargo-release-cohesion.md}
  */
 

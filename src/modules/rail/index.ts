@@ -4,7 +4,7 @@
  */
 
 export * from "./cim-contract.service.js";
-export * from "./rail-physics.service.js";
+export * from "./physics.service.js";
 export * from "./taf-tsi-xml.service.js";
 export * from "./rail.pdf.js";
 export * from "./rail.routes.js";

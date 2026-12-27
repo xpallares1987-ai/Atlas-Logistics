@@ -16,7 +16,7 @@ import {
   CustomsCaseReadModel,
 } from "../../trade-consolidation/trade-consolidation.context.js";
 import { ShipmentFinanceReadModel } from "../../finance-billing/finance-billing.context.js";
-import type { ShipmentConsolidationSummary } from "../../../../modules/consolidations/consolidation-read.service.js";
+import type { ShipmentConsolidationSummary } from "../../../../modules/consolidations/read.service.js";
 
 export interface Shipment360ReadModel {
   shipmentId: string;

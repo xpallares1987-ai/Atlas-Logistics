@@ -21,9 +21,9 @@ import {
   RailPhysicsService,
   TrainConsistBrakingInput,
   UicLineCategory,
-} from "./rail-physics.service.js";
+} from "./physics.service.js";
 import { TafTsiXmlService } from "./taf-tsi-xml.service.js";
-import { RailTerminalSlotService } from "./rail-terminal-slot.service.js";
+import { RailTerminalSlotService } from "./terminal-slot.service.js";
 import { IntermodalHandoffService } from "./intermodal-handoff.service.js";
 import { PDFService } from "../../services/pdf.service.js";
 import {

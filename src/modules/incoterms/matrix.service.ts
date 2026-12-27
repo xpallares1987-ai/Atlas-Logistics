@@ -1,7 +1,7 @@
 /**
- * @file incoterms-matrix.service.ts
+ * @file matrix.service.ts
  * @description ICC Incoterms 2020 compliance matrix, mode validation, insurance obligations, and named-place validator.
- * @module @atlas/backend/modules/incoterms/incoterms-matrix
+ * @module @atlas/backend/modules/incoterms/matrix
  * @see {@link docs/adr/0020-modular-frontend-decomposition-and-naming-standards.md}
  */
 

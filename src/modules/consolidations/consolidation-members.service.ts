@@ -54,7 +54,7 @@ import {
   loadWritableConsolidation,
   publishConsolidationEvent,
 } from "./consolidation-access.js";
-import { copyMilestonesToMemberLeg } from "./consolidation-milestones.service.js";
+import { copyMilestonesToMemberLeg } from "./milestones.service.js";
 import type { JoinConsolidationBody } from "./consolidations.schemas.js";
 import { sharedLegOf, type MemberView } from "./consolidations.service.js";
 

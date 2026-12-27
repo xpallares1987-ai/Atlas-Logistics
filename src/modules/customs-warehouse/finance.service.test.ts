@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { CustomsWarehouseFinanceService } from "./customs-warehouse-finance.service.js";
+import { CustomsWarehouseFinanceService } from "./finance.service.js";
 
 describe("CustomsWarehouseFinanceService", () => {
   it("should calculate suspended tariff duty and import VAT correctly", () => {

@@ -4,7 +4,7 @@
  */
 
 export * from "./carrier-reconciliation.service.js";
-export * from "./treasury-fx.service.js";
+export * from "./fx.service.js";
 export * from "./treasury.pdf.js";
 export * from "./treasury.routes.js";
 export * from "../../db/schema/treasury_settlements.js";

@@ -28,11 +28,11 @@ import {
 import {
   patchConsolidationMilestone,
   recordConsolidationMilestone,
-} from "./consolidation-milestones.service.js";
+} from "./milestones.service.js";
 import {
   patchMasterDocument,
   registerMasterDocument,
-} from "./consolidation-master-document.service.js";
+} from "./master-document.service.js";
 import {
   CreateConsolidationBodySchema,
   JoinConsolidationBodySchema,

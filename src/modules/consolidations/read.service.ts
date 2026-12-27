@@ -1,5 +1,5 @@
 /**
- * @file consolidation-read.service.ts
+ * @file read.service.ts
  * @description Shipment-side read model of file consolidations (ADR 0092,
  * delivery 4): the consolidations a shipment's primary file belongs to, with
  * their member counts. Feeds the SCM Shipment360 view, which replaced the

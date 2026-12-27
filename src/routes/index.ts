@@ -101,7 +101,7 @@ import { uldDispatchRoutes } from "../modules/air-freight/uld-dispatch.routes.js
 import { transitGuaranteeRoutes } from "../modules/customs/transit-guarantee.routes.js";
 import { liquidUllageRoutes } from "../modules/bulk-operations/liquid-ullage.routes.js";
 import { dualUseControlRoutes } from "../modules/customs/dual-use-control.routes.js";
-import { customsReleaseRoutes } from "../modules/customs/customs-release.routes.js";
+import { customsReleaseRoutes } from "../modules/customs/release.routes.js";
 import { cimSmgsRoutes } from "../modules/rail/cim-smgs.routes.js";
 import { dryPortAllocatorRoutes } from "../modules/intermodal/dry-port-allocator.routes.js";
 import { engineEvaluationsRoutes } from "./engine-evaluations.routes.js";
