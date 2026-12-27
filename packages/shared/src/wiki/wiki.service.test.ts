@@ -1,3 +1,10 @@
+/**
+ * @file wiki.service.test.ts
+ * @description Unit tests for WikiService and the in-app knowledge base glossary.
+ * @module @atlas/shared/wiki/wiki.service.test
+ * @see {@link packages/shared/src/wiki/wiki.service.ts}
+ */
+
 import { describe, it, expect } from "vitest";
 import { WikiService } from "./wiki.service.js";
 import { GLOSSARY_TERMS } from "./wiki.data.js";

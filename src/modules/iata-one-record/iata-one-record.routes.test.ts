@@ -1,3 +1,10 @@
+/**
+ * @file iata-one-record.routes.test.ts
+ * @description Route integration tests for the IATA ONE Record Fastify API.
+ * @module @atlas/api/modules/iata-one-record/iata-one-record.routes.test
+ * @see {@link src/modules/iata-one-record/iata-one-record.routes.ts}
+ */
+
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import iataOneRecordRoutes from "./iata-one-record.routes.js";

@@ -1,3 +1,10 @@
+/**
+ * @file edi-engine.integration.test.ts
+ * @description Integration tests for the B2B EDI engine (UN/EDIFACT and ANSI X12).
+ * @module @atlas/api/services/edi/edi-engine.integration.test
+ * @see {@link src/services/edi/index.ts}
+ */
+
 import { describe, it, expect, beforeAll } from "vitest";
 import {
   EdiTokenizer,
@@ -6,7 +13,13 @@ import {
   EdiDispatcherService,
 } from "./index.js";
 import { db } from "../../db/index.js";
-import { ediPartners, ediInterchanges, ediMessages, shipments, companies } from "../../db/schema/index.js";
+import {
+  ediPartners,
+  ediInterchanges,
+  ediMessages,
+  shipments,
+  companies,
+} from "../../db/schema/index.js";
 import { eq } from "drizzle-orm";
 
 describe("B2B EDI Engine (UN/EDIFACT & ANSI X12)", () => {
@@ -99,9 +112,16 @@ describe("B2B EDI Engine (UN/EDIFACT & ANSI X12)", () => {
         {
           bookingReference: "BK-2026-TEST",
           consignor: { name: "ACME EXPORTS SL", city: "MADRID", country: "ES" },
-          consignee: { name: "GLOBAL IMPORTS LLC", city: "NEW YORK", country: "US" },
+          consignee: {
+            name: "GLOBAL IMPORTS LLC",
+            city: "NEW YORK",
+            country: "US",
+          },
           portOfLoading: { code: "ESVLC", name: "PORT OF VALENCIA" },
-          portOfDischarge: { code: "USNYC", name: "NEW YORK CONTAINER TERMINAL" },
+          portOfDischarge: {
+            code: "USNYC",
+            name: "NEW YORK CONTAINER TERMINAL",
+          },
           cargoDescription: "INDUSTRIAL AUTOMATION ROBOTICS",
           grossWeightKg: 14500,
           containerNumber: "MSKU9918231",
@@ -118,7 +138,9 @@ describe("B2B EDI Engine (UN/EDIFACT & ANSI X12)", () => {
       expect(rawIftmin).toContain("NAD+CZ+++ACME EXPORTS SL");
       expect(rawIftmin).toContain("NAD+CN+++GLOBAL IMPORTS LLC");
       expect(rawIftmin).toContain("LOC+9+ESVLC:139:6+PORT OF VALENCIA'");
-      expect(rawIftmin).toContain("LOC+11+USNYC:139:6+NEW YORK CONTAINER TERMINAL'");
+      expect(rawIftmin).toContain(
+        "LOC+11+USNYC:139:6+NEW YORK CONTAINER TERMINAL'",
+      );
       expect(rawIftmin).toContain("EQD+CN+MSKU9918231+40HC:102:5'");
       expect(rawIftmin).toContain("UNT+");
       expect(rawIftmin).toContain("UNZ+1+");
@@ -216,7 +238,12 @@ describe("B2B EDI Engine (UN/EDIFACT & ANSI X12)", () => {
     });
 
     it("should generate ANSI X12 997 functional acknowledgment", () => {
-      const ack = X12Service.generate997("000008821", "KNIGHTSWIFT", "ATLASLOG", true);
+      const ack = X12Service.generate997(
+        "000008821",
+        "KNIGHTSWIFT",
+        "ATLASLOG",
+        true,
+      );
       expect(ack).toContain("GS*FA*ATLASLOG*KNIGHTSWIFT*");
       expect(ack).toContain("ST*997*0001~");
       expect(ack).toContain("AK1*QM*");
@@ -228,9 +255,8 @@ describe("B2B EDI Engine (UN/EDIFACT & ANSI X12)", () => {
 
   describe("EdiDispatcherService (Persistence & Flow)", () => {
     it("should process inbound EDIFACT payload, store in DB, and return CONTRL ACK", async () => {
-      const result = await EdiDispatcherService.processInboundPayload(
-        sampleEdifactIftsta,
-      );
+      const result =
+        await EdiDispatcherService.processInboundPayload(sampleEdifactIftsta);
 
       expect(result.interchangeId).toBeDefined();
       expect(result.standard).toBe("EDIFACT");
@@ -251,7 +277,8 @@ describe("B2B EDI Engine (UN/EDIFACT & ANSI X12)", () => {
     });
 
     it("should process inbound ANSI X12 214 payload, store in DB, and return 997 ACK", async () => {
-      const result = await EdiDispatcherService.processInboundPayload(sampleX12_214);
+      const result =
+        await EdiDispatcherService.processInboundPayload(sampleX12_214);
 
       expect(result.interchangeId).toBeDefined();
       expect(result.standard).toBe("ANSI_X12");

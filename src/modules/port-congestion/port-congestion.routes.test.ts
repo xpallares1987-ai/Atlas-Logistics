@@ -1,3 +1,10 @@
+/**
+ * @file port-congestion.routes.test.ts
+ * @description Route integration tests for the port congestion Fastify API.
+ * @module @atlas/api/modules/port-congestion/port-congestion.routes.test
+ * @see {@link src/modules/port-congestion/port-congestion.routes.ts}
+ */
+
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import portCongestionRoutes from "./port-congestion.routes.js";
