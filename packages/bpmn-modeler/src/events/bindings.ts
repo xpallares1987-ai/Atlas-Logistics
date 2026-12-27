@@ -1,3 +1,9 @@
+/**
+ * @file bindings.ts
+ * @description Toolbar and BPMN modeler event bindings for diagram editing, selection sync, and tab persistence.
+ * @module @atlas/bpmn-modeler/events/bindings
+ */
+
 import { on, debounce, formatError } from "@atlas/shared";
 import { Toast } from "@atlas/ui";
 import { getDiagramXml } from "../services/xml-service";

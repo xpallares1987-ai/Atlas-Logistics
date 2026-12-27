@@ -13,5 +13,6 @@ export {
 export * from "./types";
 export * from "./hooks/useTreasurySettlements";
 export { ThreeWayMatch } from "./Tab/ThreeWayMatch";
-export { FxTreasury } from "./Tab/FxTreasury";
+export { FxExposure } from "./Tab/FxExposure";
+export { FxExposure as FxTreasury } from "./Tab/FxExposure";
 export { Disputes } from "./Tab/Disputes";

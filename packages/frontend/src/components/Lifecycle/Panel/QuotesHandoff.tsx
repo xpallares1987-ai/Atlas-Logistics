@@ -1,8 +1,8 @@
 /**
- * @file QuotesHandoffPanel.tsx
+ * @file QuotesHandoff.tsx
  * @description Live commercial quotes table for DynamicPricingModule enabling 1-click
  * ADR 0082 safe-draft Quote -> Booking handoffs via `ConvertToBookingModal`.
- * @module @atlas/frontend/components/Lifecycle/QuotesHandoffPanel
+ * @module @atlas/frontend/components/Lifecycle/Panel/QuotesHandoff
  * @see {@link docs/adr/0082-unified-operational-cohesion-event-backbone.md}
  */
 
@@ -17,13 +17,13 @@ import {
   Lock,
   RefreshCw,
 } from "lucide-react";
-import { authFetch } from "../../lib/api";
+import { authFetch } from "../../../lib/api";
 import {
   ConvertToBookingModal,
   type ConvertibleQuoteSummary,
-} from "./Modal/ConvertToBooking";
+} from "../Modal/ConvertToBooking";
 
-export function QuotesHandoffPanel() {
+export function QuotesHandoff() {
   const navigate = useNavigate();
   const { t } = useTranslation();
   const [selectedQuote, setSelectedQuote] =

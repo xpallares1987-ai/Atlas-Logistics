@@ -9,7 +9,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useDashboardStore } from "../features/dashboard/store";
 import { useAppWebSocket } from "../hooks/useAppWebSocket";
 import { UneceTransportBenchmarkWidget } from "../components/Analytics";
-import { EinvoicingNotice } from "../components/Einvoicing/EinvoicingNotice";
+import { EinvoicingNotice } from "../components/Einvoicing";
 
 interface DashboardStatsPayload {
   type?: string;

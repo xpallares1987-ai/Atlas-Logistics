@@ -7,4 +7,5 @@
 
 export * from "./types/index";
 export * from "./lib/einvoicingNotice";
-export { EinvoicingNotice } from "./EinvoicingNotice";
+export { Notice } from "./Notice";
+export { Notice as EinvoicingNotice } from "./Notice";
