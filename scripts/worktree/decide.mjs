@@ -17,6 +17,7 @@
  * @property {boolean} isClean             No modified tracked files.
  * @property {boolean} hasUntracked        Any untracked (never-committed) file exists.
  * @property {boolean} hasUnpushedCommits  Local commits not present on the upstream branch.
+ * @property {boolean} [hasIgnoredUserFiles] Optional. Ignored files outside node_modules/ exist (they would be destroyed).
  */
 
 /** Keys every caller must supply; a missing key is a programming error, not a guess. */
@@ -50,6 +51,7 @@ export function decideRemoval(facts) {
   if (facts.prState !== "MERGED") return keep(`PR state is ${facts.prState}, not MERGED`);
   if (!facts.isClean) return keep("uncommitted changes to tracked files");
   if (facts.hasUntracked) return keep("untracked files exist only in this worktree");
+  if (facts.hasIgnoredUserFiles === true) return keep("ignored files outside node_modules would be destroyed");
   if (facts.hasUnpushedCommits) return keep("unpushed commits would be lost");
 
   return { remove: true, reason: "PR merged, tree clean, nothing unpushed" };
