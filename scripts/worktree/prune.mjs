@@ -46,11 +46,12 @@ export function gatherFacts(record) {
     : "";
   const isValidWorktree = toplevel !== "" && normalizePath(toplevel) === norm;
   // No allowFailure here: an unreadable status must abort the decision, never read as "clean".
-  const status = (isValidWorktree ? run("git", ["-C", record.path, "status", "--porcelain", "-uall"]) : "")
+  // --ignored makes ignored files visible (`!!`): they exist only here too, so they count as work to keep.
+  const status = (isValidWorktree ? run("git", ["-C", record.path, "status", "--porcelain", "-uall", "--ignored"]) : "")
     .split(/\r?\n/)
     .filter(Boolean);
-  const untracked = status.filter((line) => line.startsWith("??"));
-  const modified = status.filter((line) => !line.startsWith("??"));
+  const untracked = status.filter((line) => line.startsWith("??") || line.startsWith("!!"));
+  const modified = status.filter((line) => !line.startsWith("??") && !line.startsWith("!!"));
 
   // No upstream means the branch was deleted or never pushed; a merged PR is the evidence then.
   const ahead = isValidWorktree
@@ -87,11 +88,16 @@ export function gatherFacts(record) {
  * @returns {void}
  */
 export function removeDirectory(dir) {
+  // Park first: the rename fails while any process holds the folder (cwd or open file), so an
+  // in-use folder is never half-deleted. Only the parked copy is ever deleted.
+  const parked = `${dir}.prune-${process.pid}-${Date.now()}`;
+  fs.renameSync(dir, parked);
   try {
-    run("git", ["worktree", "remove", dir]);
+    fs.rmSync(parked, { recursive: true, force: true });
   } catch {
-    if (fs.existsSync(dir)) {
-      run("pwsh", ["-NoProfile", "-Command", `Remove-Item -LiteralPath '${dir.replace(/'/g, "''")}' -Recurse -Force`]);
+    // Long Windows paths (MAX_PATH) fall back to pwsh Remove-Item.
+    if (fs.existsSync(parked)) {
+      run("pwsh", ["-NoProfile", "-Command", `Remove-Item -LiteralPath '${parked.replace(/'/g, "''")}' -Recurse -Force`]);
     }
   }
   run("git", ["worktree", "prune"], { cwd: REPO_ROOT });
@@ -121,7 +127,9 @@ export function pruneWorktrees(options) {
         removeDirectory(record.path);
         done = true;
       } catch (error) {
-        reason = `removal failed, kept (${error.message.split(/\r?\n/)[0]})`;
+        reason = ["EBUSY", "EPERM"].includes(error.code)
+          ? "in use by another process, kept, nothing deleted"
+          : `removal failed, kept (${error.message.split(/\r?\n/)[0]})`;
       }
       if (done && record.branch) {
         run("git", ["branch", "-D", record.branch], { cwd: REPO_ROOT, allowFailure: true });
@@ -136,7 +144,7 @@ export function pruneWorktrees(options) {
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const apply = process.argv.includes("--apply");
   for (const row of pruneWorktrees({ apply })) {
-    const verdict = row.done ? "REMOVED" : row.remove ? "would remove" : "keep";
+    const verdict = row.done ? "REMOVED" : row.remove ? (apply ? "KEPT (failed)" : "would remove") : "keep";
     console.log(`${verdict.padEnd(13)} ${row.path} — ${row.reason}`);
   }
   if (!apply) console.log("dry-run: pass --apply to delete the approved worktrees.");

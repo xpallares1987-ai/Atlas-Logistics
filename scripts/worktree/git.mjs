@@ -22,6 +22,8 @@ export function run(file, args, options = {}) {
       cwd: options.cwd,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],
+      // `status --ignored` in a checkout with node_modules exceeds the 1 MiB default and throws ENOBUFS.
+      maxBuffer: 256 * 1024 * 1024,
     }).trim();
   } catch (error) {
     if (options.allowFailure) return "";
