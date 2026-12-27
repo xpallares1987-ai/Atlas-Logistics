@@ -5,10 +5,7 @@
  */
 
 import { FastifyPluginAsync } from "fastify";
-import {
-  IncotermsMatrixService,
-  IncotermCode,
-} from "./incoterms-matrix.service.js";
+import { IncotermsMatrixService, IncotermCode } from "./matrix.service.js";
 import { CustomsNormalizerService } from "./customs-normalizer.service.js";
 import { CommercialContractService } from "./contract.service.js";
 import { PDFService } from "../../services/pdf.service.js";

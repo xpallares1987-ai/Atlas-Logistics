@@ -7,7 +7,7 @@
 
 import * as schema from "../../db/schema/index.js";
 import { UcpDiscrepancyValidatorService } from "./ucp-discrepancy-validator.service.js";
-import { TradeFinanceFeeService } from "./trade-finance-fee.service.js";
+import { TradeFinanceFeeService } from "./fee.service.js";
 import { SwiftMessageService } from "./swift-message.service.js";
 
 export type TradeInstrumentInsert =

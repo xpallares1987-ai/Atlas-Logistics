@@ -15,7 +15,7 @@ import {
 } from "../../db/schema/customs_warehouse.js";
 import { addresses } from "../../db/schema/core.js";
 import { eq, desc, sql } from "drizzle-orm";
-import { CustomsWarehouseFinanceService } from "./customs-warehouse-finance.service.js";
+import { CustomsWarehouseFinanceService } from "./finance.service.js";
 import { PDFService } from "../../services/pdf.service.js";
 import {
   OPENAPI_FLEXIBLE_ARRAY_SCHEMA,

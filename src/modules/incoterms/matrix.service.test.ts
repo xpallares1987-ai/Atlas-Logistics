@@ -1,8 +1,5 @@
 import { describe, it, expect } from "vitest";
-import {
-  IncotermsMatrixService,
-  IncotermCode,
-} from "./incoterms-matrix.service.js";
+import { IncotermsMatrixService, IncotermCode } from "./matrix.service.js";
 
 describe("IncotermsMatrixService", () => {
   it("should retrieve all 11 official ICC Incoterms 2020 rules", () => {

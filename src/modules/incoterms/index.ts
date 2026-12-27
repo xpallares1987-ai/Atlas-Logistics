@@ -4,7 +4,7 @@
  */
 
 export * from "./contract.service.js";
-export * from "./incoterms-matrix.service.js";
+export * from "./matrix.service.js";
 export * from "./customs-normalizer.service.js";
 export * from "./incoterms.pdf.js";
 export * from "./incoterms.routes.js";

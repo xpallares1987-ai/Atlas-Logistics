@@ -1,4 +1,4 @@
-import { IncotermCode } from "./incoterms-matrix.service.js";
+import { IncotermCode } from "./matrix.service.js";
 
 export interface CustomsAdjustmentItem {
   type: "ADDITION" | "DEDUCTION";

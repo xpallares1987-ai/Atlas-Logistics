@@ -19,7 +19,7 @@ import {
   CarrierReconciliationService,
   LineMatchInput,
 } from "./carrier-reconciliation.service.js";
-import { TreasuryFxService } from "./treasury-fx.service.js";
+import { TreasuryFxService } from "./fx.service.js";
 import { PDFService } from "../../services/pdf.service.js";
 import { domainEventBus } from "../../lib/events/index.js";
 import {

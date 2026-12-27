@@ -11,7 +11,7 @@ import { db } from "../../db/index.js";
 import * as schema from "../../db/schema/index.js";
 import { eq, desc, and, or, like, SQL } from "drizzle-orm";
 import { UcpDiscrepancyValidatorService } from "./ucp-discrepancy-validator.service.js";
-import { TradeFinanceFeeService } from "./trade-finance-fee.service.js";
+import { TradeFinanceFeeService } from "./fee.service.js";
 import { SwiftMessageService } from "./swift-message.service.js";
 import { PDFService } from "../../services/pdf.service.js";
 import { swiftIso20022Service } from "../../services/swift-iso20022.service.js";

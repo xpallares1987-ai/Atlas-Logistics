@@ -1,5 +1,5 @@
 /**
- * @file consolidation-master-document.service.ts
+ * @file master-document.service.ts
  * @description The master document of a consolidation (ADR 0092, delivery 4):
  * the MBL, SWB or MAWB a carrier issued, which Atlas only registers. At most
  * one non-void MASTER or SUBMASTER per consolidation; voiding it frees the

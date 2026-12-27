@@ -1,5 +1,5 @@
 /**
- * @file rail-terminal-slot.service.ts
+ * @file terminal-slot.service.ts
  * @description Domain service for Intermodal Rail Terminal Slot reservation, gate-in, gate-out, and train consist wagon transshipment.
  * @module @atlas/api/modules/rail/terminal-slot-service
  */

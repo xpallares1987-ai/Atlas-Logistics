@@ -3,7 +3,7 @@ import {
   TreasuryFxService,
   FxPositionInput,
   FxRateEntry,
-} from "./treasury-fx.service.js";
+} from "./fx.service.js";
 
 describe("TreasuryFxService (Multi-Currency & FX Risk)", () => {
   it("should convert currencies accurately via EUR benchmark rates", () => {

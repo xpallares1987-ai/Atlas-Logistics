@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { TradeFinanceFeeService } from "./trade-finance-fee.service.js";
+import { TradeFinanceFeeService } from "./fee.service.js";
 
 describe("TradeFinanceFeeService", () => {
   it("should calculate standard opening and confirmation fees for a 90-day sight credit", () => {

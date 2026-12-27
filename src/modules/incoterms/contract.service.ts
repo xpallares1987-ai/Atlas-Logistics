@@ -16,10 +16,7 @@ function contractScope() {
     scopeByTenant(commercialContracts.buyerCompanyId),
   );
 }
-import {
-  IncotermsMatrixService,
-  IncotermCode,
-} from "./incoterms-matrix.service.js";
+import { IncotermsMatrixService, IncotermCode } from "./matrix.service.js";
 
 export interface CreateContractDTO {
   title: string;

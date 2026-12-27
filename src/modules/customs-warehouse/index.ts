@@ -4,7 +4,7 @@
  */
 
 export * from "./customs-stock-ledger.service.js";
-export * from "./customs-warehouse-finance.service.js";
+export * from "./finance.service.js";
 export * from "./customs-warehouse.pdf.js";
 export * from "./customs-warehouse.routes.js";
 export * from "../../db/schema/customs_warehouse.js";

@@ -1,5 +1,5 @@
 /**
- * @file consolidation-read.service.test.ts
+ * @file read.service.test.ts
  * @description Tests the shipment-side read model of file consolidations
  * (ADR 0092, delivery 4, task 7): a shipment lists the consolidations its
  * primary file belongs to, and the retired SCM v1 consolidation list answers
@@ -24,7 +24,7 @@ import {
   deleteTestConsolidations,
   deleteTestShipmentFiles,
 } from "../../../tests/helpers/shipment-file-cleanup.js";
-import { listConsolidationsForShipment } from "./consolidation-read.service.js";
+import { listConsolidationsForShipment } from "./read.service.js";
 
 // ==== 1. FIXTURES ====
 

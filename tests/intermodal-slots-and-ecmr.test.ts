@@ -11,7 +11,7 @@ import {
   roadConsignments,
   railTerminals,
 } from "../src/db/schema/index.js";
-import { RailTerminalSlotService } from "../src/modules/rail/rail-terminal-slot.service.js";
+import { RailTerminalSlotService } from "../src/modules/rail/terminal-slot.service.js";
 import { RoadEcmrSignatureService } from "../src/modules/road-freight/road-ecmr-signature.service.js";
 import { eq } from "drizzle-orm";
 

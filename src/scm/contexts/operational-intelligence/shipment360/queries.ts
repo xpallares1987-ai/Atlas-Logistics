@@ -32,7 +32,7 @@ import {
   getCustomsCasesForShipment,
 } from "../../trade-consolidation/trade-consolidation.context.js";
 import { getShipmentFinanceReadModel } from "../../finance-billing/finance-billing.context.js";
-import { listConsolidationsForShipment } from "../../../../modules/consolidations/consolidation-read.service.js";
+import { listConsolidationsForShipment } from "../../../../modules/consolidations/read.service.js";
 import { Shipment360ReadModel } from "./types.js";
 import { registerShipment360Projectors } from "./projectors.js";
 

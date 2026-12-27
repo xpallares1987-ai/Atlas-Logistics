@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   RailPhysicsService,
   TrainConsistBrakingInput,
-} from "./rail-physics.service.js";
+} from "./physics.service.js";
 
 describe("RailPhysicsService (Train Dynamics, Axle Loads & Brake %)", () => {
   it("should calculate wagon axle load and enforce UIC Category D (22.5 t/axle)", () => {
