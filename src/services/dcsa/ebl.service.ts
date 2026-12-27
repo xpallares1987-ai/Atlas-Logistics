@@ -1,5 +1,5 @@
 /**
- * @file dcsa-ebl.service.ts
+ * @file ebl.service.ts
  * @description DCSA e-BL v3.0 Maritime Lifecycle & UNCITRAL MLETR Transferable Records Hub.
  */
 

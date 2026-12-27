@@ -22,7 +22,7 @@ import {
   CbamSettlementError,
   evaluateDeclarationDefinitiveSettlement,
   executeDeclarationDefinitiveSurrender,
-} from "../../services/cbam/cbam-definitive-settlement.service.js";
+} from "../../services/cbam/definitive-settlement.service.js";
 
 // ==== 1. REQUEST VALIDATION SCHEMAS ====
 

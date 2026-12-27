@@ -29,8 +29,8 @@ import {
   generateCbamTransitionalXml,
   calculateGlecScope3Emissions,
 } from "@atlas/shared";
-import { CustomsClearanceService } from "../src/services/customs/customs-clearance.service.js";
-import { CbamComplianceService } from "../src/services/cbam/cbam-compliance.service.js";
+import { CustomsClearanceService } from "../src/services/customs/clearance.service.js";
+import { CbamComplianceService } from "../src/services/cbam/compliance.service.js";
 import customsBrokerageRoutes from "../src/routes/customs/customs-brokerage.routes.js";
 import { eq } from "drizzle-orm";
 

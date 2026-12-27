@@ -8,7 +8,7 @@ import {
 } from "../../db/schema/index.js";
 import { eq, desc } from "drizzle-orm";
 import { scmOutboxMessages } from "../../db/schema/scm_foundation.js";
-import { EdiTokenizer, EdiDocumentAST } from "./edi-tokenizer.js";
+import { EdiTokenizer, EdiDocumentAST } from "./tokenizer.js";
 import { EdifactService, EdifactIftminInstruction } from "./edifact.service.js";
 import { EdifactDesadvService } from "./edifact-desadv.service.js";
 import { EdifactIftstaService } from "./edifact-iftsta.service.js";

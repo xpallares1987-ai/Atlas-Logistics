@@ -18,7 +18,7 @@ export type {
 export {
   getShipmentFinanceReadModel,
   addOrUpdateFinancialLine,
-} from "./finance/shipment-finance.js";
+} from "./finance/shipment.js";
 
 export {
   issueSalesInvoice,

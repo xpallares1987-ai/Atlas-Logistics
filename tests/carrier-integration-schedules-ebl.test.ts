@@ -14,8 +14,8 @@ import {
   parseEdi997Acknowledgment,
   buildM365DeadLetterAdaptiveCard,
 } from "@atlas/shared";
-import { CarrierSchedulesService } from "../src/services/carrier/carrier-schedules.service.js";
-import { CarrierBookingDispatchService } from "../src/services/carrier/carrier-booking-dispatch.service.js";
+import { CarrierSchedulesService } from "../src/services/carrier/schedules.service.js";
+import { CarrierBookingDispatchService } from "../src/services/carrier/booking-dispatch.service.js";
 import { EblLifecycleService } from "../src/services/carrier/ebl-lifecycle.service.js";
 import carrierIntegrationsRoutes from "../src/routes/carrier/carrier-integrations.routes.js";
 import { db } from "../src/db/index.js";

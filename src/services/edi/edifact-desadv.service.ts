@@ -8,7 +8,7 @@ import {
   EdiDocumentAST,
   EdiSegment,
   EdiCompositeElement,
-} from "./edi-tokenizer.js";
+} from "./tokenizer.js";
 import { outboxBus } from "../../scm/kernel/outbox-bus.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";
 import { logger } from "../../config/logger.js";

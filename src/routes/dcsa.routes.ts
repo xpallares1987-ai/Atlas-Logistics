@@ -11,8 +11,8 @@ import {
   DcsaHubService,
   DcsaEventType,
   DcsaSignatureError,
-} from "../services/dcsa/dcsa-hub.service.js";
-import { DcsaEblService } from "../services/dcsa/dcsa-ebl.service.js";
+} from "../services/dcsa/hub.service.js";
+import { DcsaEblService } from "../services/dcsa/ebl.service.js";
 import { authMiddleware } from "../middleware/auth.js";
 import { and, eq } from "drizzle-orm";
 import { db } from "../db/index.js";

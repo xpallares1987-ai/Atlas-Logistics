@@ -23,7 +23,7 @@ import {
   dcsaEventSubscriptions,
   dcsaEventsLog,
 } from "../../src/db/schema/index.js";
-import { DcsaHubService } from "../../src/services/dcsa/dcsa-hub.service.js";
+import { DcsaHubService } from "../../src/services/dcsa/hub.service.js";
 import { createOperationalShipment } from "../../src/scm/contexts/operational-core/operational-core.context.js";
 import { listOperationalExceptionsForShipment } from "../../src/scm/contexts/operational-intelligence/operational-exceptions.context.js";
 

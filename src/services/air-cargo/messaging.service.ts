@@ -1,7 +1,7 @@
 /**
- * @file air-cargo-messaging.service.ts
+ * @file messaging.service.ts
  * @description Application service for IATA Air Cargo Messaging (Cargo-IMP FWB/FHL/FSU), e-AWB dispatch, and Cargo iQ milestone updates.
- * @module @atlas/services/air-cargo/air-cargo-messaging
+ * @module @atlas/services/air-cargo/messaging
  * @see {@link docs/adr/0029-air-cargo-messaging-cass-and-agent-network-clearing.md}
  */
 

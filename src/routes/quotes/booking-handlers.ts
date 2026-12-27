@@ -23,7 +23,7 @@ import {
   getBookingById,
 } from "../../services/booking-lifecycle.service.js";
 import { recordEscrowDeposit } from "../../modules/smart-contracts/smart-contracts.routes.js";
-import { DcsaHubService } from "../../services/dcsa/dcsa-hub.service.js";
+import { DcsaHubService } from "../../services/dcsa/hub.service.js";
 import { TariffResolutionService } from "../../services/pricing/tariff-resolution.service.js";
 import { outboxBus } from "../../scm/kernel/outbox-bus.js";
 import { DEFAULT_OPERATOR_ACTOR } from "../../scm/kernel/primitives.js";

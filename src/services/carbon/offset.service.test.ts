@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CarbonOffsetService } from "./carbon-offset.service.js";
+import { CarbonOffsetService } from "./offset.service.js";
 
 describe("CarbonOffsetService", () => {
   it("should generate certificate numbers with a cryptographically secure suffix", () => {

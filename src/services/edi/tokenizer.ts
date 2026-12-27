@@ -131,7 +131,8 @@ export class EdiTokenizer {
       },
       segments,
       interchangesCount: segments.filter((s) => s.tag === "UNB").length || 1,
-      functionalGroupsCount: segments.filter((s) => s.tag === "UNG").length || 1,
+      functionalGroupsCount:
+        segments.filter((s) => s.tag === "UNG").length || 1,
       messagesCount,
     };
   }

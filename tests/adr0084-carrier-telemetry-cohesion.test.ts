@@ -35,8 +35,8 @@ import { scmOutboxMessages } from "../src/db/schema/scm_foundation.js";
 import { getJWTConfig } from "../src/config/jwt.js";
 import { getOperatorCompanyId } from "../src/lib/tenancy/index.js";
 import { bootstrapOperationalSubscribers } from "../src/scm/kernel/bootstrap-subscribers.js";
-import { DcsaHubService } from "../src/services/dcsa/dcsa-hub.service.js";
-import { EdiReconciliationService } from "../src/services/edi/edi-reconciliation.service.js";
+import { DcsaHubService } from "../src/services/dcsa/hub.service.js";
+import { EdiReconciliationService } from "../src/services/edi/reconciliation.service.js";
 import {
   evaluateEtaSlip,
   mapCarrierEventToEquipmentMilestone,

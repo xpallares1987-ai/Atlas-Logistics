@@ -1,7 +1,7 @@
 /**
- * @file cbam-compliance.service.ts
+ * @file compliance.service.ts
  * @description Application service for EU Carbon Border Adjustment Mechanism (CBAM) embedded emissions, quarterly declarations, and Transitional XML export.
- * @module @atlas/services/cbam/cbam-compliance
+ * @module @atlas/services/cbam/compliance
  * @see {@link docs/adr/0028-customs-brokerage-dua-mrn-disbursements-and-cbam-compliance.md}
  */
 

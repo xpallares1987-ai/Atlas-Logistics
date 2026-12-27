@@ -2,7 +2,7 @@ import {
   EdiDocumentAST,
   EdiSegment,
   EdiCompositeElement,
-} from "./edi-tokenizer.js";
+} from "./tokenizer.js";
 
 export interface X12StatusEvent {
   senderId: string;

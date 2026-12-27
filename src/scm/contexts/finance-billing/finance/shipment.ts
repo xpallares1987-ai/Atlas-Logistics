@@ -1,8 +1,8 @@
 /**
- * @file shipment-finance.ts
+ * @file shipment.ts
  * @description Operational Finance read model hydration and financial line mutation commands
  * (`finance-billing/finance/`).
- * @module @atlas/scm/contexts/finance-billing/finance/shipment-finance
+ * @module @atlas/scm/contexts/finance-billing/finance/shipment
  */
 
 import { v4 as uuidv4 } from "uuid";
@@ -226,11 +226,7 @@ export async function addOrUpdateFinancialLine(
     partnerPartyId: string;
     partnerName: string;
     calculationBasis?:
-      | "PER_CONTAINER"
-      | "PER_KG"
-      | "PER_CBM"
-      | "PER_SHIPMENT"
-      | "PERCENTAGE";
+      "PER_CONTAINER" | "PER_KG" | "PER_CBM" | "PER_SHIPMENT" | "PERCENTAGE";
     quantity: number;
     unitPrice: number;
     transactionCurrency?: string;

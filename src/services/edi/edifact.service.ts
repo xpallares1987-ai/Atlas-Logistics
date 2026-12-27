@@ -3,7 +3,7 @@ import {
   EdiDocumentAST,
   EdiSegment,
   EdiCompositeElement,
-} from "./edi-tokenizer.js";
+} from "./tokenizer.js";
 
 export interface EdifactIftstaEvent {
   senderId: string;
@@ -25,8 +25,18 @@ export interface EdifactIftstaEvent {
 
 export interface EdifactIftminInstruction {
   bookingReference: string;
-  consignor: { name: string; address?: string; city?: string; country?: string };
-  consignee: { name: string; address?: string; city?: string; country?: string };
+  consignor: {
+    name: string;
+    address?: string;
+    city?: string;
+    country?: string;
+  };
+  consignee: {
+    name: string;
+    address?: string;
+    city?: string;
+    country?: string;
+  };
   notifyParty?: { name: string; address?: string; city?: string };
   portOfLoading: { code: string; name: string };
   portOfDischarge: { code: string; name: string };
@@ -80,7 +90,8 @@ export class EdifactService {
         return {
           milestone: "CUSTOMS_HOLD",
           isException: true,
-          reason: "Retención aduanera notificada por la terminal o autoridad aduanera.",
+          reason:
+            "Retención aduanera notificada por la terminal o autoridad aduanera.",
         };
       case "X6": // En route
       case "EN_ROUTE":
@@ -159,7 +170,8 @@ export class EdifactService {
       }
     }
 
-    const { milestone, isException, reason } = this.mapStatusCode(currentStatus);
+    const { milestone, isException, reason } =
+      this.mapStatusCode(currentStatus);
 
     events.push({
       senderId,

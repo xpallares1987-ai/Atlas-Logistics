@@ -19,8 +19,8 @@ import {
   customsClearanceShipments,
 } from "../db/schema/customs_brokerage.js";
 import { controlTowerIncidents } from "../db/schema/control_tower.js";
-import { customsKeystoreService } from "./customs/customs-keystore.service.js";
-import { customsSimulatorService } from "./customs/customs-simulator.service.js";
+import { customsKeystoreService } from "./customs/keystore.service.js";
+import { customsSimulatorService } from "./customs/simulator.service.js";
 import { outboxBus } from "../scm/kernel/outbox-bus.js";
 import {
   SecurityActorContext,

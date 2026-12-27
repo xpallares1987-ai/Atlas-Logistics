@@ -8,7 +8,7 @@
 import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
 import { FastifyPluginAsync } from "fastify";
 import { z } from "zod";
-import { AirCargoMessagingService } from "../../services/air-cargo/air-cargo-messaging.service.js";
+import { AirCargoMessagingService } from "../../services/air-cargo/messaging.service.js";
 import { AgentNetworkClearingService } from "../../services/clearing/agent-network-clearing.service.js";
 import {
   synthesizeFwbXml,
