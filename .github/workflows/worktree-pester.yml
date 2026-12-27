@@ -1,0 +1,34 @@
+name: Worktree pruner (Pester, Windows)
+
+on:
+  pull_request:
+    paths:
+      - "scripts/worktree/**"
+      - ".github/workflows/worktree-pester.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pester:
+    name: Pester ${{ matrix.shell }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [pwsh, powershell]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Pester 5
+        run: |
+          Set-PSRepository -Name PSGallery -InstallationPolicy Trusted
+          Save-Module -Name Pester -MinimumVersion 5.5.0 -MaximumVersion 5.99.99 -Path "$env:TEMP\pester-tools" -Repository PSGallery
+
+      - name: Run prune.mjs integration tests
+        run: ./scripts/worktree/tests/Run-PruneTests.ps1 -PesterRoot "$env:TEMP\pester-tools"
