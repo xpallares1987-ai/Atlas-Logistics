@@ -140,9 +140,20 @@ describe("Database Backup & Pruning Utility", () => {
     const corruptPath = getSafeDbPath();
     await fs.writeFile(corruptPath, "not a sqlite database");
     try {
-      await expect(backup()).rejects.toThrow();
+      await expect(backup()).rejects.toThrow("not a valid SQLite database");
     } finally {
       await rmWithRetry(corruptPath, { force: true });
+    }
+  });
+
+  it("backup refuses a truncated file shorter than the SQLite header", async () => {
+    process.env.LOCAL_DB_PATH = `atlas-erp-truncated-${crypto.randomUUID().slice(0, 8)}.db`;
+    const truncatedPath = getSafeDbPath();
+    await fs.writeFile(truncatedPath, "SQLite");
+    try {
+      await expect(backup()).rejects.toThrow("not a valid SQLite database");
+    } finally {
+      await rmWithRetry(truncatedPath, { force: true });
     }
   });
 

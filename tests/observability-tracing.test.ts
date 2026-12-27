@@ -5,7 +5,7 @@
  * @see {@link docs/superpowers/plans/2026-11-14-governance-hardening-and-observability-plan.md}
  */
 
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 import {
   getTracer,
   traceSpan,
@@ -65,6 +65,10 @@ describe("OpenTelemetry Distributed Tracing — Core Tracer", () => {
 // ============================================================================
 
 describe("OpenTelemetry Distributed Tracing — Fastify HTTP Lifecycle", () => {
+  beforeAll(async () => {
+    await app.ready();
+  });
+
   it("traces inbound HTTP requests and attaches correlation metadata", async () => {
     const correlationId = uuidv4();
     const response = await app.inject({
