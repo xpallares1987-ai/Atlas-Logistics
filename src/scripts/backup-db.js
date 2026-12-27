@@ -93,6 +93,33 @@ export function timestamp() {
     .replace(/[^a-zA-Z0-9_-]/g, ""); // e.g. 2026-10-23T06-00-00-000Z
 }
 
+const SQLITE_MAGIC_HEADER = Buffer.from("SQLite format 3\0", "utf8");
+
+async function assertSqliteDatabaseFile(dbFilePath) {
+  const header = Buffer.alloc(SQLITE_MAGIC_HEADER.length);
+  let handle = null;
+  let bytesRead = 0;
+  try {
+    handle = await fs.open(dbFilePath, "r");
+    ({ bytesRead } = await handle.read(
+      header,
+      0,
+      SQLITE_MAGIC_HEADER.length,
+      0,
+    ));
+  } finally {
+    if (handle) {
+      await handle.close();
+    }
+  }
+  if (
+    bytesRead !== SQLITE_MAGIC_HEADER.length ||
+    !header.equals(SQLITE_MAGIC_HEADER)
+  ) {
+    throw new Error(`File is not a valid SQLite database: ${dbFilePath}`);
+  }
+}
+
 export async function checkpointDatabase(dbFilePath) {
   if (!existsSync(dbFilePath)) {
     return false;
@@ -210,6 +237,9 @@ export async function backup() {
 
   try {
     if (existsSync(dbSource)) {
+      // Reject non-SQLite/truncated files before opening @libsql/client, which
+      // can leak the OS file handle on Windows after SQLITE_NOTADB errors.
+      await assertSqliteDatabaseFile(dbSource);
       await checkpointDatabase(dbSource);
       // Use native SQLite VACUUM INTO for 100% ACID snapshot without file-level tearing
       let nativeBackupSuccess = false;
