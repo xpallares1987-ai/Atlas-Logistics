@@ -1,3 +1,10 @@
+/**
+ * @file control-tower.service.test.ts
+ * @description Unit and integration tests for ControlTowerService KPIs and incident management.
+ * @module @atlas/api/services/control-tower/control-tower.service.test
+ * @see {@link src/services/control-tower/control-tower.service.ts}
+ */
+
 import { describe, it, expect, beforeAll } from "vitest";
 import { ControlTowerService } from "./control-tower.service.js";
 import { seedControlTower } from "../../db/seeds/control_tower.seed.js";

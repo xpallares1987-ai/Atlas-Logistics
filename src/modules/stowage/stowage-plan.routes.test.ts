@@ -1,3 +1,10 @@
+/**
+ * @file stowage-plan.routes.test.ts
+ * @description Route integration tests for the container stowage plan endpoints.
+ * @module @atlas/api/modules/stowage/stowage-plan.routes.test
+ * @see {@link src/modules/stowage/stowage.routes.ts}
+ */
+
 import { describe, it, expect, beforeAll, afterAll, vi } from "vitest";
 
 // The caller is operator staff, who see every company's shipments (ADR 0076).

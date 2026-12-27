@@ -1,3 +1,10 @@
+/**
+ * @file tenancy-context.test.ts
+ * @description Unit tests for AsyncLocalStorage tenant context and scoping helpers.
+ * @module @atlas/api/lib/tenancy/tenancy-context.test
+ * @see {@link src/lib/tenancy/tenancy-context.ts}
+ */
+
 import { describe, it, expect } from "vitest";
 import {
   runWithTenant,

@@ -1,3 +1,10 @@
+/**
+ * @file erp-integrations.routes.test.ts
+ * @description Route integration tests for the ERP integrations Fastify API.
+ * @module @atlas/api/modules/erp-integrations/erp-integrations.routes.test
+ * @see {@link src/modules/erp-integrations/erp-integrations.routes.ts}
+ */
+
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import Fastify, { FastifyInstance } from "fastify";
 import erpIntegrationsRoutes from "./erp-integrations.routes.js";
