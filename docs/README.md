@@ -51,6 +51,7 @@ docs/
 - [**GitHub Pages SPA Continuous Deployment Guide**](deployment/pages-spa-deployment.md) — Gated production deployment, ephemeral PR preview environments, and SPA client routing 404 fallback.
 - [**Cloudflare Workers SPA & Sovereign Tailscale Funnel Origin Guide**](deployment/cloudflare-workers-spa.md) — Zero-cost single-origin deployment behind Cloudflare Access combining Workers Static Assets, a Worker HTTPS proxy to Tailscale Funnel, and constant-time Worker-to-origin secret authentication.
 - [**Public Backend via Tailscale Funnel**](runbooks/public-backend-tailscale-funnel.md) — Workstation runbook for publishing local Fastify/SQLite behind Tailscale Funnel with `X-Atlas-Origin-Secret` enforcement, verified `X-Forwarded-*` headers, same-origin cookies, and logon automation.
+- [**24/7 Linux Homelab Migration Runbook**](runbooks/homelab-linux-migration.md) — Docker Compose (`backend` + `worker` + `redis`), native Tailscale Funnel, `VACUUM INTO` database migration, `ATLAS_ORIGIN_SECRET` rotation, and daily backups with optional `rsync`.
 - [**SQLite WAL Disaster Recovery & Rollback Runbook**](runbooks/DISASTER_RECOVERY.md) — Online `VACUUM INTO` snapshot recovery, corruption remediation, and emergency rollback procedures.
 - [**GitHub Secrets & CI/CD Pipeline Setup Guide**](setup-guides/GITHUB_SETUP.md) — Encrypted repository secrets, container registries, and workflow configuration.
 

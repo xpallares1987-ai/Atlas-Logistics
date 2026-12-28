@@ -1,10 +1,9 @@
 name: Deploy Production SPA to GitHub Pages
 
+# Transition to Cloudflare Workers single-origin deployment (`atlas-logistics.x-pallares1987.workers.dev`):
+# automatic `workflow_run` deployment to GitHub Pages is paused until the 24/7 Linux host cutover
+# is validated, after which this workflow will be removed.
 on:
-  workflow_run:
-    workflows: ["CI/CD Pipeline"]
-    branches: ["main"]
-    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -22,7 +21,7 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
