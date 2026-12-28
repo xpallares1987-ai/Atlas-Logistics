@@ -1,10 +1,10 @@
 /**
  * @file Address.tsx
  * @description Address master-data modal (create / edit) with B/L card preview.
- * State and handlers live in ./Address/useAddressForm.ts; the address type
+ * State and handlers live in ./Address/useForm.ts; the address type
  * catalog and contracts live in ./Address/constants.ts and ./Address/types.ts.
  * @module @atlas/ui/components/Modal/Address
- * @see ./Address/useAddressForm.ts
+ * @see ./Address/useForm.ts
  */
 
 import React from "react";
@@ -17,7 +17,7 @@ import { ContactsPanel } from "./Address/Panel/Contacts";
 import { EntityClassification } from "./Address/Panel/EntityClassification";
 import { GeographicLocation } from "./Address/Panel/GeographicLocation";
 import type { AddressModalProps } from "./Address/types";
-import { useAddressForm } from "./Address/useAddressForm";
+import { useAddressForm } from "./Address/useForm";
 
 export * from "./Address/constants";
 export type * from "./Address/types";
