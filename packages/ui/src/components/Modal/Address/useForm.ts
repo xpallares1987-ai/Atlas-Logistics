@@ -1,7 +1,7 @@
 /**
- * @file useAddressForm.ts
+ * @file useForm.ts
  * @description Address modal state and behaviour: edit-mode hydration, smart geocoding search, manual address verification, UN/LOCODE lookup, 1:N contacts and save with duplicate-warning override.
- * @module @atlas/ui/components/Modal/Address/useAddressForm
+ * @module @atlas/ui/components/Modal/Address/useForm
  * @see ../Address.tsx
  */
 

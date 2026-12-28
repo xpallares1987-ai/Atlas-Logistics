@@ -10,7 +10,7 @@ import { User, Plus, Trash2 } from "lucide-react";
 import { Button } from "../../../Button";
 import { CONTACT_ROLES } from "../constants";
 import type { ContactFormItem } from "../types";
-import type { useAddressForm } from "../useAddressForm";
+import type { useAddressForm } from "../useForm";
 
 type AddressForm = ReturnType<typeof useAddressForm>;
 
