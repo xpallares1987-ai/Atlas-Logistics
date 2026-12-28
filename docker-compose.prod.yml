@@ -36,7 +36,8 @@ services:
     pull_policy: if_not_present
     restart: always
     ports:
-      - "3001:3001"
+      # Bind strictly to host loopback; native host tailscaled publishes via Tailscale Funnel.
+      - "127.0.0.1:3001:3001"
     env_file:
       - path: .env.production
         required: false
@@ -44,25 +45,27 @@ services:
       <<: *common_env
       DATABASE_URL: "${DATABASE_URL:?ERROR: DATABASE_URL must be set for production}"
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set}
-      # The nginx frontend forwards X-Forwarded-Proto / X-Forwarded-For from
-      # inside the compose network. Trust only that private range so the
-      # backend sees the real scheme (no 308 loop) and client IP; direct
-      # clients on the published port keep their own IP and are not trusted.
-      TRUST_PROXY: ${TRUST_PROXY:-172.16.0.0/12}
-      # Keep true behind TLS. An HTTP-only deployment (no certificate on the
-      # frontend) must set ENFORCE_HTTPS=false, or every request redirects to
-      # an https:// URL that does not exist. Health probes are never redirected.
-      ENFORCE_HTTPS: ${ENFORCE_HTTPS:-true}
+      JWT_SECRET: "${JWT_SECRET:?ERROR: JWT_SECRET must be set for production}"
+      COOKIE_SECRET: "${COOKIE_SECRET:?ERROR: COOKIE_SECRET must be set for production}"
+      ATLAS_ORIGIN_SECRET: "${ATLAS_ORIGIN_SECRET:?ERROR: ATLAS_ORIGIN_SECRET must be set for production}"
+      CORS_ORIGIN: ${CORS_ORIGIN:-https://atlas-logistics.x-pallares1987.workers.dev}
+      SESSION_COOKIE_SAMESITE: ${SESSION_COOKIE_SAMESITE:-lax}
+      WEBAUTHN_RP_ID: ${WEBAUTHN_RP_ID:-atlas-logistics.x-pallares1987.workers.dev}
+      # Native host tailscaled proxies Funnel traffic from loopback into 127.0.0.1:3001.
+      # For optional local nginx profile traffic (172.16.0.0/12), override TRUST_PROXY in .env.production.
+      TRUST_PROXY: ${TRUST_PROXY:-loopback}
+      # Tailscale Funnel terminates TLS publicly and sends HTTP to loopback; keep false to prevent 308 loops.
+      ENFORCE_HTTPS: ${ENFORCE_HTTPS:-false}
     volumes:
-      # Data persistence for SQLite database
+      # Persistent SQLite WAL database and uploaded document artifacts
       - backend_data:/app/data
+      - uploads_data:/app/uploads
     depends_on:
       redis:
         condition: service_healthy
-    # healthcheck matches Dockerfile.backend exactly
+    # Matches Dockerfile.backend: authenticate local probe when ATLAS_ORIGIN_SECRET is enforced
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/health').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      test: ["CMD", "node", "-e", "const h = process.env.ATLAS_ORIGIN_SECRET ? { 'x-atlas-origin-secret': process.env.ATLAS_ORIGIN_SECRET } : {}; fetch('http://localhost:3001/health', { headers: h }).then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -94,6 +97,8 @@ services:
   # ============================================================================
   frontend:
     container_name: atlas-frontend-prod
+    profiles:
+      - nginx-frontend
     image: ghcr.io/xpallares1987-ai/atlas-frontend@sha256:dca8b12096e869f610d56f78ffa886934b52c4924f9e0318b70ab6a43be3211b
     pull_policy: if_not_present
     restart: always
@@ -222,6 +227,8 @@ services:
 
 volumes:
   backend_data:
+    driver: local
+  uploads_data:
     driver: local
   redis_data:
     driver: local

@@ -630,9 +630,12 @@ jobs:
       - name: Validate Production Docker Compose Configuration
         run: |
           docker compose -f docker-compose.prod.yml config --quiet
+          docker compose -f docker-compose.prod.yml --profile nginx-frontend config --quiet
         env:
           DATABASE_URL: file:/app/data/prod.db
           JWT_SECRET: smoke-test-jwt-secret-key-super-secure-32chars
+          COOKIE_SECRET: smoke-test-cookie-secret-key-super-secure-32ch
+          ATLAS_ORIGIN_SECRET: smoke-test-origin-secret-key-super-secure-32ch
 
   verify-provenance:
     name: Verify SLSA Provenance Gate

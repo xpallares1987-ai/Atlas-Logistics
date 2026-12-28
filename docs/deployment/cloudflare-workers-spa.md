@@ -56,7 +56,7 @@ Configure both **Production** and **Previews Base** on the `atlas-logistics` Wor
 
 Notes:
 - Leaving `VITE_API_URL` empty in Workers Builds makes `resolveApiBaseUrl()` in [`packages/frontend/src/lib/api.ts`](../../packages/frontend/src/lib/api.ts) fall back to `window.location.origin` (`https://atlas-logistics.x-pallares1987.workers.dev`), keeping REST (`/api/*`), SSE (`/api/events`), and WebSocket (`/ws/notifications`) requests on the single Access-protected origin.
-- **GitHub Pages isolation**: GitHub Pages ([`.github/workflows/pages-deploy.yml`](../../.github/workflows/pages-deploy.yml)) executes its own independent build with `VITE_BASE_PATH=/Atlas-Logistics/` and its own GitHub Actions `VITE_API_URL` configuration; leaving `VITE_API_URL` empty in Cloudflare Workers Builds does not affect GitHub Pages.
+- **GitHub Pages isolation / cutover**: [`.github/workflows/pages-deploy.yml`](../../.github/workflows/pages-deploy.yml) is paused to manual `workflow_dispatch` while migrating to the 24/7 Linux host ([`docs/runbooks/homelab-linux-migration.md`](../runbooks/homelab-linux-migration.md)), keeping `https://atlas-logistics.x-pallares1987.workers.dev` as the single canonical origin.
 
 ### 2. Required Worker Runtime Secrets (Never in Git)
 
