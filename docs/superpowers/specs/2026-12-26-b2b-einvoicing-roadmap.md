@@ -23,7 +23,7 @@ VeriFactu (billing software records) is a separate obligation. It is out of scop
 
 ## 3. Phase 0: decisions and verification (blocks all phases)
 
-- **Role decision (#293).** Choose between: (a) Atlas as a consumer of the public SPFE or third-party private platforms, or (b) Atlas as its own private exchange platform (PPI). Record the decision as an ADR under `docs/adr/`, because option (b) adds the obligations of article 13 of RD 238/2026 and a backlog that must be complete before 2027-10-06.
+- **Role decision (#293). Resolved:** Atlas consumes the SPFE and does not operate a PPI; see [ADR 0093](../../adr/0093-einvoicing-role-spfe-and-private-platform-consumer.md). Original question: choose between: (a) Atlas as a consumer of the public SPFE or third-party private platforms, or (b) Atlas as its own private exchange platform (PPI). Record the decision as an ADR under `docs/adr/`, because option (b) adds the obligations of article 13 of RD 238/2026 and a backlog that must be complete before 2027-10-06.
 - **Specification version (#292).** Obtain and version the SPFE technical specifications and volume data published on the AEAT electronic headquarters. The Order refers to them, so they are the binding source for phases 3 and 4.
 
 Exit criterion: the ADR is accepted and the SPFE specification version is recorded in issue #292.
@@ -50,7 +50,7 @@ Target: phases 1 to 4 ready before 2027-10-06, so the first group of companies c
 
 ## 6. Open questions
 
-1. Role decision in phase 0 (#293).
+1. ~~Role decision in phase 0 (#293).~~ Resolved by [ADR 0093](../../adr/0093-einvoicing-role-spfe-and-private-platform-consumer.md): no PPI.
 2. Whether any customer requires EDIFACT, CII or Facturae in addition to UBL (phase 2).
 3. Availability of an AEAT test environment for the SPFE (phase 3).
 

@@ -1,6 +1,6 @@
 # B2B E-Invoicing Phase 5: Private Exchange Platform (PPI)
 
-> **Status:** Draft, conditional. Only proceeds if the phase 0 decision (#293) chooses to operate a private platform. Requires brainstorming and approval before planning.
+> **Status:** Not planned — see [ADR 0093](../../adr/0093-einvoicing-role-spfe-and-private-platform-consumer.md). Kept for reference in case #293 is reopened.
 > **Date:** 2026-12-26
 > **Parent:** [roadmap](2026-12-26-b2b-einvoicing-roadmap.md)
 > **Tracking issue:** [#293](https://github.com/xpallares1987-ai/Atlas-Logistics/issues/293)
