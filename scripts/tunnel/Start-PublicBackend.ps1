@@ -106,6 +106,14 @@ function Get-FunnelState([string]$TailscaleExe) {
     }
 }
 
+function Test-IsAtlasBackendProcess([int]$TargetPid, [string]$Root) {
+    if ($TargetPid -le 0) { return $false }
+    $cimProc = Get-CimInstance Win32_Process -Filter "ProcessId = $TargetPid" -ErrorAction SilentlyContinue
+    if (-not $cimProc) { return $false }
+    $cmdLine = "$($cimProc.CommandLine)"
+    return ($cmdLine -match "src[\\/]server\.ts" -or $cmdLine -match [regex]::Escape($Root))
+}
+
 function Stop-ProcessTreeSafe([int]$TargetPid, [string]$Reason) {
     if ($TargetPid -le 0) { return $false }
     & taskkill.exe /PID $TargetPid /T /F 2>&1 | Out-Null
@@ -155,8 +163,10 @@ if ($Status) {
     if (Test-Path $PidFile) {
         $rawPid = (Get-Content $PidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
         $parsedPid = 0
-        if ([int]::TryParse("$rawPid".Trim(), [ref]$parsedPid) -and (Get-Process -Id $parsedPid -ErrorAction SilentlyContinue)) {
+        if ([int]::TryParse("$rawPid".Trim(), [ref]$parsedPid) -and (Test-IsAtlasBackendProcess -TargetPid $parsedPid -Root $RepoRoot)) {
             $pidFileState = "running (pid $parsedPid)"
+        } elseif ($parsedPid -gt 0 -and (Get-Process -Id $parsedPid -ErrorAction SilentlyContinue)) {
+            $pidFileState = "stale (pid $parsedPid reused by another process)"
         } else {
             $pidFileState = "stale ($rawPid)"
         }
@@ -180,12 +190,27 @@ if ($Status) {
     }
     $dbDisplay = if ($dbEntry) { "$($dbEntry.Value) (from $($dbEntry.Source))" } else { "file:./data/dev.db (default fallback)" }
 
+    $redisMockEntry = if ($null -ne $env:USE_REDIS_MOCK -and $env:USE_REDIS_MOCK.Trim().Length -gt 0) {
+        [PSCustomObject]@{ Value = $env:USE_REDIS_MOCK.Trim(); Source = "process env" }
+    } else {
+        Resolve-EnvFileEntry -Root $RepoRoot -Key "USE_REDIS_MOCK"
+    }
     $redisEntry = if ($env:REDIS_URL) {
         [PSCustomObject]@{ Value = "configured"; Source = "process env" }
     } else {
         Resolve-EnvFileEntry -Root $RepoRoot -Key "REDIS_URL"
     }
-    $redisMode = if ($redisEntry) { "REDIS_URL (from $($redisEntry.Source))" } else { "USE_REDIS_MOCK=true (no REDIS_URL set)" }
+    $redisMode = if ($redisMockEntry -and $redisMockEntry.Value -eq "false") {
+        if ($redisEntry) { "REDIS_URL (from $($redisEntry.Source); USE_REDIS_MOCK=false)" }
+        else { "real Redis required (USE_REDIS_MOCK=false from $($redisMockEntry.Source), no REDIS_URL set)" }
+    } elseif ($redisMockEntry -and $redisMockEntry.Value -eq "true") {
+        $note = if ($redisEntry) { "; overrides REDIS_URL from $($redisEntry.Source)" } else { "" }
+        "USE_REDIS_MOCK=true (from $($redisMockEntry.Source)$note)"
+    } elseif ($redisEntry) {
+        "REDIS_URL (from $($redisEntry.Source))"
+    } else {
+        "USE_REDIS_MOCK=true (default when REDIS_URL and USE_REDIS_MOCK are unset)"
+    }
 
     $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
     $taskState = if ($task) { "$($task.State)" } else { "not registered" }
@@ -209,20 +234,19 @@ if ($Stop) {
     if (Test-Path $PidFile) {
         $rawPid = (Get-Content $PidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
         $backendPid = 0
-        if ([int]::TryParse("$rawPid".Trim(), [ref]$backendPid) -and (Get-Process -Id $backendPid -ErrorAction SilentlyContinue)) {
+        if ([int]::TryParse("$rawPid".Trim(), [ref]$backendPid) -and (Test-IsAtlasBackendProcess -TargetPid $backendPid -Root $RepoRoot)) {
             $stoppedAny = (Stop-ProcessTreeSafe -TargetPid $backendPid -Reason "pid file") -or $stoppedAny
         } else {
-            Write-Log "Ignoring stale or invalid pid file entry '$rawPid'."
+            Write-Log "Ignoring stale, invalid, or unrelated pid file entry '$rawPid'."
         }
         Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
     }
     # Fallback when the pid file is missing or stale but the Atlas backend still holds the port.
     foreach ($listenPid in (Get-ListeningPids -LocalPort $Port)) {
-        $cimProc = Get-CimInstance Win32_Process -Filter "ProcessId = $listenPid" -ErrorAction SilentlyContinue
-        $cmdLine = if ($cimProc) { "$($cimProc.CommandLine)" } else { "" }
-        if ($cmdLine -match "src[\\/]server\.ts" -or $cmdLine -match [regex]::Escape($RepoRoot)) {
+        if (Test-IsAtlasBackendProcess -TargetPid $listenPid -Root $RepoRoot) {
             $stoppedAny = (Stop-ProcessTreeSafe -TargetPid $listenPid -Reason "port $Port fallback") -or $stoppedAny
         } else {
+            $cimProc = Get-CimInstance Win32_Process -Filter "ProcessId = $listenPid" -ErrorAction SilentlyContinue
             Write-Log "Warning: port $Port is held by unrelated pid $listenPid ($($cimProc.Name)); leaving it running."
         }
     }
