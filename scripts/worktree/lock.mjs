@@ -1,85 +1,47 @@
 /**
  * @file lock.mjs
- * @description Exclusive lock for prune.mjs --apply. The lock file lives in the git common
- * directory (`<git-common-dir>/prune-worktrees.lock`) and holds the owner's pid. A lock whose
- * pid is no longer alive is stale and is replaced. A lock whose pid cannot be read is treated
- * as held (conservative: another run may be writing it right now).
+ * @description Exclusive lock for prune.mjs --apply. The lock is an open SQLite exclusive
+ * transaction on `<git-common-dir>/prune-worktrees.lock.db`, so the operating system frees it
+ * when the owner exits or is killed. The file itself stays on disk (empty) and means nothing:
+ * there is no pid to go stale and no takeover to race.
  * @module scripts/worktree/lock
  * @see scripts/worktree/prune.mjs
  */
 
-import fs from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 
-export const LOCK_NAME = "prune-worktrees.lock";
+export const LOCK_NAME = "prune-worktrees.lock.db";
 
-/**
- * Reports whether a process with this pid exists.
- *
- * @param {number} pid Process id.
- * @returns {boolean} True when the process exists (EPERM also means it exists).
- */
-export function isProcessAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === "EPERM";
-  }
-}
+/** SQLite primary result code for "another connection holds the lock". */
+const SQLITE_BUSY = 5;
 
 /**
- * Tries to take the lock. Never waits.
+ * Tries to take the lock. Waits up to one second, because simultaneous attempts can briefly
+ * block each other before one of them wins.
  *
  * @param {string} lockPath Absolute path of the lock file.
- * @returns {{ acquired: boolean, path: string, holder: number | null }} Result; holder is the pid seen in a held lock.
+ * @returns {{ acquired: boolean, path: string, db: DatabaseSync | null }} Result; db holds the lock while open.
+ * @throws {Error} When the lock file cannot be used for any reason other than being held.
  */
 export function acquireLock(lockPath) {
-  let holder = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      const fd = fs.openSync(lockPath, "wx");
-      try {
-        fs.writeSync(fd, String(process.pid));
-      } finally {
-        fs.closeSync(fd);
-      }
-      return { acquired: true, path: lockPath, holder: process.pid };
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-    }
-
-    let text;
-    try {
-      text = fs.readFileSync(lockPath, "utf8").trim();
-    } catch (error) {
-      if (error.code === "ENOENT") continue; // released between our open and read: try again
-      throw error;
-    }
-    holder = Number.parseInt(text, 10);
-    if (!Number.isInteger(holder) || holder <= 0 || isProcessAlive(holder)) {
-      return { acquired: false, path: lockPath, holder: Number.isInteger(holder) ? holder : null };
-    }
-    // Stale: the owner is gone. Remove it and try again.
-    try {
-      fs.unlinkSync(lockPath);
-    } catch (error) {
-      if (error.code !== "ENOENT") return { acquired: false, path: lockPath, holder };
-    }
+  const db = new DatabaseSync(lockPath);
+  try {
+    db.exec("PRAGMA busy_timeout = 1000");
+    db.exec("BEGIN EXCLUSIVE");
+    return { acquired: true, path: lockPath, db };
+  } catch (error) {
+    db.close();
+    if (error.errcode === SQLITE_BUSY) return { acquired: false, path: lockPath, db: null };
+    throw error;
   }
-  return { acquired: false, path: lockPath, holder };
 }
 
 /**
- * Releases a lock this process acquired. Never removes a lock owned by another pid.
+ * Releases a lock this process acquired. Does nothing for a lock that was not acquired.
  *
- * @param {{ acquired: boolean, path: string }} lock Result of acquireLock.
+ * @param {{ acquired: boolean, db: DatabaseSync | null } | null} lock Result of acquireLock.
  * @returns {void}
  */
 export function releaseLock(lock) {
-  if (!lock || !lock.acquired) return;
-  try {
-    if (fs.readFileSync(lock.path, "utf8").trim() === String(process.pid)) fs.unlinkSync(lock.path);
-  } catch (error) {
-    if (error.code !== "ENOENT") throw error;
-  }
+  if (lock?.acquired) lock.db.close();
 }

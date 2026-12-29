@@ -5,7 +5,7 @@
  * @description Removes local worktrees whose pull request is merged and that carry no work
  * that exists nowhere else. Dry-run by default; pass --apply to delete. Decisions come from
  * the pure decideRemoval() in decide.mjs. Long Windows paths are removed with pwsh
- * Remove-Item only when git reports a path-length or read-only error.
+ * Remove-Item only when git reports a path-length error.
  *
  * Exit codes: 0 ok (keeps by policy included); 1 fatal (uncaught, e.g. git unavailable);
  * 2 partial (a removal failed, or a managed worktree's state could not be determined);
@@ -60,11 +60,44 @@ function firstLine(error) {
 }
 
 /**
+ * Blocks this process for a moment (the script is synchronous on purpose).
+ *
+ * @param {number} ms Milliseconds to wait.
+ * @returns {void}
+ */
+function sleep(ms) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+}
+
+/**
+ * Reports whether the merged pull request already contains every local commit. The PR head is
+ * the reference, not the upstream branch: squash merges never reach origin/main, GitHub deletes
+ * the branch on merge, and commits pushed after the merge are not part of the PR.
+ * Commits rewritten by "Update branch" with rebase count as contained when their patch is equal.
+ *
+ * @param {string} dir Worktree directory.
+ * @param {string} prHeadOid Head commit of the merged PR, or "" when unknown.
+ * @returns {boolean} False when anything is missing or unknown.
+ */
+function isContainedInPr(dir, prHeadOid) {
+  if (!/^[0-9a-f]{40,64}$/.test(prHeadOid)) return false;
+  const hasCommit = () => run("git", ["-C", dir, "rev-parse", "--verify", "--quiet", `${prHeadOid}^{commit}`], { allowFailure: true }) !== "";
+  if (!hasCommit()) {
+    run("git", ["-C", dir, "fetch", "--quiet", "--no-tags", "origin", prHeadOid], { allowFailure: true });
+    if (!hasCommit()) return false;
+  }
+  const missing = run("git", ["-C", dir, "rev-list", "--count", "--cherry-pick", "--right-only", `${prHeadOid}...HEAD`], {
+    allowFailure: true,
+  });
+  return missing === "0";
+}
+
+/**
  * Gathers the facts decideRemoval() needs for one worktree. Any state git cannot report
  * throws, so the caller keeps the worktree (unknown state is unsafe).
  *
  * @param {{ path: string, branch: string | null }} record Parsed worktree record.
- * @returns {import("./decide.mjs").WorktreeFacts} Facts for the decision.
+ * @returns {import("./decide.mjs").WorktreeFacts & { prHeadOid: string }} Facts for the decision, plus the PR head commit.
  */
 export function gatherFacts(record) {
   const norm = normalizePath(record.path);
@@ -84,7 +117,8 @@ export function gatherFacts(record) {
     isClean: true,
     hasUntracked: false,
     hasIgnoredUserFiles: false,
-    hasUnpushedCommits: false,
+    hasUnpushedCommits: true, // until the merged PR proves otherwise
+    prHeadOid: "",
   };
   if (!isValidWorktree || !isManagedRoot || isMainWorktree) return facts;
 
@@ -97,31 +131,26 @@ export function gatherFacts(record) {
   const modified = status.filter((line) => !line.startsWith("?? ") && !line.startsWith("!! "));
   facts.isClean = modified.length === 0;
   facts.hasUntracked = untracked.length > 0;
-  // Ignored files block removal, except node_modules/ which is rebuildable.
-  facts.hasIgnoredUserFiles = ignored.some((line) => !/^"?node_modules\//.test(line.slice(3)));
+  // Ignored files block removal, except node_modules/ at any depth (workspaces), which is rebuildable.
+  facts.hasIgnoredUserFiles = ignored.some((line) => !/^"?(?:.*\/)?node_modules\//.test(line.slice(3)));
 
   // Remote state must be known: without origin, nothing can be verified as pushed.
   const origin = run("git", ["-C", record.path, "remote", "get-url", "origin"], { allowFailure: true });
   if (origin === "") throw new Error("remote state unknown: no origin remote");
 
-  // With an upstream, unpushed = commits ahead of it. Without one (never pushed), unpushed =
-  // commits reachable from HEAD but from no remote-tracking ref. Any failure throws (unknown).
-  const hasUpstream = run("git", ["-C", record.path, "rev-parse", "--verify", "--quiet", "@{u}"], { allowFailure: true }) !== "";
-  const count = hasUpstream
-    ? run("git", ["-C", record.path, "rev-list", "--count", "@{u}..HEAD"])
-    : run("git", ["-C", record.path, "rev-list", "--count", "HEAD", "--not", "--remotes"]);
-  if (!/^\d+$/.test(count)) throw new Error(`unpushed state unknown (got "${count}")`);
-  facts.hasUnpushedCommits = Number(count) > 0;
-
   if (record.branch) {
     // No allowFailure: a gh failure must not read as "no PR".
     const prs = JSON.parse(
-      run("gh", ["pr", "list", "--head", record.branch, "--state", "all", "--json", "state", "--limit", "1"], {
+      run("gh", ["pr", "list", "--head", record.branch, "--state", "all", "--json", "state,headRefOid", "--limit", "1"], {
         cwd: REPO_ROOT,
       }) || "[]",
     );
-    if (prs.length > 0) facts.prState = prs[0].state;
+    if (prs.length > 0) {
+      facts.prState = prs[0].state;
+      facts.prHeadOid = prs[0].headRefOid ?? "";
+    }
   }
+  if (facts.prState === "MERGED") facts.hasUnpushedCommits = !isContainedInPr(record.path, facts.prHeadOid);
   return facts;
 }
 
@@ -152,14 +181,59 @@ function forgetWorktreeMetadata(dir) {
 }
 
 /**
- * Deletes a worktree directory, then verifies the directory is gone. Falls back to pwsh
- * Remove-Item only for path-length or read-only failures reported by git.
+ * Throws when another process uses the directory, before anything is deleted. `git worktree
+ * remove` deletes files until it meets the one in use, which would leave an empty shell.
+ * Windows refuses to rename a directory that has an open handle or is a working directory, so
+ * renaming it away and back is the probe. Other systems allow both the rename and the removal.
  *
  * @param {string} dir Worktree directory.
  * @returns {void}
- * @throws {Error} When the directory still exists afterwards.
+ * @throws {Error} When the directory is in use, or could not be renamed back.
+ */
+function assertNotInUse(dir) {
+  const probe = `${dir}.prune-probe`;
+  if (fs.existsSync(probe)) throw new Error(`leftover probe folder ${probe}`);
+  try {
+    fs.renameSync(dir, probe);
+  } catch (error) {
+    throw new Error(`folder in use: ${error.code}`, { cause: error });
+  }
+  for (let attempt = 1; ; attempt++) {
+    try {
+      fs.renameSync(probe, dir);
+      return;
+    } catch (error) {
+      if (attempt === 20) throw new Error(`folder left at ${probe}, rename it back by hand: ${error.code}`, { cause: error });
+      sleep(250);
+    }
+  }
+}
+
+/**
+ * Deletes the remote branch only while it still points at the merged PR head, so commits pushed
+ * later by anyone survive. The lease makes the server check it again at deletion time.
+ *
+ * @param {string} branch Branch name.
+ * @param {string} prHeadOid Head commit of the merged PR.
+ * @returns {void}
+ */
+function deleteMergedRemoteBranch(branch, prHeadOid) {
+  const ref = `refs/heads/${branch}`;
+  const remote = run("git", ["ls-remote", "origin", ref], { cwd: REPO_ROOT, allowFailure: true });
+  if (remote.split(/\s/)[0] !== prHeadOid) return;
+  run("git", ["push", `--force-with-lease=${ref}:${prHeadOid}`, "origin", `:${ref}`], { cwd: REPO_ROOT, allowFailure: true });
+}
+
+/**
+ * Deletes a worktree directory, then verifies the directory is gone. Falls back to pwsh
+ * Remove-Item only for path-length failures reported by git.
+ *
+ * @param {string} dir Worktree directory.
+ * @returns {void}
+ * @throws {Error} When the directory is in use (nothing deleted) or still exists afterwards.
  */
 export function removeDirectory(dir) {
+  assertNotInUse(dir);
   try {
     run("git", ["worktree", "remove", dir]);
   } catch (error) {
@@ -214,8 +288,7 @@ export function pruneWorktrees(options) {
       }
       if (done && record.branch) {
         run("git", ["branch", "-D", record.branch], { cwd: REPO_ROOT, allowFailure: true });
-        const remote = run("git", ["ls-remote", "--heads", "origin", record.branch], { cwd: REPO_ROOT, allowFailure: true });
-        if (remote !== "") run("git", ["push", "origin", "--delete", record.branch], { cwd: REPO_ROOT, allowFailure: true });
+        deleteMergedRemoteBranch(record.branch, facts.prHeadOid);
       }
     }
     return { path: record.path, remove: decision.remove, reason, done, failed, unknown };
@@ -235,7 +308,7 @@ export function main(argv) {
     const gitCommonDir = run("git", ["rev-parse", "--git-common-dir"], { cwd: REPO_ROOT });
     lock = acquireLock(path.resolve(REPO_ROOT, gitCommonDir, LOCK_NAME));
     if (!lock.acquired) {
-      console.log(`LOCKED        another prune run holds ${lock.path} (pid ${lock.holder ?? "unknown"}); nothing deleted`);
+      console.log(`LOCKED        another prune run holds ${lock.path}; nothing deleted`);
       return EXIT_LOCKED;
     }
   }

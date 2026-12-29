@@ -16,7 +16,7 @@
  * @property {"MERGED"|"OPEN"|"CLOSED"|"NONE"} prState  State of the PR for the branch.
  * @property {boolean} isClean             No modified tracked files.
  * @property {boolean} hasUntracked        Any untracked (never-committed) file exists.
- * @property {boolean} hasUnpushedCommits  Local commits not present on the upstream branch.
+ * @property {boolean} hasUnpushedCommits  Local commits the merged PR does not contain (or unknown).
  * @property {boolean} [hasIgnoredUserFiles] Optional. Ignored files outside node_modules/ exist (they would be destroyed).
  */
 
