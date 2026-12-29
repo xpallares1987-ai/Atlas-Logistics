@@ -1,6 +1,6 @@
 # 0024. GitHub Pages SPA Continuous Deployment and Pull Request Previews
 
-- **Status**: Accepted (amended 2026-12-16: PR previews retired; amended 2026-12-19: `gh-pages` branch mirror retired, see Amendments)
+- **Status**: Superseded (2026-12-29: GitHub Pages retired in favor of Cloudflare Workers single-origin deployment `atlas-logistics.x-pallares1987.workers.dev`; previously amended 2026-12-16 and 2026-12-19, see Amendments)
 - **Date**: 2026-11-15
 - **Context**: Atlas Logistics DevOps, Infrastructure, and Frontend Architecture Teams
 - **Quadrant**: Explanation & Architectural Decisions (`docs/adr/`)
@@ -137,3 +137,10 @@ The `Deploy to gh-pages branch (Dual Hosting)` step (`peaceiris/actions-gh-pages
 - **Least privilege**: the deploy job now runs with `contents: read` and checks out with `persist-credentials: false`; only `pages: write` and `id-token: write` remain elevated.
 
 Option 3's "Dual-Hosting" description and the `PushGhPages` node in the flowchart are kept for historical context only.
+
+### Amendment (2026-12-29): GitHub Pages Retired (Superseded by Cloudflare Workers)
+
+`.github/workflows/pages-deploy.yml` has been deleted and this ADR is now **`Superseded`**.
+
+- **Single Canonical Origin**: Production is served exclusively from `https://atlas-logistics.x-pallares1987.workers.dev` behind Cloudflare Access (`wrangler.jsonc` + `cloudflare/worker.ts`), with backend requests proxied over HTTPS + `X-Atlas-Origin-Secret` via Tailscale Funnel (see [`docs/deployment/cloudflare-workers-spa.md`](../deployment/cloudflare-workers-spa.md) and [`docs/runbooks/public-backend-tailscale-funnel.md`](../runbooks/public-backend-tailscale-funnel.md)).
+- **Quality Gates Retained**: SPA bundle, `modulepreload` vendor exclusions, Module Federation integrity, and PWA icon checks continue running via `node ./scripts/verify-spa-bundle.mjs` inside `.github/workflows/ci.yml`.
