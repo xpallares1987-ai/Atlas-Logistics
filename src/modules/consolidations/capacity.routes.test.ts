@@ -250,6 +250,29 @@ describe("Consolidation capacity routes", () => {
     expect(own.json().capacity.shipmentContainers).toEqual([
       expect.objectContaining({ id: CONTAINER_IDS[0] }),
     ]);
+
+    // The same box twice would double its limits; editing its own unit is fine.
+    const again = await addUnit(id, { shipmentContainerId: CONTAINER_IDS[0] });
+    expect(again.statusCode).toBe(422);
+    expect(again.json()).toMatchObject({
+      error: "CAPACITY_UNIT_INVALID",
+      details: "shipmentContainerId",
+    });
+    const unitId = own.json().capacity.units[0].id as string;
+    const url = `/api/consolidations/${id}/capacity-units`;
+    const same = await call("PATCH", `${url}/${unitId}`, {
+      shipmentContainerId: CONTAINER_IDS[0],
+    });
+    expect(same.statusCode).toBe(200);
+    const other = (await addUnit(id)).json().capacity.units as {
+      id: string;
+      shipmentContainerId: string | null;
+    }[];
+    const free = other.find((u) => u.shipmentContainerId === null)!;
+    const moved = await call("PATCH", `${url}/${free.id}`, {
+      shipmentContainerId: CONTAINER_IDS[0],
+    });
+    expect(moved.statusCode).toBe(422);
   });
 
   it("warns above 90%, blocks above 100% and accepts a forced join", async () => {

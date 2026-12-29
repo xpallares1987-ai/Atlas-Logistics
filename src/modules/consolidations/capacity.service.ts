@@ -9,7 +9,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { isValidIso6346 } from "@atlas/shared";
-import { and, asc, count, eq } from "drizzle-orm";
+import { and, asc, count, eq, ne } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   consolidationCapacityUnits,
@@ -120,14 +120,15 @@ async function resolveLimits(
 
 /**
  * The values a write would store. `unitRef` and `shipmentContainerId` are
- * checked when sent; a foreign container answers as an unknown one.
+ * checked when sent; a foreign container answers as an unknown one, and one
+ * already linked to another unit is refused, or its limits would count twice.
  */
 async function resolveUnit(
   tx: DbTx,
   consolidationId: string,
   kind: CapacityUnitKind,
   body: PatchCapacityUnitBody,
-  current: UnitValues | null,
+  current: ConsolidationCapacityUnitRow | null,
 ): Promise<UnitValues> {
   const limits = await resolveLimits(tx, kind, body, current);
   if (kind === "CONTAINER" && body.unitRef && !isValidIso6346(body.unitRef)) {
@@ -138,6 +139,21 @@ async function resolveUnit(
     if (!containers.some((c) => c.id === body.shipmentContainerId)) {
       throw invalid("shipmentContainerId");
     }
+    const [taken] = await tx
+      .select({ id: consolidationCapacityUnits.id })
+      .from(consolidationCapacityUnits)
+      .where(
+        and(
+          eq(consolidationCapacityUnits.consolidationId, consolidationId),
+          eq(
+            consolidationCapacityUnits.shipmentContainerId,
+            body.shipmentContainerId,
+          ),
+          current ? ne(consolidationCapacityUnits.id, current.id) : undefined,
+        ),
+      )
+      .limit(1);
+    if (taken) throw invalid("shipmentContainerId");
   }
   return {
     unitKind: kind,

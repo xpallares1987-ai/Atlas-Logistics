@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { useForceCapacity, useRemoveUnit } from "../hooks/useCosting";
-import { capacityTone, type CapacityTone } from "../lib/capacity";
+import { capacityTone, stowagePath, type CapacityTone } from "../lib/capacity";
 import { consolidationErrorKey } from "../lib/consolidations";
 import { CapacityUnit } from "../Modal/CapacityUnit";
 import { ForceCapacity } from "../Modal/ForceCapacity";
@@ -197,7 +197,10 @@ export function Capacity({
                     <div className="flex flex-wrap justify-end gap-2">
                       {u.shipmentContainerId && (
                         <Link
-                          to={`/stowage-3d?container=${encodeURIComponent(u.shipmentContainerId)}`}
+                          to={stowagePath(
+                            u.shipmentContainerId,
+                            u.containerIsoCode,
+                          )}
                           className="text-sky-300 underline"
                         >
                           {t("consolidations.capacity.planStowage")}
@@ -234,7 +237,13 @@ export function Capacity({
         <CapacityUnit
           consolidationId={consolidationId}
           unit={editing === "new" ? undefined : editing}
-          containers={capacity.shipmentContainers}
+          containers={capacity.shipmentContainers.filter(
+            (c) =>
+              // A container linked to another unit cannot be picked again.
+              !units.some(
+                (u) => u !== editing && u.shipmentContainerId === c.id,
+              ),
+          )}
           onClose={() => setEditing(null)}
         />
       )}

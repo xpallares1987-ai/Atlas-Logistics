@@ -7,7 +7,12 @@
 
 import { describe, expect, it } from "vitest";
 import type { Allocation, ConsolidationMember, MasterCost } from "../types";
-import { allocationRows, capacityFigures, capacityTone } from "./capacity";
+import {
+  allocationRows,
+  capacityFigures,
+  capacityTone,
+  stowagePath,
+} from "./capacity";
 
 const line = (id: string): MasterCost => ({
   id,
@@ -51,6 +56,15 @@ const share = (
   amount,
   currency: "EUR",
   status,
+});
+
+describe("stowagePath", () => {
+  it("carries the container and its ISO type", () => {
+    expect(stowagePath("cnt&1", "22G1")).toBe(
+      "/stowage-3d?container=cnt%261&iso=22G1",
+    );
+    expect(stowagePath("cnt_1", null)).toBe("/stowage-3d?container=cnt_1");
+  });
 });
 
 describe("capacityTone", () => {

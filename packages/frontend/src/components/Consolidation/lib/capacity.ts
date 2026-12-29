@@ -29,6 +29,16 @@ export function capacityFigures(error: Error): CapacityFigures | null {
   return details ?? null;
 }
 
+/** The 3D planner opened on a linked container, with its equipment type. */
+export function stowagePath(
+  containerId: string,
+  isoCode: string | null,
+): string {
+  const params = new URLSearchParams({ container: containerId });
+  if (isoCode) params.set("iso", isoCode);
+  return `/stowage-3d?${params.toString()}`;
+}
+
 // ==== 2. ALLOCATION TABLE ====
 
 export interface AllocationRow {

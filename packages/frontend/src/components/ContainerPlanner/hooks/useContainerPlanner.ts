@@ -85,16 +85,31 @@ export function extractConflictingItemIds(
 // 2. MAIN DOMAIN HOOK
 // ============================================================================
 
+/**
+ * The equipment profile of an ISO 6346 size code: the first character is the
+ * length (2, 4, L), the second the height (5 = 9'6"). Special types (reefer,
+ * open top, flat rack, tank) get the dry profile of their size, because the
+ * catalogue has none of their own.
+ */
+export function equipmentKeyForIso(isoCode: string | null): ContainerTypeKey {
+  if (isoCode?.startsWith("2")) return "20ft_dry";
+  if (isoCode?.startsWith("L")) return "45ft_hc";
+  if (isoCode?.startsWith("4") && isoCode[1] !== "5") return "40ft_dry";
+  return "40ft_hc";
+}
+
 export function useContainerPlanner() {
   // Active Entity & Equipment Selection
   const [selectedShipmentId, setSelectedShipmentId] =
     useState<string>("sh_demo_01");
-  // "Plan stowage" of a consolidation unit links here with ?container=.
+  // "Plan stowage" of a consolidation unit links here with ?container=&iso=.
   const [selectedContainerId, setSelectedContainerId] = useState<string>(
     () => getInitialUrlParam("container") || "cnt_msku_9284712",
   );
   const [selectedContainerKey, setSelectedContainerKey] =
-    useState<ContainerTypeKey>("40ft_hc");
+    useState<ContainerTypeKey>(() =>
+      equipmentKeyForIso(getInitialUrlParam("iso")),
+    );
 
   const activeContainer = useMemo(
     () => EQUIPMENT_CATALOG[selectedContainerKey],
@@ -133,7 +148,7 @@ export function useContainerPlanner() {
     CANONICAL_FALLBACK_ITEMS,
   );
   const [optResult, setOptResult] = useState<StowageOptimizationResult>(() =>
-    optimizeStowage3D(EQUIPMENT_CATALOG["40ft_hc"], CANONICAL_FALLBACK_ITEMS),
+    optimizeStowage3D(activeContainer, CANONICAL_FALLBACK_ITEMS),
   );
 
   // 3D Viewport & Workbench Controls

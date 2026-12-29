@@ -112,13 +112,17 @@ export function useAddressOptions(type: string, search: string) {
 
 // ==== 2. MUTATIONS ====
 
-/** Shared success handler: refresh the detail key and the list prefix. */
+/**
+ * Shared success handler: refresh the detail key, the list prefix and the Job
+ * P&L, whose consolidation shares follow the file's cargo and links.
+ */
 export function useInvalidateFile(id: string) {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["/api/files", id] }),
       queryClient.invalidateQueries({ queryKey: ["/api/files"] }),
+      queryClient.invalidateQueries({ queryKey: ["shipment-job-pnl"] }),
     ]);
 }
 
