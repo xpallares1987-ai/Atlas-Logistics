@@ -4,7 +4,7 @@ Step-by-step operational guide to migrate the sovereign Atlas-Logistics backend 
 
 - **Canonical Origin**: `https://atlas-logistics.x-pallares1987.workers.dev` (Cloudflare Access enforced across SPA and API).
 - **Workers Builds Policy**: Manual deploys (`auto_build_enabled: false`) controlled per release/tag.
-- **GitHub Pages Cutover**: [`.github/workflows/pages-deploy.yml`](../../.github/workflows/pages-deploy.yml) is paused to `workflow_dispatch` only until the 24/7 host is validated, after which it will be retired.
+- **GitHub Pages Cutover**: Retired — `.github/workflows/pages-deploy.yml` has been deleted and ADR 0024 is marked `Superseded`.
 - **Cost & Dependencies**: `$0.00/month` (Workers Free + Zero Trust Free + local Docker Redis + native Tailscale Funnel).
 
 ---
@@ -179,4 +179,4 @@ To mirror backups off-host to a NAS or workstation, set `RSYNC_TARGET="backup@na
 5. Upload/download via `/api/documents/upload` survives `docker compose -f docker-compose.prod.yml up -d --force-recreate backend`.
 6. Stopping `backend` leaves the SPA loading from Workers Static Assets while `/api/health` returns `503 SOVEREIGN_ORIGIN_OFFLINE` (`Cache-Control: no-store`).
 7. Run [`scripts/tunnel/backup-homelab.sh`](../../scripts/tunnel/backup-homelab.sh) once manually and confirm `prod.db`, `uploads.tar.gz`, and `checksums.sha256` are created cleanly.
-8. After 7 days of stable 24/7 operation, delete [`.github/workflows/pages-deploy.yml`](../../.github/workflows/pages-deploy.yml) and mark ADR 0024 superseded.
+8. After 7 days of stable 24/7 operation, confirm no legacy GitHub Pages links remain (`.github/workflows/pages-deploy.yml` is already removed and ADR 0024 is `Superseded`).

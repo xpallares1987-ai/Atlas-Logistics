@@ -1,9 +1,9 @@
 /**
  * @file docker-compose-prod-contract.test.ts
- * @description Static contract guardrails for docker-compose.prod.yml and pages-deploy.yml
+ * @description Static contract guardrails for docker-compose.prod.yml and retired GitHub Pages
  * enforcing sovereign 24/7 Linux homelab security invariants (loopback-only binding,
  * origin-secret healthcheck, persistent /app/uploads volume, optional nginx frontend profile,
- * and manual-only GitHub Pages during cutover).
+ * retired pages-deploy.yml workflow, and retained verify-spa-bundle.mjs CI gate).
  * @module @atlas/tests/docker-compose-prod-contract
  * @see {@link docs/runbooks/homelab-linux-migration.md}
  */
@@ -46,15 +46,19 @@ describe("docker-compose.prod.yml sovereign 24/7 homelab contract", () => {
   });
 });
 
-describe("pages-deploy.yml manual-only cutover guardrail", () => {
+describe("GitHub Pages retirement and retained SPA bundle gate", () => {
   const workflowPath = path.resolve(
     process.cwd(),
     ".github/workflows/pages-deploy.yml",
   );
-  const raw = fs.readFileSync(workflowPath, "utf8");
+  const ciPath = path.resolve(process.cwd(), ".github/workflows/ci.yml");
 
-  it("runs strictly via workflow_dispatch during the transition to workers.dev", () => {
-    expect(raw).toContain("workflow_dispatch:");
-    expect(raw).not.toContain("workflow_run:");
+  it("keeps pages-deploy.yml retired so workers.dev remains the sole canonical target", () => {
+    expect(fs.existsSync(workflowPath)).toBe(false);
+  });
+
+  it("retains the verify-spa-bundle.mjs gate inside ci.yml", () => {
+    const ciRaw = fs.readFileSync(ciPath, "utf8");
+    expect(ciRaw).toContain("node ./scripts/verify-spa-bundle.mjs");
   });
 });

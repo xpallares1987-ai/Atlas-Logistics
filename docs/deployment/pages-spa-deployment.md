@@ -1,6 +1,9 @@
 # GitHub Pages Single Page Application (SPA) Deployment Guide
 
-This guide details the continuous deployment architecture, pull request preview environments, and client-side routing fallback mechanics for the Atlas Logistics frontend application hosted on GitHub Pages.
+> [!IMPORTANT]
+> **Retired on 2026-12-29.** `.github/workflows/pages-deploy.yml` has been removed and [ADR 0024](../adr/0024-github-pages-spa-continuous-deployment.md#amendments) is now **`Superseded`**. Production is served exclusively from `https://atlas-logistics.x-pallares1987.workers.dev` via [Cloudflare Workers SPA & Sovereign Tailscale Funnel Origin Deployment](cloudflare-workers-spa.md). This document is retained for historical reference only.
+
+This guide details the former continuous deployment architecture, pull request preview environments, and client-side routing fallback mechanics for the Atlas Logistics frontend application previously hosted on GitHub Pages.
 
 ---
 
