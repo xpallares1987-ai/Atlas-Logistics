@@ -106,7 +106,8 @@ async function loadOpenConsolidation(
 
 /**
  * The member cargo: the sent figures, else the house document's. Without a
- * house document both weight and volume are required (422).
+ * live house document both weight and volume are required (422): a VOID one
+ * supplies nothing.
  */
 async function resolveCargo(
   tx: DbTx,
@@ -118,9 +119,11 @@ async function resolveCargo(
     grossWeightKg: null,
     volumeCbm: null,
   };
+  let hasLiveHouse = false;
   if (body.houseDocumentId) {
     const [doc] = await tx
       .select({
+        status: transportDocuments.status,
         packages: transportDocuments.packages,
         grossWeightKg: transportDocuments.grossWeightKg,
         volumeCbm: transportDocuments.volumeCbm,
@@ -134,7 +137,8 @@ async function resolveCargo(
         ),
       );
     if (!doc) throw new FileDomainError("NOT_FOUND", 404);
-    house = doc;
+    hasLiveHouse = doc.status !== "VOID";
+    if (hasLiveHouse) house = doc;
   }
   const cargo: MemberCargo = {
     packages: body.cargo?.packages ?? house.packages,
@@ -142,7 +146,7 @@ async function resolveCargo(
     volumeCbm: body.cargo?.volumeCbm ?? house.volumeCbm,
   };
   if (
-    !body.houseDocumentId &&
+    !hasLiveHouse &&
     (cargo.grossWeightKg === null || cargo.volumeCbm === null)
   ) {
     throw new FileDomainError("MEMBER_CARGO_REQUIRED", 422);

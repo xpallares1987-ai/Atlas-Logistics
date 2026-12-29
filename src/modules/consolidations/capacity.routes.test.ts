@@ -37,6 +37,7 @@ import {
   fileLegs,
   shipmentContainers,
   shipments,
+  transportDocuments,
 } from "../../db/schema/index.js";
 import {
   deleteTestConsolidations,
@@ -422,6 +423,34 @@ describe("Consolidation capacity routes", () => {
       volumeCbm: 2,
       cargoSource: "HOUSE_DOCUMENT",
     });
+
+    // A VOID house document supplies nothing to a file that joins with it.
+    const otherFile = await createFile();
+    const draft = await call("POST", `/api/files/${otherFile}/documents`, {
+      level: "HOUSE",
+      documentType: "HBL",
+      issuedByAtlas: true,
+      grossWeightKg: 5,
+      volumeCbm: 1,
+    });
+    expect(draft.statusCode).toBe(201);
+    const houseDocumentId = draft.json().id as string;
+    await db
+      .update(transportDocuments)
+      .set({
+        status: "VOID",
+        number: `TEST-HBL-${suffix}`,
+        issuedAt: new Date(),
+        voidedAt: new Date(),
+        voidReason: "test",
+      })
+      .where(eq(transportDocuments.id, houseDocumentId));
+    const joinVoid = await call("POST", `/api/consolidations/${id}/members`, {
+      fileId: otherFile,
+      houseDocumentId,
+    });
+    expect(joinVoid.statusCode).toBe(422);
+    expect(joinVoid.json().error).toBe("MEMBER_CARGO_REQUIRED");
 
     for (const status of ["CLOSED", "COMPLETED"]) {
       expect((await call("PATCH", base(id), { status })).statusCode).toBe(200);

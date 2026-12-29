@@ -11,6 +11,7 @@ import {
   allocationRows,
   capacityFigures,
   capacityTone,
+  loadTone,
   stowagePath,
 } from "./capacity";
 
@@ -64,6 +65,17 @@ describe("stowagePath", () => {
       "/stowage-3d?container=cnt%261&iso=22G1",
     );
     expect(stowagePath("cnt_1", null)).toBe("/stowage-3d?container=cnt_1");
+  });
+});
+
+describe("loadTone", () => {
+  it.each([
+    [9000, "ok"],
+    [9001, "warning"],
+    [10_000, "warning"],
+    [10_001, "blocked"],
+  ] as const)("grades %s of 10000 as %s", (used, tone) => {
+    expect(loadTone(used, 10_000)).toBe(tone);
   });
 });
 

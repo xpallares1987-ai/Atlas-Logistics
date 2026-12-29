@@ -22,6 +22,14 @@ export function capacityTone(percent: number): CapacityTone {
   return percent > 90 ? "warning" : "ok";
 }
 
+/**
+ * The tone of a load over its limit, from the unrounded ratio: 100.01% shows
+ * as "100%" but is already over. Trimmed to 6 decimals against float noise.
+ */
+export function loadTone(used: number, max: number): CapacityTone {
+  return capacityTone(Number(((used * 100) / max).toFixed(6)));
+}
+
 /** The figures of a `409 CAPACITY_EXCEEDED` error; null for any other. */
 export function capacityFigures(error: Error): CapacityFigures | null {
   if (error.message !== "CAPACITY_EXCEEDED") return null;

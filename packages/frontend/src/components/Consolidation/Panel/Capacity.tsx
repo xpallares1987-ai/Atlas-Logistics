@@ -10,7 +10,7 @@ import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { useForceCapacity, useRemoveUnit } from "../hooks/useCosting";
-import { capacityTone, stowagePath, type CapacityTone } from "../lib/capacity";
+import { loadTone, stowagePath, type CapacityTone } from "../lib/capacity";
 import { consolidationErrorKey } from "../lib/consolidations";
 import { CapacityUnit } from "../Modal/CapacityUnit";
 import { ForceCapacity } from "../Modal/ForceCapacity";
@@ -38,8 +38,16 @@ const TEXT: Record<CapacityTone, string> = {
   blocked: "text-rose-300",
 };
 
-function Meter({ label, percent }: { label: string; percent: number }) {
-  const tone = capacityTone(percent);
+function Meter({
+  label,
+  percent,
+  tone,
+}: {
+  label: string;
+  /** Rounded, for display only. */
+  percent: number;
+  tone: CapacityTone;
+}) {
   return (
     <div className="space-y-1">
       <div className="flex justify-between text-xs">
@@ -130,6 +138,7 @@ export function Capacity({
               max: utilisation.maxPayloadKg.toLocaleString(),
             })}
             percent={utilisation.weightPercent}
+            tone={loadTone(utilisation.weightKg, utilisation.maxPayloadKg)}
           />
           <Meter
             label={t("consolidations.capacity.volume", {
@@ -137,6 +146,7 @@ export function Capacity({
               max: utilisation.maxVolumeCbm.toLocaleString(),
             })}
             percent={utilisation.volumePercent}
+            tone={loadTone(utilisation.volumeCbm, utilisation.maxVolumeCbm)}
           />
         </div>
       )}

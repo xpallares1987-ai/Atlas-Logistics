@@ -9,7 +9,7 @@
  * @see docs/superpowers/specs/2026-12-21-shipment-file-legs-documents-consolidations-design.md
  */
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, isNotNull, ne } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { calculateChargeableWeight, prorateMasterCosts } from "@atlas/shared";
 import {
   consolidationCostAllocations,
@@ -113,7 +113,10 @@ function costOfShare(
   };
 }
 
-/** The primary shipment of each of these files that has one. */
+/**
+ * The primary shipment of each of these files that has one. A file may link
+ * several; the oldest link takes the share, so a recalculation never moves it.
+ */
 async function primaryShipments(
   tx: DbTx,
   fileIds: string[],
@@ -126,7 +129,9 @@ async function primaryShipments(
         inArray(fileLinks.fileId, fileIds),
         eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
       ),
-    );
+    )
+    // Newest first: the last entry of a file, its oldest link, wins the map.
+    .orderBy(desc(fileLinks.createdAt), desc(fileLinks.id));
   return new Map(
     links.flatMap((l) => (l.shipmentId ? [[l.fileId, l.shipmentId]] : [])),
   );

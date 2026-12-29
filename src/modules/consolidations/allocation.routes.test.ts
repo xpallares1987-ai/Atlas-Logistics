@@ -26,6 +26,7 @@ import {
   consolidationMasterCosts,
   consolidationMembers,
   costs,
+  fileLinks,
   invoices,
   shipments,
 } from "../../db/schema/index.js";
@@ -380,6 +381,30 @@ describe("Consolidation cost allocation routes", () => {
     expect(results.map((r) => r.statusCode)).toEqual([201, 201]);
     await expectBalanced(id, { [line]: 100 });
     expect(await sharesOf(id)).toHaveLength(2);
+  });
+
+  it("keeps the share on the oldest primary shipment of a file with two", async () => {
+    const id = await createConsolidation();
+    const fileId = await createFile();
+    const first = createdShipmentIds.at(-1)!;
+    await createFile();
+    const second = createdShipmentIds.at(-1)!;
+    // Hand the second file's shipment to the first file, as an older link.
+    const setPrimary = (createdAt: Date) =>
+      db
+        .update(fileLinks)
+        .set({ fileId, createdAt })
+        .where(eq(fileLinks.shipmentId, second));
+    await joined(id, fileId);
+    await setPrimary(new Date(Date.now() + 60_000));
+    await addLine(id);
+    expect((await costsOf(id)).map((c) => c.shipmentId)).toEqual([first]);
+    await setPrimary(new Date(0));
+    await addLine(id, { description: "Second line" });
+    expect((await costsOf(id)).map((c) => c.shipmentId)).toEqual([
+      second,
+      second,
+    ]);
   });
 
   it("moves a buyer's consolidation's shares when its mode changes", async () => {
