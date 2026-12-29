@@ -1,12 +1,10 @@
 name: Release
 
+# Monthly release: semantic-release bundles every change merged since the
+# previous release. Run it by hand at any time with: gh workflow run release.yml
 on:
-  workflow_run:
-    workflows: ["CI/CD Pipeline"]
-    types:
-      - completed
-    branches:
-      - main
+  schedule:
+    - cron: "0 6 1 * *"
   workflow_dispatch:
 
 permissions:
@@ -25,8 +23,19 @@ jobs:
       contents: write
       issues: write
       pull-requests: write
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+      actions: read
     steps:
+      - name: Require green CI on main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          conclusion=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "CI/CD Pipeline" --branch main --event push --status completed --limit 1 --json conclusion,headSha --jq '.[0].conclusion')
+          echo "Latest CI/CD Pipeline on main: $conclusion"
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::Latest CI/CD Pipeline run on main is not green; no release."
+            exit 1
+          fi
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
