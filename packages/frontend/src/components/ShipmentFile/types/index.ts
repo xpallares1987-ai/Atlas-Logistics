@@ -309,6 +309,8 @@ export interface FileLeg extends AuditFields {
     id: string;
     number: string;
     type: ConsolidationType;
+    /** Cost shares waiting for the file's primary shipment. */
+    pendingShares: number;
   } | null;
 }
 

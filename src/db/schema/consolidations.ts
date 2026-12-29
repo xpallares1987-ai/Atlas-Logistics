@@ -14,6 +14,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   sqliteTable,
   text,
   uniqueIndex,
@@ -63,6 +64,11 @@ export const consolidations = sqliteTable(
     transportRef: text("transport_ref"),
     /** SEA and BARGE only (CHECK-guarded). */
     imoNumber: text("imo_number"),
+    /** Why the capacity block was forced (D4); cleared at 100% or below. */
+    capacityOverrideReason: text("capacity_override_reason"),
+    /** Plain text, so adding it did not rebuild the table (D10). */
+    capacityOverrideBy: text("capacity_override_by"),
+    capacityOverrideAt: integer("capacity_override_at", { mode: "timestamp" }),
     ...commonAuditFields,
   },
   (table) => ({

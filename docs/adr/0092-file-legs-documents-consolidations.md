@@ -16,7 +16,7 @@ ADR 0091 built the door-to-door shipment file around **phases**: 11 Incoterm-spl
 2. **Transport documents.** House and master bills could not be registered against a file, numbered or printed.
 3. **Consolidations.** The only consolidation table, the SCM `consolidation_consolidations`, keeps its members as JSON with no foreign keys. Nothing propagates a vessel's departure to every file in the box, checks capacity, or splits the master cost.
 
-The three are designed together because they reference each other. They are built in five deliveries (spec §6.0). This ADR records the decisions for all of them. Delivery 1 (legs) and delivery 2 (transport documents) are built so far.
+The three are designed together because they reference each other. They are built in five deliveries (spec §6.0). This ADR records the decisions for all of them. All five are built: legs (§2.1), transport documents (§2.2), eBL (§2.3), consolidations (§2.4), and capacity and cost allocation (§2.5).
 
 ## 2. Decision
 
@@ -190,11 +190,42 @@ A milestone propagated to a cancelled member file is skipped with reason `FILE_C
 
 #### Known gaps
 
-- Capacity and cost allocation across members is delivery 5.
+- Capacity and cost allocation across members is delivery 5 (§2.5).
 - Master documents of a consolidation are registered only; Atlas does not issue them.
 - The create dialog asks only type, mode, vehicle and reference; shared-leg places and carrier are set through `PATCH` until the workspace gains an editor.
 - The workspace does not offer reorder on a consolidated leg, although the API allows it.
 - The Playwright spec `tests/e2e/consolidations.spec.ts` runs in CI; it was not run against the local workstation backend.
+
+### 2.5 Delivery 5 as built
+
+Delivery 5 adds loading capacity to a consolidation and splits its master costs across the member files. Tables `consolidation_capacity_units`, `consolidation_master_costs` and `consolidation_cost_allocations`; `consolidations` gains `capacity_override_reason`, `_by` and `_at`. Each posted share is one `costs` row with `source_type = 'CONSOLIDATION_PRORATE'`, and the active shares of a line sum to its amount to the cent. A share whose file has no primary shipment waits as `PENDING_NO_SHIPMENT` and is posted when one is linked. The capacity check and the recalculation run inside the transaction of the change that causes them, so a refused change leaves nothing behind.
+
+Routes, all under `/api/consolidations`: `GET /container-types`; `POST`, `PATCH` and `DELETE /:id/capacity-units[/:unitId]`; `PATCH /:id/members/:memberId`; `POST`, `PATCH` and `DELETE /:id/master-costs[/:costId]`; `GET /:id/allocations`. The aggregate gains `capacity`, `masterCosts` and `allocations`.
+
+Decisions (D1–D12 of the delivery 5 plan):
+
+- **D1: One cargo source.** A house document that is not VOID supplies each cargo figure, and the member row supplies those it leaves empty. The member view returns the effective figures, `cargoSource` and `cargoIncomplete`; a missing weight or volume counts as 0.
+- **D2: Member cargo route.** `PATCH /:id/members/:memberId` changes a member's own figures while OPEN or CLOSED. A figure that a live house document supplies answers `409 MEMBER_CARGO_FROM_DOCUMENT`.
+- **D3: When capacity blocks.** `409 CAPACITY_EXCEEDED` only when utilisation afterwards is above 100% and higher than before. Checked on join, member cargo change, house document patch or amend that changes weight or volume, unit removal and unit edit. Not checked on leaving, voiding a house document or adding a unit. No units means no check. Above 90% is a warning.
+- **D4: Forcing.** The same request with `forceCapacity: true` and a non-blank `capacityReason` succeeds; without a reason it is `422 CAPACITY_REASON_REQUIRED`. Reason, user and time are stored and cleared once utilisation is 100% or lower.
+- **D5: The 409 carries the figures.** `details` holds `{ weightPercent, volumePercent, percent }`.
+- **D6: When shares are recalculated.** On join, leave, a change of effective cargo, a master cost write, and a mode change that alters the chargeable weight basis. A COMPLETED consolidation is frozen.
+- **D7: Finance reads.** AP approval and the three-way match ignore `CONSOLIDATION_PRORATE` costs, because the carrier bills the master and not the member shipment. The Job P&L counts them as open cost and lists them by consolidation. A share already reconciled by other means makes a recalculation answer `409 ALLOCATION_RECONCILED`.
+- **D8: Rounding.** `prorateMasterCosts` hands leftover cents to the largest shares. If every basis value is 0 the split is equal.
+- **D9: Basis mode.** `LCL_CONSOLE` is `OCEAN_LCL`, `AIR_CONSOLE` is `AIR`, `ROAD_GROUPAGE` is `ROAD`; a buyer's consolidation follows its mode (sea, rail and barge are `OCEAN_LCL`). The volumetric factors are the library's (166.667 and 333.333).
+- **D10: Foreign keys.** `consolidation_cost_allocations.shipment_id` is `ON DELETE SET NULL`; `capacity_override_by` is plain text, so `consolidations` is not rebuilt.
+- **D11: Limits.** 50 master cost lines and 50 units (`413 CONSOLIDATION_TOO_LARGE`).
+- **D12: Status.** Units and master costs can be written while OPEN or CLOSED.
+
+#### Known gaps
+
+- The Job P&L adds amounts without looking at currency, which a USD master line on a EUR shipment makes visible.
+- A shipment whose booking already posted a `QUOTE_ACCRUAL` freight cost counts that accrual and its share.
+- The ePOD delivery closure proposes its customer invoice from every cost of the shipment, so it now includes the share. Like the Job P&L, it ignores currency.
+- The `/lcl` page still runs on sample data; "Plan stowage" opens the 3D planner instead.
+- Shares are rounded to 2 decimals for every currency, including those without decimals.
+- Capacity is the total of all units; which member goes in which unit is the stowage tool's job.
+- Reversal postings for reconciled shares are not built.
 
 ## 3. Considered Options
 

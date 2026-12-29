@@ -7,6 +7,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 🌟 Added: Shipment File Capacity and Cost Allocation, Delivery 5 (ADR 0092)
+
+- **Capacity and master costs**:
+  - Added `consolidation_capacity_units`, `consolidation_master_costs`, `consolidation_cost_allocations` and `consolidations.capacity_override_*` (migration `20261229005428_consolidation_costing`; run `pnpm run db:migrate`).
+  - Loading units (containers from the ISO catalogue, ULDs, trucks) warn above 90% and refuse a change above 100% with `409 CAPACITY_EXCEEDED`, unless forced with a reason.
+  - Master costs are split across member files as `costs` rows (`CONSOLIDATION_PRORATE`) that add up to the master amount to the cent. A file without a primary shipment holds its share as pending until one is linked.
+- **API and events**:
+  - Added capacity unit, master cost, allocation, container type and member cargo routes under `/api/consolidations`. The aggregate gains `capacity`, `masterCosts` and `allocations`; file legs gain `consolidation.pendingShares`; the Job P&L gains `consolidationShares`. Document patch and amend accept `forceCapacity` and `capacityReason`. New outbox events: `consolidation.capacity_changed`, `consolidation.capacity_forced` and `consolidation.costs_allocated`.
+- **Changed**:
+  - AP approval and the three-way match no longer count consolidation shares: they are not reconciled by a member shipment's AP invoice nor added to its expected amount.
+- **Workspace UI**:
+  - Added capacity and cost cards, a force dialog, member cargo editing, cargo fields when adding a file, a "Plan stowage" link and pending-share warnings, in en/es/de/fr.
+
 ### 🌟 Added: Shipment File Consolidations, Delivery 4 (ADR 0092)
 
 - **Consolidations**:

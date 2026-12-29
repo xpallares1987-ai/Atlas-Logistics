@@ -80,7 +80,11 @@ export async function apiFetch<T>(
   });
   if (!res.ok) {
     const error = await res.json().catch(() => ({ message: res.statusText }));
-    throw new Error(error.message || error.error || `API error: ${res.status}`);
+    // `details` carries the figures of a domain refusal (e.g. capacity).
+    throw Object.assign(
+      new Error(error.message || error.error || `API error: ${res.status}`),
+      { details: error.details as unknown },
+    );
   }
   return res.json();
 }

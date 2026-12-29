@@ -14,6 +14,11 @@ import { db } from "../../db/index.js";
 import { bookings, shipments } from "../../db/schema/operations.js";
 import { quotes } from "../../db/schema/pricing.js";
 import { costs, invoiceItems, invoices } from "../../db/schema/finance.js";
+import {
+  consolidationCostAllocations,
+  consolidationMasterCosts,
+} from "../../db/schema/consolidation-costing.js";
+import { consolidations } from "../../db/schema/consolidations.js";
 import { GlSyncService } from "./gl-sync.service.js";
 import { fromCents, toCents } from "../../lib/money.js";
 
@@ -46,6 +51,15 @@ export interface JobPnlInvoiceLineSummary {
   currency: string;
   dueDate: string | null;
   paidDate: string | null;
+}
+
+/** A shipment's share of a consolidation's master cost (ADR 0092). */
+export interface JobPnlConsolidationShare {
+  costId: string;
+  consolidationId: string;
+  consolidationNumber: string;
+  amount: number;
+  currency: string;
 }
 
 export interface ShipmentJobPnlSummary {
@@ -92,6 +106,7 @@ export interface ShipmentJobPnlSummary {
   };
   arInvoices: JobPnlInvoiceLineSummary[];
   apInvoices: JobPnlInvoiceLineSummary[];
+  consolidationShares: JobPnlConsolidationShare[];
 }
 
 // ============================================================================
@@ -153,6 +168,30 @@ export async function computeShipmentJobPnl(
   const shipmentCosts = await db
     .select()
     .from(costs)
+    .where(eq(costs.shipmentId, shipment.id));
+
+  // Shares count as open cost below; this says which console each came from.
+  const consolidationShares = await db
+    .select({
+      costId: costs.id,
+      consolidationId: consolidations.id,
+      consolidationNumber: consolidations.consolidationNumber,
+      amount: costs.amount,
+      currency: costs.currency,
+    })
+    .from(consolidationCostAllocations)
+    .innerJoin(costs, eq(costs.id, consolidationCostAllocations.costId))
+    .innerJoin(
+      consolidationMasterCosts,
+      eq(
+        consolidationMasterCosts.id,
+        consolidationCostAllocations.masterCostId,
+      ),
+    )
+    .innerJoin(
+      consolidations,
+      eq(consolidations.id, consolidationMasterCosts.consolidationId),
+    )
     .where(eq(costs.shipmentId, shipment.id));
 
   const shipmentInvoices = await db
@@ -438,5 +477,6 @@ export async function computeShipmentJobPnl(
     },
     arInvoices: activeAr.map(mapInvoice),
     apInvoices: activeAp.map(mapInvoice),
+    consolidationShares,
   };
 }

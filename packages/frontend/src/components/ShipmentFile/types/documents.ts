@@ -5,6 +5,7 @@
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 
+import type { CapacityForce } from "../../Consolidation/types/index";
 import type { FileMilestone, TransportSegmentCode } from "./index";
 
 // ==== 1. VOCABULARY ====
@@ -187,7 +188,8 @@ export type DocumentChanges = {
 };
 
 /** Patch variables; the document id travels beside the body. */
-export type PatchDocumentInput = DocumentChanges & { docId: string };
+export type PatchDocumentInput = DocumentChanges &
+  CapacityForce & { docId: string };
 
 /** Body of `POST …/amend`: the number, issue date and air waybill stay. */
 export type AmendDocumentChanges = Omit<
@@ -196,7 +198,8 @@ export type AmendDocumentChanges = Omit<
 >;
 
 /** Amend variables; the document id travels beside the body. */
-export type AmendDocumentInput = AmendDocumentChanges & { docId: string };
+export type AmendDocumentInput = AmendDocumentChanges &
+  CapacityForce & { docId: string };
 
 export interface ReleaseDocumentInput {
   docId: string;

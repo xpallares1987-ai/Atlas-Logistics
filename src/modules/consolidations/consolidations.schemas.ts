@@ -2,21 +2,25 @@
  * @file consolidations.schemas.ts
  * @description Zod request schemas of the /api/consolidations routes: create,
  * patch (shared leg fields and status), list query and the registered master
- * document. Field rules match the file leg bodies (ids, 100-char texts,
+ * document, members, capacity units and master cost lines. Field rules match the file leg bodies (ids, 100-char texts,
  * 7-digit IMO). Milestone bodies match the file milestone patch body.
  * @module @atlas/modules/consolidations/schemas
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
 import { z } from "zod";
 import {
+  ALLOCATION_BASES,
+  CAPACITY_UNIT_KINDS,
   CONSOLIDATION_MILESTONE_CODES,
   CONSOLIDATION_STATUSES,
   CONSOLIDATION_TYPES,
+  COST_CATEGORIES,
   LEG_MODES,
   TRANSPORT_SEGMENT_CODES,
   MASTER_DOCUMENT_TYPES,
   RELEASE_TYPES,
 } from "../../scm/engines/shipment-file.vocabulary.js";
+import { capacityForceFields } from "../shipment-files/shipment-files.schemas.js";
 
 // ==== 1. SHARED LEG FIELDS ====
 
@@ -127,12 +131,29 @@ export const JoinConsolidationBodySchema = z.object({
       volumeCbm: cargoAmount.optional(),
     })
     .optional(),
+  ...capacityForceFields,
 });
 export type JoinConsolidationBody = z.infer<typeof JoinConsolidationBodySchema>;
 
 export const MemberCandidatesQuerySchema = z.object({
   q: z.string().trim().min(1).max(100).optional(),
 });
+
+/** New cargo figures of a member without a house document figure (D2). */
+export const PatchMemberBodySchema = z.object({
+  cargo: z
+    .object({
+      packages: z.number().int().positive().max(1_000_000),
+      grossWeightKg: cargoAmount,
+      volumeCbm: cargoAmount,
+    })
+    .partial()
+    .refine((cargo) => Object.values(cargo).some((v) => v !== undefined), {
+      message: "at least one cargo figure is required",
+    }),
+  ...capacityForceFields,
+});
+export type PatchMemberBody = z.infer<typeof PatchMemberBodySchema>;
 
 // ==== 5. MILESTONES ====
 
@@ -161,3 +182,73 @@ export const PatchConsolidationMilestoneBodySchema = z
 export type PatchConsolidationMilestoneBody = z.infer<
   typeof PatchConsolidationMilestoneBodySchema
 >;
+
+// ==== 6. CAPACITY UNITS ====
+
+const unitFields = {
+  containerIsoCode: optionalId,
+  unitRef: shortText,
+  maxPayloadKg: cargoAmount.optional(),
+  maxVolumeCbm: cargoAmount.optional(),
+  shipmentContainerId: optionalId,
+};
+
+/** Which limits a kind takes or refuses is checked by the service. */
+export const CreateCapacityUnitBodySchema = z.object({
+  unitKind: z.enum(CAPACITY_UNIT_KINDS),
+  ...unitFields,
+  ...capacityForceFields,
+});
+export type CreateCapacityUnitBody = z.infer<
+  typeof CreateCapacityUnitBodySchema
+>;
+
+/** The kind of a unit never changes. */
+export const PatchCapacityUnitBodySchema = z
+  .object({ ...unitFields, ...capacityForceFields })
+  .refine(
+    ({ forceCapacity: _f, capacityReason: _r, ...fields }) =>
+      Object.values(fields).some((v) => v !== undefined),
+    { message: "at least one field is required" },
+  );
+export type PatchCapacityUnitBody = z.infer<typeof PatchCapacityUnitBodySchema>;
+
+export const RemoveCapacityUnitBodySchema = z.object(capacityForceFields);
+export type RemoveCapacityUnitBody = z.infer<
+  typeof RemoveCapacityUnitBodySchema
+>;
+
+// ==== 7. MASTER COSTS ====
+
+/** An amount of money: positive, at most 2 decimals. */
+const money = z
+  .number()
+  .positive()
+  .max(1_000_000_000)
+  .refine((v) => Math.abs(v * 100 - Math.round(v * 100)) < 1e-6, {
+    message: "at most 2 decimals",
+  });
+
+const masterCostFields = {
+  description: z.string().trim().min(1).max(200),
+  costCategory: z.enum(COST_CATEGORIES),
+  vendorAddressId: optionalId,
+  amount: money,
+  currency: z.string().regex(/^[A-Z]{3}$/),
+  allocationBasis: z.enum(ALLOCATION_BASES),
+};
+
+export const CreateMasterCostBodySchema = z.object({
+  ...masterCostFields,
+  allocationBasis:
+    masterCostFields.allocationBasis.default("CHARGEABLE_WEIGHT"),
+});
+export type CreateMasterCostBody = z.infer<typeof CreateMasterCostBodySchema>;
+
+export const PatchMasterCostBodySchema = z
+  .object(masterCostFields)
+  .partial()
+  .refine((body) => Object.values(body).some((v) => v !== undefined), {
+    message: "at least one field is required",
+  });
+export type PatchMasterCostBody = z.infer<typeof PatchMasterCostBodySchema>;

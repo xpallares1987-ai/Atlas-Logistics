@@ -31,6 +31,17 @@ import { getJWTConfig } from "../src/config/jwt.js";
 import { getOperatorCompanyId } from "../src/lib/tenancy/index.js";
 import { swiftIso20022Service } from "../src/services/swift-iso20022.service.js";
 
+import {
+  consolidationCostAllocations,
+  consolidationMasterCosts,
+  consolidations,
+} from "../src/db/schema/index.js";
+import { createFile } from "../src/modules/shipment-files/shipment-files.service.js";
+import {
+  deleteTestConsolidations,
+  deleteTestShipmentFiles,
+} from "./helpers/shipment-file-cleanup.js";
+
 function signToken(payload: {
   id: string;
   email: string;
@@ -375,5 +386,135 @@ describe("ADR 0083 Phase 3A — Unified Job P&L Closure API & Zero-Leak Guard", 
     expect(lc.financialClosure.isFinanciallyClosed).toBe(true);
     expect(lc.financialClosure.apPaidTotalCents).toBe(181_500);
     expect(lc.financialClosure.closureBlockers).toEqual([]);
+  });
+
+  it("leaves a consolidation share unreconciled on AP approval and lists it in the P&L", async () => {
+    const shp = `shp_p2p3_share_${suffix}`;
+    const inv = `inv_p2p3_share_${suffix}`;
+    const nullCost = `cost_p2p3_null_${suffix}`;
+    const shareCost = `cost_p2p3_share_${suffix}`;
+    const consId = `test_p2p3_cons_${suffix}`;
+    const lineId = `test_p2p3_cmc_${suffix}`;
+    let fileId = "";
+    try {
+      await db.insert(shipments).values({
+        id: shp,
+        trackingNumber: `TRKSH${suffix.toUpperCase()}`,
+        status: "Delivered",
+        origin: "CNSHA",
+        destination: "ESBCN",
+        companyId: companyA,
+      });
+      const { file } = await createFile(
+        {
+          userId: accUserId,
+          companyId: companyA,
+          role: "OPERATOR",
+          isSuperAdmin: false,
+        },
+        {
+          title: "test_p2p3_file",
+          role: "FORWARDER",
+          actingFor: "BUYER",
+          incotermRule: "EXW",
+          incotermNamedPlace: "Valencia",
+        },
+      );
+      fileId = file.id;
+      await db.insert(consolidations).values({
+        id: consId,
+        companyId: companyA,
+        consolidationNumber: `CONS-T-${suffix}`,
+        type: "LCL_CONSOLE",
+        mode: "SEA",
+      });
+      await db.insert(consolidationMasterCosts).values({
+        id: lineId,
+        consolidationId: consId,
+        description: "Ocean freight",
+        costCategory: "FREIGHT_BUY",
+        amount: 70,
+        currency: "EUR",
+      });
+      await db.insert(costs).values([
+        {
+          id: nullCost,
+          shipmentId: shp,
+          amount: 30,
+          currency: "EUR",
+          sourceType: null,
+        },
+        {
+          id: shareCost,
+          shipmentId: shp,
+          amount: 70,
+          currency: "EUR",
+          sourceType: "CONSOLIDATION_PRORATE",
+          sourceEntityId: `calc_p2p3_${suffix}`,
+        },
+      ]);
+      await db.insert(consolidationCostAllocations).values({
+        id: `calc_p2p3_${suffix}`,
+        masterCostId: lineId,
+        fileId,
+        shipmentId: shp,
+        basisValue: 1,
+        shareRatio: 1,
+        amount: 70,
+        currency: "EUR",
+        status: "POSTED",
+        costId: shareCost,
+      });
+      await db.insert(invoices).values({
+        id: inv,
+        invoiceNumber: `AP-SHARE-${suffix.toUpperCase()}`,
+        type: "AP",
+        shipmentId: shp,
+        companyId: vendorCompanyId,
+        amountCents: 3_000,
+        matchStatus: "MATCHED_PENDING_APPROVAL",
+        currency: "EUR",
+        status: "Draft",
+        dueDate: new Date(),
+      });
+
+      const approved = await app.inject({
+        method: "POST",
+        url: `/api/invoices/${inv}/approve-ap`,
+        headers: { authorization: `Bearer ${operatorAccountingToken}` },
+      });
+      expect(approved.statusCode).toBe(200);
+      const rows = await db
+        .select()
+        .from(costs)
+        .where(eq(costs.shipmentId, shp));
+      const linkOf = new Map(rows.map((c) => [c.id, c.reconciledApInvoiceId]));
+      expect(linkOf.get(nullCost)).toBe(inv);
+      expect(linkOf.get(shareCost)).toBeNull();
+
+      const pnl = await app.inject({
+        method: "GET",
+        url: `/api/shipments/${shp}/job-pnl`,
+        headers: { authorization: `Bearer ${operatorAccountingToken}` },
+      });
+      expect(pnl.statusCode).toBe(200);
+      expect(pnl.json().accruals.unreconciledAccrualCents).toBe(7_000);
+      expect(pnl.json().consolidationShares).toEqual([
+        {
+          costId: shareCost,
+          consolidationId: consId,
+          consolidationNumber: `CONS-T-${suffix}`,
+          amount: 70,
+          currency: "EUR",
+        },
+      ]);
+    } finally {
+      await deleteTestConsolidations([consId]);
+      if (fileId) await deleteTestShipmentFiles([fileId]);
+      await db.delete(costs).where(eq(costs.shipmentId, shp));
+      await db.delete(invoiceItems).where(eq(invoiceItems.invoiceId, inv));
+      await db.delete(invoices).where(eq(invoices.id, inv));
+      await db.delete(shipments).where(eq(shipments.id, shp));
+    }
   });
 });

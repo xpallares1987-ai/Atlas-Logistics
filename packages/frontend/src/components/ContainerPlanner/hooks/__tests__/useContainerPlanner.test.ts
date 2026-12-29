@@ -7,12 +7,24 @@
 import { describe, it, expect } from "vitest";
 import { EQUIPMENT_CATALOG, optimizeStowage3D } from "@atlas/shared";
 import {
+  equipmentKeyForIso,
   mapDbStowageItems,
   extractConflictingItemIds,
 } from "../useContainerPlanner";
 import { CANONICAL_FALLBACK_ITEMS } from "../../../../types/container-planner.types";
 
 describe("ContainerPlanner Domain Helpers & 3D Bin-Packing Integration", () => {
+  it.each([
+    ["22G1", "20ft_dry"],
+    ["22P1", "20ft_dry"],
+    ["42G1", "40ft_dry"],
+    ["45G1", "40ft_hc"],
+    ["L5G1", "45ft_hc"],
+    [null, "40ft_hc"],
+  ])("equipmentKeyForIso maps %s to %s", (iso, key) => {
+    expect(equipmentKeyForIso(iso)).toBe(key);
+  });
+
   it("mapDbStowageItems returns CANONICAL_FALLBACK_ITEMS when rawItems is empty", () => {
     const mapped = mapDbStowageItems([]);
     expect(mapped).toHaveLength(CANONICAL_FALLBACK_ITEMS.length);

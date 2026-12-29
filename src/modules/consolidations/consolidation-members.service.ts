@@ -2,8 +2,9 @@
  * @file consolidation-members.service.ts
  * @description Members of a consolidation (ADR 0092, delivery 4): a file joins
  * with one of its legs (existing or new), which takes the shared leg and is
- * locked (`file_legs.consolidation_id`); leaving unlocks it. Also lists the
- * files that could join.
+ * locked (`file_legs.consolidation_id`); leaving unlocks it. Also changes a
+ * member's cargo and lists the files that could join. Joining, leaving and
+ * cargo changes settle the consolidation (delivery 5).
  * @module @atlas/modules/consolidations/members-service
  * @see docs/superpowers/specs/2026-12-21-shipment-file-legs-documents-consolidations-design.md
  */
@@ -55,8 +56,22 @@ import {
   publishConsolidationEvent,
 } from "./consolidation-access.js";
 import { copyMilestonesToMemberLeg } from "./milestones.service.js";
-import type { JoinConsolidationBody } from "./consolidations.schemas.js";
-import { sharedLegOf, type MemberView } from "./consolidations.service.js";
+import type {
+  JoinConsolidationBody,
+  PatchMemberBody,
+} from "./consolidations.schemas.js";
+import {
+  memberViewOf,
+  readConsolidationAggregate,
+  sharedLegOf,
+  type ConsolidationAggregate,
+  type MemberView,
+} from "./consolidations.service.js";
+import {
+  loadMemberCargo,
+  measure,
+  settleConsolidation,
+} from "./settlement.service.js";
 
 // ==== 1. TYPES ====
 
@@ -91,26 +106,27 @@ async function loadOpenConsolidation(
 
 /**
  * The member cargo: the sent figures, else the house document's. Without a
- * house document both weight and volume are required (422).
+ * live house document both weight and volume are required (422): a VOID one
+ * supplies nothing.
  */
 async function resolveCargo(
   tx: DbTx,
   file: FileRow,
   body: JoinConsolidationBody,
-): Promise<{ cargo: MemberCargo; houseNumber: string | null }> {
-  let house: MemberCargo & { number: string | null } = {
+): Promise<MemberCargo> {
+  let house: MemberCargo = {
     packages: null,
     grossWeightKg: null,
     volumeCbm: null,
-    number: null,
   };
+  let hasLiveHouse = false;
   if (body.houseDocumentId) {
     const [doc] = await tx
       .select({
+        status: transportDocuments.status,
         packages: transportDocuments.packages,
         grossWeightKg: transportDocuments.grossWeightKg,
         volumeCbm: transportDocuments.volumeCbm,
-        number: transportDocuments.number,
       })
       .from(transportDocuments)
       .where(
@@ -121,7 +137,8 @@ async function resolveCargo(
         ),
       );
     if (!doc) throw new FileDomainError("NOT_FOUND", 404);
-    house = doc;
+    hasLiveHouse = doc.status !== "VOID";
+    if (hasLiveHouse) house = doc;
   }
   const cargo: MemberCargo = {
     packages: body.cargo?.packages ?? house.packages,
@@ -129,12 +146,12 @@ async function resolveCargo(
     volumeCbm: body.cargo?.volumeCbm ?? house.volumeCbm,
   };
   if (
-    !body.houseDocumentId &&
+    !hasLiveHouse &&
     (cargo.grossWeightKg === null || cargo.volumeCbm === null)
   ) {
     throw new FileDomainError("MEMBER_CARGO_REQUIRED", 422);
   }
-  return { cargo, houseNumber: house.number };
+  return cargo;
 }
 
 /** An existing leg of the file the caller may hand to the consolidation. */
@@ -199,7 +216,8 @@ export async function joinConsolidation(
       if (members >= CONSOLIDATION_MAX_MEMBERS) {
         throw new FileDomainError("CONSOLIDATION_TOO_LARGE", 413);
       }
-      const { cargo, houseNumber } = await resolveCargo(tx, file, body);
+      const cargo = await resolveCargo(tx, file, body);
+      const before = await measure(tx, cons.id);
 
       const shared = sharedLegOf(cons);
       const legId = body.legId
@@ -251,11 +269,17 @@ export async function joinConsolidation(
         legIds: [legId],
         consolidationId: cons.id,
       });
-      return {
-        ...member,
-        fileNumber: file.fileNumber,
-        houseDocumentNumber: houseNumber,
-      };
+      await settleConsolidation(tx, caller, cons.id, {
+        before,
+        checkCapacity: true,
+        reallocate: true,
+        force: body,
+      });
+      const joined = (await loadMemberCargo(tx, cons.id)).find(
+        (m) => m.member.id === member.id,
+      );
+      if (!joined) throw new FileDomainError("NOT_FOUND", 404);
+      return memberViewOf(joined);
     });
   } catch (err) {
     if (isUniqueViolation(err)) {
@@ -281,6 +305,7 @@ export async function leaveConsolidationInTx(
     caller,
     member.consolidationId,
   );
+  const before = await measure(tx, cons.id);
   await tx
     .update(fileLegs)
     .set({ consolidationId: null, updatedAt: new Date() })
@@ -305,6 +330,11 @@ export async function leaveConsolidationInTx(
       consolidationId: null,
     });
   }
+  await settleConsolidation(tx, caller, cons.id, {
+    before,
+    checkCapacity: false,
+    reallocate: true,
+  });
 }
 
 /** Removes a member while the consolidation is OPEN (409 otherwise). */
@@ -330,7 +360,66 @@ export async function leaveConsolidation(
   });
 }
 
-// ==== 4. CANDIDATES ====
+// ==== 4. CARGO ====
+
+/**
+ * Changes a member's own cargo figures while the consolidation is OPEN or
+ * CLOSED. A figure a live house document supplies is refused (409
+ * MEMBER_CARGO_FROM_DOCUMENT): change it on the document.
+ */
+export async function patchMemberCargo(
+  caller: FileCaller,
+  id: string,
+  memberId: string,
+  body: PatchMemberBody,
+): Promise<ConsolidationAggregate> {
+  return db.transaction(async (tx) => {
+    const cons = await loadWritableConsolidation(tx, caller, id);
+    const current = (await loadMemberCargo(tx, cons.id)).find(
+      (m) => m.member.id === memberId,
+    );
+    if (!current) throw new FileDomainError("NOT_FOUND", 404);
+    const sent = Object.fromEntries(
+      Object.entries(body.cargo).filter(([, v]) => v !== undefined),
+    ) as typeof body.cargo;
+    const { houseDocumentId } = current.member;
+    if (houseDocumentId && current.cargo.cargoSource === "HOUSE_DOCUMENT") {
+      const [house] = await tx
+        .select()
+        .from(transportDocuments)
+        .where(eq(transportDocuments.id, houseDocumentId));
+      const supplied = (Object.keys(sent) as (keyof typeof sent)[]).some(
+        (key) => house?.[key] != null,
+      );
+      if (supplied) {
+        throw new FileDomainError("MEMBER_CARGO_FROM_DOCUMENT", 409);
+      }
+    }
+
+    const before = await measure(tx, cons.id);
+    await tx
+      .update(consolidationMembers)
+      .set(sent)
+      .where(eq(consolidationMembers.id, memberId));
+    const after = (await loadMemberCargo(tx, cons.id)).find(
+      (m) => m.member.id === memberId,
+    );
+    await settleConsolidation(tx, caller, cons.id, {
+      before,
+      checkCapacity: true,
+      reallocate:
+        after?.cargo.grossWeightKg !== current.cargo.grossWeightKg ||
+        after.cargo.volumeCbm !== current.cargo.volumeCbm,
+      force: body,
+    });
+    await publishConsolidationEvent(tx, caller, "consolidation.changed", cons, {
+      changes: { memberId, cargo: sent },
+    });
+    return readConsolidationAggregate(tx, caller, cons.id);
+  });
+}
+
+// ==== 5. CANDIDATES ====
 
 /**
  * Files of the consolidation's company that could join: not cancelled, not

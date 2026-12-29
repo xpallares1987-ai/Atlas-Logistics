@@ -8,6 +8,8 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
+import { useForceCapacity } from "../../Consolidation/hooks/useCosting";
+import { ForceCapacity } from "../../Consolidation/Modal/ForceCapacity";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import { DocumentStatusAction } from "../Modal/DocumentStatusAction";
 import {
@@ -31,6 +33,7 @@ import {
   type AmendDocumentChanges,
   type FileLeg,
   type FreightTerms,
+  type PatchDocumentInput,
   type ReleaseType,
   type TransportDocument,
   type TransportDocumentLevel,
@@ -114,10 +117,11 @@ export function TransportDocumentDrawer({
   const [error, setError] = useState<string | null>(null);
   // Amend: the changes waiting for their confirmation.
   const [amendment, setAmendment] = useState<AmendDocumentChanges | null>(null);
+  const force = useForceCapacity();
   const { panelRef, initialRef } = useDialogFocus<HTMLFormElement>({
     onClose,
     returnFocusId,
-    suspended: amendment !== null,
+    suspended: amendment !== null || force.prompt !== null,
   });
 
   // A document Atlas issues gets its number and issue date from the server.
@@ -145,6 +149,15 @@ export function TransportDocumentDrawer({
   };
   const fail = (err: Error) => setError(t(documentErrorKey(err.message)));
 
+  const sendPatch = (body: PatchDocumentInput) =>
+    patch.mutate(body, {
+      onSuccess: done,
+      onError: (err) => {
+        if (force.intercept(err, (f) => sendPatch({ ...body, ...f }))) return;
+        fail(err);
+      },
+    });
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
     setError(null);
@@ -168,10 +181,7 @@ export function TransportDocumentDrawer({
       onClose();
       return;
     }
-    patch.mutate(
-      { docId: doc.id, ...changes },
-      { onSuccess: done, onError: fail },
-    );
+    sendPatch({ docId: doc.id, ...changes });
   };
 
   const fields = { form, errors, onChange: change };
@@ -344,6 +354,9 @@ export function TransportDocumentDrawer({
           </div>
         </form>
       </div>
+      {force.prompt && (
+        <ForceCapacity prompt={force.prompt} onClose={force.close} />
+      )}
       {doc && amendment && (
         <DocumentStatusAction
           fileId={fileId}

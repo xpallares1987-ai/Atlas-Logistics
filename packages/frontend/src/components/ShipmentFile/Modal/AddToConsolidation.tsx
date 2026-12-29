@@ -12,6 +12,9 @@ import {
   useConsolidations,
   useJoinConsolidation,
 } from "../../Consolidation/hooks/useConsolidations";
+import { useForceCapacity } from "../../Consolidation/hooks/useCosting";
+import { ForceCapacity } from "../../Consolidation/Modal/ForceCapacity";
+import type { JoinInput } from "../../Consolidation/types/index";
 import {
   compatibleConsolidations,
   consolidationErrorKey,
@@ -72,23 +75,29 @@ export function AddToConsolidation({
     packages: "",
   });
   const cargo = toMemberCargo(cargoFields);
+  const force = useForceCapacity();
   const { panelRef, initialRef } = useDialogFocus<HTMLFormElement>({
     onClose,
+    suspended: force.prompt !== null,
   });
   const chosen = consolidationId || options[0]?.id || "";
+
+  const send = (body: JoinInput & { consolidationId: string }) =>
+    join.mutate(body, {
+      onSuccess: () => {
+        pushToast(t("consolidations.memberAdded"), "success");
+        onClose();
+      },
+      // Other refusals show under the fields.
+      onError: (err) => {
+        force.intercept(err, (f) => send({ ...body, ...f }));
+      },
+    });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!chosen || !cargo) return;
-    join.mutate(
-      { consolidationId: chosen, fileId, legId: leg.id, cargo },
-      {
-        onSuccess: () => {
-          pushToast(t("consolidations.memberAdded"), "success");
-          onClose();
-        },
-      },
-    );
+    send({ consolidationId: chosen, fileId, legId: leg.id, cargo });
   };
 
   return (
@@ -193,6 +202,9 @@ export function AddToConsolidation({
           </button>
         </div>
       </form>
+      {force.prompt && (
+        <ForceCapacity prompt={force.prompt} onClose={force.close} />
+      )}
     </div>
   );
 }

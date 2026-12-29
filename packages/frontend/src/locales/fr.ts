@@ -217,6 +217,7 @@ export default {
         RAIL: "Ferroviaire",
         BARGE: "Fluvial",
       },
+      pendingShares: "{{count}} part(s) de coût en attente",
       consolidatedIn: "Groupé dans {{number}}",
       cargoHint:
         "Sans document house, indiquez le poids et le volume de la marchandise.",
@@ -433,6 +434,12 @@ export default {
           "Confirmez avec votre passkey pour restituer l'eBL.",
         EBL_STEP_UP_FAILED:
           "La confirmation par passkey a échoué ou a expiré. Réessayez.",
+        CAPACITY_EXCEEDED:
+          "La marchandise ne tient pas dans les unités de chargement.",
+        CAPACITY_REASON_REQUIRED:
+          "Indiquez un motif pour charger au-delà de 100%.",
+        ALLOCATION_RECONCILED:
+          "Une part de coût est déjà rapprochée ; la répartition ne peut plus changer.",
         EBL_PASSKEY_NOT_REGISTERED:
           "Vous n'avez aucune passkey enregistrée. Ajoutez-en une dans Paramètres → Sécurité.",
         DOCUMENT_LEVEL_TYPE_MISMATCH:
@@ -639,6 +646,80 @@ export default {
     },
     recordMilestone: "Enregistrer le jalon",
     milestoneRecorded: "Jalon appliqué à {{count}} dossier(s).",
+    editCargo: "Modifier la marchandise",
+    editCargoLabel: "Modifier la marchandise du dossier {{file}}",
+    cargoFromDocument:
+      "Le document house fournit certaines de ces valeurs ; modifiez-les sur le document.",
+    cargoIncomplete: "Marchandise incomplète",
+    fromConsolidation: "de {{number}}",
+    capacity: {
+      title: "Capacité",
+      addUnit: "Ajouter une unité",
+      editUnit: "Modifier l'unité",
+      removeUnit: "Retirer l'unité",
+      confirmRemove: "Retirer cette unité de chargement ?",
+      saved: "Unité enregistrée.",
+      removed: "Unité retirée.",
+      noUnits: "Aucune unité de chargement ; la capacité n'est pas vérifiée.",
+      weight: "Poids : {{used}} sur {{max}} kg",
+      volume: "Volume : {{used}} sur {{max}} m³",
+      override: "Chargé au-delà de 100% : {{reason}} ({{at}})",
+      kind: "Type d'unité",
+      kinds: {
+        CONTAINER: "Conteneur",
+        ULD: "ULD",
+        TRUCK: "Camion",
+      },
+      containerType: "Type de conteneur",
+      unitRef: "Référence de l'unité",
+      maxPayloadKg: "Charge utile max. (kg)",
+      maxVolumeCbm: "Volume max. (m³)",
+      shipmentContainer: "Conteneur de l'expédition",
+      planStowage: "Planifier l'arrimage",
+      forceTitle: "Capacité dépassée",
+      forceFigures:
+        "Cette modification charge {{weight}}% du poids et {{volume}}% du volume.",
+      reason: "Motif de la surcharge",
+      force: "Forcer avec motif",
+    },
+    costs: {
+      title: "Coûts",
+      addLine: "Ajouter un coût",
+      editLine: "Modifier le coût",
+      removeLine: "Retirer le coût",
+      confirmRemove: "Retirer le coût {{line}} et ses parts ?",
+      saved: "Coût enregistré.",
+      removed: "Coût retiré.",
+      noLines: "Aucun coût master.",
+      description: "Description",
+      category: "Catégorie",
+      categories: {
+        FREIGHT_BUY: "Fret (achat)",
+        DEMURRAGE: "Surestaries",
+        DETENTION: "Détention",
+        WMS_STORAGE: "Entreposage",
+        CFS_HANDLING: "Manutention CFS",
+        CUSTOMS_DISBURSEMENT: "Débours douaniers",
+        OTHER: "Autres",
+      },
+      vendor: "Fournisseur",
+      amount: "Montant",
+      currency: "Devise",
+      basis: "Base de répartition",
+      bases: {
+        CHARGEABLE_WEIGHT: "Poids taxable",
+        VOLUME_CBM: "Volume",
+        GROSS_WEIGHT: "Poids brut",
+      },
+      basisValue: "Valeur de base",
+      ratio: "Ratio",
+      total: "Total",
+      pending: "En attente : pas d'expédition principale",
+      pendingWarning:
+        "Certaines parts attendent l'expédition principale de leur dossier et ne sont pas encore comptabilisées.",
+      incompleteWarning:
+        "Certains membres ont une marchandise incomplète ; les valeurs manquantes comptent pour 0.",
+    },
     errors: {
       CONSOLIDATION_NOT_OPEN: "Le groupage n'est pas ouvert.",
       CONSOLIDATION_READ_ONLY:
@@ -660,6 +741,17 @@ export default {
         "Le dossier a des documents émis et ne peut pas être modifié.",
       MEMBER_CARGO_REQUIRED:
         "Saisissez la marchandise du membre avant de clôturer.",
+      CAPACITY_EXCEEDED:
+        "La marchandise ne tient pas dans les unités de chargement.",
+      CAPACITY_REASON_REQUIRED:
+        "Indiquez un motif pour charger au-delà de 100%.",
+      CAPACITY_UNIT_INVALID:
+        "L'unité de chargement n'est pas valide. Vérifiez le type, la référence et les limites.",
+      MEMBER_CARGO_FROM_DOCUMENT:
+        "Cette valeur vient du document house ; modifiez-la là.",
+      ALLOCATION_RECONCILED:
+        "Une part de coût est déjà rapprochée ; la répartition ne peut plus changer.",
+      ADDRESS_NOT_FOUND: "L'adresse du fournisseur est introuvable.",
       GENERIC: "Le groupage n'a pas pu être mis à jour. Réessayez.",
     },
   },

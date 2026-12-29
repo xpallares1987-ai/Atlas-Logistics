@@ -1,6 +1,6 @@
 /**
  * @file AddMember.tsx
- * @description Modal that adds a shipment file to a consolidation: search the files that could join, pick one and the segment its leg sits in.
+ * @description Modal that adds a shipment file to a consolidation: search the files that could join, pick one, the segment its leg sits in and its cargo.
  * @module @atlas/frontend/components/Consolidation/Modal/AddMember
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
@@ -15,7 +15,10 @@ import {
   useJoinConsolidation,
   useMemberCandidates,
 } from "../hooks/useConsolidations";
-import { consolidationErrorKey } from "../lib/consolidations";
+import { useForceCapacity } from "../hooks/useCosting";
+import { consolidationErrorKey, toMemberCargo } from "../lib/consolidations";
+import type { JoinInput } from "../types/index";
+import { ForceCapacity } from "./ForceCapacity";
 
 export interface AddMemberProps {
   consolidationId: string;
@@ -35,6 +38,14 @@ export function AddMember({ consolidationId, onClose }: AddMemberProps) {
   const [fileId, setFileId] = useState("");
   const [segment, setSegment] = useState<TransportSegmentCode | "">("");
 
+  const [fields, setFields] = useState({
+    grossWeightKg: "",
+    volumeCbm: "",
+    packages: "",
+  });
+  const cargo = toMemberCargo(fields);
+  const force = useForceCapacity();
+
   const list = candidates.data ?? [];
   const picked = list.find((c) => c.fileId === fileId);
 
@@ -44,20 +55,26 @@ export function AddMember({ consolidationId, onClose }: AddMemberProps) {
     setSegment(next?.editableSegments[0] ?? "");
   };
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!fileId || !segment) return;
+  const send = (body: JoinInput) =>
     join.mutate(
-      { consolidationId, fileId, segmentCode: segment },
+      { consolidationId, ...body },
       {
         onSuccess: () => {
           pushToast(t("consolidations.memberAdded"), "success");
           onClose();
         },
-        onError: (err) =>
-          pushToast(t(consolidationErrorKey(err.message)), "error"),
+        onError: (err) => {
+          if (force.intercept(err, (f) => send({ ...body, ...f }))) return;
+          pushToast(t(consolidationErrorKey(err.message)), "error");
+        },
       },
     );
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    // `picked`, not `fileId`: a new search can drop the selected file.
+    if (!picked || !segment || !cargo) return;
+    send({ fileId, segmentCode: segment, cargo });
   };
 
   return (
@@ -131,6 +148,35 @@ export function AddMember({ consolidationId, onClose }: AddMemberProps) {
             </select>
           </div>
         )}
+        <div className="grid grid-cols-3 gap-2">
+          {(
+            [
+              ["grossWeightKg", "shipmentFile.legs.cargoGross"],
+              ["volumeCbm", "shipmentFile.legs.cargoVolume"],
+              ["packages", "shipmentFile.legs.cargoPackages"],
+            ] as const
+          ).map(([name, label]) => (
+            <div key={name} className="space-y-1">
+              <label
+                htmlFor={`cons-add-${name}`}
+                className="text-xs text-slate-300"
+              >
+                {t(label)}
+              </label>
+              <input
+                id={`cons-add-${name}`}
+                type="number"
+                min="0"
+                step="any"
+                className={input}
+                value={fields[name]}
+                onChange={(e) =>
+                  setFields((f) => ({ ...f, [name]: e.target.value }))
+                }
+              />
+            </div>
+          ))}
+        </div>
         <div className="flex justify-end gap-2">
           <button
             type="button"
@@ -141,13 +187,16 @@ export function AddMember({ consolidationId, onClose }: AddMemberProps) {
           </button>
           <button
             type="submit"
-            disabled={!fileId || !segment || join.isPending}
+            disabled={!picked || !segment || !cargo || join.isPending}
             className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-40"
           >
             {t("consolidations.addMember")}
           </button>
         </div>
       </form>
+      {force.prompt && (
+        <ForceCapacity prompt={force.prompt} onClose={force.close} />
+      )}
     </div>
   );
 }

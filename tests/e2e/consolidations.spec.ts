@@ -1,6 +1,6 @@
 /**
  * @file consolidations.spec.ts
- * @description Live zero-mock Playwright E2E + `@axe-core/playwright` WCAG 2.1 AA suite for consolidations (ADR 0092 delivery 4): create an LCL console from `/consolidations`, add a MAIN_CARRIAGE SEA leg of the demo file to it, and check the leg shows locked with a link to its consolidation. Teardown removes the member and cancels the consolidation through the API.
+ * @description Live zero-mock Playwright E2E + `@axe-core/playwright` WCAG 2.1 AA suite for consolidations (ADR 0092 deliveries 4 and 5): create an LCL console from `/consolidations`, give it a loading unit, add a MAIN_CARRIAGE SEA leg of the demo file to it, check the leg shows locked with a link to its consolidation and the capacity bar fills, then add a master cost whose only share is its full amount. Teardown deletes the cost, removes the member and cancels the consolidation through the API.
  * @module @atlas/tests/e2e/consolidations
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
@@ -52,7 +52,16 @@ test.describe.serial("ADR 0092 Consolidations E2E", () => {
     const base = `${API_URL}/api/consolidations/${encodeURIComponent(consolidationId)}`;
     const res = await page.request.get(base);
     if (res.ok()) {
-      const body = (await res.json()) as { members?: { id: string }[] };
+      const body = (await res.json()) as {
+        members?: { id: string }[];
+        masterCosts?: { id: string }[];
+      };
+      // Lines first: their shares are costs rows of the demo shipment.
+      for (const line of body.masterCosts ?? []) {
+        await page.request.delete(
+          `${base}/master-costs/${encodeURIComponent(line.id)}`,
+        );
+      }
       for (const m of body.members ?? []) {
         await page.request.delete(
           `${base}/members/${encodeURIComponent(m.id)}`,
@@ -87,6 +96,24 @@ test.describe.serial("ADR 0092 Consolidations E2E", () => {
       page.getByRole("heading", { level: 1, name: /^CONS-/ }),
     ).toBeVisible();
     await assertNoBlockingA11yViolations(page, "Consolidation workspace");
+  });
+
+  test("a loading unit is added to the console", async ({ page }) => {
+    test.setTimeout(90_000);
+    expect(consolidationId).not.toBeNull();
+    await page.goto(`/consolidations/${consolidationId}`, {
+      waitUntil: "domcontentloaded",
+    });
+
+    const capacity = page.getByRole("region", { name: "Capacity" });
+    await capacity.getByRole("button", { name: "Add unit" }).click();
+    const dialog = page.getByRole("dialog");
+    // The first catalogue type, after the empty option.
+    await dialog.locator("#cons-unit-iso").selectOption({ index: 1 });
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden({ timeout: 20_000 });
+
+    await expect(capacity.getByRole("meter")).toHaveCount(2);
   });
 
   test("a leg added to the console shows locked with a link to it", async ({
@@ -125,5 +152,34 @@ test.describe.serial("ADR 0092 Consolidations E2E", () => {
       0,
     );
     await assertNoBlockingA11yViolations(page, "Consolidated leg");
+  });
+
+  test("the bar fills and a master cost falls wholly on the only member", async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    expect(consolidationId).not.toBeNull();
+    await page.goto(`/consolidations/${consolidationId}`, {
+      waitUntil: "domcontentloaded",
+    });
+
+    const capacity = page.getByRole("region", { name: "Capacity" });
+    await expect(
+      capacity.getByRole("meter", { name: /^Weight: 800 of/ }),
+    ).toBeVisible({ timeout: 20_000 });
+
+    const costs = page.getByRole("region", { name: "Costs" });
+    await costs.getByRole("button", { name: "Add cost" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.locator("#cons-cost-description").fill("E2E ocean freight");
+    await dialog.locator("#cons-cost-amount").fill("1234.56");
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toBeHidden({ timeout: 20_000 });
+
+    const table = costs.getByRole("table", { name: "E2E ocean freight" });
+    await expect(table.locator("tbody tr")).toHaveCount(1);
+    await expect(table.locator("tbody tr")).toContainText(FILE_NUMBER);
+    await expect(table.locator("tbody tr")).toContainText("1234.56 EUR");
+    await assertNoBlockingA11yViolations(page, "Capacity and costs");
   });
 });

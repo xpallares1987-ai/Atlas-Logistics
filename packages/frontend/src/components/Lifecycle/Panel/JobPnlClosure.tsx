@@ -8,7 +8,8 @@
  * @see {@link docs/adr/0083-procure-to-pay-financial-closure-and-execution-cohesion.md}
  */
 
-import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
+import { Link, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowUpRight,
@@ -91,6 +92,13 @@ export interface ShipmentJobPnlResponse {
   };
   arInvoices: JobPnlInvoiceItem[];
   apInvoices: JobPnlInvoiceItem[];
+  consolidationShares?: {
+    costId: string;
+    consolidationId: string;
+    consolidationNumber: string;
+    amount: number;
+    currency: string;
+  }[];
 }
 
 export interface JobPnlClosurePanelProps {
@@ -111,6 +119,7 @@ function fmtCents(cents: number, currency: string): string {
 // ============================================================================
 
 export function JobPnlClosurePanel({ shipmentId }: JobPnlClosurePanelProps) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { data: pnl, isLoading } = useApiQuery<ShipmentJobPnlResponse>(
     ["shipment-job-pnl", shipmentId || "none"],
@@ -265,6 +274,28 @@ export function JobPnlClosurePanel({ shipmentId }: JobPnlClosurePanelProps) {
             </span>
           ))}
         </div>
+      )}
+
+      {/* Shares of a consolidation's master cost, counted as open cost */}
+      {(pnl.consolidationShares?.length ?? 0) > 0 && (
+        <ul className="flex flex-wrap gap-2 text-xs text-slate-200">
+          {pnl.consolidationShares?.map((share) => (
+            <li
+              key={share.costId}
+              className="rounded-lg border border-slate-600 bg-slate-800 px-2.5 py-1"
+            >
+              <Link
+                to={`/consolidations/${encodeURIComponent(share.consolidationId)}`}
+                className="text-sky-300 underline"
+              >
+                {t("consolidations.fromConsolidation", {
+                  number: share.consolidationNumber,
+                })}
+              </Link>{" "}
+              · {fmtCents(Math.round(share.amount * 100), share.currency)}
+            </li>
+          ))}
+        </ul>
       )}
 
       {/* Linked AR & AP Invoice Deep-Links */}

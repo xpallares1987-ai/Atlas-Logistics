@@ -2,8 +2,8 @@
  * @file shipment-file-cleanup.ts
  * @description Shared, scoped teardown for tests that create shipment files
  * (ADR 0091, ADR 0092). Deletes exactly the files a test names plus everything
- * hanging off them (estimates, milestones, transport documents with their air
- * waybills, PDFs and MLETR eBL records, legs, segments, links), the number series of their `test_`
+ * hanging off them (estimates, milestones, cost shares with their `costs` rows,
+ * transport documents with their air waybills, PDFs and MLETR eBL records, legs, segments, links), the number series of their `test_`
  * companies and their outbox events,
  * so test suites never leave orphans in the shared SQLite WAL database and
  * never run unconstrained table wipes that would destroy seed fixtures.
@@ -12,13 +12,17 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { and, inArray, or, sql } from "drizzle-orm";
+import { and, inArray, or, sql, type SQL } from "drizzle-orm";
 import { db } from "../../src/db/index.js";
 import {
   airwayBills,
+  consolidationCapacityUnits,
+  consolidationCostAllocations,
+  consolidationMasterCosts,
   consolidationMembers,
   consolidationMilestones,
   consolidations,
+  costs,
   documentNumberSeries,
   documents,
   fileLegs,
@@ -101,7 +105,22 @@ async function deleteTestTransportDocuments(ids: string[]): Promise<void> {
   }
 }
 
-// ==== 2. CLEANUP ====
+// ==== 2. SHARES ====
+
+/** Deletes the shares matching `where`, after the `costs` rows they posted. */
+async function deleteTestShares(where: SQL): Promise<void> {
+  const shares = await db
+    .select({ costId: consolidationCostAllocations.costId })
+    .from(consolidationCostAllocations)
+    .where(where);
+  const costIds = shares.flatMap((s) => (s.costId ? [s.costId] : []));
+  if (costIds.length > 0) {
+    await db.delete(costs).where(inArray(costs.id, costIds));
+  }
+  await db.delete(consolidationCostAllocations).where(where);
+}
+
+// ==== 3. CLEANUP ====
 
 /**
  * Deletes the given shipment files, their child rows and their outbox
@@ -134,6 +153,7 @@ export async function deleteTestShipmentFiles(
   await db.delete(fileMilestones).where(inArray(fileMilestones.fileId, ids));
   // Links first (they restrict air waybills), documents before the legs they use.
   await db.delete(fileLinks).where(inArray(fileLinks.fileId, ids));
+  await deleteTestShares(inArray(consolidationCostAllocations.fileId, ids));
   // Memberships restrict their legs and point at the files' house documents.
   await db
     .delete(consolidationMembers)
@@ -149,7 +169,7 @@ export async function deleteTestShipmentFiles(
     .where(inArray(scmOutboxMessages.aggregateId, ids));
 }
 
-// ==== 3. CONSOLIDATIONS ====
+// ==== 4. CONSOLIDATIONS ====
 
 /**
  * Deletes the given consolidations with their milestones, members and master
@@ -168,6 +188,23 @@ export async function deleteTestConsolidations(
   await db
     .delete(consolidationMilestones)
     .where(inArray(consolidationMilestones.consolidationId, ids));
+  const lineIds = (
+    await db
+      .select({ id: consolidationMasterCosts.id })
+      .from(consolidationMasterCosts)
+      .where(inArray(consolidationMasterCosts.consolidationId, ids))
+  ).map((l) => l.id);
+  if (lineIds.length > 0) {
+    await deleteTestShares(
+      inArray(consolidationCostAllocations.masterCostId, lineIds),
+    );
+    await db
+      .delete(consolidationMasterCosts)
+      .where(inArray(consolidationMasterCosts.id, lineIds));
+  }
+  await db
+    .delete(consolidationCapacityUnits)
+    .where(inArray(consolidationCapacityUnits.consolidationId, ids));
   await db
     .delete(consolidationMembers)
     .where(inArray(consolidationMembers.consolidationId, ids));

@@ -185,7 +185,7 @@ export const costs = sqliteTable(
     description: text("description"),
     /** ADR 0083 operational cost categorization & idempotent source correlation (D&D, WMS/CFS, Freight). */
     costCategory: text("cost_category"), // FREIGHT_BUY | DEMURRAGE | DETENTION | WMS_STORAGE | CFS_HANDLING | CUSTOMS_DISBURSEMENT | OTHER
-    sourceType: text("source_type"), // QUOTE_ACCRUAL | DEMURRAGE_ALERT | WMS_CFS | MANUAL
+    sourceType: text("source_type"), // QUOTE_ACCRUAL | DEMURRAGE_ALERT | WMS_CFS | MANUAL | CONSOLIDATION_PRORATE
     sourceEntityId: text("source_entity_id"),
     reconciledApInvoiceId: text("reconciled_ap_invoice_id").references(
       () => invoices.id,

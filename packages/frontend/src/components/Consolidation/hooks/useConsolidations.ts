@@ -78,20 +78,25 @@ export function useMemberCandidates(id: string, q: string, enabled: boolean) {
 // ==== 2. MUTATIONS ====
 
 /** Refreshes every consolidation key and every shipment-file key. */
-function useInvalidateAll() {
+export function useInvalidateAll() {
   const queryClient = useQueryClient();
   return () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: ["/api/consolidations"] }),
       queryClient.invalidateQueries({ queryKey: ["/api/files"] }),
+      queryClient.invalidateQueries({ queryKey: ["shipment-job-pnl"] }),
     ]);
 }
 
-function post<T>(path: string, body: unknown, method = "POST"): Promise<T> {
+export function post<T>(
+  path: string,
+  body: unknown,
+  method = "POST",
+): Promise<T> {
   return apiFetch<T>(path, { method, body: JSON.stringify(body) });
 }
 
-const base = (id: string) => `/consolidations/${encodeURIComponent(id)}`;
+export const base = (id: string) => `/consolidations/${encodeURIComponent(id)}`;
 
 export function useCreateConsolidation() {
   const invalidate = useInvalidateAll();

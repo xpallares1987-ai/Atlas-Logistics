@@ -12,12 +12,15 @@ import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { useLeaveConsolidation } from "../hooks/useConsolidations";
 import { consolidationErrorKey } from "../lib/consolidations";
 import { AddMember } from "../Modal/AddMember";
+import { MemberCargo } from "../Modal/MemberCargo";
 import type { ConsolidationMember } from "../types/index";
 
 export interface MembersProps {
   consolidationId: string;
   members: ConsolidationMember[];
   canChangeMembers: boolean;
+  /** Cargo can change while the consolidation is OPEN or CLOSED. */
+  canEdit: boolean;
 }
 
 const num = (v: number | null) => (v === null ? "—" : v.toLocaleString());
@@ -26,12 +29,14 @@ export function Members({
   consolidationId,
   members,
   canChangeMembers,
+  canEdit,
 }: MembersProps) {
   const { t } = useTranslation();
   const pushToast = useUiFeedbackStore((s) => s.pushToast);
   const openConfirm = useUiFeedbackStore((s) => s.openConfirm);
   const leave = useLeaveConsolidation(consolidationId);
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState<ConsolidationMember | null>(null);
 
   const remove = async (member: ConsolidationMember) => {
     const accepted = await openConfirm({
@@ -89,7 +94,7 @@ export function Members({
                 <th scope="col" className="px-3 py-1">
                   {t("consolidations.volumeCbm")}
                 </th>
-                {canChangeMembers && (
+                {(canChangeMembers || canEdit) && (
                   <th scope="col" className="px-3 py-1">
                     <span className="sr-only">
                       {t("shipmentFile.legs.actions")}
@@ -116,21 +121,42 @@ export function Members({
                     {m.houseDocumentNumber ?? "—"}
                   </td>
                   <td className="px-3 py-1.5">{num(m.packages)}</td>
-                  <td className="px-3 py-1.5">{num(m.grossWeightKg)}</td>
+                  <td className="px-3 py-1.5">
+                    {num(m.grossWeightKg)}
+                    {m.cargoIncomplete && (
+                      <span className="ml-2 text-amber-300">
+                        {t("consolidations.cargoIncomplete")}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-3 py-1.5">{num(m.volumeCbm)}</td>
-                  {canChangeMembers && (
-                    <td className="px-3 py-1.5 text-right">
-                      <button
-                        type="button"
-                        className={btn}
-                        disabled={leave.isPending}
-                        onClick={() => void remove(m)}
-                        aria-label={t("consolidations.removeMemberLabel", {
-                          file: m.fileNumber,
-                        })}
-                      >
-                        {t("consolidations.removeMember")}
-                      </button>
+                  {(canChangeMembers || canEdit) && (
+                    <td className="space-x-2 px-3 py-1.5 text-right">
+                      {canEdit && (
+                        <button
+                          type="button"
+                          className={btn}
+                          onClick={() => setEditing(m)}
+                          aria-label={t("consolidations.editCargoLabel", {
+                            file: m.fileNumber,
+                          })}
+                        >
+                          {t("consolidations.editCargo")}
+                        </button>
+                      )}
+                      {canChangeMembers && (
+                        <button
+                          type="button"
+                          className={btn}
+                          disabled={leave.isPending}
+                          onClick={() => void remove(m)}
+                          aria-label={t("consolidations.removeMemberLabel", {
+                            file: m.fileNumber,
+                          })}
+                        >
+                          {t("consolidations.removeMember")}
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>
@@ -143,6 +169,13 @@ export function Members({
         <AddMember
           consolidationId={consolidationId}
           onClose={() => setAdding(false)}
+        />
+      )}
+      {editing && (
+        <MemberCargo
+          consolidationId={consolidationId}
+          member={editing}
+          onClose={() => setEditing(null)}
         />
       )}
     </section>

@@ -14,7 +14,7 @@
  */
 
 import crypto from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { bookings, shipments } from "../../db/schema/operations.js";
 import { quotes } from "../../db/schema/pricing.js";
@@ -39,6 +39,7 @@ import {
   type ParsedLineItem,
 } from "../../scm/engines/freight-ocr-matcher.engine.js";
 import { fromCents, toCents } from "../../lib/money.js";
+import { CONSOLIDATION_PRORATE_SOURCE } from "../../scm/engines/shipment-file.vocabulary.js";
 
 // ============================================================================
 // 1. TYPES & TOLERANCE CONSTANTS
@@ -300,10 +301,20 @@ export async function resolveShipmentApBenchmark(
     quoteRow = q ?? null;
   }
 
+  // Without consolidation shares (ADR 0092 D7): the carrier bills the master,
+  // not the member shipment. NULL sources stay in.
   const shipmentCosts = await db
     .select()
     .from(costs)
-    .where(eq(costs.shipmentId, shipmentId));
+    .where(
+      and(
+        eq(costs.shipmentId, shipmentId),
+        or(
+          isNull(costs.sourceType),
+          ne(costs.sourceType, CONSOLIDATION_PRORATE_SOURCE),
+        ),
+      ),
+    );
 
   const benchmarkLines: OperationalQuoteItem[] = [];
   const costIds: string[] = [];

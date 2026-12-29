@@ -255,6 +255,7 @@ export default {
         RAIL: "Ferrocarril",
         BARGE: "Fluvial",
       },
+      pendingShares: "{{count}} parte(s) de coste pendiente(s)",
       consolidatedIn: "Consolidado en {{number}}",
       cargoHint:
         "Para unir un tramo sin documento house indica el peso y el volumen de la carga.",
@@ -470,6 +471,11 @@ export default {
         EBL_STEP_UP_REQUIRED: "Confirma con tu passkey para entregar el eBL.",
         EBL_STEP_UP_FAILED:
           "La confirmación con passkey falló o caducó. Inténtalo de nuevo.",
+        CAPACITY_EXCEEDED: "La carga no cabe en las unidades de carga.",
+        CAPACITY_REASON_REQUIRED:
+          "Indique un motivo para cargar por encima del 100%.",
+        ALLOCATION_RECONCILED:
+          "Una parte del coste ya está conciliada; el reparto no puede cambiar.",
         EBL_PASSKEY_NOT_REGISTERED:
           "No tienes ninguna passkey registrada. Añade una en Ajustes → Seguridad.",
         DOCUMENT_LEVEL_TYPE_MISMATCH:
@@ -674,6 +680,80 @@ export default {
     },
     recordMilestone: "Registrar hito",
     milestoneRecorded: "Hito aplicado a {{count}} expediente(s).",
+    editCargo: "Editar carga",
+    editCargoLabel: "Editar carga del expediente {{file}}",
+    cargoFromDocument:
+      "El documento house aporta algunas de estas cifras; cámbielas en el documento.",
+    cargoIncomplete: "Carga incompleta",
+    fromConsolidation: "de {{number}}",
+    capacity: {
+      title: "Capacidad",
+      addUnit: "Añadir unidad",
+      editUnit: "Editar unidad",
+      removeUnit: "Quitar unidad",
+      confirmRemove: "¿Quitar esta unidad de carga?",
+      saved: "Unidad guardada.",
+      removed: "Unidad quitada.",
+      noUnits: "Aún no hay unidades de carga; no se comprueba la capacidad.",
+      weight: "Peso: {{used}} de {{max}} kg",
+      volume: "Volumen: {{used}} de {{max}} m³",
+      override: "Cargado por encima del 100%: {{reason}} ({{at}})",
+      kind: "Clase de unidad",
+      kinds: {
+        CONTAINER: "Contenedor",
+        ULD: "ULD",
+        TRUCK: "Camión",
+      },
+      containerType: "Tipo de contenedor",
+      unitRef: "Referencia de la unidad",
+      maxPayloadKg: "Carga máxima (kg)",
+      maxVolumeCbm: "Volumen máximo (m³)",
+      shipmentContainer: "Contenedor del envío",
+      planStowage: "Planificar estiba",
+      forceTitle: "Capacidad superada",
+      forceFigures:
+        "Este cambio carga el {{weight}}% del peso y el {{volume}}% del volumen.",
+      reason: "Motivo de la sobrecarga",
+      force: "Forzar con motivo",
+    },
+    costs: {
+      title: "Costes",
+      addLine: "Añadir coste",
+      editLine: "Editar coste",
+      removeLine: "Quitar coste",
+      confirmRemove: "¿Quitar el coste {{line}} y sus partes?",
+      saved: "Coste guardado.",
+      removed: "Coste quitado.",
+      noLines: "Aún no hay costes máster.",
+      description: "Descripción",
+      category: "Categoría",
+      categories: {
+        FREIGHT_BUY: "Flete (compra)",
+        DEMURRAGE: "Demoras",
+        DETENTION: "Detención",
+        WMS_STORAGE: "Almacenaje",
+        CFS_HANDLING: "Manipulación CFS",
+        CUSTOMS_DISBURSEMENT: "Suplidos de aduana",
+        OTHER: "Otros",
+      },
+      vendor: "Proveedor",
+      amount: "Importe",
+      currency: "Divisa",
+      basis: "Base de reparto",
+      bases: {
+        CHARGEABLE_WEIGHT: "Peso tasable",
+        VOLUME_CBM: "Volumen",
+        GROSS_WEIGHT: "Peso bruto",
+      },
+      basisValue: "Valor base",
+      ratio: "Proporción",
+      total: "Total",
+      pending: "Pendiente: sin envío principal",
+      pendingWarning:
+        "Algunas partes esperan el envío principal de su expediente y aún no están contabilizadas.",
+      incompleteWarning:
+        "Algunos miembros tienen la carga incompleta; las cifras que faltan cuentan como 0.",
+    },
     errors: {
       CONSOLIDATION_NOT_OPEN: "La consolidación no está abierta.",
       CONSOLIDATION_READ_ONLY:
@@ -696,6 +776,16 @@ export default {
       FILE_HAS_ISSUED_DOCUMENTS:
         "El expediente tiene documentos emitidos y no se puede cambiar.",
       MEMBER_CARGO_REQUIRED: "Indica la carga del miembro antes de cerrar.",
+      CAPACITY_EXCEEDED: "La carga no cabe en las unidades de carga.",
+      CAPACITY_REASON_REQUIRED:
+        "Indique un motivo para cargar por encima del 100%.",
+      CAPACITY_UNIT_INVALID:
+        "La unidad de carga no es válida. Revise el tipo, la referencia y los límites.",
+      MEMBER_CARGO_FROM_DOCUMENT:
+        "Esa cifra viene del documento house; cámbiela allí.",
+      ALLOCATION_RECONCILED:
+        "Una parte del coste ya está conciliada; el reparto no puede cambiar.",
+      ADDRESS_NOT_FOUND: "No se encontró la dirección del proveedor.",
       GENERIC: "No se pudo actualizar la consolidación. Inténtalo de nuevo.",
     },
   },

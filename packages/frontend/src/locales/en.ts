@@ -250,6 +250,7 @@ export default {
         RAIL: "Rail",
         BARGE: "Barge",
       },
+      pendingShares: "{{count}} cost share(s) pending",
       consolidatedIn: "Consolidated in {{number}}",
       cargoHint:
         "Cargo hint: weight and volume are required to add a leg without a house document.",
@@ -462,6 +463,10 @@ export default {
         EBL_STEP_UP_REQUIRED: "Confirm with your passkey to surrender the eBL.",
         EBL_STEP_UP_FAILED:
           "The passkey confirmation failed or expired. Try again.",
+        CAPACITY_EXCEEDED: "The cargo does not fit the loading units.",
+        CAPACITY_REASON_REQUIRED: "Give a reason to load above 100%.",
+        ALLOCATION_RECONCILED:
+          "A cost share is already reconciled, so the split cannot change.",
         EBL_PASSKEY_NOT_REGISTERED:
           "You have no passkey registered. Add one in Settings → Security.",
         DOCUMENT_LEVEL_TYPE_MISMATCH:
@@ -662,6 +667,80 @@ export default {
     },
     recordMilestone: "Record milestone",
     milestoneRecorded: "Milestone applied to {{count}} file(s).",
+    editCargo: "Edit cargo",
+    editCargoLabel: "Edit cargo of file {{file}}",
+    cargoFromDocument:
+      "The house document supplies some of these figures; change those on the document.",
+    cargoIncomplete: "Cargo incomplete",
+    fromConsolidation: "from {{number}}",
+    capacity: {
+      title: "Capacity",
+      addUnit: "Add unit",
+      editUnit: "Edit unit",
+      removeUnit: "Remove unit",
+      confirmRemove: "Remove this loading unit?",
+      saved: "Unit saved.",
+      removed: "Unit removed.",
+      noUnits: "No loading units yet; capacity is not checked.",
+      weight: "Weight: {{used}} of {{max}} kg",
+      volume: "Volume: {{used}} of {{max}} m³",
+      override: "Loaded above 100%: {{reason}} ({{at}})",
+      kind: "Unit kind",
+      kinds: {
+        CONTAINER: "Container",
+        ULD: "ULD",
+        TRUCK: "Truck",
+      },
+      containerType: "Container type",
+      unitRef: "Unit reference",
+      maxPayloadKg: "Max payload (kg)",
+      maxVolumeCbm: "Max volume (m³)",
+      shipmentContainer: "Shipment container",
+      planStowage: "Plan stowage",
+      forceTitle: "Capacity exceeded",
+      forceFigures:
+        "This change loads {{weight}}% of the weight and {{volume}}% of the volume.",
+      reason: "Reason for overloading",
+      force: "Force with reason",
+    },
+    costs: {
+      title: "Costs",
+      addLine: "Add cost",
+      editLine: "Edit cost",
+      removeLine: "Remove cost",
+      confirmRemove: "Remove the cost {{line}} and its shares?",
+      saved: "Cost saved.",
+      removed: "Cost removed.",
+      noLines: "No master costs yet.",
+      description: "Description",
+      category: "Category",
+      categories: {
+        FREIGHT_BUY: "Freight (buy)",
+        DEMURRAGE: "Demurrage",
+        DETENTION: "Detention",
+        WMS_STORAGE: "Warehouse storage",
+        CFS_HANDLING: "CFS handling",
+        CUSTOMS_DISBURSEMENT: "Customs disbursement",
+        OTHER: "Other",
+      },
+      vendor: "Vendor",
+      amount: "Amount",
+      currency: "Currency",
+      basis: "Allocation basis",
+      bases: {
+        CHARGEABLE_WEIGHT: "Chargeable weight",
+        VOLUME_CBM: "Volume",
+        GROSS_WEIGHT: "Gross weight",
+      },
+      basisValue: "Basis value",
+      ratio: "Ratio",
+      total: "Total",
+      pending: "Pending: no primary shipment",
+      pendingWarning:
+        "Some shares wait for their file's primary shipment and are not posted yet.",
+      incompleteWarning:
+        "Some members have incomplete cargo; their missing figures count as 0.",
+    },
     errors: {
       CONSOLIDATION_NOT_OPEN: "The consolidation is not open.",
       CONSOLIDATION_READ_ONLY:
@@ -684,6 +763,15 @@ export default {
       FILE_HAS_ISSUED_DOCUMENTS:
         "The file has issued documents and cannot be changed.",
       MEMBER_CARGO_REQUIRED: "Enter the member's cargo before closing.",
+      CAPACITY_EXCEEDED: "The cargo does not fit the loading units.",
+      CAPACITY_REASON_REQUIRED: "Give a reason to load above 100%.",
+      CAPACITY_UNIT_INVALID:
+        "The loading unit is not valid. Check the type, reference and limits.",
+      MEMBER_CARGO_FROM_DOCUMENT:
+        "That figure comes from the house document; change it there.",
+      ALLOCATION_RECONCILED:
+        "A cost share is already reconciled, so the split cannot change.",
+      ADDRESS_NOT_FOUND: "The vendor address was not found.",
       GENERIC: "The consolidation could not be updated. Try again.",
     },
   },

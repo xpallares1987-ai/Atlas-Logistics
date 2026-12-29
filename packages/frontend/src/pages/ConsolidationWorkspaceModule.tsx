@@ -1,6 +1,6 @@
 /**
  * @file ConsolidationWorkspaceModule.tsx
- * @description Workspace of one consolidation: status actions, the shared leg, the master document, the member files and the shared-leg milestones that propagate to them.
+ * @description Workspace of one consolidation: status actions, the shared leg, the master document, the member files, capacity, costs and the shared-leg milestones that propagate to them.
  * @module @atlas/frontend/pages
  * @see docs/adr/0092-file-legs-documents-consolidations.md
  */
@@ -8,6 +8,8 @@
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
 import {
+  Capacity,
+  Costs,
   MasterDocument,
   Members,
   Milestones,
@@ -108,6 +110,19 @@ export default function ConsolidationWorkspaceModule() {
         consolidationId={c.id}
         members={data.members}
         canChangeMembers={data.canChangeMembers}
+        canEdit={data.canEdit}
+      />
+      <Capacity
+        consolidationId={c.id}
+        capacity={data.capacity}
+        canEdit={data.canEdit}
+      />
+      <Costs
+        consolidationId={c.id}
+        lines={data.masterCosts}
+        members={data.members}
+        allocations={data.allocations}
+        canEdit={data.canEdit}
       />
       <Milestones
         consolidationId={c.id}
