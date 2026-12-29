@@ -1,6 +1,6 @@
 # B2B E-Invoicing Phase 5: Private Exchange Platform (PPI)
 
-> **Status:** Not planned — see [ADR 0093](../../adr/0093-einvoicing-role-spfe-and-private-platform-consumer.md). Kept for reference in case #293 is reopened.
+> **Status:** Not planned — see [ADR 0093](../../adr/0093-einvoicing-role-spfe-consumer.md). Kept for reference in case #293 is reopened.
 > **Date:** 2026-12-26
 > **Parent:** [roadmap](2026-12-26-b2b-einvoicing-roadmap.md)
 > **Tracking issue:** [#293](https://github.com/xpallares1987-ai/Atlas-Logistics/issues/293)
