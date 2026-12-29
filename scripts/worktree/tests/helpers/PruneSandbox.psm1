@@ -4,6 +4,7 @@
 # Compatible with Windows PowerShell 5.1 and PowerShell 7 (no ternary, no ??, no -Parallel).
 
 $script:PreloadPath = Join-Path $PSScriptRoot 'fake-gh-preload.cjs'
+$script:HoldLockPath = Join-Path $PSScriptRoot 'hold-lock.mjs'
 $script:WorktreeSource = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $script:AllSandboxes = New-Object System.Collections.ArrayList
 $script:Utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -110,8 +111,10 @@ function New-ManagedWorktree {
     if (-not $NoPush) {
         Invoke-Git -Dir $path -GitArgs @('push', '-q', '-u', 'origin', $branch) | Out-Null
     }
+    # The PR head is what GitHub merged: the pushed commit, or one this repo never saw with -NoPush.
+    if ($NoPush) { $headOid = '1' * 40 } else { $headOid = (Invoke-Git -Dir $path -GitArgs @('rev-parse', 'HEAD')).Text }
     # "NONE" means gh returns no PR at all, so the branch is left out of the fake map.
-    if ($PrState -ne 'NONE') { $Sandbox.PrStates[$branch] = $PrState }
+    if ($PrState -ne 'NONE') { $Sandbox.PrStates[$branch] = @{ state = $PrState; headRefOid = $headOid } }
     return [pscustomobject]@{ Name = $Name; Path = $path; Branch = $branch }
 }
 
@@ -202,6 +205,42 @@ function Start-LockingProcess {
     return $proc
 }
 
+function Add-Commit {
+    # Commits one new file in a worktree and returns the new commit id.
+    param([Parameter(Mandatory = $true)][string]$Dir, [Parameter(Mandatory = $true)][string]$File)
+    [System.IO.File]::WriteAllText((Join-Path $Dir $File), ('content of ' + $File + "`n"), $script:Utf8)
+    Invoke-Git -Dir $Dir -GitArgs @('add', '--', $File) | Out-Null
+    Invoke-Git -Dir $Dir -GitArgs @('commit', '-q', '-m', ('add ' + $File)) | Out-Null
+    return (Invoke-Git -Dir $Dir -GitArgs @('rev-parse', 'HEAD')).Text
+}
+
+function New-OtherClone {
+    # A second clone of origin: commits pushed from it are unknown to the sandbox repo.
+    param([Parameter(Mandatory = $true)]$Sandbox)
+    $clone = Join-Path $Sandbox.Root 'other-clone'
+    Invoke-Git -Dir $Sandbox.Root -GitArgs @('clone', '-q', '-b', 'main', $Sandbox.Origin, $clone) | Out-Null
+    Invoke-Git -Dir $clone -GitArgs @('config', 'user.name', 'Other Tester') | Out-Null
+    Invoke-Git -Dir $clone -GitArgs @('config', 'user.email', 'other-tester@example.invalid') | Out-Null
+    return $clone
+}
+
+function Start-LockHolder {
+    # Starts a process that takes the prune lock through the sandbox copy of lock.mjs.
+    param([Parameter(Mandatory = $true)]$Sandbox)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $Sandbox.NodeExe
+    $lockModule = Join-Path (Split-Path -Parent $Sandbox.PruneScript) 'lock.mjs'
+    $psi.Arguments = (Quote-Arg $script:HoldLockPath) + ' ' + (Quote-Arg $lockModule) + ' ' + (Quote-Arg (Join-Path $Sandbox.Repo '.git'))
+    $psi.WorkingDirectory = $Sandbox.Root
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $proc = [System.Diagnostics.Process]::Start($psi)
+    [void]$Sandbox.Processes.Add($proc)
+    return $proc
+}
+
 function Stop-LockingProcess {
     param([Parameter(Mandatory = $true)]$Process)
     try {
@@ -267,4 +306,4 @@ function Test-CrashFree {
 Export-ModuleMember -Function Assert-InTemp, Invoke-Git, New-PruneSandbox, New-ManagedWorktree,
     Start-PruneProcess, Wait-PruneProcess, Invoke-Prune, Start-LockingProcess, Stop-LockingProcess,
     Remove-PruneSandbox, Remove-AllPruneSandboxes, Test-BranchExists, Test-RemoteBranchExists,
-    Get-LinesFor, Get-VerdictLines, Test-CrashFree
+    Get-LinesFor, Get-VerdictLines, Test-CrashFree, Add-Commit, New-OtherClone, Start-LockHolder

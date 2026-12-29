@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Clear the open repository debt found in the 2026-12-29 audit, and close roadmap phase 0 of B2B e-invoicing so that phase 2 can go to brainstorming.
+**Goal:** Clear the open repository debt found in the 2026-12-29 audit, and record the B2B e-invoicing phase 0 role decision. Phase 0 stays partially open until the SPFE specification version is recorded in #292 (roadmap §3).
 
 **Architecture:** Five independent tasks, each on its own branch and draft PR (Task 4 works on the existing branch, Task 5 creates none). No product code changes except recovering the worktree-prune hardening work left after PR #329 was closed. The e-invoicing work is documentation and issue triage only; it records decisions that are already made and invents no regulatory content.
 
@@ -74,7 +74,7 @@ This check scores repository activity, not code, so no change fixes it. Ask the 
 ### Task 2: ADR 0093 for the phase 0 role decision
 
 **Files:**
-- Create: `docs/adr/0093-einvoicing-role-spfe-and-private-platform-consumer.md`
+- Create: `docs/adr/0093-einvoicing-role-spfe-consumer.md`
 - Modify: `docs/superpowers/specs/2026-12-26-b2b-einvoicing-roadmap.md` (§3 and §6.1: link the ADR, mark the role decision as resolved)
 - Modify: `docs/superpowers/specs/2026-12-26-b2b-einvoicing-phase-5-ppi-design.md` (status line: `Not planned — see ADR 0093`)
 
@@ -84,7 +84,7 @@ This check scores repository activity, not code, so no change fixes it. Ask the 
 
 - [ ] **Step 1: Write the ADR from `docs/adr/template.md`**
 
-Status `Accepted`, date 2026-12-26 (the day #293 was closed). Decision: Atlas consumes the public SPFE and third-party private platforms through channel adapters; it does not act as a private exchange platform, so the obligations in art. 13 of RD 238/2026 do not apply. Consequences: phase 5 is dropped; phase 3 builds a provider-neutral channel port (roadmap §5). References: #293, roadmap, BOE links copied from #288.
+Status `Accepted`, date 2026-12-26 (the day #293 was closed). Decision: Atlas consumes the public SPFE; it does not act as a private exchange platform (as executed: SPFE only, because #293's closing comment names only the SPFE; third-party platforms appear only as a possible later adapter), so the obligations in art. 13 of RD 238/2026 do not apply. Consequences: phase 5 is dropped; phase 3 builds a provider-neutral channel port (roadmap §5). References: #293, roadmap, BOE links copied from #288.
 
 - [ ] **Step 2: Record the SPFE specification version (#292)**
 
@@ -101,7 +101,7 @@ Expected: both pass.
 
 ```powershell
 git switch -c docs/adr-0093-einvoicing-role
-git add docs/adr/0093-einvoicing-role-spfe-and-private-platform-consumer.md docs/superpowers/specs/2026-12-26-b2b-einvoicing-roadmap.md docs/superpowers/specs/2026-12-26-b2b-einvoicing-phase-5-ppi-design.md
+git add docs/adr/0093-einvoicing-role-spfe-consumer.md docs/superpowers/specs/2026-12-26-b2b-einvoicing-roadmap.md docs/superpowers/specs/2026-12-26-b2b-einvoicing-phase-5-ppi-design.md
 git commit -m "docs(adr): record e-invoicing phase 0 role decision (ADR 0093, closes roadmap phase 0 role item)"
 ```
 
@@ -200,5 +200,5 @@ Run: `git ls-remote --heads origin chore/repo-audit-2026-12-28 fix/worktree-prun
 
 ## Next (outside this plan)
 
-- **E-invoicing phase 2 (#289), structured formats:** the spec is a draft and says it needs brainstorming. Run `superpowers:brainstorming` on it once Task 2 merges. The open choice is approach A (in-house validator) vs B (library), decided by licence and offline CI use.
+- **E-invoicing phase 2 (#289), structured formats:** the spec is a draft and says it needs brainstorming. Phase 2 depends on phase 0, which stays open until #292 records the SPFE specification version. Run `superpowers:brainstorming` on it once #292 is resolved, or earlier if the owner waives #292 for phase 2 (UBL / EN 16931 do not depend on the SPFE specification). The open choice is approach A (in-house validator) vs B (library), decided by licence and offline CI use.
 - **E-invoicing phase 1 remainder:** revise the phase 1 spec for recipient establishment and the exceptions in arts. 3–4 after Task 3.

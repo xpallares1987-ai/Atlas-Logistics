@@ -3,7 +3,7 @@
 // so a PATH shim would never be called and the real gh would run. Patching execFileSync is reliable.
 //
 // FAKE_GH_JSON: either a JSON array (returned for every `gh` call) or an object mapping
-// branch name -> PR state ("MERGED" | "OPEN" | "CLOSED"); unmapped branches get "[]" (no PR).
+// branch name -> { state, headRefOid }; unmapped branches get "[]" (no PR).
 //
 // FAKE_FAULT=remove-noop with FAKE_FAULT_TARGET=<substring>: makes `git worktree remove` throw and
 // makes the pwsh Remove-Item fallback succeed WITHOUT deleting, for paths containing the target.
@@ -25,7 +25,7 @@ function ghResponse(args) {
   const headIndex = args.indexOf("--head");
   const branch = headIndex >= 0 ? args[headIndex + 1] : "";
   if (Object.prototype.hasOwnProperty.call(spec, branch)) {
-    return JSON.stringify([{ state: spec[branch] }]);
+    return JSON.stringify([spec[branch]]);
   }
   return "[]";
 }
