@@ -8,6 +8,9 @@
 import { useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
+import { useForceCapacity } from "../../Consolidation/hooks/useCosting";
+import { ForceCapacity } from "../../Consolidation/Modal/ForceCapacity";
+import type { CapacityForce } from "../../Consolidation/types/index";
 import { useDialogFocus } from "../hooks/useDialogFocus";
 import {
   useAmendDocument,
@@ -44,9 +47,11 @@ export function DocumentStatusAction({
   const release = useReleaseDocument(fileId);
   const voiding = useVoidDocument(fileId);
   const [value, setValue] = useState("");
+  const force = useForceCapacity();
   const { panelRef, initialRef } = useDialogFocus<HTMLFormElement>({
     onClose,
     returnFocusId,
+    suspended: force.prompt !== null,
   });
 
   const isVoid = kind === "void";
@@ -55,16 +60,27 @@ export function DocumentStatusAction({
   const error = amend.error ?? release.error ?? voiding.error;
   const type = t(`shipmentFile.documents.type.${doc.documentType}`);
 
+  const options = {
+    onSuccess: () => {
+      pushToast(t("shipmentFile.saved"), "success");
+      (onDone ?? onClose)();
+    },
+  };
+  const sendAmend = (fields: CapacityForce = {}) =>
+    amend.mutate(
+      { docId: doc.id, ...changes, ...fields },
+      {
+        ...options,
+        onError: (err) => {
+          force.intercept(err, sendAmend);
+        },
+      },
+    );
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const options = {
-      onSuccess: () => {
-        pushToast(t("shipmentFile.saved"), "success");
-        (onDone ?? onClose)();
-      },
-    };
     if (isAmend) {
-      amend.mutate({ docId: doc.id, ...changes }, options);
+      sendAmend();
     } else if (isVoid) {
       voiding.mutate({ docId: doc.id, reason: value.trim() }, options);
     } else {
@@ -180,6 +196,9 @@ export function DocumentStatusAction({
           </button>
         </div>
       </form>
+      {force.prompt && (
+        <ForceCapacity prompt={force.prompt} onClose={force.close} />
+      )}
     </div>
   );
 }

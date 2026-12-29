@@ -32,6 +32,9 @@ export type ConsolidationEventType =
   | "consolidation.changed"
   | "consolidation.member_joined"
   | "consolidation.member_left"
+  | "consolidation.capacity_changed"
+  | "consolidation.capacity_forced"
+  | "consolidation.costs_allocated"
   | "consolidation.milestone_recorded"
   | "consolidation.document_registered";
 

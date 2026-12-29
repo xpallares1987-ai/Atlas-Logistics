@@ -8,6 +8,10 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  basisModeFor,
+  consolidationUtilisation,
+  effectiveCargo,
+  exceedsCapacity,
   allowedModesFor,
   canChangeMembers,
   canRecordMilestones,
@@ -68,5 +72,118 @@ describe("isValidOccurrence", () => {
     expect(isValidOccurrence("DEPARTED", 0)).toBe(true);
     expect(isValidOccurrence("DEPARTED", 1)).toBe(false);
     expect(isValidOccurrence("TRANSHIPPED", 1)).toBe(true);
+  });
+});
+
+// ==== CAPACITY AND COST ALLOCATION (delivery 5) ====
+
+const unit = (maxPayloadKg = 10_000, maxVolumeCbm = 100) => ({
+  maxPayloadKg,
+  maxVolumeCbm,
+});
+const cargoOf = (grossWeightKg: number, volumeCbm: number) => ({
+  grossWeightKg,
+  volumeCbm,
+});
+
+describe("consolidationUtilisation", () => {
+  it.each([
+    [9_000, "ok", 90],
+    [9_001, "warning", 90],
+    [10_000, "warning", 100],
+    [10_000.01, "blocked", 100],
+  ] as const)("grades %s kg as %s", (kg, level, percent) => {
+    const u = consolidationUtilisation([unit()], [cargoOf(kg, 10)]);
+    expect(u?.level).toBe(level);
+    expect(u?.percent).toBe(percent);
+    expect(u?.weightKg).toBe(kg);
+  });
+
+  it("reports the higher of weight and volume and adds units up", () => {
+    const u = consolidationUtilisation(
+      [unit(), unit()],
+      [cargoOf(2_000, 100), cargoOf(2_000, 90)],
+    );
+    expect(u).toMatchObject({
+      maxPayloadKg: 20_000,
+      maxVolumeCbm: 200,
+      weightPercent: 20,
+      volumePercent: 95,
+      percent: 95,
+      level: "warning",
+    });
+  });
+
+  it("is null without units and counts missing figures as zero", () => {
+    expect(consolidationUtilisation([], [cargoOf(1, 1)])).toBeNull();
+    const u = consolidationUtilisation(
+      [unit()],
+      [{ grossWeightKg: null, volumeCbm: null }],
+    );
+    expect(u?.percent).toBe(0);
+  });
+});
+
+describe("exceedsCapacity", () => {
+  const at = (percent: number) =>
+    consolidationUtilisation([unit(100, 100)], [cargoOf(percent, 0)]);
+
+  it("refuses only a change that ends above 100% and higher", () => {
+    expect(exceedsCapacity(at(95), at(105))).toBe(true);
+    expect(exceedsCapacity(at(120), at(110))).toBe(false);
+    expect(exceedsCapacity(at(120), at(125))).toBe(true);
+    expect(exceedsCapacity(at(120), at(120))).toBe(false);
+    expect(exceedsCapacity(at(120), null)).toBe(false);
+  });
+});
+
+describe("effectiveCargo", () => {
+  const member = { packages: 1, grossWeightKg: 100, volumeCbm: 2 };
+  const house = {
+    status: "ISSUED" as const,
+    packages: 5,
+    grossWeightKg: 300,
+    volumeCbm: null,
+  };
+
+  it("takes a live document's figures and fills its gaps from the member", () => {
+    expect(effectiveCargo(member, house)).toEqual({
+      packages: 5,
+      grossWeightKg: 300,
+      volumeCbm: 2,
+      cargoSource: "HOUSE_DOCUMENT",
+      cargoIncomplete: false,
+    });
+  });
+
+  it("ignores a VOID document and a missing one", () => {
+    for (const doc of [{ ...house, status: "VOID" as const }, null]) {
+      expect(effectiveCargo(member, doc)).toEqual({
+        ...member,
+        cargoSource: "MEMBER",
+        cargoIncomplete: false,
+      });
+    }
+  });
+
+  it("flags cargo without weight or volume", () => {
+    expect(
+      effectiveCargo(
+        { packages: null, grossWeightKg: 1, volumeCbm: null },
+        null,
+      ).cargoIncomplete,
+    ).toBe(true);
+  });
+});
+
+describe("basisModeFor", () => {
+  it("maps the type, or the mode of a buyer's consolidation", () => {
+    expect(basisModeFor("LCL_CONSOLE", "BARGE")).toBe("OCEAN_LCL");
+    expect(basisModeFor("AIR_CONSOLE", "AIR")).toBe("AIR");
+    expect(basisModeFor("ROAD_GROUPAGE", "ROAD")).toBe("ROAD");
+    expect(basisModeFor("BUYERS_CONSOLIDATION", "RAIL")).toBe("OCEAN_LCL");
+    expect(basisModeFor("BUYERS_CONSOLIDATION", "SEA")).toBe("OCEAN_LCL");
+    expect(basisModeFor("BUYERS_CONSOLIDATION", "AIR")).toBe("AIR");
+    expect(basisModeFor("BUYERS_CONSOLIDATION", "ROAD")).toBe("ROAD");
   });
 });

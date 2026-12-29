@@ -523,4 +523,31 @@ describe("ADR 0083 Phase 1A — Procure-to-Pay Safe-Draft 3-Way Match & Variance
     });
     expect(replay).toBeNull();
   });
+
+  // ==========================================================================
+  // 4. CONSOLIDATION SHARES STAY OUT OF THE AP BENCHMARK (ADR 0092 D7)
+  // ==========================================================================
+
+  it("keeps the benchmark unchanged by a consolidation share", async () => {
+    const before = await resolveShipmentApBenchmark(shipmentId);
+    const shareCostId = `cost_p2p1a_share_${suffix}`;
+    await db.insert(costs).values({
+      id: shareCostId,
+      shipmentId,
+      amount: 500,
+      currency: "EUR",
+      description: "Ocean Freight (CONS-T share)",
+      costCategory: "FREIGHT_BUY",
+      sourceType: "CONSOLIDATION_PRORATE",
+      sourceEntityId: `calc_p2p1a_${suffix}`,
+    });
+    try {
+      const after = await resolveShipmentApBenchmark(shipmentId);
+      expect(after?.expectedTotalCents).toBe(before?.expectedTotalCents);
+      expect(after?.costIds).not.toContain(shareCostId);
+      expect(after?.costIds).toEqual(before?.costIds);
+    } finally {
+      await db.delete(costs).where(eq(costs.id, shareCostId));
+    }
+  });
 });

@@ -113,15 +113,24 @@ export function LegRow({
           </div>
         </div>
         {leg.consolidation ? (
-          <Link
-            to={`/consolidations/${encodeURIComponent(leg.consolidation.id)}`}
-            className="inline-flex items-center gap-1 rounded-full border border-indigo-500/50 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-200 hover:bg-indigo-500/20"
-          >
-            <Lock aria-hidden="true" className="h-3 w-3" />
-            {t("shipmentFile.legs.consolidatedIn", {
-              number: leg.consolidation.number,
-            })}
-          </Link>
+          <div className="flex flex-col items-end gap-1">
+            <Link
+              to={`/consolidations/${encodeURIComponent(leg.consolidation.id)}`}
+              className="inline-flex items-center gap-1 rounded-full border border-indigo-500/50 bg-indigo-500/10 px-2 py-0.5 text-[10px] font-semibold text-indigo-200 hover:bg-indigo-500/20"
+            >
+              <Lock aria-hidden="true" className="h-3 w-3" />
+              {t("shipmentFile.legs.consolidatedIn", {
+                number: leg.consolidation.number,
+              })}
+            </Link>
+            {leg.consolidation.pendingShares > 0 && (
+              <span className="text-[10px] font-semibold text-amber-300">
+                {t("shipmentFile.legs.pendingShares", {
+                  count: leg.consolidation.pendingShares,
+                })}
+              </span>
+            )}
+          </div>
         ) : leg.canEdit ? (
           <div className="flex gap-1">
             <button

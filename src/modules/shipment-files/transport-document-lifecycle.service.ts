@@ -24,6 +24,7 @@ import {
   documentActions,
   type DocumentActions,
 } from "../../scm/engines/transport-documents.engine.js";
+import { withCargoChange } from "../consolidations/cargo-change.service.js";
 import { DocumentSignerService } from "../../services/documents/document-signer.service.js";
 import {
   peekNextNumber,
@@ -454,9 +455,10 @@ export async function amendDocument(
   docId: string,
   body: AmendDocumentBody = {},
 ): Promise<TransportDocumentView> {
+  const { forceCapacity, capacityReason, ...fields } = body;
   const changes = Object.fromEntries(
-    Object.entries(body).filter(([, value]) => value !== undefined),
-  ) as AmendDocumentBody;
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  ) as typeof fields;
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const { file, doc } = await loadForAction(
       db,
@@ -484,17 +486,26 @@ export async function amendDocument(
       if (!unchanged(current.doc, doc)) return null;
       const segment = await validateAmendment(tx, file, merged);
       const now = new Date();
-      await insertPdfRow(tx, file, doc, pdf);
-      await moveEblToRevision(tx, doc, pdf.pdfId);
-      await tx
-        .update(transportDocuments)
-        .set({
-          ...changes,
-          revision,
-          pdfDocumentId: pdf.pdfId,
-          updatedAt: now,
-        })
-        .where(eq(transportDocuments.id, doc.id));
+      // A refused overload writes no PDF row and no revision.
+      await withCargoChange(
+        tx,
+        caller,
+        doc.id,
+        { checkCapacity: true, force: { forceCapacity, capacityReason } },
+        async () => {
+          await insertPdfRow(tx, file, doc, pdf);
+          await moveEblToRevision(tx, doc, pdf.pdfId);
+          await tx
+            .update(transportDocuments)
+            .set({
+              ...changes,
+              revision,
+              pdfDocumentId: pdf.pdfId,
+              updatedAt: now,
+            })
+            .where(eq(transportDocuments.id, doc.id));
+        },
+      );
       // A moved range takes the document's milestones with it.
       if (merged.fromLegId !== doc.fromLegId) {
         await moveDocumentMilestones(tx, file.id, doc.id, segment.id, now);
@@ -575,15 +586,24 @@ export async function voidDocument(
     if (!reason) throw new FileDomainError("VOID_REASON_REQUIRED", 422);
     await voidEblForDocument(tx, caller, file, doc, reason);
     const now = new Date();
-    await tx
-      .update(transportDocuments)
-      .set({
-        status: "VOID",
-        voidedAt: now,
-        voidReason: reason,
-        updatedAt: now,
-      })
-      .where(eq(transportDocuments.id, doc.id));
+    // The member falls back to its own figures; a void is never blocked.
+    await withCargoChange(
+      tx,
+      caller,
+      doc.id,
+      { checkCapacity: false },
+      async () => {
+        await tx
+          .update(transportDocuments)
+          .set({
+            status: "VOID",
+            voidedAt: now,
+            voidReason: reason,
+            updatedAt: now,
+          })
+          .where(eq(transportDocuments.id, doc.id));
+      },
+    );
     await publishFileEvent(tx, caller, "file.document_voided", file, {
       ...eventPayload(doc),
       reason,

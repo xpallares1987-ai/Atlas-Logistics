@@ -14,6 +14,8 @@ import { and, asc, count, eq, inArray, or } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import {
   addresses,
+  consolidationCostAllocations,
+  consolidationMasterCosts,
   consolidations,
   fileLegs,
   fileMilestoneCorrections,
@@ -80,7 +82,13 @@ export type LegView = FileLegRow & {
   contractingCarrierLabel: string | null;
   performingCarrierLabel: string | null;
   /** The consolidation that locks this leg (ADR 0092 D7); null when free. */
-  consolidation: { id: string; number: string; type: ConsolidationType } | null;
+  consolidation: {
+    id: string;
+    number: string;
+    type: ConsolidationType;
+    /** This file's cost shares still waiting for a primary shipment. */
+    pendingShares: number;
+  } | null;
 };
 
 /** Two consecutive legs whose end and next start differ. */
@@ -563,7 +571,36 @@ export async function listLegsForFile(
           })
           .from(consolidations)
           .where(inArray(consolidations.id, consolidationIds));
-  const consolidationById = new Map(consolidationRows.map((c) => [c.id, c]));
+  const pendingRows =
+    consolidationIds.length === 0
+      ? []
+      : await tx
+          .select({
+            id: consolidationMasterCosts.consolidationId,
+            n: count(),
+          })
+          .from(consolidationCostAllocations)
+          .innerJoin(
+            consolidationMasterCosts,
+            eq(
+              consolidationMasterCosts.id,
+              consolidationCostAllocations.masterCostId,
+            ),
+          )
+          .where(
+            and(
+              eq(consolidationCostAllocations.fileId, file.id),
+              eq(consolidationCostAllocations.status, "PENDING_NO_SHIPMENT"),
+            ),
+          )
+          .groupBy(consolidationMasterCosts.consolidationId);
+  const pendingOf = new Map(pendingRows.map((r) => [r.id, r.n]));
+  const consolidationById = new Map(
+    consolidationRows.map((c) => [
+      c.id,
+      { ...c, pendingShares: pendingOf.get(c.id) ?? 0 },
+    ]),
+  );
 
   const views = legs.flatMap((leg): LegView[] => {
     if (!isTransportSegmentCode(leg.segmentCode)) return [];

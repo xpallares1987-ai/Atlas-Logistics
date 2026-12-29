@@ -1,8 +1,9 @@
 /**
  * @file consolidations.routes.ts
  * @description Routes of consolidations (ADR 0092, delivery 4): create, list,
- * read, patch, the registered master document, and members (join, leave,
- * candidates). Registered by
+ * read, patch, the registered master document, members (join, leave, cargo,
+ * candidates) and, since delivery 5, capacity units, master cost lines and
+ * their shares. Registered by
  * src/routes/index.ts under the /api/consolidations prefix; the central tenant
  * guard answers 403 for another company's consolidation id.
  * @module @atlas/modules/consolidations/routes
@@ -21,9 +22,22 @@ import {
   respond,
 } from "../shipment-files/shipment-files.route-helpers.js";
 import {
+  addCapacityUnit,
+  listContainerTypes,
+  patchCapacityUnit,
+  removeCapacityUnit,
+} from "./capacity.service.js";
+import {
+  addMasterCost,
+  getAllocations,
+  patchMasterCost,
+  removeMasterCost,
+} from "./master-costs.service.js";
+import {
   joinConsolidation,
   leaveConsolidation,
   listMemberCandidates,
+  patchMemberCargo,
 } from "./consolidation-members.service.js";
 import {
   patchConsolidationMilestone,
@@ -34,14 +48,20 @@ import {
   registerMasterDocument,
 } from "./master-document.service.js";
 import {
+  CreateCapacityUnitBodySchema,
   CreateConsolidationBodySchema,
+  CreateMasterCostBodySchema,
   JoinConsolidationBodySchema,
   ListConsolidationsQuerySchema,
   MemberCandidatesQuerySchema,
   MasterDocumentBodySchema,
   PatchConsolidationBodySchema,
   PatchConsolidationMilestoneBodySchema,
+  PatchCapacityUnitBodySchema,
+  PatchMasterCostBodySchema,
   PatchMasterDocumentBodySchema,
+  PatchMemberBodySchema,
+  RemoveCapacityUnitBodySchema,
   RecordConsolidationMilestoneBodySchema,
 } from "./consolidations.schemas.js";
 import {
@@ -68,9 +88,223 @@ const MILESTONE_PARAMS = buildParamsSchema({
   milestoneId: "Consolidation milestone id.",
 });
 
+const UNIT_PARAMS = buildParamsSchema({
+  id: "Consolidation id.",
+  unitId: "Capacity unit id.",
+});
+
+const COST_PARAMS = buildParamsSchema({
+  id: "Consolidation id.",
+  costId: "Master cost line id.",
+});
+
 // ==== 2. ROUTES ====
 
 export const consolidationsRoutes: FastifyPluginAsync = async (fastify) => {
+  // Static, so the tenant guard's `/:id` rule does not apply to it.
+  fastify.get(
+    "/container-types",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "List the container types a capacity unit can be",
+        response: { 200: OPENAPI_FLEXIBLE_ARRAY_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) =>
+      respond(request, reply, 200, () => listContainerTypes()),
+  );
+
+  fastify.post(
+    "/:id/capacity-units",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Add a loading unit to a consolidation's capacity",
+        params: ID_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = parseOrReply(
+        CreateCapacityUnitBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      return respond(request, reply, 201, (caller) =>
+        addCapacityUnit(caller, id, body),
+      );
+    },
+  );
+
+  fastify.patch(
+    "/:id/capacity-units/:unitId",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Change a loading unit",
+        params: UNIT_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, unitId } = request.params as { id: string; unitId: string };
+      const body = parseOrReply(
+        PatchCapacityUnitBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      return respond(request, reply, 200, (caller) =>
+        patchCapacityUnit(caller, id, unitId, body),
+      );
+    },
+  );
+
+  fastify.delete(
+    "/:id/capacity-units/:unitId",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Remove a loading unit",
+        params: UNIT_PARAMS,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, unitId } = request.params as { id: string; unitId: string };
+      // The force fields travel in the JSON body, which may be absent.
+      const body = parseOrReply(
+        RemoveCapacityUnitBodySchema,
+        request.body ?? {},
+        reply,
+      );
+      if (!body) return reply;
+      return respond(request, reply, 200, (caller) =>
+        removeCapacityUnit(caller, id, unitId, body),
+      );
+    },
+  );
+
+  fastify.post(
+    "/:id/master-costs",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Add a master cost line and split it over the members",
+        params: ID_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      const body = parseOrReply(
+        CreateMasterCostBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      return respond(request, reply, 201, (caller) =>
+        addMasterCost(caller, id, body),
+      );
+    },
+  );
+
+  fastify.patch(
+    "/:id/master-costs/:costId",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Change a master cost line and recalculate the shares",
+        params: COST_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, costId } = request.params as { id: string; costId: string };
+      const body = parseOrReply(PatchMasterCostBodySchema, request.body, reply);
+      if (!body) return reply;
+      return respond(request, reply, 200, (caller) =>
+        patchMasterCost(caller, id, costId, body),
+      );
+    },
+  );
+
+  fastify.delete(
+    "/:id/master-costs/:costId",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Remove a master cost line and its shares",
+        params: COST_PARAMS,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, costId } = request.params as { id: string; costId: string };
+      return respond(request, reply, 200, (caller) =>
+        removeMasterCost(caller, id, costId),
+      );
+    },
+  );
+
+  fastify.get(
+    "/:id/allocations",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "List the active cost shares per line and member",
+        params: ID_PARAMS,
+        response: { 200: OPENAPI_FLEXIBLE_ARRAY_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id } = request.params as { id: string };
+      return respond(request, reply, 200, (caller) =>
+        getAllocations(caller, id),
+      );
+    },
+  );
+
+  fastify.patch(
+    "/:id/members/:memberId",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary: "Change a member's cargo figures",
+        params: MEMBER_PARAMS,
+        body: OPENAPI_FLEXIBLE_OBJECT_SCHEMA,
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const { id, memberId } = request.params as {
+        id: string;
+        memberId: string;
+      };
+      const body = parseOrReply(PatchMemberBodySchema, request.body, reply);
+      if (!body) return reply;
+      return respond(request, reply, 200, (caller) =>
+        patchMemberCargo(caller, id, memberId, body),
+      );
+    },
+  );
+
   fastify.post(
     "/",
     {

@@ -19,15 +19,30 @@ import {
   consolidationMilestones,
   type ConsolidationMilestoneRow,
 } from "../../db/schema/consolidation-members.js";
-import { fileLegs, shipmentFiles } from "../../db/schema/shipment-files.js";
+import {
+  consolidationCapacityUnits,
+  consolidationMasterCosts,
+  type ConsolidationCapacityUnitRow,
+  type ConsolidationMasterCostRow,
+} from "../../db/schema/consolidation-costing.js";
+import { shipmentContainers } from "../../db/schema/operations.js";
+import {
+  fileLegs,
+  fileLinks,
+  shipmentFiles,
+} from "../../db/schema/shipment-files.js";
 import {
   transportDocuments,
   type TransportDocumentRow,
 } from "../../db/schema/shipment-file-transport.js";
 import {
   canChangeMembers,
+  basisModeFor,
   canTransition,
+  consolidationUtilisation,
   isModeAllowed,
+  type CargoSource,
+  type Utilisation,
 } from "../../scm/engines/consolidations.engine.js";
 import { modeAllowsVesselFields } from "../../scm/engines/file-legs.engine.js";
 import type {
@@ -51,6 +66,7 @@ import {
   FileDomainError,
   type FileCaller,
 } from "../shipment-files/shipment-files.schemas.js";
+import { listAllocations, type AllocationView } from "./allocation.service.js";
 import {
   assertConsolidationAccess,
   isConsolidationWritable,
@@ -62,6 +78,11 @@ import type {
   ListConsolidationsQuery,
   PatchConsolidationBody,
 } from "./consolidations.schemas.js";
+import {
+  loadMemberCargo,
+  settleConsolidation,
+  type MemberCargoRow,
+} from "./settlement.service.js";
 
 // ==== 1. VIEWS ====
 
@@ -105,8 +126,29 @@ export interface MemberView {
   packages: number | null;
   grossWeightKg: number | null;
   volumeCbm: number | null;
+  /** Where the three figures above come from (D1). */
+  cargoSource: CargoSource;
+  cargoIncomplete: boolean;
   joinedAt: Date;
 }
+
+/** A shipment container a unit may be linked to (member primary shipments). */
+export interface StowageContainerView {
+  id: string;
+  containerNumber: string;
+  fileNumber: string;
+}
+
+export interface CapacityView {
+  units: ConsolidationCapacityUnitRow[];
+  utilisation: Utilisation | null;
+  override: { reason: string; userId: string | null; at: Date | null } | null;
+  shipmentContainers: StowageContainerView[];
+}
+
+export type MasterCostView = ConsolidationMasterCostRow & {
+  vendorLabel: string | null;
+};
 
 export interface ConsolidationAggregate {
   consolidation: ConsolidationRow;
@@ -114,6 +156,10 @@ export interface ConsolidationAggregate {
   members: MemberView[];
   masterDocument: TransportDocumentRow | null;
   milestones: ConsolidationMilestoneRow[];
+  capacity: CapacityView;
+  masterCosts: MasterCostView[];
+  /** Active shares per line and member. */
+  allocations: AllocationView[];
   canEdit: boolean;
   canChangeMembers: boolean;
 }
@@ -248,6 +294,106 @@ async function takeConsolidationNumber(
 
 // ==== 4. READ ====
 
+async function loadMasterCosts(
+  tx: DbTx,
+  consolidationId: string,
+): Promise<MasterCostView[]> {
+  const lines = await tx
+    .select()
+    .from(consolidationMasterCosts)
+    .where(eq(consolidationMasterCosts.consolidationId, consolidationId))
+    .orderBy(
+      asc(consolidationMasterCosts.createdAt),
+      asc(consolidationMasterCosts.id),
+    );
+  const labels = await loadAddressLabels(
+    tx,
+    lines.map((l) => l.vendorAddressId),
+  );
+  return lines.map((line) => ({
+    ...line,
+    vendorLabel: placeLabel(labels, line.vendorAddressId),
+  }));
+}
+
+/** The wire view of one member with its effective cargo. */
+export function memberViewOf(row: MemberCargoRow): MemberView {
+  const { member, cargo } = row;
+  return {
+    id: member.id,
+    fileId: member.fileId,
+    fileNumber: row.fileNumber,
+    legId: member.legId,
+    houseDocumentId: member.houseDocumentId,
+    houseDocumentNumber: row.houseDocumentNumber,
+    packages: cargo.packages,
+    grossWeightKg: cargo.grossWeightKg,
+    volumeCbm: cargo.volumeCbm,
+    cargoSource: cargo.cargoSource,
+    cargoIncomplete: cargo.cargoIncomplete,
+    joinedAt: member.joinedAt,
+  };
+}
+
+/** The containers of the member files' primary shipments. */
+export async function loadStowageContainers(
+  tx: DbTx,
+  consolidationId: string,
+): Promise<StowageContainerView[]> {
+  return tx
+    .select({
+      id: shipmentContainers.id,
+      containerNumber: shipmentContainers.containerNumber,
+      fileNumber: shipmentFiles.fileNumber,
+    })
+    .from(consolidationMembers)
+    .innerJoin(shipmentFiles, eq(shipmentFiles.id, consolidationMembers.fileId))
+    .innerJoin(
+      fileLinks,
+      and(
+        eq(fileLinks.fileId, consolidationMembers.fileId),
+        eq(fileLinks.linkRole, "PRIMARY_SHIPMENT"),
+      ),
+    )
+    .innerJoin(
+      shipmentContainers,
+      eq(shipmentContainers.shipmentId, fileLinks.shipmentId),
+    )
+    .where(eq(consolidationMembers.consolidationId, consolidationId))
+    .orderBy(asc(shipmentFiles.fileNumber), asc(shipmentContainers.id));
+}
+
+async function loadCapacity(
+  tx: DbTx,
+  cons: ConsolidationRow,
+  members: MemberCargoRow[],
+): Promise<CapacityView> {
+  const units = await tx
+    .select()
+    .from(consolidationCapacityUnits)
+    .where(eq(consolidationCapacityUnits.consolidationId, cons.id))
+    .orderBy(
+      asc(consolidationCapacityUnits.createdAt),
+      asc(consolidationCapacityUnits.id),
+    );
+  return {
+    units,
+    utilisation: consolidationUtilisation(
+      units,
+      members.map((m) => m.cargo),
+    ),
+    override:
+      cons.capacityOverrideReason === null
+        ? null
+        : {
+            reason: cons.capacityOverrideReason,
+            userId: cons.capacityOverrideBy,
+            at: cons.capacityOverrideAt,
+          },
+    shipmentContainers: await loadStowageContainers(tx, cons.id),
+  };
+}
+
 async function memberCount(tx: DbTx, id: string): Promise<number> {
   const [row] = await tx
     .select({ n: count() })
@@ -269,27 +415,7 @@ async function loadAggregate(
   const nameOf = (id: string | null) =>
     (id ? labels.get(id)?.name : undefined) ?? null;
 
-  const memberRows = await tx
-    .select({
-      id: consolidationMembers.id,
-      fileId: consolidationMembers.fileId,
-      fileNumber: shipmentFiles.fileNumber,
-      legId: consolidationMembers.legId,
-      houseDocumentId: consolidationMembers.houseDocumentId,
-      houseDocumentNumber: transportDocuments.number,
-      packages: consolidationMembers.packages,
-      grossWeightKg: consolidationMembers.grossWeightKg,
-      volumeCbm: consolidationMembers.volumeCbm,
-      joinedAt: consolidationMembers.joinedAt,
-    })
-    .from(consolidationMembers)
-    .innerJoin(shipmentFiles, eq(shipmentFiles.id, consolidationMembers.fileId))
-    .leftJoin(
-      transportDocuments,
-      eq(transportDocuments.id, consolidationMembers.houseDocumentId),
-    )
-    .where(eq(consolidationMembers.consolidationId, cons.id))
-    .orderBy(asc(consolidationMembers.joinedAt));
+  const members = await loadMemberCargo(tx, cons.id);
 
   const [masterDocument] = await tx
     .select()
@@ -328,9 +454,12 @@ async function loadAggregate(
       transportRef: cons.transportRef,
       imoNumber: cons.imoNumber,
     },
-    members: memberRows,
+    members: members.map(memberViewOf),
     masterDocument: masterDocument ?? null,
     milestones,
+    capacity: await loadCapacity(tx, cons, members),
+    masterCosts: await loadMasterCosts(tx, cons.id),
+    allocations: await listAllocations(tx, cons.id),
     canEdit: isConsolidationWritable(cons),
     canChangeMembers: canChangeMembers(cons.status),
   };
@@ -524,6 +653,17 @@ export async function patchConsolidation(
         })
         .where(eq(consolidations.id, cons.id));
       await propagateSharedLeg(tx, caller, cons.id, shared);
+      // A mode that changes the chargeable weight moves the shares (D6).
+      if (
+        basisModeFor(cons.type, shared.mode) !==
+        basisModeFor(cons.type, cons.mode)
+      ) {
+        await settleConsolidation(tx, caller, cons.id, {
+          before: null,
+          checkCapacity: false,
+          reallocate: true,
+        });
+      }
       Object.assign(changes, shared, { parentConsolidationId: parentId });
     }
 

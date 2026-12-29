@@ -9,10 +9,11 @@
  * @see {@link docs/adr/0083-procure-to-pay-financial-closure-and-execution-cohesion.md}
  */
 
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNull, ne, or } from "drizzle-orm";
 import { db } from "../../db/index.js";
 import { users } from "../../db/schema/core.js";
 import { costs, invoices } from "../../db/schema/finance.js";
+import { CONSOLIDATION_PRORATE_SOURCE } from "../../scm/engines/shipment-file.vocabulary.js";
 import { GlSyncService } from "./gl-sync.service.js";
 import { outboxBus } from "../../scm/kernel/outbox-bus.js";
 import {
@@ -160,6 +161,12 @@ export async function approveApInvoice(
           and(
             eq(costs.shipmentId, existing.shipmentId),
             isNull(costs.reconciledApInvoiceId),
+            // A consolidation share is not this vendor's bill (ADR 0092 D7):
+            // the carrier bills the master. NULL sources stay in.
+            or(
+              isNull(costs.sourceType),
+              ne(costs.sourceType, CONSOLIDATION_PRORATE_SOURCE),
+            ),
           ),
         );
 

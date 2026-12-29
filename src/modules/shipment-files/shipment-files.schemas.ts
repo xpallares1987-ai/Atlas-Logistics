@@ -45,6 +45,12 @@ export const CONSOLIDATION_ERROR_CODES = [
   "LEG_LOCKED_BY_CONSOLIDATION",
   "FILE_HAS_ISSUED_DOCUMENTS",
   "MEMBER_CARGO_REQUIRED",
+  // Capacity and cost allocation (delivery 5).
+  "CAPACITY_EXCEEDED",
+  "CAPACITY_REASON_REQUIRED",
+  "CAPACITY_UNIT_INVALID",
+  "MEMBER_CARGO_FROM_DOCUMENT",
+  "ALLOCATION_RECONCILED",
 ] as const;
 
 /**
@@ -114,7 +120,7 @@ export class FileDomainError extends Error {
     public code: FileErrorCode,
     public status: 403 | 404 | 409 | 413 | 422 | 500,
     /** Why the domain refused, when the code alone does not say it. */
-    public details?: string,
+    public details?: string | Record<string, unknown>,
   ) {
     super(code);
     this.name = "FileDomainError";
@@ -418,6 +424,12 @@ const nullableDocumentFields = Object.fromEntries(
   Object.entries(documentFields).map(([key, field]) => [key, field.nullable()]),
 ) as { [K in keyof DocumentFields]: z.ZodNullable<DocumentFields[K]> };
 
+/** Repeats a refused change past the capacity block (ADR 0092 D4). */
+export const capacityForceFields = {
+  forceCapacity: z.boolean().optional(),
+  capacityReason: z.string().max(500).optional(),
+};
+
 /** A registered document or an Atlas draft (ADR 0092). */
 export const CreateDocumentBodySchema = z
   .object(documentFields)
@@ -433,9 +445,13 @@ export type CreateDocumentBody = z.infer<typeof CreateDocumentBodySchema>;
 export const PatchDocumentBodySchema = z
   .object(nullableDocumentFields)
   .partial()
-  .refine((body) => Object.values(body).some((v) => v !== undefined), {
-    message: "at least one field is required",
-  });
+  .extend(capacityForceFields)
+  .refine(
+    // The force fields are not columns: alone they patch nothing.
+    ({ forceCapacity: _force, capacityReason: _reason, ...fields }) =>
+      Object.values(fields).some((v) => v !== undefined),
+    { message: "at least one field is required" },
+  );
 export type PatchDocumentBody = z.infer<typeof PatchDocumentBodySchema>;
 
 /**
@@ -447,6 +463,7 @@ export const AmendDocumentBodySchema = z
   .object(nullableDocumentFields)
   .omit({ number: true, issuedAt: true, airwayBillId: true })
   .partial()
+  .extend(capacityForceFields)
   .strict();
 export type AmendDocumentBody = z.infer<typeof AmendDocumentBodySchema>;
 

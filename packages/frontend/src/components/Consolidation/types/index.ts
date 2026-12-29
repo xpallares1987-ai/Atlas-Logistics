@@ -100,6 +100,10 @@ export interface ConsolidationMember {
   packages: number | null;
   grossWeightKg: number | null;
   volumeCbm: number | null;
+  /** Whether a house document or the member row supplies the figures. */
+  cargoSource: "HOUSE_DOCUMENT" | "MEMBER";
+  /** No weight or no volume: that figure counts as 0. */
+  cargoIncomplete: boolean;
   joinedAt: string;
 }
 
@@ -129,6 +133,9 @@ export interface ConsolidationAggregate {
   members: ConsolidationMember[];
   masterDocument: MasterDocument | null;
   milestones: ConsolidationMilestone[];
+  capacity: Capacity;
+  masterCosts: MasterCost[];
+  allocations: Allocation[];
   canEdit: boolean;
   canChangeMembers: boolean;
 }
@@ -142,7 +149,7 @@ export interface CreateConsolidationInput {
   transportRef?: string | null;
 }
 
-export interface JoinInput {
+export interface JoinInput extends CapacityForce {
   fileId: string;
   legId?: string;
   segmentCode?: TransportSegmentCode;
@@ -177,4 +184,134 @@ export interface MemberCandidate {
   fileId: string;
   fileNumber: string;
   editableSegments: TransportSegmentCode[];
+}
+
+// ==== 4. CAPACITY AND COSTS ====
+
+/** The fields that repeat a change past the capacity block. */
+export interface CapacityForce {
+  forceCapacity?: boolean;
+  capacityReason?: string;
+}
+
+/** The figures a refused change answers with. */
+export interface CapacityFigures {
+  weightPercent: number;
+  volumePercent: number;
+  percent: number;
+}
+
+export type CapacityUnitKind = "CONTAINER" | "ULD" | "TRUCK";
+
+export const CAPACITY_UNIT_KINDS: readonly CapacityUnitKind[] = [
+  "CONTAINER",
+  "ULD",
+  "TRUCK",
+];
+
+export interface CapacityUnit {
+  id: string;
+  unitKind: CapacityUnitKind;
+  containerIsoCode: string | null;
+  unitRef: string | null;
+  maxPayloadKg: number;
+  maxVolumeCbm: number;
+  shipmentContainerId: string | null;
+}
+
+export interface Utilisation extends CapacityFigures {
+  weightKg: number;
+  volumeCbm: number;
+  maxPayloadKg: number;
+  maxVolumeCbm: number;
+}
+
+export interface StowageContainer {
+  id: string;
+  containerNumber: string;
+  fileNumber: string;
+}
+
+export interface Capacity {
+  units: CapacityUnit[];
+  utilisation: Utilisation | null;
+  override: { reason: string; userId: string | null; at: string | null } | null;
+  shipmentContainers: StowageContainer[];
+}
+
+export interface ContainerType {
+  isoCode: string;
+  industryCode: string;
+  description: string;
+  maxPayloadKg: number;
+  volumeCbm: number;
+}
+
+/** Body of a unit create or edit. */
+export interface CapacityUnitInput extends CapacityForce {
+  unitKind?: CapacityUnitKind;
+  containerIsoCode?: string | null;
+  unitRef?: string | null;
+  maxPayloadKg?: number;
+  maxVolumeCbm?: number;
+  shipmentContainerId?: string | null;
+}
+
+export type AllocationBasis =
+  "CHARGEABLE_WEIGHT" | "VOLUME_CBM" | "GROSS_WEIGHT";
+
+export const ALLOCATION_BASES: readonly AllocationBasis[] = [
+  "CHARGEABLE_WEIGHT",
+  "VOLUME_CBM",
+  "GROSS_WEIGHT",
+];
+
+export type CostCategory =
+  | "FREIGHT_BUY"
+  | "DEMURRAGE"
+  | "DETENTION"
+  | "WMS_STORAGE"
+  | "CFS_HANDLING"
+  | "CUSTOMS_DISBURSEMENT"
+  | "OTHER";
+
+export const COST_CATEGORIES: readonly CostCategory[] = [
+  "FREIGHT_BUY",
+  "DEMURRAGE",
+  "DETENTION",
+  "WMS_STORAGE",
+  "CFS_HANDLING",
+  "CUSTOMS_DISBURSEMENT",
+  "OTHER",
+];
+
+export interface MasterCost {
+  id: string;
+  description: string;
+  costCategory: CostCategory;
+  vendorAddressId: string | null;
+  vendorLabel: string | null;
+  amount: number;
+  currency: string;
+  allocationBasis: AllocationBasis;
+}
+
+export type MasterCostInput = Omit<MasterCost, "id" | "vendorLabel">;
+
+export interface Allocation {
+  id: string;
+  masterCostId: string;
+  memberId: string | null;
+  fileId: string;
+  fileNumber: string;
+  basisValue: number;
+  shareRatio: number;
+  amount: number;
+  currency: string;
+  status: "POSTED" | "PENDING_NO_SHIPMENT";
+}
+
+/** Body of a member cargo change. */
+export interface MemberCargoInput extends CapacityForce {
+  cargo: { packages?: number; grossWeightKg?: number; volumeCbm?: number };
 }

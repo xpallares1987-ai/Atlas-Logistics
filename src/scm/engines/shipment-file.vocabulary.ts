@@ -393,3 +393,40 @@ export const CONSOLIDATION_MILESTONE_CODES = [
 ] as const satisfies readonly MilestoneCode[];
 export type ConsolidationMilestoneCode =
   (typeof CONSOLIDATION_MILESTONE_CODES)[number];
+
+// ==== 11. CAPACITY AND COST ALLOCATION ====
+
+/** Loading units a consolidation's capacity is the total of. */
+export const CAPACITY_UNIT_KINDS = ["CONTAINER", "ULD", "TRUCK"] as const;
+export type CapacityUnitKind = (typeof CAPACITY_UNIT_KINDS)[number];
+
+/** State of a computed share of a master cost line. */
+export const ALLOCATION_STATUSES = [
+  "POSTED",
+  "PENDING_NO_SHIPMENT",
+  "VOID",
+] as const;
+export type AllocationStatus = (typeof ALLOCATION_STATUSES)[number];
+
+/** Basis a master cost line is prorated by. */
+export const ALLOCATION_BASES = [
+  "CHARGEABLE_WEIGHT",
+  "VOLUME_CBM",
+  "GROSS_WEIGHT",
+] as const;
+export type AllocationBasis = (typeof ALLOCATION_BASES)[number];
+
+/** Operational cost categories of `costs.cost_category` (ADR 0083). */
+export const COST_CATEGORIES = [
+  "FREIGHT_BUY",
+  "DEMURRAGE",
+  "DETENTION",
+  "WMS_STORAGE",
+  "CFS_HANDLING",
+  "CUSTOMS_DISBURSEMENT",
+  "OTHER",
+] as const;
+export type CostCategory = (typeof COST_CATEGORIES)[number];
+
+/** `costs.source_type` of a posted share of a consolidation's master cost. */
+export const CONSOLIDATION_PRORATE_SOURCE = "CONSOLIDATION_PRORATE";

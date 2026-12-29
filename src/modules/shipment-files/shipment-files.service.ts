@@ -22,6 +22,7 @@ import {
   fileLinks,
 } from "../../db/schema/index.js";
 import { scopeByTenant } from "../../lib/tenancy/tenancy-context.js";
+import { postPendingShares } from "../consolidations/allocation.service.js";
 import {
   costTransferPoint,
   isCRule,
@@ -841,6 +842,8 @@ export async function addLink(
       const before = await ownershipMap(tx, id);
       await ensureFileSegments(id, tx);
       await emitOwnershipChange(tx, caller, file, before, "primary_linked");
+      // Consolidation shares that waited for a shipment (ADR 0092).
+      await postPendingShares(tx, caller, id, body.shipmentId ?? "");
     }
     return loadAggregate(tx, id, caller);
   });

@@ -40,6 +40,7 @@ import {
   type DocumentActions,
 } from "../../scm/engines/transport-documents.engine.js";
 import { isUniqueViolation, type DbTx } from "./file-backfill.service.js";
+import { withCargoChange } from "../consolidations/cargo-change.service.js";
 import {
   canEditSegment,
   loadAddressLabels,
@@ -611,7 +612,7 @@ export async function patchDocument(
     });
     if (!edit) throw new FileDomainError("DOCUMENT_STATUS_INVALID", 409);
 
-    const { issuedAt, ...sent } = body;
+    const { issuedAt, forceCapacity, capacityReason, ...sent } = body;
     const draft = doc.status === "DRAFT";
     if (draft && sent.number != null) {
       throw new FileDomainError("DOCUMENT_NUMBER_NOT_ALLOWED", 422);
@@ -640,18 +641,26 @@ export async function patchDocument(
     // A draft has no issue date; on a registered one null keeps the current.
     const newIssuedAt = draft ? null : (issuedAt ?? null);
     const now = new Date();
-    try {
-      await tx
-        .update(transportDocuments)
-        .set({
-          ...changes,
-          ...(newIssuedAt ? { issuedAt: newIssuedAt } : {}),
-          updatedAt: now,
-        })
-        .where(eq(transportDocuments.id, doc.id));
-    } catch (err: unknown) {
-      throw asNumberTaken(err);
-    }
+    await withCargoChange(
+      tx,
+      caller,
+      doc.id,
+      { checkCapacity: true, force: { forceCapacity, capacityReason } },
+      async () => {
+        try {
+          await tx
+            .update(transportDocuments)
+            .set({
+              ...changes,
+              ...(newIssuedAt ? { issuedAt: newIssuedAt } : {}),
+              updatedAt: now,
+            })
+            .where(eq(transportDocuments.id, doc.id));
+        } catch (err: unknown) {
+          throw asNumberTaken(err);
+        }
+      },
+    );
 
     const renumbered = merged.number !== doc.number;
     const relinked = merged.airwayBillId !== doc.airwayBillId;

@@ -16,7 +16,10 @@ import {
 } from "@atlas/shared";
 import { useApiQuery } from "../../../hooks/useApiQuery";
 import { authFetch } from "../../../lib/api";
-import { getInitialUrlTab } from "../../../utils/engine-domain-links";
+import {
+  getInitialUrlParam,
+  getInitialUrlTab,
+} from "../../../utils/engine-domain-links";
 import {
   PlannerTabId,
   TransformMode,
@@ -86,8 +89,10 @@ export function useContainerPlanner() {
   // Active Entity & Equipment Selection
   const [selectedShipmentId, setSelectedShipmentId] =
     useState<string>("sh_demo_01");
-  const [selectedContainerId, setSelectedContainerId] =
-    useState<string>("cnt_msku_9284712");
+  // "Plan stowage" of a consolidation unit links here with ?container=.
+  const [selectedContainerId, setSelectedContainerId] = useState<string>(
+    () => getInitialUrlParam("container") || "cnt_msku_9284712",
+  );
   const [selectedContainerKey, setSelectedContainerKey] =
     useState<ContainerTypeKey>("40ft_hc");
 
@@ -112,7 +117,7 @@ export function useContainerPlanner() {
     isLoading: isLoadingPlan,
   } = useApiQuery<Record<string, unknown>>(
     ["stowage-plan", selectedContainerId],
-    `/stowage/plan?containerId=${selectedContainerId}`,
+    `/stowage/plan?containerId=${encodeURIComponent(selectedContainerId)}`,
   );
 
   // Certification & Gemini Audit States

@@ -219,6 +219,7 @@ export default {
         RAIL: "Schiene",
         BARGE: "Binnenschiff",
       },
+      pendingShares: "{{count}} Kostenanteil(e) offen",
       consolidatedIn: "Konsolidiert in {{number}}",
       cargoHint:
         "Ohne House-Dokument sind Gewicht und Volumen der Ladung erforderlich.",
@@ -440,6 +441,11 @@ export default {
           "Bestätigen Sie mit Ihrem Passkey, um das eBL zurückzugeben.",
         EBL_STEP_UP_FAILED:
           "Die Passkey-Bestätigung ist fehlgeschlagen oder abgelaufen. Bitte erneut versuchen.",
+        CAPACITY_EXCEEDED: "Die Ladung passt nicht in die Ladeeinheiten.",
+        CAPACITY_REASON_REQUIRED:
+          "Geben Sie einen Grund an, um über 100% zu laden.",
+        ALLOCATION_RECONCILED:
+          "Ein Kostenanteil ist bereits abgestimmt; die Verteilung kann nicht mehr geändert werden.",
         EBL_PASSKEY_NOT_REGISTERED:
           "Sie haben keinen Passkey registriert. Fügen Sie einen unter Einstellungen → Sicherheit hinzu.",
         DOCUMENT_LEVEL_TYPE_MISMATCH:
@@ -646,6 +652,80 @@ export default {
     },
     recordMilestone: "Meilenstein erfassen",
     milestoneRecorded: "Meilenstein auf {{count}} Akte(n) angewendet.",
+    editCargo: "Ladung bearbeiten",
+    editCargoLabel: "Ladung bearbeiten: Akte {{file}}",
+    cargoFromDocument:
+      "Das House-Dokument liefert einige dieser Werte; ändern Sie diese im Dokument.",
+    cargoIncomplete: "Ladung unvollständig",
+    fromConsolidation: "aus {{number}}",
+    capacity: {
+      title: "Kapazität",
+      addUnit: "Einheit hinzufügen",
+      editUnit: "Einheit bearbeiten",
+      removeUnit: "Einheit entfernen",
+      confirmRemove: "Diese Ladeeinheit entfernen?",
+      saved: "Einheit gespeichert.",
+      removed: "Einheit entfernt.",
+      noUnits: "Noch keine Ladeeinheiten; die Kapazität wird nicht geprüft.",
+      weight: "Gewicht: {{used}} von {{max}} kg",
+      volume: "Volumen: {{used}} von {{max}} m³",
+      override: "Über 100% beladen: {{reason}} ({{at}})",
+      kind: "Art der Einheit",
+      kinds: {
+        CONTAINER: "Container",
+        ULD: "ULD",
+        TRUCK: "Lkw",
+      },
+      containerType: "Containertyp",
+      unitRef: "Referenz der Einheit",
+      maxPayloadKg: "Max. Zuladung (kg)",
+      maxVolumeCbm: "Max. Volumen (m³)",
+      shipmentContainer: "Sendungscontainer",
+      planStowage: "Stauung planen",
+      forceTitle: "Kapazität überschritten",
+      forceFigures:
+        "Diese Änderung belegt {{weight}}% des Gewichts und {{volume}}% des Volumens.",
+      reason: "Grund für die Überladung",
+      force: "Mit Begründung erzwingen",
+    },
+    costs: {
+      title: "Kosten",
+      addLine: "Kosten hinzufügen",
+      editLine: "Kosten bearbeiten",
+      removeLine: "Kosten entfernen",
+      confirmRemove: "Die Kosten {{line}} und ihre Anteile entfernen?",
+      saved: "Kosten gespeichert.",
+      removed: "Kosten entfernt.",
+      noLines: "Noch keine Masterkosten.",
+      description: "Beschreibung",
+      category: "Kategorie",
+      categories: {
+        FREIGHT_BUY: "Fracht (Einkauf)",
+        DEMURRAGE: "Demurrage",
+        DETENTION: "Detention",
+        WMS_STORAGE: "Lagerung",
+        CFS_HANDLING: "CFS-Umschlag",
+        CUSTOMS_DISBURSEMENT: "Zollauslagen",
+        OTHER: "Sonstige",
+      },
+      vendor: "Lieferant",
+      amount: "Betrag",
+      currency: "Währung",
+      basis: "Verteilungsbasis",
+      bases: {
+        CHARGEABLE_WEIGHT: "Frachtpflichtiges Gewicht",
+        VOLUME_CBM: "Volumen",
+        GROSS_WEIGHT: "Bruttogewicht",
+      },
+      basisValue: "Basiswert",
+      ratio: "Anteil",
+      total: "Summe",
+      pending: "Offen: keine Hauptsendung",
+      pendingWarning:
+        "Einige Anteile warten auf die Hauptsendung ihrer Akte und sind noch nicht gebucht.",
+      incompleteWarning:
+        "Einige Mitglieder haben unvollständige Ladungsdaten; fehlende Werte zählen als 0.",
+    },
     errors: {
       CONSOLIDATION_NOT_OPEN: "Die Sammelsendung ist nicht offen.",
       CONSOLIDATION_READ_ONLY:
@@ -671,6 +751,16 @@ export default {
         "Die Akte hat ausgestellte Dokumente und kann nicht geändert werden.",
       MEMBER_CARGO_REQUIRED:
         "Erfasse die Ladung des Mitglieds vor dem Schließen.",
+      CAPACITY_EXCEEDED: "Die Ladung passt nicht in die Ladeeinheiten.",
+      CAPACITY_REASON_REQUIRED:
+        "Geben Sie einen Grund an, um über 100% zu laden.",
+      CAPACITY_UNIT_INVALID:
+        "Die Ladeeinheit ist ungültig. Prüfen Sie Typ, Referenz und Grenzen.",
+      MEMBER_CARGO_FROM_DOCUMENT:
+        "Dieser Wert stammt aus dem House-Dokument; ändern Sie ihn dort.",
+      ALLOCATION_RECONCILED:
+        "Ein Kostenanteil ist bereits abgestimmt; die Verteilung kann nicht mehr geändert werden.",
+      ADDRESS_NOT_FOUND: "Die Lieferantenadresse wurde nicht gefunden.",
       GENERIC:
         "Die Sammelsendung konnte nicht aktualisiert werden. Versuche es erneut.",
     },
