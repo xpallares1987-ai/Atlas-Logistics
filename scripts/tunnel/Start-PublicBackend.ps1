@@ -16,6 +16,8 @@
 
     -Install registers a per-user Scheduled Task that runs this script at logon.
     -Uninstall removes that task. -Stop stops the backend and the Funnel.
+    -Status reports port, authenticated /health, Funnel, active DATABASE_URL source,
+    Redis mode, and Scheduled Task state without printing any secrets.
 
 .NOTES
     @file scripts/tunnel/Start-PublicBackend.ps1
@@ -35,7 +37,8 @@ param(
     [int]$HealthTimeoutSec = 120,
     [Parameter(ParameterSetName = "Install")][switch]$Install,
     [Parameter(ParameterSetName = "Uninstall")][switch]$Uninstall,
-    [Parameter(ParameterSetName = "Stop")][switch]$Stop
+    [Parameter(ParameterSetName = "Stop")][switch]$Stop,
+    [Parameter(ParameterSetName = "Status")][switch]$Status
 )
 
 # ==== 1. CONSTANTS & HELPERS ====
@@ -60,7 +63,7 @@ function Get-TailscaleExe {
     throw "tailscale.exe not found. Install it with: winget install --id Tailscale.Tailscale -e"
 }
 
-function Resolve-EnvFileKey([string]$Root, [string]$Key) {
+function Resolve-EnvFileEntry([string]$Root, [string]$Key) {
     foreach ($file in @(".env.production", ".env.local", ".env")) {
         $fullPath = Join-Path $Root $file
         if (-not (Test-Path $fullPath)) { continue }
@@ -70,11 +73,44 @@ function Resolve-EnvFileKey([string]$Root, [string]$Key) {
                 if (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'"))) {
                     $val = $val.Substring(1, $val.Length - 2)
                 }
-                if ($val.Length -gt 0) { return $val }
+                if ($val.Length -gt 0) {
+                    return [PSCustomObject]@{ Value = $val; Source = $file }
+                }
             }
         }
     }
     return $null
+}
+
+function Resolve-EnvFileKey([string]$Root, [string]$Key) {
+    $entry = Resolve-EnvFileEntry -Root $Root -Key $Key
+    if ($entry) { return $entry.Value }
+    return $null
+}
+
+function Get-ListeningPids([int]$LocalPort) {
+    $conns = Get-NetTCPConnection -LocalPort $LocalPort -State Listen -ErrorAction SilentlyContinue
+    if (-not $conns) { return @() }
+    return @($conns | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -gt 0 })
+}
+
+function Get-FunnelState([string]$TailscaleExe) {
+    $raw = (& $TailscaleExe funnel status 2>&1 | Out-String)
+    $enabled = $raw -match "\(Funnel on\)"
+    $url = if ($raw -match "(https://[^\s\(\)]+\.ts\.net)") { $Matches[1] } else { $null }
+    $target = if ($raw -match "\|--\s+/\s+proxy\s+(\S+)") { $Matches[1] } else { $null }
+    return [PSCustomObject]@{
+        Enabled = $enabled
+        Url     = $url
+        Target  = $target
+    }
+}
+
+function Stop-ProcessTreeSafe([int]$TargetPid, [string]$Reason) {
+    if ($TargetPid -le 0) { return $false }
+    & taskkill.exe /PID $TargetPid /T /F 2>&1 | Out-Null
+    Write-Log "Stopped process tree pid $TargetPid ($Reason)."
+    return $true
 }
 
 function Resolve-OriginSecret([string]$Root) {
@@ -111,15 +147,90 @@ if ($Uninstall) {
     Write-Log "Scheduled Task '$TaskName' removed."
     return
 }
+if ($Status) {
+    $ts = Get-TailscaleExe
+    $funnel = Get-FunnelState -TailscaleExe $ts
+    $listeningPids = Get-ListeningPids -LocalPort $Port
+    $pidFileState = "missing"
+    if (Test-Path $PidFile) {
+        $rawPid = (Get-Content $PidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+        $parsedPid = 0
+        if ([int]::TryParse("$rawPid".Trim(), [ref]$parsedPid) -and (Get-Process -Id $parsedPid -ErrorAction SilentlyContinue)) {
+            $pidFileState = "running (pid $parsedPid)"
+        } else {
+            $pidFileState = "stale ($rawPid)"
+        }
+    }
+
+    $secretEntry = if ($env:ATLAS_ORIGIN_SECRET) {
+        [PSCustomObject]@{ Value = $env:ATLAS_ORIGIN_SECRET.Trim(); Source = "process env" }
+    } else {
+        Resolve-EnvFileEntry -Root $RepoRoot -Key "ATLAS_ORIGIN_SECRET"
+    }
+    $healthStatus = "unknown (ATLAS_ORIGIN_SECRET missing)"
+    if ($secretEntry -and $secretEntry.Value.Length -ge 32) {
+        $healthy = Test-BackendHealth -Url "http://127.0.0.1:$Port/health" -OriginSecret $secretEntry.Value
+        $healthStatus = if ($healthy) { "200 OK (origin secret source: $($secretEntry.Source))" } else { "unreachable / unhealthy" }
+    }
+
+    $dbEntry = if ($env:DATABASE_URL) {
+        [PSCustomObject]@{ Value = $env:DATABASE_URL; Source = "process env" }
+    } else {
+        Resolve-EnvFileEntry -Root $RepoRoot -Key "DATABASE_URL"
+    }
+    $dbDisplay = if ($dbEntry) { "$($dbEntry.Value) (from $($dbEntry.Source))" } else { "file:./data/dev.db (default fallback)" }
+
+    $redisEntry = if ($env:REDIS_URL) {
+        [PSCustomObject]@{ Value = "configured"; Source = "process env" }
+    } else {
+        Resolve-EnvFileEntry -Root $RepoRoot -Key "REDIS_URL"
+    }
+    $redisMode = if ($redisEntry) { "REDIS_URL (from $($redisEntry.Source))" } else { "USE_REDIS_MOCK=true (no REDIS_URL set)" }
+
+    $task = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+    $taskState = if ($task) { "$($task.State)" } else { "not registered" }
+
+    Write-Host "Atlas-Logistics Public Backend Status"
+    Write-Host "  Port $Port listeners : $(if ($listeningPids.Count -gt 0) { $listeningPids -join ', ' } else { 'none' })"
+    Write-Host "  PID file             : $pidFileState"
+    Write-Host "  Authenticated /health: $healthStatus"
+    Write-Host "  Tailscale Funnel     : $(if ($funnel.Enabled) { "on ($($funnel.Url) -> $($funnel.Target))" } else { 'off' })"
+    Write-Host "  Active DATABASE_URL  : $dbDisplay"
+    Write-Host "  Redis mode           : $redisMode"
+    Write-Host "  Scheduled Task       : $taskState"
+    if ($funnel.Enabled -and $listeningPids.Count -eq 0) {
+        Write-Warning "Tailscale Funnel is ON while port $Port has no listener. Run -Stop to close Funnel or start the backend."
+    }
+    return
+}
 if ($Stop) {
     & (Get-TailscaleExe) funnel --https=443 off 2>&1 | Out-Null
+    $stoppedAny = $false
     if (Test-Path $PidFile) {
-        $backendPid = [int](Get-Content $PidFile)
-        # taskkill /T stops the whole pnpm -> node process tree.
-        & taskkill.exe /PID $backendPid /T /F 2>&1 | Out-Null
-        Remove-Item $PidFile -Force
+        $rawPid = (Get-Content $PidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+        $backendPid = 0
+        if ([int]::TryParse("$rawPid".Trim(), [ref]$backendPid) -and (Get-Process -Id $backendPid -ErrorAction SilentlyContinue)) {
+            $stoppedAny = (Stop-ProcessTreeSafe -TargetPid $backendPid -Reason "pid file") -or $stoppedAny
+        } else {
+            Write-Log "Ignoring stale or invalid pid file entry '$rawPid'."
+        }
+        Remove-Item $PidFile -Force -ErrorAction SilentlyContinue
     }
-    Write-Log "Backend and Funnel stopped."
+    # Fallback when the pid file is missing or stale but the Atlas backend still holds the port.
+    foreach ($listenPid in (Get-ListeningPids -LocalPort $Port)) {
+        $cimProc = Get-CimInstance Win32_Process -Filter "ProcessId = $listenPid" -ErrorAction SilentlyContinue
+        $cmdLine = if ($cimProc) { "$($cimProc.CommandLine)" } else { "" }
+        if ($cmdLine -match "src[\\/]server\.ts" -or $cmdLine -match [regex]::Escape($RepoRoot)) {
+            $stoppedAny = (Stop-ProcessTreeSafe -TargetPid $listenPid -Reason "port $Port fallback") -or $stoppedAny
+        } else {
+            Write-Log "Warning: port $Port is held by unrelated pid $listenPid ($($cimProc.Name)); leaving it running."
+        }
+    }
+    if ($stoppedAny) {
+        Write-Log "Backend and Funnel stopped."
+    } else {
+        Write-Log "Funnel disabled; no running Atlas backend process found on port $Port."
+    }
     return
 }
 
