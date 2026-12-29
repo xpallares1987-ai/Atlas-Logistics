@@ -72,7 +72,8 @@ export function AddMember({ consolidationId, onClose }: AddMemberProps) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!fileId || !segment || !cargo) return;
+    // `picked`, not `fileId`: a new search can drop the selected file.
+    if (!picked || !segment || !cargo) return;
     send({ fileId, segmentCode: segment, cargo });
   };
 
@@ -186,7 +187,7 @@ export function AddMember({ consolidationId, onClose }: AddMemberProps) {
           </button>
           <button
             type="submit"
-            disabled={!fileId || !segment || !cargo || join.isPending}
+            disabled={!picked || !segment || !cargo || join.isPending}
             className="rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-500 disabled:opacity-40"
           >
             {t("consolidations.addMember")}

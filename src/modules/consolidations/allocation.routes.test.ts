@@ -399,6 +399,19 @@ describe("Consolidation cost allocation routes", () => {
     await setPrimary(new Date(Date.now() + 60_000));
     await addLine(id);
     expect((await costsOf(id)).map((c) => c.shipmentId)).toEqual([first]);
+    // Linked in the same second: the one inserted first keeps the share.
+    const [{ createdAt }] = await db
+      .select({ createdAt: fileLinks.createdAt })
+      .from(fileLinks)
+      .where(eq(fileLinks.shipmentId, first));
+    await setPrimary(createdAt);
+    const tied = await addLine(id, { description: "Tied line" });
+    expect((await costsOf(id)).map((c) => c.shipmentId)).toEqual([
+      first,
+      first,
+    ]);
+    const tiedId = lineIdOf(tied, "Tied line");
+    await call("DELETE", `${base(id)}/master-costs/${tiedId}`);
     await setPrimary(new Date(0));
     await addLine(id, { description: "Second line" });
     expect((await costsOf(id)).map((c) => c.shipmentId)).toEqual([
