@@ -32,7 +32,7 @@ services:
   # ============================================================================
   backend:
     container_name: atlas-backend-prod
-    image: ghcr.io/xpallares1987-ai/atlas-backend@sha256:d19038fcb8a13b6eeedbfac04809f1c2db37e51233c9fa35ac10632c88b2583c
+    image: ghcr.io/xpallares1987-ai/atlas-backend@sha256:fff1b06f5ec83324a2cd7f1ee21b7db14a381a6d69553b17a42cad5020887833
     pull_policy: if_not_present
     restart: always
     ports:
@@ -99,7 +99,7 @@ services:
     container_name: atlas-frontend-prod
     profiles:
       - nginx-frontend
-    image: ghcr.io/xpallares1987-ai/atlas-frontend@sha256:dca8b12096e869f610d56f78ffa886934b52c4924f9e0318b70ab6a43be3211b
+    image: ghcr.io/xpallares1987-ai/atlas-frontend@sha256:ff76cc8d552dc5cade7529abbebcae8559c849258cf435c4e80485d0d184eb3e
     pull_policy: if_not_present
     restart: always
     ports:
@@ -138,7 +138,7 @@ services:
   # ============================================================================
   worker:
     container_name: atlas-worker-prod
-    image: ghcr.io/xpallares1987-ai/atlas-worker@sha256:15c05c9c86ad7a5e0308a77b874c24bed8e34b4300ddff42965308af0be9cf4e
+    image: ghcr.io/xpallares1987-ai/atlas-worker@sha256:a5d17c6585d1e1666b06ac9e38365e6da2af0af569c506b488aca95acc72a258
     pull_policy: if_not_present
     restart: always
     env_file:
