@@ -80,6 +80,8 @@ Describe 'prune.mjs safety and hardening' {
 
         Test-CrashFree -Result $r | Should -BeTrue
         Test-Path -LiteralPath $locked.Path | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $locked.Path '.git') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $locked.Path ($locked.Branch + '.txt')) | Should -BeTrue
         Test-BranchExists -Sandbox $sb -Branch $locked.Branch | Should -BeTrue
         $lockedLines = @(Get-LinesFor -Text $r.Stdout -Leaf 'wt-locked')
         $lockedLines[0] | Should -Not -Match '^REMOVED'
@@ -280,6 +282,8 @@ Describe 'prune.mjs safety and hardening' {
 
         Test-CrashFree -Result $r | Should -BeTrue
         Test-Path -LiteralPath $locked.Path | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $locked.Path '.git') | Should -BeTrue
+        Test-Path -LiteralPath (Join-Path $locked.Path ($locked.Branch + '.txt')) | Should -BeTrue
         Test-Path -LiteralPath $a.Path | Should -BeFalse
         Test-Path -LiteralPath $b.Path | Should -BeFalse
         $r.ExitCode | Should -Be $script:ExitPartial
@@ -353,5 +357,156 @@ Describe 'prune.mjs safety and hardening' {
         $r.Stdout | Should -Match 'dry-run'
         Test-Path -LiteralPath $wt.Path | Should -BeTrue
         $r.ExitCode | Should -Be $script:ExitOk
+    }
+
+    It 's. <Flag> overrides --apply: nothing is removed' -ForEach @(
+        @{ Flag = '--whatif' },
+        @{ Flag = '--dry-run' }
+    ) {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-ok'
+
+        $r = Invoke-Prune -Sandbox $sb -Apply -ExtraArgs @($Flag)
+
+        Test-Path -LiteralPath $wt.Path | Should -BeTrue
+        Test-BranchExists -Sandbox $sb -Branch $wt.Branch | Should -BeTrue
+        $lines = @(Get-LinesFor -Text $r.Stdout -Leaf 'wt-ok')
+        $lines[0] | Should -Match '^would remove'
+        $r.ExitCode | Should -Be $script:ExitOk
+    }
+
+    It 't. node_modules of a nested workspace package does not block removal' {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-nested'
+        New-Item -ItemType Directory -Force -Path (Join-Path $wt.Path 'packages\ui\node_modules\pkg') | Out-Null
+        Set-Content -LiteralPath (Join-Path $wt.Path 'packages\ui\node_modules\pkg\index.js') -Value 'module.exports = 1' -Encoding ASCII
+
+        $r = Invoke-Prune -Sandbox $sb -Apply
+
+        Test-Path -LiteralPath $wt.Path | Should -BeFalse
+        $r.ExitCode | Should -Be $script:ExitOk
+    }
+
+    It 't. ignored file in a folder whose name only ends in node_modules still blocks removal' {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-lookalike'
+        New-Item -ItemType Directory -Force -Path (Join-Path $wt.Path 'my_node_modules') | Out-Null
+        Set-Content -LiteralPath (Join-Path $wt.Path 'my_node_modules\secret.env') -Value 'FAKE_VALUE=1' -Encoding ASCII
+
+        Invoke-Prune -Sandbox $sb -Apply | Out-Null
+
+        Test-Path -LiteralPath (Join-Path $wt.Path 'my_node_modules\secret.env') | Should -BeTrue
+    }
+
+    It 'u. squash-merged PR whose remote branch is deleted and pruned: worktree is removed' {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-squashed'
+        Invoke-Git -Dir $sb.Repo -GitArgs @('push', '-q', 'origin', '--delete', $wt.Branch) | Out-Null
+        Invoke-Git -Dir $sb.Repo -GitArgs @('fetch', '-q', '--prune', 'origin') | Out-Null
+
+        $r = Invoke-Prune -Sandbox $sb -Apply
+
+        Test-Path -LiteralPath $wt.Path | Should -BeFalse
+        Test-BranchExists -Sandbox $sb -Branch $wt.Branch | Should -BeFalse
+        $r.ExitCode | Should -Be $script:ExitOk
+    }
+
+    It 'u. PR head rewritten on GitHub by a rebase of the same changes: worktree is removed' {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-rebased'
+        $clone = New-OtherClone -Sandbox $sb
+        Add-Commit -Dir $clone -File 'main-moved.txt' | Out-Null
+        Invoke-Git -Dir $clone -GitArgs @('checkout', '-q', $wt.Branch) | Out-Null
+        Invoke-Git -Dir $clone -GitArgs @('rebase', '-q', 'main') | Out-Null
+        Invoke-Git -Dir $clone -GitArgs @('push', '-q', '--force', 'origin', $wt.Branch) | Out-Null
+        $sb.PrStates[$wt.Branch].headRefOid = (Invoke-Git -Dir $clone -GitArgs @('rev-parse', 'HEAD')).Text
+
+        $r = Invoke-Prune -Sandbox $sb -Apply
+
+        Test-Path -LiteralPath $wt.Path | Should -BeFalse
+        Test-RemoteBranchExists -Sandbox $sb -Branch $wt.Branch | Should -BeFalse
+        $r.ExitCode | Should -Be $script:ExitOk
+    }
+
+    It 'v. commit pushed after the PR was merged keeps the worktree and both branches' {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-followup'
+        Add-Commit -Dir $wt.Path -File 'followup.txt' | Out-Null
+        Invoke-Git -Dir $wt.Path -GitArgs @('push', '-q') | Out-Null
+
+        $r = Invoke-Prune -Sandbox $sb -Apply
+
+        Test-Path -LiteralPath $wt.Path | Should -BeTrue
+        Test-BranchExists -Sandbox $sb -Branch $wt.Branch | Should -BeTrue
+        Test-RemoteBranchExists -Sandbox $sb -Branch $wt.Branch | Should -BeTrue
+        $lines = @(Get-LinesFor -Text $r.Stdout -Leaf 'wt-followup')
+        $lines[0] | Should -Match '^keep'
+        $r.ExitCode | Should -Be $script:ExitOk
+    }
+
+    It 'v. remote branch that someone else moved after the merge is not deleted' {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-remote-moved'
+        $clone = New-OtherClone -Sandbox $sb
+        Invoke-Git -Dir $clone -GitArgs @('checkout', '-q', $wt.Branch) | Out-Null
+        Add-Commit -Dir $clone -File 'by-other.txt' | Out-Null
+        Invoke-Git -Dir $clone -GitArgs @('push', '-q') | Out-Null
+
+        $r = Invoke-Prune -Sandbox $sb -Apply
+
+        Test-Path -LiteralPath $wt.Path | Should -BeFalse
+        Test-RemoteBranchExists -Sandbox $sb -Branch $wt.Branch | Should -BeTrue
+        $r.ExitCode | Should -Be $script:ExitOk
+    }
+
+    It 'v. MERGED PR without a head commit id keeps the worktree' {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-no-oid'
+        $sb.PrStates[$wt.Branch] = @{ state = 'MERGED' }
+
+        Invoke-Prune -Sandbox $sb -Apply | Out-Null
+
+        Test-Path -LiteralPath $wt.Path | Should -BeTrue
+    }
+
+    It 'w. leftover pid lock file (<Label>) does not block a run' -ForEach @(
+        @{ Label = 'empty'; Content = '' },
+        @{ Label = 'pid reused by a live process'; Content = [string]$PID }
+    ) {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-ok'
+        [System.IO.File]::WriteAllText((Join-Path $sb.Repo '.git\prune-worktrees.lock'), $Content)
+
+        $r = Invoke-Prune -Sandbox $sb -Apply
+
+        $r.ExitCode | Should -Be $script:ExitOk
+        Test-Path -LiteralPath $wt.Path | Should -BeFalse
+    }
+
+    It 'x. a live lock holder blocks the run with exit 3; killing it frees the lock' {
+        $sb = New-PruneSandbox
+        $wt = New-ManagedWorktree -Sandbox $sb -Name 'wt-ok'
+        $holder = Start-LockHolder -Sandbox $sb
+        $holder.StandardOutput.ReadLine() | Should -Be 'acquired'
+
+        $blocked = Invoke-Prune -Sandbox $sb -Apply
+        $blocked.ExitCode | Should -Be $script:ExitLocked
+        $blocked.Stdout | Should -Match '^LOCKED'
+        Test-Path -LiteralPath $wt.Path | Should -BeTrue
+
+        Stop-LockingProcess -Process $holder
+        $after = Invoke-Prune -Sandbox $sb -Apply
+        $after.ExitCode | Should -Be $script:ExitOk
+        Test-Path -LiteralPath $wt.Path | Should -BeFalse
+    }
+
+    It 'x. of several simultaneous acquirers exactly one gets the lock' {
+        $sb = New-PruneSandbox
+        $holders = @(1..5 | ForEach-Object { Start-LockHolder -Sandbox $sb })
+
+        $answers = @($holders | ForEach-Object { $_.StandardOutput.ReadLine() })
+
+        @($answers | Where-Object { $_ -eq 'acquired' }).Count | Should -Be 1
+        @($answers | Where-Object { $_ -eq 'busy' }).Count | Should -Be 4
     }
 }
