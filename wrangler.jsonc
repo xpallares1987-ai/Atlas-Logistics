@@ -21,7 +21,7 @@
     }
   },
   "assets": {
-    // Same bundle .github/workflows/pages-deploy.yml publishes to GitHub Pages.
+    // Built SPA bundle served by Cloudflare Workers Static Assets (GitHub Pages retired).
     "directory": "./packages/frontend/dist",
     "binding": "ASSETS",
     // Client-side routing: unmatched navigation requests return index.html.

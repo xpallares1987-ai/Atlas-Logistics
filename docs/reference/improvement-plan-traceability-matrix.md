@@ -28,7 +28,7 @@
 | **P2.1** | Centralize & validate env vars | Medium | ✅ Completed | [`src/config/env.ts`](../../src/config/env.ts) (`ENV_CONTRACT_CATALOG` + `validateEnv`) & [`tests/env-contract-validation.test.ts`](../../tests/env-contract-validation.test.ts) |
 | **P2.2** | Consolidate observability | Medium | ✅ Completed | `@prometheus-io/client` in [`src/monitoring/metrics.ts`](../../src/monitoring/metrics.ts), OpenTelemetry tracing, Grafana Cloud (`cheerfulmole1135-prom`) & Assistant (`1917865`) |
 | **P2.3** | Govern dependencies & supply chain | Medium | ✅ Completed | [`.github/workflows/dependency-review.yml`](../../.github/workflows/dependency-review.yml), [`.github/workflows/scorecard.yml`](../../.github/workflows/scorecard.yml), SLSA v1.0 provenance |
-| **P2.4** | Establish performance budgets | Medium | ✅ Completed | Bundle/PWA gate in [`.github/workflows/pages-deploy.yml`](../../.github/workflows/pages-deploy.yml), ADR 0020 file size gate (`<1,000` lines), Section 4 below |
+| **P2.4** | Establish performance budgets | Medium | ✅ Completed | Bundle/PWA gate via [`scripts/verify-spa-bundle.mjs`](../../scripts/verify-spa-bundle.mjs) in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml), ADR 0020 file size gate (`<1,000` lines), Section 4 below |
 | **P2.5** | Automate documentation quality | Medium | ✅ Completed | `pnpm run audit:links` + `pnpm run audit:legacy-docs` executed on every push and PR in `ci.yml` |
 
 ---
@@ -91,8 +91,8 @@ flowchart TD
 
 | Metric | Target Budget | Enforcement Mechanism |
 |---|---|---|
-| **Initial SPA `<link rel="modulepreload">` Vendor Exclusions** | `0` heavy lazy vendors (`three-`, `bpmn-`, `jspdf-`, `recharts-`, `d3-`) | Enforced in `vite.config.ts` and verified in [`.github/workflows/pages-deploy.yml`](../../.github/workflows/pages-deploy.yml) |
-| **PWA Icon Payload & Format** | Valid PNG (`89504e47`), `< 250 KB` per icon | Enforced in [`.github/workflows/pages-deploy.yml`](../../.github/workflows/pages-deploy.yml) |
+| **Initial SPA `<link rel="modulepreload">` Vendor Exclusions** | `0` heavy lazy vendors (`three-`, `bpmn-`, `jspdf-`, `recharts-`, `d3-`) | Enforced in `vite.config.ts` and verified by [`scripts/verify-spa-bundle.mjs`](../../scripts/verify-spa-bundle.mjs) in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
+| **PWA Icon Payload & Format** | Valid PNG (`89504e47`), `< 250 KB` per icon | Enforced by [`scripts/verify-spa-bundle.mjs`](../../scripts/verify-spa-bundle.mjs) in [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml) |
 | **Frontend Page Module Complexity (ADR 0020)** | Strictly `< 1,000` lines per page module (`packages/frontend/src/pages/*.tsx`) | Enforced via `node scripts/check-file-sizes.mjs` and `tests/check-file-sizes.test.ts` |
 | **SQLite WAL Online Backup (`VACUUM INTO`)** | `< 2,000 ms` on development/test dataset, `0` FK violations | Enforced in CI via `pnpm run test:backup-restore` |
 | **SQLite Busy Lock Timeout** | `5,000 ms` (`PRAGMA busy_timeout = 5000`) | Enforced in `src/db/index.ts` and alerted in `grafana/provisioning/alerting/rules.yml` |

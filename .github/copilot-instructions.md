@@ -18,7 +18,7 @@ These instructions guide GitHub Copilot across the `Atlas-Logistics` monorepo (`
 - **Backend (`src/`)**: Fastify v5 (`src/server.ts`, `src/app.ts`), TypeScript strict mode (**0 explicit `any`** across non-test `src/**/*.ts`), Zod validation, **100% OpenAPI 3.x schema coverage** across all 90 `*.routes.ts` files (`src/routes/openapi.schemas.ts`), native `@prometheus-io/client` telemetry, BullMQ workers (`src/bpm/workers/`).
 - **Database & ORM (`src/db/`)**: SQLite in WAL mode (`PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;`) via **Drizzle ORM `1.0.0-rc.6`** (`better-sqlite3` / `@libsql/client`). PostgreSQL, MongoDB, Grafana Cloud SaaS, Codecov, and Camunda 8 are strictly prohibited.
 - **Deployments**:
-  - **GitHub Pages SPA**: Deployed via `.github/workflows/pages-deploy.yml` (`actions/deploy-pages@v4` with `VITE_BASE_PATH="/Atlas-Logistics/"`).
+  - **Cloudflare Workers Single-Origin SPA & Proxy**: Deployed from `wrangler.jsonc` + `cloudflare/worker.ts` (`pnpm dlx wrangler@4.176.0 deploy`, `VITE_BASE_PATH="/"`, empty `VITE_API_URL`) behind Cloudflare Access; GitHub Pages (`pages-deploy.yml`) is retired.
   - **Vite 8 (Rolldown) + Module Federation Safety**: `packages/frontend/vite.config.ts` MUST keep `federation-runtime`, `react-core` (`react` + `scheduler`), and `react-dom-core` isolated in `manualChunks` so `__federation_shared_*` chunks never statically import TLA vendor chunks (`recharts-vendor`, `lucide-icons`, etc.), preventing silent circular Top-Level `await` deadlocks in production builds.
 
 ---
