@@ -67,6 +67,7 @@ import {
   InvoicingModule,
   AgentSettlementsModule,
   CustomerPortalModule,
+  PartyOnboardingModule,
   PortalVendorModule,
   PortCongestionControlModule,
   CarbonInsettingModule,
@@ -100,6 +101,7 @@ const ROLE_CORE_STAFF = [
  */
 const ROLE_FILE_PARTIES = [
   ...ROLE_CORE_STAFF,
+  "SUPPLIER",
   "CARRIER",
   "FORWARDER",
   "TRADER",
@@ -182,6 +184,11 @@ export const APP_ROUTE_SPECS: readonly AppRouteSpec[] = [
   {
     path: "/files",
     Component: ShipmentFilesModule,
+    allowedRoles: ROLE_FILE_PARTIES,
+  },
+  {
+    path: "/alta",
+    Component: PartyOnboardingModule,
     allowedRoles: ROLE_FILE_PARTIES,
   },
   {

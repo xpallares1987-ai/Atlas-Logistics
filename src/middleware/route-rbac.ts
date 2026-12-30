@@ -30,6 +30,7 @@ const WRITE_METHODS: ReadonlySet<string> = new Set([
 export const EXTERNAL_ROLES: ReadonlySet<string> = new Set([
   "CUSTOMER",
   "CARRIER",
+  "SUPPLIER",
   "CONSIGNOR",
   "CONSIGNEE",
   "VIEWER",

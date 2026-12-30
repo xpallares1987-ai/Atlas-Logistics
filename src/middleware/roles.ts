@@ -25,6 +25,8 @@ export const ROLE_HIERARCHY_ALIASES: Record<string, string[]> = {
   COMPLIANCE: ["COMPLIANCE", "ESG_OFFICER", "ROLE_COMPLIANCE_OFFICER"],
   SALES: ["SALES", "COMMERCIAL", "ROLE_SALES_KEY_ACCOUNTS"],
   MANAGEMENT: ["MANAGEMENT", "DIRECTOR", "ROLE_BRANCH_DIRECTOR"],
+  // A supplier of goods is the seller of the file: SUPPLIER gets SELLER access.
+  SELLER: ["SELLER", "SUPPLIER"],
 };
 
 export function isRoleAuthorized(

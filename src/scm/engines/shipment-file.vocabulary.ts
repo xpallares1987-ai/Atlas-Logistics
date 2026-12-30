@@ -13,10 +13,10 @@
 /**
  * What the operating company is in a given file.
  *
- * Supplier decision: there is no separate SUPPLIER role. A supplier of goods
- * is the commercial SELLER of the file (the principal who sells the goods),
- * so suppliers take SELLER. A new role would change purchase and ownership
- * rules and needs its own ADR.
+ * Supplier decision: SUPPLIER is an access type, not a file party. A supplier
+ * of goods is the commercial SELLER of the file, so a SUPPLIER user takes the
+ * SELLER file role. The file engines never see SUPPLIER; it is mapped at the
+ * user-role level (see ROLE_HIERARCHY_ALIASES in src/middleware/roles.ts).
  */
 export const FILE_USER_ROLES = [
   "SELLER",
