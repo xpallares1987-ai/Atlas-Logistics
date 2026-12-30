@@ -9,6 +9,10 @@ export default defineConfig({
       JWT_SECRET: "test-jwt-secret-min-32-chars-long-for-vitest",
       NODE_ENV: "test",
       USE_REDIS_MOCK: "true",
+      // Blank so a developer's .env.local secret (loaded by src/config/secrets.ts
+      // with override:false) cannot make the origin-secret guard reject
+      // in-process test requests that do not send X-Atlas-Origin-Secret.
+      ATLAS_ORIGIN_SECRET: "",
     },
     exclude: [
       "**/node_modules/**",

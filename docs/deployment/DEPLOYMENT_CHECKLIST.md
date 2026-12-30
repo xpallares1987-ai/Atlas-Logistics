@@ -150,7 +150,7 @@ docker compose -f docker-compose.prod.yml stats  # Check memory
 
 ### Database migration issues
 ```bash
-docker compose -f docker-compose.prod.yml exec backend pnpm run db:push
+docker compose -f docker-compose.prod.yml exec backend pnpm run db:migrate
 ```
 
 ### Redis queue backup
