@@ -39,11 +39,11 @@ import {
 const TREASURY_TAG = ["Treasury & Carrier Reconciliation"] as const;
 
 /**
- * Cash, FX positions and carrier reconciliation are finance books. Only the
- * finance roles and the administrator may read them; SALES and operations
- * staff are refused (previously any internal role could read them).
+ * Cash, FX positions and carrier reconciliation. Same role set as the
+ * `/treasury` screen allowlist (route-specs.tsx, ROLE_MGR_OPS_EXEC), so the
+ * API and the UI agree. Previously any internal role could read these books.
  */
-const TREASURY_ROLES = ["ACCOUNTING", "MANAGEMENT", "ADMIN"];
+const TREASURY_ROLES = ["ADMIN", "MANAGER", "OPERATIONS", "EXECUTIVE"];
 
 export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.addHook("preHandler", requireRole(TREASURY_ROLES));
