@@ -10,7 +10,14 @@
 
 // ==== 1. ROLES & PARTIES ====
 
-/** What the operating company is in a given file. */
+/**
+ * What the operating company is in a given file.
+ *
+ * Supplier decision: there is no separate SUPPLIER role. A supplier of goods
+ * is the commercial SELLER of the file (the principal who sells the goods),
+ * so suppliers take SELLER. A new role would change purchase and ownership
+ * rules and needs its own ADR.
+ */
 export const FILE_USER_ROLES = [
   "SELLER",
   "BUYER",
