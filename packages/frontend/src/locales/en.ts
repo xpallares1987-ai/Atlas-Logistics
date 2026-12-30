@@ -75,6 +75,13 @@ export default {
       openBookings: "Open Bookings Pipeline",
     },
   },
+  partyOnboarding: {
+    title: "Welcome to Atlas Logistics",
+    noFiles:
+      "Your company has no shipment files on the platform yet. When a customer, forwarder or operator assigns you a file, it will appear on this screen.",
+    contact:
+      "If you need to register your company to operate, contact the Atlas Logistics team.",
+  },
   shipmentFile: {
     title: "Shipment files",
     subtitle: "Door-to-door files by trade",

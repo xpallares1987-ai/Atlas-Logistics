@@ -38,6 +38,13 @@ export default {
     theme: "Thème de l'interface",
     density: "Densité",
   },
+  partyOnboarding: {
+    title: "Bienvenue sur Atlas Logistics",
+    noFiles:
+      "Votre entreprise n’a pas encore de dossier d’expédition sur la plateforme. Lorsqu’un client, un transitaire ou un opérateur vous en attribuera un, il apparaîtra sur cet écran.",
+    contact:
+      "Si vous devez enregistrer votre entreprise pour opérer, contactez l’équipe Atlas Logistics.",
+  },
   shipmentFile: {
     title: "Dossiers d'expédition",
     subtitle: "Dossiers porte à porte par opération",

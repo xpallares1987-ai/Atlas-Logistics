@@ -38,6 +38,13 @@ export default {
     theme: "Schnittstellenthema",
     density: "Dichte",
   },
+  partyOnboarding: {
+    title: "Willkommen bei Atlas Logistics",
+    noFiles:
+      "Ihr Unternehmen hat auf der Plattform noch keine Sendungsakten. Sobald Ihnen ein Kunde, Spediteur oder Operator eine Akte zuweist, erscheint sie auf diesem Bildschirm.",
+    contact:
+      "Wenn Sie Ihr Unternehmen für den Betrieb registrieren müssen, wenden Sie sich an das Atlas-Logistics-Team.",
+  },
   shipmentFile: {
     title: "Sendungsakten",
     subtitle: "Door-to-Door-Akten je Geschäft",
