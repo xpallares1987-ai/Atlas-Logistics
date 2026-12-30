@@ -15,6 +15,7 @@ import {
 import { and, eq, desc } from "drizzle-orm";
 import { scopeByTenant } from "../../lib/tenancy/index.js";
 import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
+import { requireRole } from "../../middleware/auth.js";
 import {
   CarrierReconciliationService,
   LineMatchInput,
@@ -37,7 +38,16 @@ import {
 
 const TREASURY_TAG = ["Treasury & Carrier Reconciliation"] as const;
 
+/**
+ * Cash, FX positions and carrier reconciliation are finance books. Only the
+ * finance roles and the administrator may read them; SALES and operations
+ * staff are refused (previously any internal role could read them).
+ */
+const TREASURY_ROLES = ["ACCOUNTING", "MANAGEMENT", "ADMIN"];
+
 export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireRole(TREASURY_ROLES));
+
   // Authentication hook (parent app.ts authMiddleware already enforces authentication)
   fastify.addHook("onRequest", async (req) => {
     try {
