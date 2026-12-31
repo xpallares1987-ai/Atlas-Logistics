@@ -54,17 +54,17 @@ function token(payload: { id: string; role: string; companyId?: string }) {
 // Finance staff of a customer, agent or carrier company stay bound to it.
 const ownerAuth = token({
   id: "test_tenant_fin_owner",
-  role: "ACCOUNTING",
+  role: "MANAGER",
   companyId: OWNER_CO,
 });
 const foreignAuth = token({
   id: "test_tenant_fin_foreign",
-  role: "ACCOUNTING",
+  role: "MANAGER",
   companyId: FOREIGN_CO,
 });
 const operatorStaffAuth = token({
   id: "test_tenant_fin_staff",
-  role: "ACCOUNTING",
+  role: "MANAGER",
   companyId: "c-1",
 });
 
