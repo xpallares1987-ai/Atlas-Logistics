@@ -8,6 +8,7 @@
 import { AlertTriangle } from "lucide-react";
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useAuth } from "../../../contexts/AuthContext";
 import { useUiFeedbackStore } from "../../../store/useUiFeedbackStore";
 import { LegDrawer } from "../Drawer/Leg";
 import { MilestoneHistoryDrawer } from "../Drawer/MilestoneHistory";
@@ -41,8 +42,23 @@ export interface LegsProps {
   onReport?: (milestone: FileMilestone) => void;
 }
 
+/**
+ * File parties (carrier, supplier, forwarder, trader, customs broker) may
+ * report milestones and edit one leg; the API denies adding, proposing,
+ * moving or bulk-reordering legs to them (route-rbac.ts), so those controls
+ * stay hidden for them.
+ */
+const FILE_PARTY_ROLES: ReadonlySet<string> = new Set([
+  "CARRIER",
+  "SUPPLIER",
+  "FORWARDER",
+  "TRADER",
+  "CUSTOMS_BROKER",
+]);
+
 export function Legs({ aggregate, onReport }: LegsProps) {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const pushToast = useUiFeedbackStore((s) => s.pushToast);
   const { file, legs, legGaps, editableLegSegments } = aggregate;
   const fileId = file.id;
@@ -52,7 +68,10 @@ export function Legs({ aggregate, onReport }: LegsProps) {
   const [historyFor, setHistoryFor] = useState<FileMilestone | null>(null);
   const [consolidating, setConsolidating] = useState<FileLeg | null>(null);
 
-  const canAdd = editableLegSegments.length > 0;
+  const isFileParty = FILE_PARTY_ROLES.has(
+    String(user?.role ?? "").toUpperCase(),
+  );
+  const canAdd = !isFileParty && editableLegSegments.length > 0;
   if (legs.length === 0 && !canAdd) return null;
 
   const groups = groupLegsBySegment(legs);
@@ -127,8 +146,8 @@ export function Legs({ aggregate, onReport }: LegsProps) {
                   <LegRow
                     fileId={fileId}
                     leg={leg}
-                    canMoveUp={i > 0}
-                    canMoveDown={i < group.length - 1}
+                    canMoveUp={!isFileParty && i > 0}
+                    canMoveDown={!isFileParty && i < group.length - 1}
                     moving={reorder.isPending}
                     onMove={(direction) => move(leg, direction)}
                     onEdit={(l) =>
