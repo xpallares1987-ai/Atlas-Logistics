@@ -94,6 +94,14 @@ describe("decideWriteAccess file progress writes for external roles", () => {
     });
   });
 
+  it.each([
+    ["POST", "/api/files/sh_demo_01/milestones", "CUSTOMER"],
+    ["PATCH", "/api/files/sh_demo_01/legs/leg_1", "CONSIGNEE"],
+    ["POST", "/api/files/sh_demo_01/milestones", "VIEWER"],
+  ])("refuses %s %s for non-party role %s", (method, path, role) => {
+    expect(decideWriteAccess(path, role, method).allowed).toBe(false);
+  });
+
   it("refuses a progress write when no method is supplied", () => {
     expect(
       decideWriteAccess("/api/files/sh_demo_01/milestones", "CARRIER").allowed,

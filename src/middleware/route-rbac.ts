@@ -107,11 +107,21 @@ export const EXTERNAL_FILE_PROGRESS_WRITES: readonly {
   { method: "PATCH", pattern: /^\/api\/files\/[^/]+\/legs\/[^/]+$/ },
 ];
 
+/** External roles that work on a file as a party (see ROLE_FILE_PARTIES in the frontend). */
+const FILE_PARTY_PROGRESS_ROLES: ReadonlySet<string> = new Set([
+  "CARRIER",
+  "SUPPLIER",
+  "FORWARDER",
+  "TRADER",
+  "CUSTOMS_BROKER",
+]);
+
 function isFileProgressWrite(
   pathname: string,
+  normalizedRole: string,
   method: string | undefined,
 ): boolean {
-  if (!method) return false;
+  if (!method || !FILE_PARTY_PROGRESS_ROLES.has(normalizedRole)) return false;
   const verb = method.toUpperCase();
   return EXTERNAL_FILE_PROGRESS_WRITES.some(
     (rule) => rule.method === verb && rule.pattern.test(pathname),
@@ -146,7 +156,7 @@ function decideForRole(
   if (
     EXTERNAL_ROLES.has(normalizedRole) &&
     !EXTERNAL_WRITE_ALLOWLIST.some((p) => underPrefix(pathname, p)) &&
-    !isFileProgressWrite(pathname, method)
+    !isFileProgressWrite(pathname, normalizedRole, method)
   ) {
     return { allowed: false, reason: "EXTERNAL_ROLE_WRITE_DENIED" };
   }
