@@ -92,6 +92,32 @@ export const EXTERNAL_WRITE_ALLOWLIST: readonly string[] = [
   "/api/ai/chat",
 ];
 
+/**
+ * File progress writes open to external roles: reporting a milestone and
+ * editing one leg of a file. Method- and path-specific, so DELETE, bulk and
+ * order routes stay closed. The shipment-file service still enforces the file's
+ * tenant and each segment's ownership before it writes.
+ */
+export const EXTERNAL_FILE_PROGRESS_WRITES: readonly {
+  readonly method: string;
+  readonly pattern: RegExp;
+}[] = [
+  { method: "POST", pattern: /^\/api\/files\/[^/]+\/milestones$/ },
+  { method: "PATCH", pattern: /^\/api\/files\/[^/]+\/milestones\/[^/]+$/ },
+  { method: "PATCH", pattern: /^\/api\/files\/[^/]+\/legs\/[^/]+$/ },
+];
+
+function isFileProgressWrite(
+  pathname: string,
+  method: string | undefined,
+): boolean {
+  if (!method) return false;
+  const verb = method.toUpperCase();
+  return EXTERNAL_FILE_PROGRESS_WRITES.some(
+    (rule) => rule.method === verb && rule.pattern.test(pathname),
+  );
+}
+
 function underPrefix(pathname: string, prefix: string): boolean {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
@@ -101,7 +127,11 @@ export type RbacDecision =
   | { allowed: false; reason: string; requiredRoles?: readonly string[] };
 
 /** Policy decision for one role (see `decideWriteAccess`). */
-function decideForRole(pathname: string, normalizedRole: string): RbacDecision {
+function decideForRole(
+  pathname: string,
+  normalizedRole: string,
+  method?: string,
+): RbacDecision {
   const rule = SENSITIVE_WRITE_RULES.find((r) =>
     underPrefix(pathname, r.prefix),
   );
@@ -115,7 +145,8 @@ function decideForRole(pathname: string, normalizedRole: string): RbacDecision {
 
   if (
     EXTERNAL_ROLES.has(normalizedRole) &&
-    !EXTERNAL_WRITE_ALLOWLIST.some((p) => underPrefix(pathname, p))
+    !EXTERNAL_WRITE_ALLOWLIST.some((p) => underPrefix(pathname, p)) &&
+    !isFileProgressWrite(pathname, method)
   ) {
     return { allowed: false, reason: "EXTERNAL_ROLE_WRITE_DENIED" };
   }
@@ -130,6 +161,7 @@ function decideForRole(pathname: string, normalizedRole: string): RbacDecision {
 export function decideWriteAccess(
   pathname: string,
   role: string | readonly unknown[] | null | undefined,
+  method?: string,
 ): RbacDecision {
   const roles = (Array.isArray(role) ? role : [role])
     .filter((r): r is string => typeof r === "string")
@@ -140,7 +172,7 @@ export function decideWriteAccess(
   }
   let denied: RbacDecision = { allowed: false, reason: "MISSING_ROLE" };
   for (const r of roles) {
-    const decision = decideForRole(pathname, r);
+    const decision = decideForRole(pathname, r, method);
     if (decision.allowed) return decision;
     denied = decision;
   }
@@ -166,7 +198,7 @@ export async function routeRbacGuard(
     user.role,
     ...(Array.isArray(user.roles) ? (user.roles as unknown[]) : []),
   ];
-  const decision = decideWriteAccess(pathname, roles);
+  const decision = decideWriteAccess(pathname, roles, request.method);
   if (decision.allowed) return;
 
   return reply.code(403).send({
