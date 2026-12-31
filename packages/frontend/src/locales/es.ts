@@ -76,6 +76,13 @@ export default {
       openBookings: "Abrir Bandeja de Reservas",
     },
   },
+  partyOnboarding: {
+    title: "Bienvenido a Atlas Logistics",
+    noFiles:
+      "Tu empresa todavía no tiene expedientes de envío en la plataforma. Cuando un cliente, forwarder u operador te asigne un expediente, aparecerá en esta pantalla.",
+    contact:
+      "Si necesitas dar de alta tu empresa para operar, contacta con el equipo de Atlas Logistics.",
+  },
   shipmentFile: {
     title: "Expedientes",
     subtitle: "Expedientes puerta a puerta por operación",

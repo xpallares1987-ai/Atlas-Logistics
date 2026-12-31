@@ -15,6 +15,7 @@ import {
 import { and, eq, desc } from "drizzle-orm";
 import { scopeByTenant } from "../../lib/tenancy/index.js";
 import { refuseTenantBoundCaller } from "../../lib/tenancy/operator-only.js";
+import { requireRole } from "../../middleware/auth.js";
 import {
   CarrierReconciliationService,
   LineMatchInput,
@@ -37,7 +38,25 @@ import {
 
 const TREASURY_TAG = ["Treasury & Carrier Reconciliation"] as const;
 
+/**
+ * Cash, FX positions and carrier reconciliation. Keeps the finance roles that
+ * route-rbac.ts grants on `/api/treasury` (MONEY: ACCOUNTING, MANAGEMENT) so
+ * carrier invoice approval and reconciliation keep working, and closes the
+ * gate to every other internal role. Previously any internal role could read
+ * these books.
+ */
+const TREASURY_ROLES = [
+  "ADMIN",
+  "MANAGER",
+  "OPERATIONS",
+  "EXECUTIVE",
+  "ACCOUNTING",
+  "MANAGEMENT",
+];
+
 export const treasuryRoutes: FastifyPluginAsync = async (fastify) => {
+  fastify.addHook("preHandler", requireRole(TREASURY_ROLES));
+
   // Authentication hook (parent app.ts authMiddleware already enforces authentication)
   fastify.addHook("onRequest", async (req) => {
     try {

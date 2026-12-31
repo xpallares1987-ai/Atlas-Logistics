@@ -67,6 +67,7 @@ import {
   InvoicingModule,
   AgentSettlementsModule,
   CustomerPortalModule,
+  PartyOnboardingModule,
   PortalVendorModule,
   PortCongestionControlModule,
   CarbonInsettingModule,
@@ -92,6 +93,19 @@ const ROLE_CORE_STAFF = [
   "MANAGER",
   "SALES",
   "OPERATIONS",
+] as const;
+/**
+ * Shipment file screen: core staff plus the external parties that work on a
+ * file (carrier, forwarder, trader, customs broker). The file list and detail
+ * are tenant-scoped by the API, so a party only sees files of its own company.
+ */
+const ROLE_FILE_PARTIES = [
+  ...ROLE_CORE_STAFF,
+  "SUPPLIER",
+  "CARRIER",
+  "FORWARDER",
+  "TRADER",
+  "CUSTOMS_BROKER",
 ] as const;
 const ROLE_OPS_EXEC = ["ADMIN", "EXECUTIVE", "MANAGER", "OPERATIONS"] as const;
 const ROLE_COMMERCIAL = ["ADMIN", "EXECUTIVE", "MANAGER", "SALES"] as const;
@@ -170,12 +184,17 @@ export const APP_ROUTE_SPECS: readonly AppRouteSpec[] = [
   {
     path: "/files",
     Component: ShipmentFilesModule,
-    allowedRoles: ROLE_CORE_STAFF,
+    allowedRoles: ROLE_FILE_PARTIES,
+  },
+  {
+    path: "/alta",
+    Component: PartyOnboardingModule,
+    allowedRoles: ROLE_FILE_PARTIES,
   },
   {
     path: "/files/:id",
     Component: ShipmentFileWorkspaceModule,
-    allowedRoles: ROLE_CORE_STAFF,
+    allowedRoles: ROLE_FILE_PARTIES,
   },
   {
     path: "/consolidations",

@@ -34,8 +34,8 @@ pnpm build
 
 ### 3. Initialize SQLite Database & Run Migrations
 ```bash
-# Push Drizzle schema to local SQLite database (data/dev.db)
-pnpm run db:push
+# Apply the Drizzle migrations to the local SQLite database (data/dev.db)
+pnpm run db:migrate
 
 # Seed initial operational master catalogs and demo shipments
 pnpm run db:seed

@@ -7,7 +7,8 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
+import { Link, Navigate } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
 import {
   INCOTERM_RULES,
   useShipmentFiles,
@@ -45,6 +46,15 @@ const ROLES: readonly FileUserRole[] = [
   "WAREHOUSE",
 ];
 
+/** Auth roles that act as external parties on a file (see ROLE_FILE_PARTIES). */
+const EXTERNAL_PARTY_ROLES: readonly string[] = [
+  "SUPPLIER",
+  "CARRIER",
+  "FORWARDER",
+  "TRADER",
+  "CUSTOMS_BROKER",
+];
+
 const field =
   "rounded border border-slate-700 bg-slate-950 px-2 py-1.5 text-sm text-slate-100";
 
@@ -62,6 +72,21 @@ export default function ShipmentFilesModule() {
     ...(q.trim() && { q: q.trim() }),
   };
   const { data, isLoading, error } = useShipmentFiles(filters);
+  const { user } = useAuth();
+
+  // External parties with no file yet go to the onboarding landing.
+  const noFilter = !status && !role && !incoterm && !q.trim();
+  const isExternalParty = !!user && EXTERNAL_PARTY_ROLES.includes(user.role);
+  if (
+    isExternalParty &&
+    noFilter &&
+    !isLoading &&
+    !error &&
+    data !== undefined &&
+    data.length === 0
+  ) {
+    return <Navigate to="/alta" replace />;
+  }
 
   return (
     <div className="min-h-screen space-y-4 bg-slate-950 p-6 text-slate-100">

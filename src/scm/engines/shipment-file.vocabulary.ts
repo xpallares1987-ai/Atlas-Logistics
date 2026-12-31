@@ -10,7 +10,14 @@
 
 // ==== 1. ROLES & PARTIES ====
 
-/** What the operating company is in a given file. */
+/**
+ * What the operating company is in a given file.
+ *
+ * Supplier decision: SUPPLIER is an access type, not a file party. A supplier
+ * of goods is the commercial SELLER of the file, so a SUPPLIER user takes the
+ * SELLER file role. The file engines never see SUPPLIER; it is mapped at the
+ * user-role level (see ROLE_HIERARCHY_ALIASES in src/middleware/roles.ts).
+ */
 export const FILE_USER_ROLES = [
   "SELLER",
   "BUYER",

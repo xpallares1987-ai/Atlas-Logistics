@@ -70,6 +70,45 @@ describe("decideWriteAccess", () => {
   });
 });
 
+describe("decideWriteAccess file progress writes for external roles", () => {
+  it.each([
+    ["POST", "/api/files/sh_demo_01/milestones"],
+    ["PATCH", "/api/files/sh_demo_01/milestones/ms_1"],
+    ["PATCH", "/api/files/sh_demo_01/legs/leg_1"],
+  ])("allows %s %s for CARRIER", (method, path) => {
+    expect(decideWriteAccess(path, "CARRIER", method).allowed).toBe(true);
+  });
+
+  it.each([
+    ["DELETE", "/api/files/sh_demo_01/legs/leg_1"],
+    ["POST", "/api/files/sh_demo_01/legs/bulk"],
+    ["POST", "/api/files/sh_demo_01/legs/order"],
+    ["POST", "/api/files/sh_demo_01/legs"],
+    ["POST", "/api/files/sh_demo_01/links"],
+    ["POST", "/api/files/sh_demo_01/cancel"],
+    ["PATCH", "/api/files/sh_demo_01"],
+  ])("refuses %s %s for SUPPLIER", (method, path) => {
+    expect(decideWriteAccess(path, "SUPPLIER", method)).toMatchObject({
+      allowed: false,
+      reason: "EXTERNAL_ROLE_WRITE_DENIED",
+    });
+  });
+
+  it.each([
+    ["POST", "/api/files/sh_demo_01/milestones", "CUSTOMER"],
+    ["PATCH", "/api/files/sh_demo_01/legs/leg_1", "CONSIGNEE"],
+    ["POST", "/api/files/sh_demo_01/milestones", "VIEWER"],
+  ])("refuses %s %s for non-party role %s", (method, path, role) => {
+    expect(decideWriteAccess(path, role, method).allowed).toBe(false);
+  });
+
+  it("refuses a progress write when no method is supplied", () => {
+    expect(
+      decideWriteAccess("/api/files/sh_demo_01/milestones", "CARRIER").allowed,
+    ).toBe(false);
+  });
+});
+
 describe("routeRbacGuard on the real app", () => {
   beforeAll(async () => {
     await app.ready();
