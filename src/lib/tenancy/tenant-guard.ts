@@ -20,6 +20,7 @@ import { cargoClaims } from "../../db/schema/claims.js";
 import { shipmentFiles } from "../../db/schema/shipment-files.js";
 import { consolidations } from "../../db/schema/consolidations.js";
 import { scmLogicalShipments } from "../../db/schema/scm_entities_sqlite.js";
+import { isBookingLinkedToCompany } from "./linked-bookings.js";
 import {
   getCurrentTenant,
   resolveTenantFromRequest,
@@ -276,6 +277,7 @@ function isTenantBound(context: TenantContext): boolean {
 export async function assertTenantReferences(
   refs: TenantReference[],
   context: TenantContext,
+  options: { allowLinkedBookingReads?: boolean } = {},
 ): Promise<void> {
   if (!isTenantBound(context) || refs.length === 0) return;
   if (!context.organizationId || context.organizationId === "org_default") {
@@ -293,6 +295,15 @@ export async function assertTenantReferences(
       throw new TenantAccessDeniedError(
         `Access denied: ${ref.kind} is not linked to your organization`,
       );
+    }
+    if (
+      owner !== context.organizationId &&
+      ref.kind === "booking" &&
+      options.allowLinkedBookingReads &&
+      (await isBookingLinkedToCompany(ref.id, context.organizationId))
+    ) {
+      // File parties may read a booking tied to one of their files (GET only).
+      continue;
     }
     if (owner !== context.organizationId) {
       throw new TenantAccessDeniedError(
@@ -325,7 +336,9 @@ export async function tenantGuardPreHandler(
   });
 
   try {
-    await assertTenantReferences(refs, context);
+    await assertTenantReferences(refs, context, {
+      allowLinkedBookingReads: request.method === "GET",
+    });
   } catch (error) {
     if (error instanceof TenantAccessDeniedError) {
       request.log.warn(
