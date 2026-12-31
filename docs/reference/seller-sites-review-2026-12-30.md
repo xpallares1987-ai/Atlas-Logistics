@@ -38,3 +38,9 @@ Counts are non-test occurrences per file, from `grep -c` at commit `93797167d`.
 
 - `roles.supplier.test.ts` pins the alias.
 - Consolidation isolation probe (seeded data): SUPPLIER sees 0 consolidations; FORWARDER and CARRIER see only their own company's.
+
+## Decision record: carrier and forwarder bookings
+
+- **Status:** closed by default. `/bookings` stays staff-only (`ROLE_CORE_STAFF`). Carriers and forwarders see no bookings.
+- **Why:** external bookings are scoped to the customer (`bookings.customerId`). The data model does not link a booking to a carrier or forwarder, so opening the screen would show nothing and an invented link would be a product decision.
+- **Reopen when:** product defines what a booking means for a carrier or forwarder (for example, bookings linked to a file they take part in). That needs a schema change, a tenancy rule, and isolation tests with seeded data.
