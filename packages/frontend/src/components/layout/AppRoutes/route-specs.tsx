@@ -194,7 +194,7 @@ export const APP_ROUTE_SPECS: readonly AppRouteSpec[] = [
   {
     path: "/files/:id",
     Component: ShipmentFileWorkspaceModule,
-    allowedRoles: ROLE_CORE_STAFF,
+    allowedRoles: ROLE_FILE_PARTIES,
   },
   {
     path: "/consolidations",

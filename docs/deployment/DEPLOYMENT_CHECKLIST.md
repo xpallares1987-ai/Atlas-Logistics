@@ -149,8 +149,11 @@ docker compose -f docker-compose.prod.yml stats  # Check memory
 ```
 
 ### Database migration issues
+
+The production image does not contain `tsx` or `src/db/migrate.ts`, so `pnpm run db:migrate` cannot run inside the `backend` container. Run migrations from a host checkout (or the `development` stage image) that has the dev toolchain, pointed at the production database:
+
 ```bash
-docker compose -f docker-compose.prod.yml exec backend pnpm run db:migrate
+DATABASE_URL="<production database URL>" pnpm run db:migrate
 ```
 
 ### Redis queue backup
