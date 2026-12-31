@@ -102,6 +102,39 @@ describe("decideWriteAccess file progress writes for external roles", () => {
     expect(decideWriteAccess(path, role, method).allowed).toBe(false);
   });
 
+  it.each([
+    ["POST", "/api/files"],
+    ["POST", "/api/files/sh_demo_01/cancel"],
+    ["PATCH", "/api/files/sh_demo_01"],
+    ["POST", "/api/files/sh_demo_01/legs"],
+  ])(
+    "refuses %s %s for forwarder, trader and customs broker",
+    (method, path) => {
+      for (const role of ["FORWARDER", "TRADER", "CUSTOMS_BROKER"]) {
+        expect(decideWriteAccess(path, role, method).allowed).toBe(false);
+      }
+    },
+  );
+
+  it("keeps progress writes open to forwarder, trader and customs broker", () => {
+    expect(
+      decideWriteAccess("/api/files/sh_demo_01/milestones", "FORWARDER", "POST")
+        .allowed,
+    ).toBe(true);
+    expect(
+      decideWriteAccess("/api/files/sh_demo_01/legs/leg_1", "TRADER", "PATCH")
+        .allowed,
+    ).toBe(true);
+  });
+
+  it("leaves file writes to internal roles alone", () => {
+    expect(decideWriteAccess("/api/files", "SALES", "POST").allowed).toBe(true);
+    expect(
+      decideWriteAccess("/api/files/sh_demo_01/cancel", "OPERATIONS", "POST")
+        .allowed,
+    ).toBe(true);
+  });
+
   it("refuses a progress write when no method is supplied", () => {
     expect(
       decideWriteAccess("/api/files/sh_demo_01/milestones", "CARRIER").allowed,

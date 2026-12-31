@@ -161,6 +161,16 @@ function decideForRole(
     return { allowed: false, reason: "EXTERNAL_ROLE_WRITE_DENIED" };
   }
 
+  // File parties that are not external roles (forwarder, trader, customs
+  // broker) may only make the progress writes on /api/files.
+  if (
+    FILE_PARTY_PROGRESS_ROLES.has(normalizedRole) &&
+    underPrefix(pathname, "/api/files") &&
+    !isFileProgressWrite(pathname, normalizedRole, method)
+  ) {
+    return { allowed: false, reason: "EXTERNAL_ROLE_WRITE_DENIED" };
+  }
+
   return { allowed: true };
 }
 
