@@ -66,6 +66,7 @@ docs/
 - [**Docker & Monorepo Build Optimization Reference**](reference/BUILD_OPTIMIZATION.md) — Multi-stage BuildKit caching, layer ordering, and bundle optimization benchmarks.
 - [**Improvement Plan Traceability Matrix & Dependency Graph (P0–P2)**](reference/improvement-plan-traceability-matrix.md) — Complete P0.1–P2.5 verification matrix, monorepo package dependency graph, bounded context maturity table, and performance budgets.
 - [**Technical Audit Executive Closure**](reference/technical-audit-executive-closure-2026-11-14.md) — Authoritative audit scorecard, risk closure verification, and platform maturity summary.
+- [**SELLER Sites Review (2026-12-30)**](reference/seller-sites-review-2026-12-30.md) — Classification of every `SELLER` occurrence in source: access alias, file party, or Incoterm term; no change needed.
 - **Regulatory & Domain Standards**:
   - *FMC 46 CFR Part 541*: Mandatory demurrage/detention billing rules and legal dispute parameters.
   - *DCSA 2026 Standards*: Cut-off milestone events, Shipping Instructions (SI), and Verified Gross Mass (VGM).
