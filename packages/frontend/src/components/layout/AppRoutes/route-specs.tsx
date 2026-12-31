@@ -67,6 +67,7 @@ import {
   InvoicingModule,
   AgentSettlementsModule,
   CustomerPortalModule,
+  LinkedBookingsModule,
   PartyOnboardingModule,
   PortalVendorModule,
   PortCongestionControlModule,
@@ -189,6 +190,11 @@ export const APP_ROUTE_SPECS: readonly AppRouteSpec[] = [
   {
     path: "/alta",
     Component: PartyOnboardingModule,
+    allowedRoles: ROLE_FILE_PARTIES,
+  },
+  {
+    path: "/reservas",
+    Component: LinkedBookingsModule,
     allowedRoles: ROLE_FILE_PARTIES,
   },
   {

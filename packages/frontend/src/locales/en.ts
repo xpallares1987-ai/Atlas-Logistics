@@ -75,6 +75,17 @@ export default {
       openBookings: "Open Bookings Pipeline",
     },
   },
+  linkedBookings: {
+    title: "Linked bookings",
+    readOnly: "Read only: bookings of your files and of your company.",
+    loading: "Loading bookings…",
+    error: "The bookings could not be loaded.",
+    empty: "No bookings are linked to your files yet.",
+    reference: "Reference",
+    origin: "Origin",
+    destination: "Destination",
+    status: "Status",
+  },
   partyOnboarding: {
     title: "Welcome to Atlas Logistics",
     noFiles:
