@@ -1,3 +1,4 @@
+import { logger } from "../../config/logger.js";
 import { registerWorker } from "../workflow-engine.service.js";
 import { AtlasWorker, AtlasWorkerJob } from "../utils/worker-base.js";
 
@@ -31,7 +32,7 @@ class RateComparerWorker extends AtlasWorker<
   async execute(
     job: AtlasWorkerJob<RateComparerInput>,
   ): Promise<RateComparerOutput> {
-    console.log(`[Worker: fetch-rates-task] Received job ${job.key}`);
+    logger.info({ jobKey: job.key }, "[Worker: fetch-rates-task] Received job");
 
     const mockRates = [
       {
@@ -66,8 +67,9 @@ class RateComparerWorker extends AtlasWorker<
       },
     ];
 
-    console.log(
-      `[Worker: fetch-rates-task] Found ${mockRates.length} rates. Completing job...`,
+    logger.info(
+      { rateCount: mockRates.length },
+      "[Worker: fetch-rates-task] Found rates. Completing job",
     );
 
     return {
@@ -78,6 +80,6 @@ class RateComparerWorker extends AtlasWorker<
 }
 
 export function startRateComparerWorker() {
-  console.log("Starting Rate Comparer Worker...");
+  logger.info("Starting Rate Comparer Worker");
   registerWorker(new RateComparerWorker());
 }
