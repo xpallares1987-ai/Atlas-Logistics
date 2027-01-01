@@ -125,7 +125,7 @@ describe("ERP Integrations Module: Fastify API Routes", () => {
     expect(res.statusCode).toBe(201);
     const body = JSON.parse(res.body);
     expect(body.success).toBe(true);
-    expect(body.serviceEntrySheet).toMatch(/^SES-2026-/);
+    expect(body.serviceEntrySheet).toMatch(/^SES-\d{4}-/);
     expect(body.totalAccruedAmount).toBe(14500);
     expect(body.status).toBe("APPROVED_FOR_PAYMENT");
   });

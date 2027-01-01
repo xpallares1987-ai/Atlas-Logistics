@@ -127,7 +127,7 @@ describe("Cold Chain & Auto-Claims Fastify Routes", () => {
     expect(res.statusCode).toBe(200);
     const body = JSON.parse(res.body);
     expect(body.claimFiled).toBe(true);
-    expect(body.claimNumber).toMatch(/^CLM-2026-\d+/);
+    expect(body.claimNumber).toMatch(/^CLM-\d{4}-\d+/);
     expect(body.dossier.statutoryLimitEur).toBe(11000); // 400 kg * 22 SDR * 1.25 EUR
     expect(body.dossier.claimedAmountEur).toBe(200000);
     expect(body.dossier.insurancePayoutAmountEur).toBe(199000);
