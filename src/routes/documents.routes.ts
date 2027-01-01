@@ -706,7 +706,9 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         const sanitizedBaseName = path
           .basename(name)
           .replace(/[^a-zA-Z0-9._-]/g, "_");
-        const s3Key = `documents/${type}/${docId}-${sanitizedBaseName}`;
+        const sanitizedType =
+          type.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64) || "ATTACHMENT";
+        const s3Key = `documents/${sanitizedType}/${docId}-${sanitizedBaseName}`;
 
         const uploadUrl = await storageService.getPresignedUploadUrl(
           s3Key,

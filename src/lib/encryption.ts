@@ -28,10 +28,15 @@ const HKDF_SALT = "atlas-sovereign-gdpr-salt-2026";
  * Falls back safely to JWT_SECRET if a dedicated ENCRYPTION_MASTER_KEY is not defined.
  */
 function getDerivedKey(): Buffer {
+  const configuredKey =
+    process.env.ENCRYPTION_MASTER_KEY || process.env.JWT_SECRET;
+  if (!configuredKey && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "ENCRYPTION_MASTER_KEY (or JWT_SECRET) must be configured in production.",
+    );
+  }
   const masterKey =
-    process.env.ENCRYPTION_MASTER_KEY ||
-    process.env.JWT_SECRET ||
-    "atlas-dev-fallback-encryption-master-key-32b-min!";
+    configuredKey || "atlas-dev-fallback-encryption-master-key-32b-min!";
 
   const derived = hkdfSync(
     "sha256",
