@@ -256,23 +256,50 @@ export async function handleGetMe(
         });
       }
 
+      let resolvedUser: {
+        id: string;
+        email: string;
+        role: string;
+        companyId: string | null;
+      };
       if (typeof decoded.sid === "string" && decoded.sid.length > 0) {
         const { resolveTokenSession } = await import("../../lib/auth.js");
         const resolved = await resolveTokenSession(decoded.sid);
-        if (!resolved) {
+        if (!resolved || resolved.userId !== decoded.id) {
           return reply.code(401).send({
             success: false,
             authenticated: false,
             error: "Session revoked or expired",
           });
         }
+        resolvedUser = {
+          id: resolved.userId,
+          email: resolved.email,
+          role: resolved.role,
+          companyId: resolved.companyId,
+        };
+      } else if (process.env.NODE_ENV !== "test") {
+        // Exact parity with src/middleware/auth.ts: refuse sessionless tokens outside test.
+        return reply.code(401).send({
+          success: false,
+          authenticated: false,
+          error: "Invalid or expired authorization token",
+        });
+      } else {
+        resolvedUser = {
+          id: String(decoded.id || ""),
+          email: String(decoded.email || ""),
+          role: String(decoded.role || ""),
+          companyId:
+            typeof decoded.companyId === "string" ? decoded.companyId : null,
+        };
       }
 
       let name = "";
       let firstName = "";
       let lastName = "";
       let phone = "";
-      const targetId = decoded.id;
+      const targetId = resolvedUser.id;
       if (targetId) {
         const contactRows = await db
           .select()
@@ -291,8 +318,11 @@ export async function handleGetMe(
         success: true,
         authenticated: true,
         user: {
-          ...decoded,
-          name: name || decoded.email || "User",
+          id: resolvedUser.id,
+          email: resolvedUser.email,
+          role: resolvedUser.role,
+          companyId: resolvedUser.companyId,
+          name: name || resolvedUser.email || "User",
           firstName,
           lastName,
           phone,
