@@ -76,6 +76,17 @@ export default {
       openBookings: "Abrir Bandeja de Reservas",
     },
   },
+  linkedBookings: {
+    title: "Reservas vinculadas",
+    readOnly: "Solo lectura: reservas de tus expedientes y de tu empresa.",
+    loading: "Cargando reservas…",
+    error: "No se pudieron cargar las reservas.",
+    empty: "Todavía no hay reservas vinculadas a tus expedientes.",
+    reference: "Referencia",
+    origin: "Origen",
+    destination: "Destino",
+    status: "Estado",
+  },
   partyOnboarding: {
     title: "Bienvenido a Atlas Logistics",
     noFiles:
