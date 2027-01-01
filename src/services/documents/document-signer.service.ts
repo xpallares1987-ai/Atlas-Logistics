@@ -9,7 +9,7 @@ import {
   companies,
   users,
 } from "../../db/schema/index.js";
-import { eq, desc, or } from "drizzle-orm";
+import { and, eq, desc, or, type SQL } from "drizzle-orm";
 import {
   PDFService,
   type HBLData,
@@ -444,26 +444,29 @@ export class DocumentSignerService {
     status?: string,
     shipmentId?: string,
   ) {
-    const query = db
+    const conditions: (SQL | undefined)[] = [
+      scopeToTenantShipments(documents.shipmentId),
+    ];
+    if (type && type !== "ALL") {
+      conditions.push(eq(documents.type, type));
+    }
+    if (status && status !== "ALL") {
+      conditions.push(eq(documents.status, status));
+    }
+    const rows = await db
       .select()
       .from(documents)
-      .where(scopeToTenantShipments(documents.shipmentId))
+      .where(and(...conditions))
       .orderBy(desc(documents.createdAt));
-    const all = await query;
-    return all.filter((d) => {
-      if (type && type !== "ALL" && d.type !== type) return false;
-      if (status && status !== "ALL" && d.status !== status) return false;
-      if (
-        shipmentId &&
-        shipmentId !== "ALL" &&
-        d.shipmentId !== shipmentId &&
-        (d.payloadData as { shipmentId?: string } | null)?.shipmentId !==
-          shipmentId
-      ) {
-        return false;
-      }
-      return true;
-    });
+    if (!shipmentId || shipmentId === "ALL") {
+      return rows;
+    }
+    return rows.filter(
+      (d) =>
+        d.shipmentId === shipmentId ||
+        (d.payloadData as { shipmentId?: string } | null)?.shipmentId ===
+          shipmentId,
+    );
   }
 
   /**

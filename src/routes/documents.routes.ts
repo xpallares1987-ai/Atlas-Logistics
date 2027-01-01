@@ -782,7 +782,17 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
           if (head.ContentLength) {
             verifiedSize = head.ContentLength;
           }
-        } catch {
+        } catch (err) {
+          if (process.env.NODE_ENV === "production") {
+            request.log.warn(
+              { err, docId: id, s3Key: doc.url },
+              "S3 headObject verification failed during upload confirmation",
+            );
+            return reply.code(400).send({
+              error:
+                "Uploaded object could not be verified in storage. Retry the upload before confirming.",
+            });
+          }
           // If storage inspection fails in dev/offline, proceed with provided metadata
         }
 
