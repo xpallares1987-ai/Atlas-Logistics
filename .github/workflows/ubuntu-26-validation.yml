@@ -76,6 +76,8 @@ jobs:
         env:
           DATABASE_URL: file:/app/data/prod.db
           JWT_SECRET: smoke-test-jwt-secret-key-super-secure-32chars
+          COOKIE_SECRET: smoke-test-cookie-secret-key-super-secure-32ch
+          ATLAS_ORIGIN_SECRET: smoke-test-origin-secret-key-super-secure-32ch
 
       - name: Record platform diagnostic information
         if: always()
