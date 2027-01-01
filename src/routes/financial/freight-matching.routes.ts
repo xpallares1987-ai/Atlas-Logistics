@@ -69,6 +69,15 @@ const apBillMatchBodySchema = z.object({
     .optional(),
 });
 
+const FREIGHT_MATCHING_READ_ROLES = [
+  "ADMIN",
+  "MANAGER",
+  "OPERATIONS",
+  "EXECUTIVE",
+  "ACCOUNTING",
+  "MANAGEMENT",
+];
+
 export const freightMatchingRoutes: FastifyPluginAsync = async (
   app: FastifyInstance,
 ) => {
@@ -78,6 +87,9 @@ export const freightMatchingRoutes: FastifyPluginAsync = async (
     if (refuseTenantBoundCaller(reply, "Freight invoice matching"))
       return reply;
   });
+  // Carrier invoices and freight cost extractions are cost-side data: finance,
+  // operations and management only. Sales sees sell-side quotes, not these.
+  app.addHook("preHandler", requireRole(FREIGHT_MATCHING_READ_ROLES));
 
   // 1. List All Freight Extractions
   app.get(
