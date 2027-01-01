@@ -1,9 +1,5 @@
 import React from "react";
-import {
-  BrowserRouter as Router,
-  Link,
-  useNavigate,
-} from "react-router-dom";
+import { BrowserRouter as Router, Link, useNavigate } from "react-router-dom";
 import { useAppStore } from "./store/useAppStore";
 import { ApiStatusProvider } from "./contexts/ApiStatusContext";
 import { TopNavbar } from "./components/layout/TopNavbar";
@@ -50,7 +46,7 @@ export default function App() {
             />
 
             {/* Main Content Area */}
-            <main className="flex-1 flex flex-col overflow-hidden relative bg-slate-900 dark:bg-slate-900 w-full">
+            <main className="flex-1 flex flex-col overflow-hidden relative bg-slate-50 dark:bg-slate-900 w-full">
               {/* Top Navbar */}
               <TopNavbar setMobileMenuOpen={setMobileMenuOpen} />
 
@@ -65,7 +61,7 @@ export default function App() {
               </section>
 
               {/* Footer */}
-              <footer className="h-12 border-t border-slate-800 bg-slate-950 flex items-center justify-between px-8 text-xs text-slate-400 z-40 shrink-0">
+              <footer className="h-12 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center justify-between px-8 text-xs text-slate-600 dark:text-slate-400 z-40 shrink-0">
                 <div>
                   &copy; {new Date().getFullYear()} Atlas Logistics Enterprise.
                   All rights reserved.

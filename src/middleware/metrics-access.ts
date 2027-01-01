@@ -15,10 +15,13 @@ export function isMetricsRequestAllowed(
 ): boolean {
   if (!metricsToken) return false;
   if (!authorization?.startsWith("Bearer ")) return false;
-  const provided = Buffer.from(authorization.slice(7), "utf8");
-  const expected = Buffer.from(metricsToken, "utf8");
-  return (
-    provided.length === expected.length &&
-    crypto.timingSafeEqual(provided, expected)
-  );
+  const provided = crypto
+    .createHash("sha256")
+    .update(authorization.slice(7), "utf8")
+    .digest();
+  const expected = crypto
+    .createHash("sha256")
+    .update(metricsToken, "utf8")
+    .digest();
+  return crypto.timingSafeEqual(provided, expected);
 }
