@@ -5,6 +5,7 @@
  * Import this module and call `registerAllWorkers()` during bootstrap.
  */
 
+import { logger } from "../../config/logger.js";
 // ── Phase 1: Rate workers ────────────────────────────────────────────
 import { fetchRatesWorker } from "./rates/fetch-rates.worker.js";
 import { compareRatesWorker } from "./rates/compare-rates.worker.js";
@@ -109,8 +110,9 @@ export interface WorkerRegistrationSummary {
  * Throws if one or more worker registrations fail instead of silently succeeding.
  */
 export function registerAllWorkers(): WorkerRegistrationSummary {
-  console.log(
-    `[WorkerRegistry] Registering ${workers.length} Zeebe workers...`,
+  logger.info(
+    { workerCount: workers.length },
+    "[WorkerRegistry] Registering Zeebe workers",
   );
 
   const taskTypes: string[] = [];
@@ -121,9 +123,9 @@ export function registerAllWorkers(): WorkerRegistrationSummary {
       worker.register();
       taskTypes.push(worker.taskType);
     } catch (error) {
-      console.error(
-        `[WorkerRegistry] Failed to register worker ${worker.taskType}:`,
-        error,
+      logger.error(
+        { taskType: worker.taskType, err: error },
+        "[WorkerRegistry] Failed to register worker",
       );
       failed.push({ taskType: worker.taskType, error });
     }
@@ -136,8 +138,9 @@ export function registerAllWorkers(): WorkerRegistrationSummary {
     );
   }
 
-  console.log(
-    `[WorkerRegistry] ✓ All ${taskTypes.length} workers registered successfully`,
+  logger.info(
+    { registeredCount: taskTypes.length },
+    "[WorkerRegistry] All workers registered successfully",
   );
   return { registeredCount: taskTypes.length, taskTypes };
 }
