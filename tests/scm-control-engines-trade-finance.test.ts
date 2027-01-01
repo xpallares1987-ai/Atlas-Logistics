@@ -378,7 +378,7 @@ describe("SCM Architecture Blueprint v1 — Vertical Slices 5 & 6 (Trade & Finan
     expect(issueRes.statusCode).toBe(201);
     const inv1 = issueRes.json();
     expect(inv1.status).toBe("ISSUED");
-    expect(inv1.invoiceNumber).toMatch(/^INV-2026-\d{6}$/);
+    expect(inv1.invoiceNumber).toMatch(/^INV-\d{4}-\d{6}$/);
     expect(inv1.netAmountEur).toBe(5000);
     expect(inv1.taxAmountEur).toBe(1050);
     expect(inv1.grossAmountEur).toBe(6050);
@@ -424,7 +424,7 @@ describe("SCM Architecture Blueprint v1 — Vertical Slices 5 & 6 (Trade & Finan
     expect(creditNoteRes.statusCode).toBe(200);
     const creditedInv = creditNoteRes.json();
     expect(creditedInv.status).toBe("CREDITED");
-    expect(creditedInv.creditNoteNumber).toMatch(/^CN-2026-\d{6}$/);
+    expect(creditedInv.creditNoteNumber).toMatch(/^CN-\d{4}-\d{6}$/);
 
     const updateUnlockedLineRes = await app.inject({
       method: "POST",

@@ -173,7 +173,7 @@ describe("Multimodal Carbon Insetting & Scope 3 GLEC Framework Engine (ADR 0055 
       originCountry: "NL",
     });
 
-    expect(certificate.certificateId).toMatch(/^SFC-CERT-2026-\d{6}$/);
+    expect(certificate.certificateId).toMatch(/^SFC-CERT-\d{4}-\d{6}$/);
     expect(certificate.beneficiaryCompany).toBe("Bosch Global Logistics GmbH");
     expect(certificate.shipmentOrHblReference).toBe("HBL-2026-BOSCH-8812");
     expect(certificate.sha256AuditSeal).toMatch(/^INSET-[0-9A-F]{8}$/);
