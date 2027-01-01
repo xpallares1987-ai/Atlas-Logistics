@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface CheckRestrictionsInput {
   hsCode: string;
@@ -34,7 +35,7 @@ class CheckRestrictionsWorker extends AtlasWorker<
       job.variables;
     const restrictions: CheckRestrictionsOutput["restrictions"] = [];
 
-    console.log(
+    logger.info(
       `[CheckRestrictions] Scanning: HS ${hsCode} (${originCountry} → ${destinationCountry})`,
     );
 
@@ -93,7 +94,7 @@ class CheckRestrictionsWorker extends AtlasWorker<
             ? "HIGH"
             : "MEDIUM";
 
-    console.log(
+    logger.info(
       `[CheckRestrictions] Found ${restrictions.length} restrictions (severity: ${overallSeverity})`,
     );
 

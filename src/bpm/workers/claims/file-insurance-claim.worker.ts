@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface FileInsuranceClaimInput {
   claimId: string;
@@ -38,7 +39,7 @@ class FileInsuranceClaimWorker extends AtlasWorker<
     const claimReference = `INS-${Date.now().toString(36).toUpperCase()}`;
     const filedAt = new Date().toISOString();
 
-    console.log(
+    logger.info(
       `[FileInsuranceClaimWorker] Filed claim ${claimReference} for shipment ${shipmentId}. Amount: ${claimAmount} ${currency}. Reason: ${reason}`,
     );
 

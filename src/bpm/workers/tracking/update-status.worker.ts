@@ -2,6 +2,7 @@ import { assertFeedStatusChange } from "../../../lib/shipment-status.js";
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
 import { shipments } from "../../../db/schema/index.js";
 import { eq } from "drizzle-orm";
+import { logger } from "../../../config/logger.js";
 
 interface UpdateStatusInput {
   shipmentId: string;
@@ -33,7 +34,7 @@ class UpdateStatusWorker extends AtlasWorker<
   ): Promise<UpdateStatusOutput> {
     const { shipmentId, referenceNumber, status, milestone } = job.variables;
 
-    console.log(`[UpdateStatus] ${referenceNumber}: ${milestone} → ${status}`);
+    logger.info(`[UpdateStatus] ${referenceNumber}: ${milestone} → ${status}`);
 
     // Get current status
     const [current] = await this.db

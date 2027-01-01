@@ -7,6 +7,7 @@ import { NO_RATES_FOUND, CARRIER_TIMEOUT } from "../../utils/error-codes.js";
 import { db } from "../../../db/index.js";
 import { rates, lanes } from "../../../db/schema/index.js";
 import { and, eq, gte } from "drizzle-orm";
+import { logger } from "../../../config/logger.js";
 
 interface FetchRatesInput {
   origin: string;
@@ -51,7 +52,7 @@ class FetchRatesWorker extends AtlasWorker<FetchRatesInput, FetchRatesOutput> {
   ): Promise<FetchRatesOutput> {
     const { origin, destination, containerType } = job.variables;
 
-    console.log(
+    logger.info(
       `[FetchRates] Querying rates: ${origin} → ${destination} (${containerType || "ANY"})`,
     );
 

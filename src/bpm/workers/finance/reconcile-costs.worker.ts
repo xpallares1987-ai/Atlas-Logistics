@@ -4,6 +4,7 @@ import {
   AtlasBpmnError,
 } from "../../utils/worker-base.js";
 import { INVOICE_MISMATCH } from "../../utils/error-codes.js";
+import { logger } from "../../../config/logger.js";
 
 interface ReconcileCostsInput {
   shipmentId: string;
@@ -46,7 +47,7 @@ class ReconcileCostsWorker extends AtlasWorker<
   ): Promise<ReconcileCostsOutput> {
     const { referenceNumber, expectedCosts = [] } = job.variables;
 
-    console.log(`[ReconcileCosts] Reconciling costs for ${referenceNumber}`);
+    logger.info(`[ReconcileCosts] Reconciling costs for ${referenceNumber}`);
 
     // If no cost data provided, generate mock reconciliation
     const costs =
@@ -81,12 +82,12 @@ class ReconcileCostsWorker extends AtlasWorker<
     const reconciled = Math.abs(variancePercent) <= 5;
 
     if (!reconciled) {
-      console.warn(
+      logger.warn(
         `[ReconcileCosts] ⚠ High variance for ${referenceNumber}: ${variancePercent}%`,
       );
     }
 
-    console.log(
+    logger.info(
       `[ReconcileCosts] Expected: $${totalExpected} | Actual: $${totalActual} | Variance: ${variancePercent}% | Discrepancies: ${discrepancies.length}`,
     );
 

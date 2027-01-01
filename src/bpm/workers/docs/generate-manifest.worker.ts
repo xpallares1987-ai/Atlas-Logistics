@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface GenerateManifestInput {
   shipmentId: string;
@@ -40,9 +41,9 @@ class GenerateManifestWorker extends AtlasWorker<
 
     const manifestNumber = `MNF-${referenceNumber.replace("SHP-", "")}`;
 
-    console.log(`[GenerateManifest] Creating manifest ${manifestNumber}`);
-    console.log(`  Vessel: ${vessel} / ${voyage}`);
-    console.log(`  HBL: ${hblNumber} | MBL: ${mblNumber}`);
+    logger.info(`[GenerateManifest] Creating manifest ${manifestNumber}`);
+    logger.info(`  Vessel: ${vessel} / ${voyage}`);
+    logger.info(`  HBL: ${hblNumber} | MBL: ${mblNumber}`);
 
     // Simulate PDF generation
     await new Promise((resolve) => setTimeout(resolve, 200));

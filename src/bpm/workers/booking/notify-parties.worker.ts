@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface NotifyPartiesInput {
   referenceNumber: string;
@@ -38,13 +39,13 @@ class NotifyPartiesWorker extends AtlasWorker<
 
     // Notify shipper
     if (vars.shipperName) {
-      console.log(`[NotifyParties] 📧 Notifying shipper: ${vars.shipperName}`);
+      logger.info(`[NotifyParties] 📧 Notifying shipper: ${vars.shipperName}`);
       parties.push(`Shipper: ${vars.shipperName}`);
     }
 
     // Notify consignee
     if (vars.consigneeName) {
-      console.log(
+      logger.info(
         `[NotifyParties] 📧 Notifying consignee: ${vars.consigneeName}`,
       );
       parties.push(`Consignee: ${vars.consigneeName}`);
@@ -52,23 +53,23 @@ class NotifyPartiesWorker extends AtlasWorker<
 
     // Notify party (if specified)
     if (vars.notifyParty) {
-      console.log(`[NotifyParties] 📧 Notifying party: ${vars.notifyParty}`);
+      logger.info(`[NotifyParties] 📧 Notifying party: ${vars.notifyParty}`);
       parties.push(`Notify Party: ${vars.notifyParty}`);
     }
 
     // Notify internal ops team
     parties.push("Internal: Operations Team");
-    console.log(`[NotifyParties] 📧 Notifying internal operations team`);
+    logger.info(`[NotifyParties] 📧 Notifying internal operations team`);
 
     // Notify carrier agent
     if (vars.selectedCarrier) {
       parties.push(`Carrier Agent: ${vars.selectedCarrier}`);
-      console.log(
+      logger.info(
         `[NotifyParties] 📧 Notifying carrier agent: ${vars.selectedCarrier}`,
       );
     }
 
-    console.log(
+    logger.info(
       `[NotifyParties] ✓ Sent ${parties.length} notifications for ${vars.referenceNumber}`,
     );
 

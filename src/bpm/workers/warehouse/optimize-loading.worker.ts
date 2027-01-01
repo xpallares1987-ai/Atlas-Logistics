@@ -3,6 +3,7 @@ import {
   AtlasWorkerJob,
   AtlasBpmnError,
 } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface OptimizeLoadingInput {
   shipments: Array<{
@@ -56,7 +57,7 @@ class OptimizeLoadingWorker extends AtlasWorker<
   ): Promise<OptimizeLoadingOutput> {
     const { shipments = [], containerType = "20DC" } = job.variables;
 
-    console.log(
+    logger.info(
       `[OptimizeLoading] Consolidating ${shipments.length} shipments into ${containerType}`,
     );
 
@@ -115,7 +116,7 @@ class OptimizeLoadingWorker extends AtlasWorker<
       (utilizationWeight + utilizationVolume) / 2,
     );
 
-    console.log(
+    logger.info(
       `[OptimizeLoading] Weight: ${utilizationWeight}% | Volume: ${utilizationVolume}% | Score: ${optimizationScore}`,
     );
 

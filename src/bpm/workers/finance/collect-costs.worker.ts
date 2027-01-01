@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface CollectCostsInput {
   shipmentId: string;
@@ -22,14 +23,14 @@ class CollectCostsWorker extends AtlasWorker<
   ): Promise<CollectCostsOutput> {
     const { shipmentId } = job.variables;
 
-    console.log(
+    logger.info(
       `[CollectCostsWorker] Collecting costs for shipment ${shipmentId}...`,
     );
 
     // Mocking the cost collection
     const expectedCost = 1250.0; // Simulated aggregated cost
 
-    console.log(
+    logger.info(
       `[CollectCostsWorker] Total expected cost for shipment ${shipmentId} is $${expectedCost}.`,
     );
 
