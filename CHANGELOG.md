@@ -7,6 +7,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 
+### 🐛 Fixed: Role landing routes
+
+- **Dashboard access**: ACCOUNTING and MANAGEMENT can open the dashboard (`/`) and the finance routes (`/invoices`, `/settlements`, `/financial-clearing`), matching the treasury access the backend already grants.
+- **Landing redirect**: the root route no longer sends external parties to `/unauthorized`. CARRIER, FORWARDER, SUPPLIER, TRADER and CUSTOMS_BROKER land on `/files`, and CUSTOMER lands on `/portal`.
+
 ### 🌟 Added: Shipment File Capacity and Cost Allocation, Delivery 5 (ADR 0092)
 
 - **Capacity and master costs**:

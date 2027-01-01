@@ -1,5 +1,7 @@
 # Cloudflare Workers SPA & Sovereign Tailscale Funnel Origin Deployment
 
+> **Status (2027-01-01): production backend offline.** The Worker's `ORIGIN_BASE_URL` points to a placeholder (`https://origen-pendiente.invalid`), so `/api/*` returns `530` by design. In testing, requests from the Worker through Tailscale Funnel never reached Fastify (Cloudflare reported `530`/`522`, while direct Funnel requests returned `200`/`403` as expected). Funnel is not currently a working production origin. Until a stable host is chosen, development and role testing run against the local DEV backend. See the [runbook](../runbooks/public-backend-tailscale-funnel.md#status-2027-01-01).
+
 The production React SPA and its live Fastify API are served under a single origin (`https://atlas-logistics.x-pallares1987.workers.dev`) behind **Cloudflare Access** at **`$0.00/month`** ([ADR 0004](../adr/0004-zero-cost-local-architecture.md)).
 
 - **Static SPA & PWA (`/*`)**: Served directly at the edge by Cloudflare Workers Static Assets (`ASSETS` binding, `not_found_handling: "single-page-application"`, free and unlimited requests).
