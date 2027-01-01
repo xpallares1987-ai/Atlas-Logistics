@@ -17,6 +17,7 @@ import { shipmentEventLogs } from "../db/schema/audit.js";
 import { documents } from "../db/schema/support.js";
 import { companies } from "../db/schema/core.js";
 import { eq, desc, or } from "drizzle-orm";
+import { bookingVisibleToCompany } from "../lib/tenancy/linked-bookings.js";
 import { ensureOperationsSeedData } from "../routes/operations/seed-data.js";
 import type {
   BlPartiesBoxesSnapshot,
@@ -172,13 +173,19 @@ export async function createBookingRequest(input: CreateBookingInput) {
 export async function listBookings(filters?: {
   status?: string;
   customerId?: string;
+  /** Company whose own bookings and file-linked bookings are returned. */
+  visibleToCompany?: string;
   limit?: number;
 }) {
   await ensureOperationsSeedData();
   const limit = filters?.limit || 100;
+  const scope = filters?.visibleToCompany
+    ? bookingVisibleToCompany(filters.visibleToCompany)
+    : undefined;
   const rows = await db
     .select()
     .from(bookings)
+    .where(scope)
     .orderBy(desc(bookings.createdAt))
     .limit(limit);
 

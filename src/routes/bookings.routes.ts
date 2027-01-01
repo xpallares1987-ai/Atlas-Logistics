@@ -20,6 +20,7 @@ import {
   assertTenantAccess,
   TenantAccessDeniedError,
 } from "../lib/tenancy/index.js";
+import { assertBookingReadAccess } from "../lib/tenancy/linked-bookings.js";
 import { authMiddleware, requireRole } from "../middleware/auth.js";
 import { LifecycleTransitionError } from "../services/lifecycle/operational-lifecycle-guard.js";
 import {
@@ -90,9 +91,13 @@ const bookingsRoutes: FastifyPluginAsync = async (fastify) => {
           }
           effectiveCustomerId = tenant.organizationId;
         }
+        const tenantBound = Boolean(tenant && !tenant.isSuperAdmin);
+        // Tenant-bound callers see their own bookings plus bookings linked to
+        // their files; the visibility condition replaces the customer filter.
         const items = await listBookings({
           status: query.status,
-          customerId: effectiveCustomerId,
+          customerId: tenantBound ? undefined : effectiveCustomerId,
+          visibleToCompany: tenantBound ? tenant?.organizationId : undefined,
           limit: query.limit ? Number(query.limit) : 100,
         });
         return reply.send(items);
@@ -145,7 +150,7 @@ const bookingsRoutes: FastifyPluginAsync = async (fastify) => {
         if (!booking) {
           return reply.code(404).send({ error: "Booking not found" });
         }
-        assertTenantAccess(booking.customerId);
+        await assertBookingReadAccess(booking);
         return reply.send(booking);
       } catch (error: unknown) {
         if (error instanceof TenantAccessDeniedError) {
@@ -397,7 +402,7 @@ const bookingsRoutes: FastifyPluginAsync = async (fastify) => {
         if (!detail) {
           return reply.code(404).send({ error: "Booking not found" });
         }
-        assertTenantAccess(detail.customerId);
+        await assertBookingReadAccess(detail);
         if (!detail.blDocument) {
           return reply.code(404).send({
             error: "Bill of Lading not yet generated for this booking",

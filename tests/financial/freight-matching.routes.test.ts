@@ -16,6 +16,9 @@ describe("Freight Invoice OCR & 3-Way Match Fastify REST API", () => {
 
   beforeAll(async () => {
     app = Fastify();
+    app.addHook("onRequest", async (request) => {
+      request.user = { id: "test_operator", role: "OPERATIONS" };
+    });
     await app.register(freightMatchingRoutes, {
       prefix: "/api/financial/freight-matching",
     });
