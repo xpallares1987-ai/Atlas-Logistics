@@ -26,37 +26,47 @@ export interface StorageConfig {
 
 export class StorageService {
   private static instance: StorageService | null = null;
-  private s3: S3Client;
+  private s3: S3Client | null = null;
   private bucket: string;
+  private endpoint: string;
+  private region: string;
+  private accessKeyId: string | undefined;
+  private secretAccessKey: string | undefined;
+  private forcePathStyle: boolean;
 
   private constructor(config?: Partial<StorageConfig>) {
-    const endpoint =
+    this.endpoint =
       config?.endpoint || process.env.S3_ENDPOINT || "http://127.0.0.1:9000";
-    const region = config?.region || process.env.S3_REGION || "us-east-1";
+    this.region = config?.region || process.env.S3_REGION || "us-east-1";
+    this.accessKeyId = config?.accessKeyId || process.env.S3_ACCESS_KEY;
+    this.secretAccessKey = config?.secretAccessKey || process.env.S3_SECRET_KEY;
+    this.bucket = config?.bucket || process.env.S3_BUCKET || "atlas-documents";
+    this.forcePathStyle =
+      config?.forcePathStyle ?? process.env.S3_FORCE_PATH_STYLE !== "false";
+  }
+
+  private ensureClient(): S3Client {
+    if (this.s3) {
+      return this.s3;
+    }
     const isProd = process.env.NODE_ENV === "production";
-    const resolvedAccessKey = config?.accessKeyId || process.env.S3_ACCESS_KEY;
-    const resolvedSecretKey =
-      config?.secretAccessKey || process.env.S3_SECRET_KEY;
+    const resolvedAccessKey = this.accessKeyId || process.env.S3_ACCESS_KEY;
+    const resolvedSecretKey = this.secretAccessKey || process.env.S3_SECRET_KEY;
     if (isProd && (!resolvedAccessKey || !resolvedSecretKey)) {
       throw new Error(
         "S3_ACCESS_KEY and S3_SECRET_KEY must be configured in production.",
       );
     }
-    const accessKeyId = resolvedAccessKey || "minioadmin";
-    const secretAccessKey = resolvedSecretKey || "minioadmin";
-    this.bucket = config?.bucket || process.env.S3_BUCKET || "atlas-documents";
-    const forcePathStyle =
-      config?.forcePathStyle ?? process.env.S3_FORCE_PATH_STYLE !== "false";
-
     this.s3 = new S3Client({
-      endpoint,
-      region,
+      endpoint: this.endpoint,
+      region: this.region,
       credentials: {
-        accessKeyId,
-        secretAccessKey,
+        accessKeyId: resolvedAccessKey || "minioadmin",
+        secretAccessKey: resolvedSecretKey || "minioadmin",
       },
-      forcePathStyle,
+      forcePathStyle: this.forcePathStyle,
     });
+    return this.s3;
   }
 
   public static getInstance(config?: Partial<StorageConfig>): StorageService {
@@ -75,7 +85,7 @@ export class StorageService {
   }
 
   public getS3Client(): S3Client {
-    return this.s3;
+    return this.ensureClient();
   }
 
   /**
@@ -95,7 +105,7 @@ export class StorageService {
       ContentType: contentType,
     });
 
-    return getSignedUrl(this.s3, command, { expiresIn });
+    return getSignedUrl(this.ensureClient(), command, { expiresIn });
   }
 
   /**
@@ -112,7 +122,7 @@ export class StorageService {
       Key: key,
     });
 
-    return getSignedUrl(this.s3, command, { expiresIn });
+    return getSignedUrl(this.ensureClient(), command, { expiresIn });
   }
 
   /**
@@ -125,7 +135,7 @@ export class StorageService {
       Key: key,
     });
 
-    return this.s3.send(command);
+    return this.ensureClient().send(command);
   }
 
   /**
@@ -138,7 +148,7 @@ export class StorageService {
       Key: key,
     });
 
-    await this.s3.send(command);
+    await this.ensureClient().send(command);
   }
 
   /**
