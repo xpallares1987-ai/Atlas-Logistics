@@ -125,11 +125,23 @@ export function enforceHTTPS<
     if (isHealthProbePath(request.url)) return;
     // Check if connection is insecure
     if (request.protocol !== "https") {
-      // Get the original hostname
-      const hostname = request.headers.host || "example.com";
+      // Validate the Host header to prevent open-redirect / host-header injection
+      const rawHost = (request.headers.host || "").trim().toLowerCase();
+      const allowedHosts = (process.env.ALLOWED_REDIRECT_HOSTS || "")
+        .split(",")
+        .map((h) => h.trim().toLowerCase())
+        .filter(Boolean);
+      const isSafeHostFormat =
+        /^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?(?::\d{1,5})?$/.test(rawHost);
+      const isAllowed =
+        isSafeHostFormat &&
+        (allowedHosts.length === 0 || allowedHosts.includes(rawHost));
+      if (!isAllowed) {
+        return reply.code(400).send({ error: "Invalid Host header" });
+      }
 
       // Build HTTPS URL
-      const httpsUrl = `https://${hostname}${request.url}`;
+      const httpsUrl = `https://${rawHost}${request.url}`;
 
       logger.warn(
         { originalUrl: request.url, redirectUrl: httpsUrl },

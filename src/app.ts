@@ -201,11 +201,8 @@ app.addContentTypeParser(
 // Correlation ID middleware for distributed tracing
 app.register(correlationIdPlugin);
 
-// Security: Enforce HTTPS in production
-const isProduction = process.env.NODE_ENV === "production";
-enforceHTTPS(app, isProduction);
-
 // Security: Register security headers middleware
+const isProduction = process.env.NODE_ENV === "production";
 registerSecurityHeaders(app, isProduction);
 logSecurityConfig(isProduction);
 
@@ -331,6 +328,9 @@ app.register(fastifyRateLimit, {
 
 // Worker-to-origin mandatory constant-time authentication (registered after fastifyRateLimit so brute-force probes are rate-limited before constant-time comparison, blocking direct Funnel bypass across all routes, probes, and WS upgrades)
 app.addHook("onRequest", createOriginSecretGuard());
+
+// Enforce HTTPS redirect only after rate limiting and origin-secret verification
+enforceHTTPS(app, isProduction);
 
 app.register(metrics as unknown as FastifyPluginAsync<{ endpoint?: string }>, {
   endpoint: "/metrics",
