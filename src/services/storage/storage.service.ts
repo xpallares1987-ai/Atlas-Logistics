@@ -33,10 +33,17 @@ export class StorageService {
     const endpoint =
       config?.endpoint || process.env.S3_ENDPOINT || "http://127.0.0.1:9000";
     const region = config?.region || process.env.S3_REGION || "us-east-1";
-    const accessKeyId =
-      config?.accessKeyId || process.env.S3_ACCESS_KEY || "minioadmin";
-    const secretAccessKey =
-      config?.secretAccessKey || process.env.S3_SECRET_KEY || "minioadmin";
+    const isProd = process.env.NODE_ENV === "production";
+    const resolvedAccessKey = config?.accessKeyId || process.env.S3_ACCESS_KEY;
+    const resolvedSecretKey =
+      config?.secretAccessKey || process.env.S3_SECRET_KEY;
+    if (isProd && (!resolvedAccessKey || !resolvedSecretKey)) {
+      throw new Error(
+        "S3_ACCESS_KEY and S3_SECRET_KEY must be configured in production.",
+      );
+    }
+    const accessKeyId = resolvedAccessKey || "minioadmin";
+    const secretAccessKey = resolvedSecretKey || "minioadmin";
     this.bucket = config?.bucket || process.env.S3_BUCKET || "atlas-documents";
     const forcePathStyle =
       config?.forcePathStyle ?? process.env.S3_FORCE_PATH_STYLE !== "false";
