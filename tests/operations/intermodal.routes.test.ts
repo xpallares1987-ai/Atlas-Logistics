@@ -125,7 +125,7 @@ describe("Intermodal Rail & Barge Fastify REST API (ADR 0046)", () => {
 
     expect(res.statusCode).toBe(201);
     const body = res.json();
-    expect(body.data.dispatchOrderNumber).toMatch(/^DISP-2026-[0-9]{4}$/);
+    expect(body.data.dispatchOrderNumber).toMatch(/^DISP-\d{4}-[0-9]{4}$/);
     expect(body.data.status).toBe("CONFIRMED");
     expect(body.data.selectedCorridorType).toBe("RAIL_INTERMODAL");
   });

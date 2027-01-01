@@ -127,7 +127,7 @@ describe("Fastify GLEC Carbon Insetting Routes (/api/carbon/insetting)", () => {
 
     expect(res.statusCode).toBe(200);
     const body = res.json();
-    expect(body.certificateId).toMatch(/^SFC-CERT-2026-\d{6}$/);
+    expect(body.certificateId).toMatch(/^SFC-CERT-\d{4}-\d{6}$/);
     expect(body.beneficiaryCompany).toBe("Siemens Mobility AG");
     expect(body.sha256AuditSeal).toMatch(/^INSET-[0-9A-F]{8}$/);
     expect(body.xmlAttestationEnvelope).toContain(
