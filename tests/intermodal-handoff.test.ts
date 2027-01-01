@@ -149,7 +149,7 @@ describe("Intermodal Rail-to-Road Handoff Service", () => {
     expect(result.cimConsignmentId).toBe(testCimId);
     expect(result.cimNumber).toBe("CIM-2026-HANDOFF-99");
     expect(result.roadConsignment).toBeDefined();
-    expect(result.roadConsignment.consignmentNumber).toMatch(/^CDP-2026-/);
+    expect(result.roadConsignment.consignmentNumber).toMatch(/^CDP-\d{4}-/);
     expect(result.roadConsignment.carrierName).toBe(
       "Trans-Intermodal Express S.L.",
     );
