@@ -235,13 +235,38 @@ export async function handleGetMe(
     const authHeader = request.headers.authorization;
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const token = authHeader.split(" ")[1];
-      const decoded = jwt.verify(token, getJWTConfig().secret) as {
+      const decoded = jwt.verify(token, getJWTConfig().secret, {
+        algorithms: ["HS256"],
+      }) as {
         id?: string;
         email?: string;
         role?: string;
         companyId?: string;
+        sid?: string;
+        step?: unknown;
+        aud?: unknown;
         [key: string]: unknown;
       };
+
+      if (decoded.step !== undefined || decoded.aud !== undefined) {
+        return reply.code(401).send({
+          success: false,
+          authenticated: false,
+          error: "Invalid token type",
+        });
+      }
+
+      if (typeof decoded.sid === "string" && decoded.sid.length > 0) {
+        const { resolveTokenSession } = await import("../../lib/auth.js");
+        const resolved = await resolveTokenSession(decoded.sid);
+        if (!resolved) {
+          return reply.code(401).send({
+            success: false,
+            authenticated: false,
+            error: "Session revoked or expired",
+          });
+        }
+      }
 
       let name = "";
       let firstName = "";

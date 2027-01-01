@@ -638,9 +638,14 @@ export const documentsRoutes: FastifyPluginAsync = async (fastify) => {
         }
 
         // Uploaded files belong to the shipment their document row names.
-        assertTenantAccess(
-          await ownerOfDocumentUrl(`/api/documents/download/${baseFilename}`),
+        // Fail closed for tenant-bound callers if no owning document exists.
+        const ownerCompanyId = await ownerOfDocumentUrl(
+          `/api/documents/download/${baseFilename}`,
         );
+        if (!ownerCompanyId && isTenantBoundCaller()) {
+          return reply.code(404).send({ error: "File not found" });
+        }
+        assertTenantAccess(ownerCompanyId);
 
         const fileBuffer = await fs.promises.readFile(filePath);
         const safeHeaderName = sanitizeHeaderFilename(baseFilename);

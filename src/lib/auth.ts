@@ -457,11 +457,6 @@ export async function verifyPassword(
     }
   }
 
-  // Fallback for legacy development passwords if hash is still Argon2 or plain
-  if (hash.startsWith("$argon2")) {
-    return password === "admin" || password === "password123";
-  }
-
   return false;
 }
 

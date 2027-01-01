@@ -218,7 +218,6 @@ export default async function settingsRoutes(fastify: FastifyInstance) {
         rateLimit: {
           max: process.env.CI ? 10000 : 10,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -315,7 +314,6 @@ export default async function settingsRoutes(fastify: FastifyInstance) {
         rateLimit: {
           max: process.env.CI ? 10000 : 5,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -466,7 +464,6 @@ export default async function settingsRoutes(fastify: FastifyInstance) {
         rateLimit: {
           max: process.env.CI ? 10000 : 10,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -584,7 +581,6 @@ export default async function settingsRoutes(fastify: FastifyInstance) {
         rateLimit: {
           max: process.env.CI ? 10000 : 20,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },

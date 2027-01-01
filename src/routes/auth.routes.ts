@@ -59,7 +59,6 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.NODE_ENV === "test" || process.env.CI ? 10000 : 20,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -85,7 +84,6 @@ const authRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.NODE_ENV === "test" || process.env.CI ? 10000 : 500,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },

@@ -5,7 +5,8 @@
  * @see {@link docs/superpowers/plans/2026-11-15-issue-9-strict-eslint-restoration-routes.md}
  */
 
-import { FastifyPluginAsync } from "fastify";
+import { FastifyPluginAsync, type FastifyReply, type FastifyRequest } from "fastify";
+import { isTenantBoundCaller } from "../lib/tenancy/index.js";
 import {
   quoteToApi,
   type RatesQuerystring,
@@ -93,7 +94,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 100,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -207,7 +207,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 100,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -319,7 +318,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 10,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -354,7 +352,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 50,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -378,7 +375,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 50,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -413,7 +409,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 50,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -457,7 +452,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 50,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -504,10 +498,26 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
     handleGenerateCustomQuotePdf,
   );
 
+  const refuseTenantBound = async (
+    _request: FastifyRequest,
+    reply: FastifyReply,
+  ): Promise<FastifyReply | void> => {
+    if (isTenantBoundCaller()) {
+      return reply
+        .code(403)
+        .send({ error: "Forbidden: global rate catalog requires operator role" });
+    }
+  };
+  const globalCatalogGuard = [
+    requireRole(["OPERATIONS", "MANAGEMENT", "SALES"]),
+    refuseTenantBound,
+  ];
+
   // Rate Ingestion & UN/LOCODE Management Endpoints
   fastify.post<{ Body: PreviewRatesBody }>(
     "/preview",
     {
+      preHandler: globalCatalogGuard,
       schema: {
         tags: ["Quotes & Rates"],
         summary: "Preview and validate tabular carrier rate sheet rows",
@@ -527,7 +537,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 50,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -537,6 +546,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
   fastify.post<{ Body: BulkImportRatesBody }>(
     "/bulk-import",
     {
+      preHandler: globalCatalogGuard,
       schema: {
         tags: ["Quotes & Rates"],
         summary: "Execute bulk carrier freight rate ingestion batch",
@@ -557,7 +567,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 50,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -567,6 +576,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
   fastify.get<{ Querystring: ImportBatchesQuery }>(
     "/import-batches",
     {
+      preHandler: globalCatalogGuard,
       schema: {
         tags: ["Quotes & Rates"],
         summary: "List historical carrier rate ingestion batches",
@@ -582,7 +592,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 100,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -608,7 +617,6 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
         rateLimit: {
           max: process.env.CI ? 10000 : 100,
           timeWindow: "1 minute",
-          allowList: ["127.0.0.1", "::1"],
         },
       },
     },
@@ -660,6 +668,7 @@ const quotesRoutes: FastifyPluginAsync = async (fastify, _opts) => {
   fastify.post<{ Params: { id: string } }>(
     "/rates/:id/invalidate-early",
     {
+      preHandler: globalCatalogGuard,
       schema: {
         tags: ["Quotes & Rates", "Tariff Engine"],
         summary:
