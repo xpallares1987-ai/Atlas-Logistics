@@ -7,6 +7,8 @@
  */
 
 import type { ComponentType } from "react";
+import { Navigate } from "react-router-dom";
+import { useAuth } from "../../../contexts/AuthContext";
 import {
   Login,
   DashboardModule,
@@ -125,7 +127,33 @@ const ROLE_CUSTOMS = [
   "OPERATIONS",
   "CUSTOMS_BROKER",
 ] as const;
-const ROLE_MANAGEMENT = ["ADMIN", "EXECUTIVE", "MANAGER"] as const;
+// Finance and treasury screens. ACCOUNTING and MANAGEMENT are internal staff
+// that the backend already grants the treasury routes to (see #344).
+const ROLE_MANAGEMENT = [
+  "ADMIN",
+  "EXECUTIVE",
+  "MANAGER",
+  "ACCOUNTING",
+  "MANAGEMENT",
+] as const;
+/**
+ * Landing page for every signed-in role. Internal staff get the dashboard;
+ * external parties land on their own portal, never on /unauthorized.
+ */
+const LandingRedirect = () => {
+  const { user } = useAuth();
+  if (user?.role === "CUSTOMER") return <Navigate to="/portal" replace />;
+  if (
+    user?.role === "CARRIER" ||
+    user?.role === "FORWARDER" ||
+    user?.role === "SUPPLIER" ||
+    user?.role === "TRADER" ||
+    user?.role === "CUSTOMS_BROKER"
+  ) {
+    return <Navigate to="/files" replace />;
+  }
+  return <DashboardModule />;
+};
 const ROLE_OPS_MANAGER = ["ADMIN", "MANAGER", "OPERATIONS"] as const;
 const ROLE_MGR_OPS_EXEC = [
   "ADMIN",
@@ -166,7 +194,16 @@ const ROLE_SYSTEM_ADMIN_OPS = [
 
 export const APP_ROUTE_SPECS: readonly AppRouteSpec[] = [
   { path: "/login", Component: Login },
-  { path: "/", Component: DashboardModule, allowedRoles: ROLE_CORE_STAFF },
+  {
+    path: "/",
+    Component: LandingRedirect,
+    allowedRoles: [
+      ...ROLE_FILE_PARTIES,
+      "CUSTOMER",
+      "ACCOUNTING",
+      "MANAGEMENT",
+    ] as const,
+  },
   {
     path: "/cockpit",
     Component: OperationsCockpitModule,
