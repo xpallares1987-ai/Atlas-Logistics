@@ -38,6 +38,18 @@ export default {
     theme: "Thème de l'interface",
     density: "Densité",
   },
+  linkedBookings: {
+    title: "Réservations liées",
+    readOnly:
+      "Lecture seule : réservations de vos dossiers et de votre entreprise.",
+    loading: "Chargement des réservations…",
+    error: "Impossible de charger les réservations.",
+    empty: "Aucune réservation n’est encore liée à vos dossiers.",
+    reference: "Référence",
+    origin: "Origine",
+    destination: "Destination",
+    status: "Statut",
+  },
   partyOnboarding: {
     title: "Bienvenue sur Atlas Logistics",
     noFiles:
