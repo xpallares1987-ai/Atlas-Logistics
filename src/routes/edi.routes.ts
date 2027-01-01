@@ -7,7 +7,7 @@
 
 import { FastifyPluginAsync, FastifyReply, FastifyRequest } from "fastify";
 import { refuseTenantBoundCaller } from "../lib/tenancy/operator-only.js";
-import { authMiddleware } from "../middleware/auth.js";
+import { authMiddleware, requireRole } from "../middleware/auth.js";
 import {
   verifyEdiWebhook,
   EdiWebhookRejection,
@@ -248,6 +248,9 @@ export const ediRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get(
     "/partners",
     {
+      // Trading partner endpoints and AS2/SFTP profiles are integration
+      // configuration: operations and management only, not sales.
+      preHandler: [requireRole(["ADMIN", "MANAGER", "OPERATIONS"])],
       schema: {
         tags: [...EDI_TAG],
         summary: "List configured EDI trading partners and AS2/SFTP profiles",
