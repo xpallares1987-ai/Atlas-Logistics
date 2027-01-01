@@ -26,6 +26,9 @@ export const ShipmentWorkspace360Module = React.lazy(
 export const ShipmentFilesModule = React.lazy(
   () => import("../../../pages/ShipmentFilesModule"),
 );
+export const LinkedBookingsModule = React.lazy(
+  () => import("../../../pages/LinkedBookingsModule"),
+);
 export const PartyOnboardingModule = React.lazy(
   () => import("../../../pages/PartyOnboardingModule"),
 );

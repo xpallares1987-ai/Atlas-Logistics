@@ -38,6 +38,17 @@ export default {
     theme: "Schnittstellenthema",
     density: "Dichte",
   },
+  linkedBookings: {
+    title: "Verknüpfte Buchungen",
+    readOnly: "Nur lesend: Buchungen Ihrer Akten und Ihres Unternehmens.",
+    loading: "Buchungen werden geladen…",
+    error: "Die Buchungen konnten nicht geladen werden.",
+    empty: "Noch keine Buchungen mit Ihren Akten verknüpft.",
+    reference: "Referenz",
+    origin: "Ursprung",
+    destination: "Ziel",
+    status: "Status",
+  },
   partyOnboarding: {
     title: "Willkommen bei Atlas Logistics",
     noFiles:
