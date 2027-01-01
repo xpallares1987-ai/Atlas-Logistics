@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface SubmitDeclarationInput {
   referenceNumber: string;
@@ -37,7 +38,7 @@ class SubmitDeclarationWorker extends AtlasWorker<
     const { referenceNumber, hsCode, originCountry, destinationCountry } =
       job.variables;
 
-    console.log(
+    logger.info(
       `[SubmitDeclaration] Filing declaration for ${referenceNumber}: HS ${hsCode} (${originCountry} → ${destinationCountry})`,
     );
 
@@ -47,7 +48,7 @@ class SubmitDeclarationWorker extends AtlasWorker<
     const declarationId = `DEC-${Date.now().toString(36).toUpperCase()}`;
     const declarationNumber = `ES${new Date().getFullYear()}${Math.floor(10000000 + Math.random() * 90000000)}`;
 
-    console.log(
+    logger.info(
       `[SubmitDeclaration] ✓ Declaration ${declarationNumber} submitted successfully`,
     );
 

@@ -5,6 +5,7 @@ import {
 } from "../../utils/worker-base.js";
 import { AIS_UNAVAILABLE, VESSEL_NOT_FOUND } from "../../utils/error-codes.js";
 import { webcrypto } from "crypto";
+import { logger } from "../../../config/logger.js";
 
 interface CheckAisInput {
   vessel: string;
@@ -38,7 +39,7 @@ class CheckAisWorker extends AtlasWorker<CheckAisInput, CheckAisOutput> {
   async execute(job: AtlasWorkerJob<CheckAisInput>): Promise<CheckAisOutput> {
     const { vessel } = job.variables;
 
-    console.log(`[CheckAIS] Querying position for vessel: ${vessel}`);
+    logger.info(`[CheckAIS] Querying position for vessel: ${vessel}`);
 
     // Simulate AIS API call
     await new Promise((resolve) => setTimeout(resolve, 200));
@@ -74,7 +75,7 @@ class CheckAisWorker extends AtlasWorker<CheckAisInput, CheckAisOutput> {
     const eta = new Date();
     eta.setHours(eta.getHours() + hoursToArrival);
 
-    console.log(
+    logger.info(
       `[CheckAIS] ${vessel}: ${position.latitude}°N, ${position.longitude}°E | Speed: ${position.speed}kn | ETA: ${eta.toISOString().split("T")[0]}`,
     );
 

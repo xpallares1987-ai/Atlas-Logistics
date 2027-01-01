@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface ApproveAPInput {
   shipmentId?: string;
@@ -12,7 +13,7 @@ class ApproveAPWorker extends AtlasWorker<
   async execute(
     job: AtlasWorkerJob<ApproveAPInput>,
   ): Promise<Record<string, never>> {
-    console.log(
+    logger.info(
       `[ApproveAPWorker] Approving AP payments for shipment ${job.variables.shipmentId}`,
     );
     return {};

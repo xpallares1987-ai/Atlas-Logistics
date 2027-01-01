@@ -4,6 +4,7 @@ import {
   AtlasBpmnError,
 } from "../../utils/worker-base.js";
 import { HS_CODE_INVALID } from "../../utils/error-codes.js";
+import { logger } from "../../../config/logger.js";
 
 interface ValidateHsCodeInput {
   hsCode: string;
@@ -35,7 +36,7 @@ class ValidateHsCodeWorker extends AtlasWorker<
   ): Promise<ValidateHsCodeOutput> {
     const { hsCode, originCountry, destinationCountry } = job.variables;
 
-    console.log(
+    logger.info(
       `[ValidateHsCode] Checking: ${hsCode} from ${originCountry} to ${destinationCountry}`,
     );
 
@@ -85,7 +86,7 @@ class ValidateHsCodeWorker extends AtlasWorker<
     }
 
     // No restrictions
-    console.log(`[ValidateHsCode] ✓ No restrictions for HS ${hsCode}`);
+    logger.info(`[ValidateHsCode] ✓ No restrictions for HS ${hsCode}`);
     return {
       hsCodeValid: true,
       restrictionLevel: "NONE",

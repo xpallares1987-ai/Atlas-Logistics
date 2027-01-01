@@ -2,6 +2,7 @@ import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
 import { db } from "../../../db/index.js";
 import { pendingAiReviews } from "../../../db/schema/index.js";
 import { eq, and } from "drizzle-orm";
+import { logger } from "../../../config/logger.js";
 
 interface MatchAPInput {
   shipmentId: string;
@@ -25,7 +26,7 @@ class MatchAPWorker extends AtlasWorker<MatchAPInput, MatchAPOutput> {
   async execute(job: AtlasWorkerJob<MatchAPInput>): Promise<MatchAPOutput> {
     const { shipmentId, expectedCost = 1000 } = job.variables;
 
-    console.log(
+    logger.info(
       `[MatchAPWorker] Matching invoices for shipment ${shipmentId}...`,
     );
 
@@ -62,7 +63,7 @@ class MatchAPWorker extends AtlasWorker<MatchAPInput, MatchAPOutput> {
     // Consider it matched if variance is less than 5%
     const allMatched = variancePercent <= 5;
 
-    console.log(
+    logger.info(
       `[MatchAPWorker] Match result: expected=$${expectedCost}, actual=$${actualAmount}, variance=${variancePercent.toFixed(2)}%, matched=${allMatched}`,
     );
 

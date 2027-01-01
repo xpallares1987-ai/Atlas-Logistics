@@ -5,6 +5,7 @@ import {
 } from "../../utils/worker-base.js";
 import { MISSING_DATA } from "../../utils/error-codes.js";
 import { shipments } from "../../../db/schema/index.js";
+import { logger } from "../../../config/logger.js";
 
 interface ValidateBookingInput {
   companyId?: string;
@@ -92,7 +93,7 @@ class ValidateBookingWorker extends AtlasWorker<
       })
       .returning();
 
-    console.log(
+    logger.info(
       `[ValidateBooking] Created DRAFT shipment: ${referenceNumber} (${newShipment.id})`,
     );
 

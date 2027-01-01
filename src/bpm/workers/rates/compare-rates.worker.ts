@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface CompareRatesInput {
   rates: Array<{
@@ -113,7 +114,7 @@ class CompareRatesWorker extends AtlasWorker<
 
     const summary = `Compared ${scored.length} carriers. Best value: ${scored[0].carrier} (score: ${scored[0].score}). Cheapest: ${cheapest.carrier} ($${cheapest.totalCost}). Fastest: ${fastest.carrier} (${fastest.transitTime}d).`;
 
-    console.log(`[CompareRates] ${summary}`);
+    logger.info(`[CompareRates] ${summary}`);
 
     return {
       rankedRates: scored,

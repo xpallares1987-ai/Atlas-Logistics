@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface EmailInvoiceInput {
   invoiceId: string;
@@ -26,14 +27,14 @@ class EmailInvoiceWorker extends AtlasWorker<
   ): Promise<EmailInvoiceOutput> {
     const { invoiceId, invoiceNumber, totalAmount, currency } = job.variables;
 
-    console.log(
+    logger.info(
       `[EmailInvoiceWorker] Sending invoice ${invoiceNumber} ($${totalAmount} ${currency}) to customer...`,
     );
 
     // Simulamos el tiempo de envío de correo
     await new Promise((resolve) => setTimeout(resolve, 1000));
 
-    console.log(
+    logger.info(
       `[EmailInvoiceWorker] ✓ Email sent successfully for invoice ${invoiceNumber}.`,
     );
 

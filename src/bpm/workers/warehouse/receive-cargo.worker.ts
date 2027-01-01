@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface ReceiveCargoInput {
   referenceNumber: string;
@@ -38,10 +39,10 @@ class ReceiveCargoWorker extends AtlasWorker<
       .toString()
       .padStart(2, "0")}`;
 
-    console.log(
+    logger.info(
       `[ReceiveCargo] Gate-in ${gateInId}: ${containerNumber || "loose cargo"} from truck ${truckPlate || "N/A"}`,
     );
-    console.log(`[ReceiveCargo] Assigned location: ${location}`);
+    logger.info(`[ReceiveCargo] Assigned location: ${location}`);
 
     return {
       gateInId,

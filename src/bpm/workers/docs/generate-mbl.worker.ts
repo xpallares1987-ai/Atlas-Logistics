@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface GenerateMblInput {
   shipmentId: string;
@@ -47,10 +48,10 @@ class GenerateMblWorker extends AtlasWorker<
       .toUpperCase();
     const mblNumber = `MBL-${carrierPrefix}-${Date.now().toString(36).toUpperCase()}`;
 
-    console.log(
+    logger.info(
       `[GenerateMBL] Creating MBL ${mblNumber} for booking ${bookingReference}`,
     );
-    console.log(
+    logger.info(
       `  Carrier: ${selectedCarrier} | Vessel: ${vessel} / ${voyage}`,
     );
 

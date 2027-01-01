@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface SealContainerInput {
   containerId: string;
@@ -44,7 +45,7 @@ class SealContainerWorker extends AtlasWorker<
     const vgmWeight = totalWeight + tare;
     const sealNumber = `SEAL-${Date.now().toString(36).toUpperCase()}`;
 
-    console.log(
+    logger.info(
       `[SealContainer] ${containerId}: Seal ${sealNumber} | VGM: ${vgmWeight}kg (cargo: ${totalWeight}kg + tare: ${tare}kg)`,
     );
 

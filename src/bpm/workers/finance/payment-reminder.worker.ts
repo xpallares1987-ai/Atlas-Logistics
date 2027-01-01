@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface PaymentReminderInput {
   invoiceId: string;
@@ -19,7 +20,7 @@ class PaymentReminderWorker extends AtlasWorker<
     job: AtlasWorkerJob<PaymentReminderInput>,
   ): Promise<PaymentReminderOutput> {
     const { invoiceNumber } = job.variables;
-    console.log(
+    logger.info(
       `[PaymentReminderWorker] Sending payment reminder for invoice ${invoiceNumber}`,
     );
     return { reminderSent: true };

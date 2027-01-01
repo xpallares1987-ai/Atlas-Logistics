@@ -1,4 +1,5 @@
 import { AtlasWorker, AtlasWorkerJob } from "../../utils/worker-base.js";
+import { logger } from "../../../config/logger.js";
 
 interface GenerateHblInput {
   shipmentId: string;
@@ -47,11 +48,11 @@ class GenerateHblWorker extends AtlasWorker<
 
     const hblNumber = `HBL-${referenceNumber.replace("SHP-", "")}`;
 
-    console.log(
+    logger.info(
       `[GenerateHBL] Creating HBL ${hblNumber} for ${referenceNumber}`,
     );
-    console.log(`  Shipper: ${shipperName} → Consignee: ${consigneeName}`);
-    console.log(`  Route: ${origin} → ${destination} on ${vessel}`);
+    logger.info(`  Shipper: ${shipperName} → Consignee: ${consigneeName}`);
+    logger.info(`  Route: ${origin} → ${destination} on ${vessel}`);
 
     // Simulate PDF generation
     await new Promise((resolve) => setTimeout(resolve, 300));
