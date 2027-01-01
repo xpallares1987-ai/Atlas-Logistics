@@ -85,10 +85,10 @@ describe("Native Web Crypto Session & Scrypt Auth Engine (ADR 0023)", () => {
       expect(isInvalid).toBe(false);
     });
 
-    it("handles legacy Argon2 development hashes gracefully", async () => {
+    it("rejects legacy Argon2 hashes (fail-closed, no password fallback)", async () => {
       const legacyHash = "$argon2id$v=19$m=19456,t=2,p=1$fakeSalt$fakeKey";
-      expect(await verifyPassword("admin", legacyHash)).toBe(true);
-      expect(await verifyPassword("password123", legacyHash)).toBe(true);
+      expect(await verifyPassword("admin", legacyHash)).toBe(false);
+      expect(await verifyPassword("password123", legacyHash)).toBe(false);
       expect(await verifyPassword("wrong", legacyHash)).toBe(false);
     });
 

@@ -153,10 +153,22 @@ export function getOperatorCompanyId(): string {
   return process.env.ATLAS_OPERATOR_COMPANY_ID?.trim() || "c-1";
 }
 
+const OPERATOR_NON_BYPASS_ROLES = new Set([
+  "CUSTOMER",
+  "CARRIER",
+  "SUPPLIER",
+  "CONSIGNOR",
+  "CONSIGNEE",
+  "VIEWER",
+  "USER",
+]);
+
 function isOperatorCompanyMember(
   companyId: string | null | undefined,
+  normalizedRole: string,
 ): boolean {
-  return Boolean(companyId) && companyId === getOperatorCompanyId();
+  if (!companyId || companyId !== getOperatorCompanyId()) return false;
+  return !OPERATOR_NON_BYPASS_ROLES.has(normalizedRole);
 }
 
 /**
@@ -174,11 +186,12 @@ export function resolveTenantFromRequest(
 
   const organizationId =
     user?.companyId || user?.organizationId || headerOrgId || "";
-  const role = user?.role || "USER";
+  const role = (user?.role || "USER").trim().toUpperCase();
   const isSuperAdmin =
     role === "SUPER_ADMIN" ||
+    role === "SYSTEM_ADMIN" ||
     role === "ADMIN" ||
-    isOperatorCompanyMember(user?.companyId);
+    isOperatorCompanyMember(user?.companyId, role);
 
   return {
     organizationId,

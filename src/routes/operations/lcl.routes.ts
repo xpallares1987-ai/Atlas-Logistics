@@ -13,6 +13,9 @@ import {
   shipments,
 } from "../../db/schema/operations.js";
 import { and, eq, isNull, inArray } from "drizzle-orm";
+import {
+  isTenantBoundCaller,
+} from "../../lib/tenancy/index.js";
 import { scopeToTenantShipments } from "../../lib/tenancy/tenant-guard.js";
 import { PDFService } from "../../services/pdf.service.js";
 import { ensureOperationsSeedData } from "./seed-data.js";
@@ -449,6 +452,11 @@ export const lclOperationsRoutes: FastifyPluginAsync = async (fastify) => {
       try {
         await ensureOperationsSeedData();
         const { containerId } = request.params;
+        if (isTenantBoundCaller()) {
+          return reply.code(403).send({
+            error: "Forbidden: LCL manifest consolidation requires operator access",
+          });
+        }
         const {
           specId,
           route,
@@ -537,6 +545,11 @@ export const lclOperationsRoutes: FastifyPluginAsync = async (fastify) => {
     async (request, reply) => {
       try {
         const { masterContainerId, assignedCargoIds } = request.body || {};
+        if (isTenantBoundCaller()) {
+          return reply.code(403).send({
+            error: "Forbidden: LCL consolidation requires operator access",
+          });
+        }
         if (
           assignedCargoIds &&
           Array.isArray(assignedCargoIds) &&
