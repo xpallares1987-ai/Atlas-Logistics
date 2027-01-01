@@ -4,6 +4,7 @@
 import cron from "node-cron";
 import { execFile } from "node:child_process";
 import path from "node:path";
+import { logger } from "../config/logger.js";
 import {
   backupSuccess,
   backupFailure,
@@ -17,7 +18,7 @@ let scheduledBackupTask = null;
 
 if (process.env.NODE_ENV !== "test") {
   scheduledBackupTask = cron.schedule(schedule, () => {
-    console.log(`[${new Date().toISOString()}] Starting scheduled backup...`);
+    logger.info("Starting scheduled backup");
     const backupScript = path.resolve(
       process.cwd(),
       "src/scripts/backup-db.js",
@@ -25,20 +26,22 @@ if (process.env.NODE_ENV !== "test") {
     const endTimer = backupDuration.startTimer();
     execFile(process.execPath, [backupScript], (error, stdout, stderr) => {
       if (error) {
-        console.error("Backup script failed:", error);
+        logger.error({ err: error }, "Backup script failed");
         backupFailure.inc();
         endTimer();
         return;
       }
-      if (stdout) console.log(stdout.trim());
-      if (stderr) console.error(stderr.trim());
-      console.log(`[${new Date().toISOString()}] Scheduled backup completed.`);
+      if (stdout)
+        logger.info({ stdout: stdout.trim() }, "Backup script output");
+      if (stderr)
+        logger.error({ stderr: stderr.trim() }, "Backup script stderr");
+      logger.info("Scheduled backup completed");
       backupSuccess.inc();
       endTimer();
     });
   });
 
-  console.log(`Backup scheduler started – cron pattern: ${schedule}`);
+  logger.info({ schedule }, "Backup scheduler started");
 }
 
 export function stopBackupScheduler() {
