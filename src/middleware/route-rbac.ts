@@ -56,13 +56,27 @@ export const SENSITIVE_WRITE_RULES: readonly WriteRule[] = [
   { prefix: "/api/organization", roles: ["MANAGEMENT"] },
   { prefix: "/api/v1/organization", roles: ["MANAGEMENT"] },
   { prefix: "/api/erp-integrations", roles: [...MONEY, "OPERATIONS"] },
-  { prefix: "/api/einvoicing", roles: [...MONEY, "COMPLIANCE"] },
+  { prefix: "/api/einvoicing", roles: ["COMPLIANCE", "OPERATIONS"] },
   { prefix: "/api/financial", roles: MONEY },
   { prefix: "/api/invoices", roles: MONEY },
   { prefix: "/api/treasury", roles: MONEY },
   { prefix: "/api/trade-finance", roles: MONEY },
   { prefix: "/api/air/clearing", roles: MONEY },
   { prefix: "/api/fueleu", roles: [...CUSTOMS, "MANAGEMENT"] },
+  // These CBAM workflows have their own route-level role contracts.
+  {
+    prefix: "/api/cbam/certificates/surrenders",
+    roles: ["ACCOUNTING", "COMPLIANCE"],
+  },
+  {
+    prefix: "/api/cbam/definitive-settlement",
+    roles: [
+      "ESG_OFFICER",
+      "CUSTOMS_BROKER",
+      "FINANCE_MANAGER",
+      "OPERATIONS_MANAGER",
+    ],
+  },
   { prefix: "/api/cbam", roles: [...CUSTOMS, "MANAGEMENT"] },
   { prefix: "/api/customs", roles: CUSTOMS },
   { prefix: "/api/customs-declarations", roles: CUSTOMS },
