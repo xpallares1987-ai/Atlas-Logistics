@@ -126,3 +126,82 @@ export const einvoicingDocuments = sqliteTable(
     check("einvoicing_documents_sha256_len", sql`length(${table.sha256}) = 64`),
   ],
 );
+
+/**
+ * Transactional idempotent outbox for outbound e-invoicing messages (SPFE / private platform).
+ * Uniqueness on (company_id, unique_invoice_code, message_kind) guarantees retries and
+ * concurrent enqueues never emit duplicate ISSUE or FAITHFUL_COPY transmissions.
+ */
+export const einvoicingOutbox = sqliteTable(
+  "einvoicing_outbox",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "restrict" }),
+    documentId: text("document_id")
+      .notNull()
+      .references(() => einvoicingDocuments.id, { onDelete: "restrict" }),
+    /** Orden HAC/1028/2026 art. 6: NIF_EMISOR|SERIE|NUMERO|YYYY-MM-DD */
+    uniqueInvoiceCode: text("unique_invoice_code").notNull(),
+    /** ISSUE | FAITHFUL_COPY | STATUS_REPORT | PAYMENT_REPORT */
+    messageKind: text("message_kind").notNull(),
+    /** SPFE | PRIVATE_PLATFORM */
+    channel: text("channel").notNull(),
+    /** PENDING | SENDING | ACKED | REJECTED | FAILED_PERMANENT */
+    status: text("status").notNull(),
+    attempts: integer("attempts").notNull().default(0),
+    maxAttempts: integer("max_attempts").notNull().default(8),
+    nextAttemptAt: text("next_attempt_at").notNull(),
+    externalMessageId: text("external_message_id"),
+    ackPayload: text("ack_payload", { mode: "json" }).$type<Record<
+      string,
+      unknown
+    > | null>(),
+    lastError: text("last_error"),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+    updatedAt: text("updated_at")
+      .notNull()
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+  },
+  (table) => [
+    uniqueIndex("einvoicing_outbox_company_code_kind_uq").on(
+      table.companyId,
+      table.uniqueInvoiceCode,
+      table.messageKind,
+    ),
+    index("einvoicing_outbox_status_next_idx").on(
+      table.status,
+      table.nextAttemptAt,
+    ),
+    index("einvoicing_outbox_company_doc_idx").on(
+      table.companyId,
+      table.documentId,
+    ),
+    check(
+      "einvoicing_outbox_message_kind_enum",
+      sql`${table.messageKind} IN ('ISSUE', 'FAITHFUL_COPY', 'STATUS_REPORT', 'PAYMENT_REPORT')`,
+    ),
+    check(
+      "einvoicing_outbox_channel_enum",
+      sql`${table.channel} IN ('SPFE', 'PRIVATE_PLATFORM')`,
+    ),
+    check(
+      "einvoicing_outbox_status_enum",
+      sql`${table.status} IN ('PENDING', 'SENDING', 'ACKED', 'REJECTED', 'FAILED_PERMANENT')`,
+    ),
+    check(
+      "einvoicing_outbox_attempts_nonnegative",
+      sql`${table.attempts} >= 0`,
+    ),
+    check(
+      "einvoicing_outbox_max_attempts_positive",
+      sql`${table.maxAttempts} >= 1`,
+    ),
+  ],
+);
+
+export type EinvoicingDocumentRow = typeof einvoicingDocuments.$inferSelect;
+export type EinvoicingOutboxRow = typeof einvoicingOutbox.$inferSelect;
