@@ -593,6 +593,59 @@ export default {
       pdfUntil:
         "Bis zum {{date}} muss jeder Rechnung ein lesbares PDF beiliegen.",
     },
+    status: {
+      title: "E-Rechnungsstatus & Zahlungen",
+      dueDate: "Fälligkeitsdatum: {{date}}",
+      replacesInvoice: "Ersetzt abgelehnte Rechnung: {{code}}",
+      rejectedGuidance:
+        "Diese abgelehnte Rechnung ist unveränderlich. Stelle eine neue Ersatzrechnung mit neuem eindeutigem Code aus.",
+      issueReplacement: "Ersatzrechnung ausstellen",
+      reportingNotYetDue:
+        "Die Meldung von Status und Zahlungen ist erst ab dem {{date}} verpflichtend.",
+      reportingProfileIncomplete:
+        "Vervollständige dein E-Rechnungsprofil, um die Meldepflicht zu bestimmen.",
+      emptyTimeline: "Noch keine Status- oder Zahlungsereignisse erfasst.",
+      bufferedOutOfOrder: "Wartet auf Vorgänger",
+      actor: "Akteur: {{actor}}",
+      states: {
+        DRAFT: "Entwurf",
+        ISSUED: "Ausgestellt",
+        ACCEPTED: "Akzeptiert",
+        REJECTED: "Abgelehnt",
+        PAID_IN_FULL: "Vollständig bezahlt",
+      },
+      events: {
+        ISSUED: "Ausgestellt",
+        ACCEPTED: "Akzeptiert",
+        REJECTED: "Abgelehnt",
+        DUE_DATE_SET: "Fälligkeitsdatum erfasst",
+        PAID_IN_FULL: "Vollständig bezahlt",
+      },
+      sources: {
+        MESSAGE: "Nachricht",
+        USER: "Benutzer",
+        SYSTEM: "System",
+      },
+      actions: {
+        accept: "Akzeptieren",
+        reject: "Ablehnen",
+        recordPayment: "Zahlung erfassen",
+      },
+      modal: {
+        acceptTitle: "E-Rechnung akzeptieren",
+        rejectTitle: "E-Rechnung ablehnen",
+        paymentTitle: "Vollständige Zahlung erfassen",
+        effectiveDate: "Wirksamkeitsdatum",
+        dueDateOptional: "Fälligkeitsdatum (optional)",
+        reason: "Grund",
+        cancel: "Abbrechen",
+        close: "Dialog schließen",
+      },
+      errors: {
+        reasonRequired: "Gib einen Ablehnungsgrund an.",
+        requestFailed: "Die Statusänderung konnte nicht gespeichert werden.",
+      },
+    },
   },
   consolidations: {
     title: "Sammelsendungen",

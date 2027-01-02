@@ -205,3 +205,70 @@ export const einvoicingOutbox = sqliteTable(
 
 export type EinvoicingDocumentRow = typeof einvoicingDocuments.$inferSelect;
 export type EinvoicingOutboxRow = typeof einvoicingOutbox.$inferSelect;
+
+/**
+ * Append-only status & payment event log for B2B e-invoices (RD 238/2026, #291).
+ * Never mutates historical rows; out-of-order inbound events are stored with
+ * applied = false and automatically promoted once their predecessor arrives.
+ */
+export const einvoicingStatusEvents = sqliteTable(
+  "einvoicing_status_events",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "restrict" }),
+    documentId: text("document_id")
+      .notNull()
+      .references(() => einvoicingDocuments.id, { onDelete: "restrict" }),
+    /** Orden HAC/1028/2026 art. 6: NIF_EMISOR|SERIE|NUMERO|YYYY-MM-DD */
+    uniqueInvoiceCode: text("unique_invoice_code").notNull(),
+    /** ISSUED | ACCEPTED | REJECTED | DUE_DATE_SET | PAID_IN_FULL */
+    eventType: text("event_type").notNull(),
+    /** YYYY-MM-DD effective date of the transition. */
+    effectiveDate: text("effective_date").notNull(),
+    /** Optional YYYY-MM-DD payment due date. */
+    dueDate: text("due_date"),
+    reason: text("reason"),
+    /** MESSAGE | USER | SYSTEM */
+    source: text("source").notNull(),
+    actorUserId: text("actor_user_id"),
+    externalEventId: text("external_event_id"),
+    sequenceNo: integer("sequence_no"),
+    /** False when an inbound event arrived out of order and awaits its predecessor. */
+    applied: integer("applied", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at")
+      .notNull()
+      .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
+  },
+  (table) => [
+    uniqueIndex("einvoicing_status_events_company_ext_id_uq")
+      .on(table.companyId, table.externalEventId)
+      .where(sql`${table.externalEventId} IS NOT NULL`),
+    index("einvoicing_status_events_company_doc_idx").on(
+      table.companyId,
+      table.documentId,
+      table.createdAt,
+    ),
+    index("einvoicing_status_events_company_code_seq_idx").on(
+      table.companyId,
+      table.uniqueInvoiceCode,
+      table.sequenceNo,
+    ),
+    check(
+      "einvoicing_status_events_type_enum",
+      sql`${table.eventType} IN ('ISSUED', 'ACCEPTED', 'REJECTED', 'DUE_DATE_SET', 'PAID_IN_FULL')`,
+    ),
+    check(
+      "einvoicing_status_events_source_enum",
+      sql`${table.source} IN ('MESSAGE', 'USER', 'SYSTEM')`,
+    ),
+    check(
+      "einvoicing_status_events_applied_bool",
+      sql`${table.applied} IN (0, 1)`,
+    ),
+  ],
+);
+
+export type EinvoicingStatusEventRow =
+  typeof einvoicingStatusEvents.$inferSelect;

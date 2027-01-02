@@ -185,3 +185,61 @@ export const ListOutboxQuerySchema = z
   .strict();
 
 export type ListOutboxQuery = z.infer<typeof ListOutboxQuerySchema>;
+
+export const RecordStatusEventBodySchema = z
+  .object({
+    eventType: z.enum([
+      "ISSUED",
+      "ACCEPTED",
+      "REJECTED",
+      "DUE_DATE_SET",
+      "PAID_IN_FULL",
+    ]),
+    effectiveDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    dueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    reason: z.string().max(1000).nullable().optional(),
+    source: z.enum(["MESSAGE", "USER", "SYSTEM"]).optional(),
+    externalEventId: z.string().max(160).nullable().optional(),
+    sequenceNo: z.number().int().positive().nullable().optional(),
+  })
+  .strict();
+
+export const IngestStatusMessageBodySchema = z
+  .object({
+    xml: z.string().min(1).optional(),
+    uniqueInvoiceCode: z.string().min(1).max(160).optional(),
+    eventType: z
+      .enum(["ACCEPTED", "REJECTED", "DUE_DATE_SET", "PAID_IN_FULL"])
+      .optional(),
+    effectiveDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    dueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .nullable()
+      .optional(),
+    reason: z.string().max(1000).nullable().optional(),
+    externalEventId: z.string().min(1).max(160).optional(),
+    sequenceNo: z.number().int().positive().nullable().optional(),
+  })
+  .strict()
+  .refine(
+    (v) =>
+      Boolean(v.xml) !==
+      Boolean(
+        v.uniqueInvoiceCode &&
+        v.eventType &&
+        v.effectiveDate &&
+        v.externalEventId,
+      ),
+    {
+      message:
+        "Provide either 'xml' or structured (uniqueInvoiceCode, eventType, effectiveDate, externalEventId).",
+    },
+  );

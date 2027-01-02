@@ -21,10 +21,18 @@ import {
   EvaluateInvoiceScopeBodySchema,
   GenerateEinvoiceBodySchema,
   IngestEinvoiceBodySchema,
+  IngestStatusMessageBodySchema,
   ListOutboxQuerySchema,
   PutEinvoicingProfileBodySchema,
+  RecordStatusEventBodySchema,
   ValidateEinvoiceBodySchema,
 } from "./einvoicing.schemas.js";
+import {
+  EinvoicingStatusError,
+  getDocumentStatus,
+  ingestInboundStatusMessage,
+  recordStatusTransition,
+} from "./status/status.service.js";
 import {
   EinvoicingOutboxError,
   enqueueInvoiceIssuance,
@@ -439,6 +447,130 @@ export const einvoicingRoutes: FastifyPluginAsync = async (fastify) => {
         return reply.status(200).send(result);
       } catch (err) {
         if (err instanceof EinvoicingOutboxError) {
+          return reply.status(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+    },
+  );
+
+  fastify.get(
+    "/documents/:id/status",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Read current derived lifecycle state, reporting schedule, replacement links, and append-only event timeline for an e-invoice",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string" } },
+        },
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user as { id: string; companyId: string };
+      const { id } = request.params as { id: string };
+      try {
+        const result = await getDocumentStatus(
+          { userId: user.id, companyId: user.companyId },
+          id,
+        );
+        return reply.status(200).send(result);
+      } catch (err) {
+        if (err instanceof EinvoicingStatusError) {
+          return reply.status(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+    },
+  );
+
+  fastify.post(
+    "/documents/:id/status",
+    {
+      preHandler: [
+        authMiddleware,
+        requireRole(["COMPLIANCE", "OPERATIONS", "ACCOUNTING"]),
+      ],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Record an explicit status or payment transition (ISSUED, ACCEPTED, REJECTED, DUE_DATE_SET, PAID_IN_FULL) in the append-only timeline",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string" } },
+        },
+        response: { 201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const body = parseOrReply(
+        RecordStatusEventBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      const user = request.user as { id: string; companyId: string };
+      const { id } = request.params as { id: string };
+      try {
+        const result = await recordStatusTransition(
+          { userId: user.id, companyId: user.companyId },
+          id,
+          body,
+        );
+        return reply.status(201).send(result);
+      } catch (err) {
+        if (err instanceof EinvoicingStatusError) {
+          return reply.status(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+    },
+  );
+
+  fastify.post(
+    "/status/ingest",
+    {
+      preHandler: [
+        authMiddleware,
+        requireRole(["COMPLIANCE", "OPERATIONS", "ACCOUNTING"]),
+      ],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Ingest an inbound status/payment message (idempotent by externalEventId and tolerant to out-of-order sequenceNo)",
+        response: { 201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const body = parseOrReply(
+        IngestStatusMessageBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      const user = request.user as { id: string; companyId: string };
+      try {
+        const result = await ingestInboundStatusMessage(
+          { userId: user.id, companyId: user.companyId },
+          body,
+        );
+        return reply.status(201).send(result);
+      } catch (err) {
+        if (err instanceof EinvoicingStatusError) {
           return reply.status(err.statusCode).send({
             error: err.code,
             message: err.message,
