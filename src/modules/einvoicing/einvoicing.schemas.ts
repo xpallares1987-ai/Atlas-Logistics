@@ -156,3 +156,32 @@ export const IngestEinvoiceBodySchema = z
     xml: z.string().min(1),
   })
   .strict();
+
+export const OutboxStatusFilterSchema = z.enum([
+  "PENDING",
+  "SENDING",
+  "ACKED",
+  "REJECTED",
+  "FAILED_PERMANENT",
+]);
+
+export const OutboxChannelFilterSchema = z.enum(["SPFE", "PRIVATE_PLATFORM"]);
+
+export const OutboxMessageKindFilterSchema = z.enum([
+  "ISSUE",
+  "FAITHFUL_COPY",
+  "STATUS_REPORT",
+  "PAYMENT_REPORT",
+]);
+
+export const ListOutboxQuerySchema = z
+  .object({
+    status: OutboxStatusFilterSchema.optional(),
+    channel: OutboxChannelFilterSchema.optional(),
+    messageKind: OutboxMessageKindFilterSchema.optional(),
+    limit: z.coerce.number().int().min(1).max(100).optional(),
+    offset: z.coerce.number().int().min(0).optional(),
+  })
+  .strict();
+
+export type ListOutboxQuery = z.infer<typeof ListOutboxQuerySchema>;

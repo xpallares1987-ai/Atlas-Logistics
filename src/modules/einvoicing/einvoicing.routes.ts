@@ -21,9 +21,16 @@ import {
   EvaluateInvoiceScopeBodySchema,
   GenerateEinvoiceBodySchema,
   IngestEinvoiceBodySchema,
+  ListOutboxQuerySchema,
   PutEinvoicingProfileBodySchema,
   ValidateEinvoiceBodySchema,
 } from "./einvoicing.schemas.js";
+import {
+  EinvoicingOutboxError,
+  enqueueInvoiceIssuance,
+  getDocumentReconciliation,
+  listOutboxEntries,
+} from "./channel/issuance-outbox.service.js";
 import {
   downloadVerifiedDocument,
   EinvoicingDocumentError,
@@ -321,6 +328,117 @@ export const einvoicingRoutes: FastifyPluginAsync = async (fastify) => {
           .send(bytes);
       } catch (err) {
         if (err instanceof EinvoicingDocumentError) {
+          return reply.status(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+    },
+  );
+
+  fastify.post(
+    "/documents/:id/issue",
+    {
+      preHandler: [
+        authMiddleware,
+        requireRole(["COMPLIANCE", "OPERATIONS", "ACCOUNTING"]),
+      ],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Enqueue idempotent issuance for a validated outbound document (adds simultaneous SPFE faithful copy for PRIVATE_PLATFORM/BOTH)",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string" } },
+        },
+        response: { 202: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user as { id: string; companyId: string };
+      const { id } = request.params as { id: string };
+      try {
+        const result = await enqueueInvoiceIssuance(
+          { userId: user.id, companyId: user.companyId },
+          id,
+        );
+        return reply.status(202).send(result);
+      } catch (err) {
+        if (err instanceof EinvoicingOutboxError) {
+          return reply.status(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
+    },
+  );
+
+  fastify.get(
+    "/outbox",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary:
+          "List paginated e-invoicing outbox entries scoped to the caller company",
+        querystring: {
+          type: "object",
+          additionalProperties: true,
+          properties: {
+            status: { type: "string" },
+            channel: { type: "string" },
+            messageKind: { type: "string" },
+            limit: { type: "integer" },
+            offset: { type: "integer" },
+          },
+        },
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const query = parseOrReply(ListOutboxQuerySchema, request.query, reply);
+      if (!query) return reply;
+      const user = request.user as { id: string; companyId: string };
+      const result = await listOutboxEntries(
+        { userId: user.id, companyId: user.companyId },
+        query,
+      );
+      return reply.status(200).send(result);
+    },
+  );
+
+  fastify.get(
+    "/documents/:id/reconciliation",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Correlate an archived e-invoicing document with its ISSUE, FAITHFUL_COPY, and SPFE ACK records",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string" } },
+        },
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user as { id: string; companyId: string };
+      const { id } = request.params as { id: string };
+      try {
+        const result = await getDocumentReconciliation(
+          { userId: user.id, companyId: user.companyId },
+          id,
+        );
+        return reply.status(200).send(result);
+      } catch (err) {
+        if (err instanceof EinvoicingOutboxError) {
           return reply.status(err.statusCode).send({
             error: err.code,
             message: err.message,
