@@ -609,6 +609,59 @@ export default {
       reportingFrom: "Status and payment reporting applies from {{date}}.",
       pdfUntil: "A readable PDF must accompany each invoice until {{date}}.",
     },
+    status: {
+      title: "E-invoice status & payments",
+      dueDate: "Due date: {{date}}",
+      replacesInvoice: "Replaces rejected invoice: {{code}}",
+      rejectedGuidance:
+        "This rejected invoice is immutable. Issue a new replacement invoice with a new unique code.",
+      issueReplacement: "Issue replacement invoice",
+      reportingNotYetDue:
+        "Status and payment reporting is not yet mandatory until {{date}}.",
+      reportingProfileIncomplete:
+        "Complete your e-invoicing profile to determine when status reporting becomes mandatory.",
+      emptyTimeline: "No status or payment events recorded yet.",
+      bufferedOutOfOrder: "Awaiting predecessor",
+      actor: "Actor: {{actor}}",
+      states: {
+        DRAFT: "Draft",
+        ISSUED: "Issued",
+        ACCEPTED: "Accepted",
+        REJECTED: "Rejected",
+        PAID_IN_FULL: "Paid in full",
+      },
+      events: {
+        ISSUED: "Issued",
+        ACCEPTED: "Accepted",
+        REJECTED: "Rejected",
+        DUE_DATE_SET: "Due date recorded",
+        PAID_IN_FULL: "Paid in full",
+      },
+      sources: {
+        MESSAGE: "Message",
+        USER: "User",
+        SYSTEM: "System",
+      },
+      actions: {
+        accept: "Accept",
+        reject: "Reject",
+        recordPayment: "Record payment",
+      },
+      modal: {
+        acceptTitle: "Accept e-invoice",
+        rejectTitle: "Reject e-invoice",
+        paymentTitle: "Record full payment",
+        effectiveDate: "Effective date",
+        dueDateOptional: "Due date (optional)",
+        reason: "Reason",
+        cancel: "Cancel",
+        close: "Close dialog",
+      },
+      errors: {
+        reasonRequired: "Enter a rejection reason.",
+        requestFailed: "Could not record the status change.",
+      },
+    },
   },
   consolidations: {
     title: "Consolidations",

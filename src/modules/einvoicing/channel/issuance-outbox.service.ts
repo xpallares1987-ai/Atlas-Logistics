@@ -474,8 +474,36 @@ export async function processPendingOutboxBatch(
             replacesInvoiceCode: doc.replacesInvoiceCode,
           };
 
-          const outcome =
-            claimed.messageKind === "FAITHFUL_COPY"
+          const isStatusMsg =
+            claimed.messageKind === "STATUS_REPORT" ||
+            claimed.messageKind === "PAYMENT_REPORT";
+
+          const outcome = isStatusMsg
+            ? await adapter.sendStatus(ctx, {
+                uniqueInvoiceCode: doc.uniqueInvoiceCode,
+                eventType:
+                  (claimed.ackPayload?.eventType as
+                    | "ACCEPTED"
+                    | "REJECTED"
+                    | "DUE_DATE_SET"
+                    | "PAID_IN_FULL") ??
+                  (claimed.messageKind === "PAYMENT_REPORT"
+                    ? "PAID_IN_FULL"
+                    : "ACCEPTED"),
+                effectiveDate:
+                  typeof claimed.ackPayload?.effectiveDate === "string"
+                    ? claimed.ackPayload.effectiveDate
+                    : new Date().toISOString().slice(0, 10),
+                dueDate:
+                  typeof claimed.ackPayload?.dueDate === "string"
+                    ? claimed.ackPayload.dueDate
+                    : null,
+                reason:
+                  typeof claimed.ackPayload?.reason === "string"
+                    ? claimed.ackPayload.reason
+                    : null,
+              })
+            : claimed.messageKind === "FAITHFUL_COPY"
               ? await adapter.sendFaithfulCopy(ctx, payload)
               : await adapter.sendInvoice(ctx, payload);
 

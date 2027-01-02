@@ -622,6 +622,59 @@ export default {
       pdfUntil:
         "Hasta el {{date}} cada factura debe acompañarse de un PDF legible.",
     },
+    status: {
+      title: "Estado y pagos de factura electrónica",
+      dueDate: "Vencimiento: {{date}}",
+      replacesInvoice: "Sustituye a la factura rechazada: {{code}}",
+      rejectedGuidance:
+        "Esta factura rechazada es inmutable. Emite una nueva factura rectificativa con un nuevo código único.",
+      issueReplacement: "Emitir factura sustitutiva",
+      reportingNotYetDue:
+        "La comunicación de estados y pagos aún no es obligatoria hasta el {{date}}.",
+      reportingProfileIncomplete:
+        "Completa el perfil de facturación electrónica para determinar cuándo será obligatoria la comunicación de estados.",
+      emptyTimeline: "Todavía no hay eventos de estado ni pago registrados.",
+      bufferedOutOfOrder: "En espera de predecesor",
+      actor: "Actor: {{actor}}",
+      states: {
+        DRAFT: "Borrador",
+        ISSUED: "Emitida",
+        ACCEPTED: "Aceptada",
+        REJECTED: "Rechazada",
+        PAID_IN_FULL: "Pagada íntegramente",
+      },
+      events: {
+        ISSUED: "Emitida",
+        ACCEPTED: "Aceptada",
+        REJECTED: "Rechazada",
+        DUE_DATE_SET: "Vencimiento registrado",
+        PAID_IN_FULL: "Pago íntegro",
+      },
+      sources: {
+        MESSAGE: "Mensaje",
+        USER: "Usuario",
+        SYSTEM: "Sistema",
+      },
+      actions: {
+        accept: "Aceptar",
+        reject: "Rechazar",
+        recordPayment: "Registrar pago",
+      },
+      modal: {
+        acceptTitle: "Aceptar factura electrónica",
+        rejectTitle: "Rechazar factura electrónica",
+        paymentTitle: "Registrar pago íntegro",
+        effectiveDate: "Fecha efectiva",
+        dueDateOptional: "Fecha de vencimiento (opcional)",
+        reason: "Motivo",
+        cancel: "Cancelar",
+        close: "Cerrar diálogo",
+      },
+      errors: {
+        reasonRequired: "Indica el motivo del rechazo.",
+        requestFailed: "No se pudo registrar el cambio de estado.",
+      },
+    },
   },
   consolidations: {
     title: "Consolidaciones",

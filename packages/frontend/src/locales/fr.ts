@@ -589,6 +589,59 @@ export default {
       pdfUntil:
         "Jusqu'au {{date}}, chaque facture doit être accompagnée d'un PDF lisible.",
     },
+    status: {
+      title: "Statut et paiements de la facture électronique",
+      dueDate: "Date d'échéance : {{date}}",
+      replacesInvoice: "Remplace la facture rejetée : {{code}}",
+      rejectedGuidance:
+        "Cette facture rejetée est immuable. Émettez une nouvelle facture de remplacement avec un nouveau code unique.",
+      issueReplacement: "Émettre une facture de remplacement",
+      reportingNotYetDue:
+        "La transmission des statuts et paiements n'est pas obligatoire avant le {{date}}.",
+      reportingProfileIncomplete:
+        "Complétez votre profil de facturation électronique pour déterminer la date d'obligation.",
+      emptyTimeline: "Aucun événement de statut ou de paiement enregistré.",
+      bufferedOutOfOrder: "En attente du prédécesseur",
+      actor: "Acteur : {{actor}}",
+      states: {
+        DRAFT: "Brouillon",
+        ISSUED: "Émise",
+        ACCEPTED: "Acceptée",
+        REJECTED: "Rejetée",
+        PAID_IN_FULL: "Payée intégralement",
+      },
+      events: {
+        ISSUED: "Émise",
+        ACCEPTED: "Acceptée",
+        REJECTED: "Rejetée",
+        DUE_DATE_SET: "Échéance enregistrée",
+        PAID_IN_FULL: "Paiement intégral",
+      },
+      sources: {
+        MESSAGE: "Message",
+        USER: "Utilisateur",
+        SYSTEM: "Système",
+      },
+      actions: {
+        accept: "Accepter",
+        reject: "Rejeter",
+        recordPayment: "Enregistrer le paiement",
+      },
+      modal: {
+        acceptTitle: "Accepter la facture électronique",
+        rejectTitle: "Rejeter la facture électronique",
+        paymentTitle: "Enregistrer le paiement intégral",
+        effectiveDate: "Date d'effet",
+        dueDateOptional: "Date d'échéance (facultative)",
+        reason: "Motif",
+        cancel: "Annuler",
+        close: "Fermer la fenêtre",
+      },
+      errors: {
+        reasonRequired: "Indiquez un motif de rejet.",
+        requestFailed: "Impossible d'enregistrer le changement de statut.",
+      },
+    },
   },
   consolidations: {
     title: "Groupages",

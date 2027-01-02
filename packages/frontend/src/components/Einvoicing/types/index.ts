@@ -32,3 +32,54 @@ export interface EinvoicingProfileView {
   };
   evaluatedOn: string;
 }
+
+export type EinvoicingStatusEventType =
+  "ISSUED" | "ACCEPTED" | "REJECTED" | "DUE_DATE_SET" | "PAID_IN_FULL";
+
+export type EinvoicingStatusSource = "MESSAGE" | "USER" | "SYSTEM";
+
+export type EinvoicingLifecycleState =
+  "DRAFT" | "ISSUED" | "ACCEPTED" | "REJECTED" | "PAID_IN_FULL";
+
+export interface EinvoicingStatusEvent {
+  id: string;
+  companyId: string;
+  documentId: string;
+  uniqueInvoiceCode: string;
+  eventType: EinvoicingStatusEventType;
+  effectiveDate: string;
+  dueDate: string | null;
+  reason: string | null;
+  source: EinvoicingStatusSource;
+  actorUserId: string | null;
+  externalEventId: string | null;
+  sequenceNo: number | null;
+  applied: boolean;
+  createdAt: string;
+}
+
+export interface EinvoicingDocumentStatusView {
+  documentId: string;
+  uniqueInvoiceCode: string;
+  direction: string;
+  replacesInvoiceCode: string | null;
+  replacementDocuments: Array<{ id: string; uniqueInvoiceCode: string }>;
+  state: {
+    currentState: EinvoicingLifecycleState;
+    issuedDate: string | null;
+    acceptedDate: string | null;
+    rejectedDate: string | null;
+    rejectedReason: string | null;
+    dueDate: string | null;
+    paidDate: string | null;
+    appliedCount: number;
+    pendingOutOfOrderCount: number;
+    lastAppliedSequenceNo: number;
+  };
+  reporting: {
+    statusReportingFrom: string | null;
+    statusReportingRequired: boolean;
+    applicabilityStatus: "DETERMINED" | "INCOMPLETE";
+  };
+  events: EinvoicingStatusEvent[];
+}

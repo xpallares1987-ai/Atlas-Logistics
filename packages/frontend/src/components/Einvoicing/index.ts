@@ -9,3 +9,6 @@ export * from "./types/index";
 export * from "./lib/einvoicingNotice";
 export { Notice } from "./Notice";
 export { Notice as EinvoicingNotice } from "./Notice";
+export { StatusTimeline } from "./Panel/StatusTimeline";
+export { RecordStatusAction } from "./Modal/RecordStatusAction";
+export { RecordPayment } from "./Modal/RecordPayment";
