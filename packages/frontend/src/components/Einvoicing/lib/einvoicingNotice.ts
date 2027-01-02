@@ -4,7 +4,7 @@
  * @module @atlas/frontend/components/Einvoicing/lib/einvoicingNotice
  * @see docs/superpowers/specs/2026-12-26-b2b-einvoicing-phase-1-scope-design.md
  */
-import type { EinvoicingProfileView } from "../types";
+import type { EinvoicingChannelMode, EinvoicingProfileView } from "../types";
 
 export type EinvoicingNotice =
   | { kind: "INCOMPLETE" }
@@ -14,6 +14,7 @@ export type EinvoicingNotice =
       /** Set only when status reporting starts on a different date than issuing. */
       statusReportingFrom: string | null;
       pdfCompanionUntil: string | null;
+      channelMode: EinvoicingChannelMode | null;
     };
 
 /**
@@ -37,5 +38,6 @@ export function describeEinvoicingNotice(
     issueReceiveFrom: a.issueReceiveFrom,
     statusReportingFrom: reporting,
     pdfCompanionUntil: a.pdfCompanionUntil,
+    channelMode: view.profile.channelMode ?? null,
   };
 }

@@ -18,6 +18,8 @@ export const einvoicingProfiles = sqliteTable(
     priorYearVatTurnoverEur: real("prior_year_vat_turnover_eur"),
     /** LEGAL_ENTITY | INDIVIDUAL | INCOME_ATTRIBUTION; NULL until entered. */
     entityKind: text("entity_kind"),
+    /** SPFE | PRIVATE_PLATFORM | BOTH; NULL until the company selects its exchange channel. */
+    channelMode: text("channel_mode"),
     updatedAt: text("updated_at")
       .notNull()
       .default(sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`),
@@ -31,6 +33,10 @@ export const einvoicingProfiles = sqliteTable(
     check(
       "einvoicing_profiles_entity_kind_enum",
       sql`${table.entityKind} IS NULL OR ${table.entityKind} IN ('LEGAL_ENTITY', 'INDIVIDUAL', 'INCOME_ATTRIBUTION')`,
+    ),
+    check(
+      "einvoicing_profiles_channel_mode_enum",
+      sql`${table.channelMode} IS NULL OR ${table.channelMode} IN ('SPFE', 'PRIVATE_PLATFORM', 'BOTH')`,
     ),
   ],
 );
