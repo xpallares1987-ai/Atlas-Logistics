@@ -1,5 +1,11 @@
 # Public Backend via Tailscale Funnel (Same-Origin Cloudflare Worker Proxy)
 
+## Status (2027-01-01)
+
+- **Not a working production origin.** Requests from the Cloudflare Worker to the Funnel hostname did not reach Fastify during testing: the Worker returned `530` (origin DNS error), then `522` (timeout), and the backend log showed no Worker requests. Direct requests to the Funnel hostname worked (`200` with the origin secret, `403` without it).
+- **Current state:** `ORIGIN_BASE_URL` on the Worker is a placeholder, so production `/api/*` returns `530` on purpose. Funnel should be disabled (`tailscale funnel --https=443 off`) while no backend runs behind it.
+- **Next step:** pick a stable host for the backend before re-enabling production. The steps below remain valid for local or test use only.
+
 Operational runbook for publishing the workstation Fastify backend (`127.0.0.1:3001`) over HTTPS with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) as the private upstream for the single-origin **Cloudflare Worker** deployment (`https://atlas-logistics.x-pallares1987.workers.dev`) behind **Cloudflare Access**, at **`$0.00/month`** ([ADR 0004](../adr/0004-zero-cost-local-architecture.md)).
 
 See [`docs/deployment/cloudflare-workers-spa.md`](../deployment/cloudflare-workers-spa.md) for the Cloudflare Worker and Workers Builds configuration, and [`docs/runbooks/homelab-linux-migration.md`](homelab-linux-migration.md) for moving this backend to a dedicated 24/7 Linux Docker Compose host.
