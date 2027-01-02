@@ -19,8 +19,19 @@ import {
 } from "./einvoicing-profile.service.js";
 import {
   EvaluateInvoiceScopeBodySchema,
+  GenerateEinvoiceBodySchema,
+  IngestEinvoiceBodySchema,
   PutEinvoicingProfileBodySchema,
+  ValidateEinvoiceBodySchema,
 } from "./einvoicing.schemas.js";
+import {
+  downloadVerifiedDocument,
+  EinvoicingDocumentError,
+  generateAndArchiveOutboundDocument,
+  ingestInboundUblDocument,
+} from "./formats/document-archive.service.js";
+import { validateEn16931 } from "./formats/en16931-validator.js";
+import { parseUblXml } from "./formats/ubl-parser.js";
 
 // ==== 1. ROUTES ====
 
@@ -154,6 +165,169 @@ export const einvoicingRoutes: FastifyPluginAsync = async (fastify) => {
       return respond(request, reply, 200, (caller) =>
         evaluateCallerInvoiceScope(caller, body),
       );
+    },
+  );
+
+  fastify.post(
+    "/documents/validate",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Validate a UBL 2.1 XML string or canonical EN 16931 invoice payload without persisting",
+        response: { 200: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const body = parseOrReply(
+        ValidateEinvoiceBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      if (body.xml !== undefined) {
+        const parsed = parseUblXml(body.xml);
+        if (!parsed.ok) {
+          return reply.status(200).send({
+            valid: false,
+            stage: "PARSE",
+            issues: parsed.errors,
+          });
+        }
+        return reply.status(200).send({
+          ...validateEn16931(parsed.doc),
+          stage: "VALIDATE",
+        });
+      }
+      return reply.status(200).send({
+        ...validateEn16931(body.invoice!),
+        stage: "VALIDATE",
+      });
+    },
+  );
+
+  fastify.post(
+    "/documents/generate",
+    {
+      preHandler: [
+        authMiddleware,
+        requireRole(["COMPLIANCE", "OPERATIONS", "ACCOUNTING"]),
+      ],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Generate, validate (blocking on error), and archive an outbound UBL 2.1 invoice document",
+        response: { 201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const body = parseOrReply(
+        GenerateEinvoiceBodySchema,
+        request.body,
+        reply,
+      );
+      if (!body) return reply;
+      const user = request.user as { id: string; companyId: string };
+      try {
+        const created = await generateAndArchiveOutboundDocument(
+          { userId: user.id, companyId: user.companyId },
+          body.invoice,
+          {
+            invoiceId: body.invoiceId ?? null,
+            replacesInvoiceCode: body.replacesInvoiceCode ?? null,
+            includePdfCompanion: body.includePdfCompanion ?? false,
+          },
+        );
+        return reply.status(201).send(created);
+      } catch (err) {
+        if (err instanceof EinvoicingDocumentError) {
+          return reply.status(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+            ...(err.issues ? { issues: err.issues } : {}),
+          });
+        }
+        throw err;
+      }
+    },
+  );
+
+  fastify.post(
+    "/documents/ingest",
+    {
+      preHandler: [
+        authMiddleware,
+        requireRole(["COMPLIANCE", "OPERATIONS", "ACCOUNTING"]),
+      ],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Parse, validate, hash (SHA-256), and archive an inbound UBL 2.1 XML invoice",
+        response: { 201: OPENAPI_FLEXIBLE_OBJECT_SCHEMA, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const body = parseOrReply(IngestEinvoiceBodySchema, request.body, reply);
+      if (!body) return reply;
+      const user = request.user as { id: string; companyId: string };
+      try {
+        const created = await ingestInboundUblDocument(
+          { userId: user.id, companyId: user.companyId },
+          body.xml,
+        );
+        return reply.status(201).send(created);
+      } catch (err) {
+        if (err instanceof EinvoicingDocumentError) {
+          return reply.status(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+            ...(err.issues ? { issues: err.issues } : {}),
+          });
+        }
+        throw err;
+      }
+    },
+  );
+
+  fastify.get(
+    "/documents/:id/download",
+    {
+      preHandler: [authMiddleware],
+      schema: {
+        tags: TAGS,
+        summary:
+          "Download an archived UBL 2.1 XML document after verifying tenant ownership and SHA-256 integrity",
+        params: {
+          type: "object",
+          required: ["id"],
+          properties: { id: { type: "string" } },
+        },
+        response: { 200: { type: "string" }, ...ERRORS },
+      },
+    },
+    async (request, reply) => {
+      const user = request.user as { id: string; companyId: string };
+      const { id } = request.params as { id: string };
+      try {
+        const { document, bytes } = await downloadVerifiedDocument(
+          { userId: user.id, companyId: user.companyId },
+          id,
+        );
+        return reply
+          .header("Content-Type", "application/xml; charset=utf-8")
+          .header("X-Atlas-SHA256", document.sha256)
+          .status(200)
+          .send(bytes);
+      } catch (err) {
+        if (err instanceof EinvoicingDocumentError) {
+          return reply.status(err.statusCode).send({
+            error: err.code,
+            message: err.message,
+          });
+        }
+        throw err;
+      }
     },
   );
 };
