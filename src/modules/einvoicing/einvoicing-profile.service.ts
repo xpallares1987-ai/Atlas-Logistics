@@ -15,7 +15,15 @@ import {
   type EntityKind,
   type ObligationsOnDate,
 } from "./applicability.js";
-import type { PutEinvoicingProfileBody } from "./einvoicing.schemas.js";
+import {
+  evaluateInvoiceEinvoicingScope,
+  type EinvoicingChannelMode,
+  type InvoiceEinvoicingScope,
+} from "./exemptions.js";
+import type {
+  EvaluateInvoiceScopeBody,
+  PutEinvoicingProfileBody,
+} from "./einvoicing.schemas.js";
 
 // ==== 1. TYPES ====
 
@@ -28,6 +36,7 @@ export interface EinvoicingProfileView {
   profile: {
     priorYearVatTurnoverEur: number | null;
     entityKind: EntityKind | null;
+    channelMode: EinvoicingChannelMode | null;
     updatedAt: string | null;
   };
   applicability: ApplicabilityResult;
@@ -52,6 +61,7 @@ async function buildView(companyId: string): Promise<EinvoicingProfileView> {
   const profile = {
     priorYearVatTurnoverEur: row?.priorYearVatTurnoverEur ?? null,
     entityKind: (row?.entityKind ?? null) as EntityKind | null,
+    channelMode: (row?.channelMode ?? null) as EinvoicingChannelMode | null,
     updatedAt: row?.updatedAt ?? null,
   };
   const applicability = evaluateEinvoicingApplicability(
@@ -89,12 +99,23 @@ export async function putEinvoicingProfile(
 ): Promise<EinvoicingProfileView> {
   assertTenantAccess(caller.companyId);
   const now = new Date().toISOString();
+  const [existing] = await db
+    .select({ channelMode: einvoicingProfiles.channelMode })
+    .from(einvoicingProfiles)
+    .where(eq(einvoicingProfiles.companyId, caller.companyId))
+    .limit(1);
+  const nextChannelMode =
+    body.channelMode !== undefined
+      ? body.channelMode
+      : (existing?.channelMode ?? null);
+
   await db
     .insert(einvoicingProfiles)
     .values({
       companyId: caller.companyId,
       priorYearVatTurnoverEur: body.priorYearVatTurnoverEur,
       entityKind: body.entityKind,
+      channelMode: nextChannelMode,
       updatedAt: now,
       updatedBy: caller.userId,
     })
@@ -103,9 +124,36 @@ export async function putEinvoicingProfile(
       set: {
         priorYearVatTurnoverEur: body.priorYearVatTurnoverEur,
         entityKind: body.entityKind,
+        channelMode: nextChannelMode,
         updatedAt: now,
         updatedBy: caller.userId,
       },
     });
   return buildView(caller.companyId);
+}
+
+/**
+ * Evaluates e-invoicing scope for a specific invoice using the caller company's stored profile
+ * together with the recipient's establishment and optional art. 3-4 exemptions.
+ */
+export async function evaluateCallerInvoiceScope(
+  caller: EinvoicingCaller,
+  body: EvaluateInvoiceScopeBody,
+): Promise<InvoiceEinvoicingScope> {
+  assertTenantAccess(caller.companyId);
+  const [row] = await db
+    .select()
+    .from(einvoicingProfiles)
+    .where(eq(einvoicingProfiles.companyId, caller.companyId))
+    .limit(1);
+  const invoiceDate = body.invoiceDate ?? todayIso();
+  return evaluateInvoiceEinvoicingScope(
+    {
+      priorYearVatTurnoverEur: row?.priorYearVatTurnoverEur ?? null,
+      entityKind: (row?.entityKind ?? null) as EntityKind | null,
+    },
+    body.recipient,
+    body.context,
+    invoiceDate,
+  );
 }

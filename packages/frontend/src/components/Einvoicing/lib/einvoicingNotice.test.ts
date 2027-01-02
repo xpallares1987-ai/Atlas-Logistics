@@ -55,6 +55,7 @@ describe("describeEinvoicingNotice", () => {
       issueReceiveFrom: "2027-10-06",
       statusReportingFrom: null,
       pdfCompanionUntil: "2028-10-05",
+      channelMode: null,
     });
   });
 
@@ -73,6 +74,25 @@ describe("describeEinvoicingNotice", () => {
       issueReceiveFrom: "2028-10-06",
       statusReportingFrom: "2029-10-06",
       pdfCompanionUntil: null,
+      channelMode: null,
+    });
+  });
+
+  it("passes through channelMode only when configured", () => {
+    const v = view({
+      status: "DETERMINED",
+      group: "OVER_THRESHOLD",
+      issueReceiveFrom: "2027-10-06",
+      statusReportingFrom: "2027-10-06",
+      pdfCompanionUntil: "2028-10-05",
+    });
+    v.profile.channelMode = "SPFE";
+    expect(describeEinvoicingNotice(v)).toEqual({
+      kind: "DETERMINED",
+      issueReceiveFrom: "2027-10-06",
+      statusReportingFrom: null,
+      pdfCompanionUntil: "2028-10-05",
+      channelMode: "SPFE",
     });
   });
 });

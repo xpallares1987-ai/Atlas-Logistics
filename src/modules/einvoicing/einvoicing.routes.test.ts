@@ -40,6 +40,7 @@ interface ProfileView {
   profile: {
     priorYearVatTurnoverEur: number | null;
     entityKind: string | null;
+    channelMode: string | null;
   };
   applicability: { status: string; issueReceiveFrom: string | null };
   obligationsToday: { issueReceive: boolean };
@@ -158,5 +159,89 @@ describe("E-invoicing profile routes", () => {
       .from(einvoicingProfiles)
       .where(eq(einvoicingProfiles.companyId, "test_einv_co_b"));
     expect(rows).toHaveLength(0);
+  });
+
+  it("stores, preserves when omitted, clears on null, and rejects invalid channelMode", async () => {
+    const saved = await putProfile({
+      priorYearVatTurnoverEur: 9_000_000,
+      entityKind: "LEGAL_ENTITY",
+      channelMode: "SPFE",
+    });
+    expect(saved.statusCode).toBe(200);
+    expect((saved.json() as ProfileView).profile.channelMode).toBe("SPFE");
+
+    const preserved = await putProfile({
+      priorYearVatTurnoverEur: 9_500_000,
+      entityKind: "LEGAL_ENTITY",
+    });
+    expect(preserved.statusCode).toBe(200);
+    expect((preserved.json() as ProfileView).profile.channelMode).toBe("SPFE");
+
+    const cleared = await putProfile({
+      priorYearVatTurnoverEur: 9_500_000,
+      entityKind: "LEGAL_ENTITY",
+      channelMode: null,
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect((cleared.json() as ProfileView).profile.channelMode).toBeNull();
+
+    const invalid = await putProfile({
+      priorYearVatTurnoverEur: 9_500_000,
+      entityKind: "LEGAL_ENTITY",
+      channelMode: "UNKNOWN",
+    });
+    expect(invalid.statusCode).toBe(400);
+  });
+
+  it("evaluates per-invoice scope using the caller company's profile", async () => {
+    await putProfile({
+      priorYearVatTurnoverEur: 9_000_000,
+      entityKind: "LEGAL_ENTITY",
+      channelMode: "SPFE",
+    });
+
+    const reqRes = await app.inject({
+      method: "POST",
+      url: "/api/einvoicing/scope/evaluate",
+      payload: {
+        recipient: { isBusiness: true, establishmentCountry: "ES" },
+        invoiceDate: "2027-10-06",
+      },
+    });
+    expect(reqRes.statusCode).toBe(200);
+    expect(reqRes.json()).toMatchObject({
+      status: "REQUIRED",
+      pdfCompanionRequired: true,
+      statusReportingRequired: true,
+      ruleId: "EINV-SCOPE-OVER-8M",
+    });
+
+    const foreignRes = await app.inject({
+      method: "POST",
+      url: "/api/einvoicing/scope/evaluate",
+      headers: FOREIGN,
+      payload: {
+        recipient: { isBusiness: true, establishmentCountry: "ES" },
+        invoiceDate: "2027-10-06",
+      },
+    });
+    expect(foreignRes.statusCode).toBe(200);
+    expect(foreignRes.json()).toMatchObject({
+      status: "INCOMPLETE",
+    });
+
+    const exemptRes = await app.inject({
+      method: "POST",
+      url: "/api/einvoicing/scope/evaluate",
+      payload: {
+        recipient: { isBusiness: true, establishmentCountry: "DE" },
+        invoiceDate: "2028-02-01",
+      },
+    });
+    expect(exemptRes.statusCode).toBe(200);
+    expect(exemptRes.json()).toMatchObject({
+      status: "EXEMPT",
+      exemptionCode: "RECIPIENT_NOT_ESTABLISHED_ES",
+    });
   });
 });

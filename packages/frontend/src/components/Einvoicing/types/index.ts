@@ -8,10 +8,13 @@
 export type EinvoicingEntityKind =
   "LEGAL_ENTITY" | "INDIVIDUAL" | "INCOME_ATTRIBUTION";
 
+export type EinvoicingChannelMode = "SPFE" | "PRIVATE_PLATFORM" | "BOTH";
+
 export interface EinvoicingProfileView {
   profile: {
     priorYearVatTurnoverEur: number | null;
     entityKind: EinvoicingEntityKind | null;
+    channelMode?: EinvoicingChannelMode | null;
     updatedAt: string | null;
   };
   applicability: {
