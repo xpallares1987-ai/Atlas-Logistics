@@ -56,3 +56,103 @@ export const EvaluateInvoiceScopeBodySchema = z
 export type EvaluateInvoiceScopeBody = z.infer<
   typeof EvaluateInvoiceScopeBodySchema
 >;
+
+const EinvoicePartySchema = z
+  .object({
+    name: z.string().min(1).max(200),
+    taxId: z.string().min(1).max(32),
+    address: z
+      .object({
+        street: z.string().max(200).optional(),
+        city: z.string().min(1).max(120),
+        postalCode: z.string().max(24).optional(),
+        countryCode: z.string().regex(/^[A-Za-z]{2}$/),
+      })
+      .strict(),
+  })
+  .strict();
+
+const TaxCategoryCodeSchema = z.enum(["S", "Z", "E", "AE", "K", "G", "O"]);
+
+export const CanonicalEinvoiceSchema = z
+  .object({
+    customizationId: z.string().max(200).optional(),
+    profileId: z.string().max(200).optional(),
+    documentType: z.enum(["INVOICE", "CREDIT_NOTE"]),
+    series: z.string().max(32),
+    number: z.string().min(1).max(64),
+    issueDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    dueDate: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
+    currencyCode: z.string().regex(/^[A-Za-z]{3}$/),
+    billingReferenceInvoiceNumber: z.string().max(96).optional(),
+    paymentMeansCode: z.string().max(16).optional(),
+    supplier: EinvoicePartySchema,
+    customer: EinvoicePartySchema,
+    lines: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(32),
+            description: z.string().min(1).max(400),
+            quantity: z.number().finite(),
+            unitCode: z.string().min(1).max(8),
+            unitPriceCents: z.number().int(),
+            lineExtensionAmountCents: z.number().int(),
+            taxCategoryCode: TaxCategoryCodeSchema,
+            taxRateBps: z.number().int().nonnegative().max(10_000),
+          })
+          .strict(),
+      )
+      .min(1),
+    taxSubtotals: z
+      .array(
+        z
+          .object({
+            taxableAmountCents: z.number().int(),
+            taxAmountCents: z.number().int(),
+            taxCategoryCode: TaxCategoryCodeSchema,
+            taxRateBps: z.number().int().nonnegative().max(10_000),
+          })
+          .strict(),
+      )
+      .min(1),
+    totals: z
+      .object({
+        lineExtensionAmountCents: z.number().int(),
+        taxExclusiveAmountCents: z.number().int(),
+        taxTotalCents: z.number().int(),
+        taxInclusiveAmountCents: z.number().int(),
+        payableAmountCents: z.number().int(),
+      })
+      .strict(),
+    note: z.string().max(1000).optional(),
+  })
+  .strict();
+
+export const ValidateEinvoiceBodySchema = z
+  .object({
+    xml: z.string().min(1).optional(),
+    invoice: CanonicalEinvoiceSchema.optional(),
+  })
+  .strict()
+  .refine((v) => Boolean(v.xml) !== Boolean(v.invoice), {
+    message: "Provide exactly one of 'xml' or 'invoice'.",
+  });
+
+export const GenerateEinvoiceBodySchema = z
+  .object({
+    invoice: CanonicalEinvoiceSchema,
+    invoiceId: z.string().max(128).nullable().optional(),
+    replacesInvoiceCode: z.string().max(160).nullable().optional(),
+    includePdfCompanion: z.boolean().optional(),
+  })
+  .strict();
+
+export const IngestEinvoiceBodySchema = z
+  .object({
+    xml: z.string().min(1),
+  })
+  .strict();
